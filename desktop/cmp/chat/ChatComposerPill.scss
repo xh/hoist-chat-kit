@@ -25,7 +25,7 @@
   min-width: 0;
   padding: var(--xh-chat-composer-pill-padding);
 
-  // Blueprint spaces a button's children with an 8px right margin. The pill spaces them with its
+  // Hoist spaces a button's children with an 8px right margin. The pill spaces them with its
   // own `gap`, so that margin would double the room between icon, words and chevron.
   > * {
     margin-right: 0;

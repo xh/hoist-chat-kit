@@ -737,6 +737,27 @@
         "codemod",
         "children"
       ]
+    },
+    {
+      "id": "docs/upgrade-notes/v4-upgrade-notes.md",
+      "title": "v4 Upgrade Notes",
+      "mcpCategory": "upgrade",
+      "viewerCategory": "upgrade",
+      "description": "Upgrade guide from v3.x to v4.0.0. Low difficulty. Requires @xh/hoist v92, which removes Blueprint. Covers the row menu offset in Hoist PopoverProps and renaming bp6-* classes in app CSS.",
+      "keywords": [
+        "upgrade",
+        "migration",
+        "breaking changes",
+        "v4",
+        "v3",
+        "hoist v92",
+        "Blueprint",
+        "bp6",
+        "PopoverProps",
+        "offset",
+        "rowMenuProps",
+        "codemod"
+      ]
     }
   ]
 }

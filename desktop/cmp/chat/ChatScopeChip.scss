@@ -1,7 +1,7 @@
 // The scope chip's popover: search, a list of checkboxes, and a footer with Select All and Clear.
 // Its rows follow Hoist's menus - their font size, text color, padding and hover.
 .xh-chat-scope-chip {
-  // Framed as a Hoist menu is, over Blueprint's lighter popover background.
+  // Framed as a Hoist menu is, over Hoist's lighter popover background.
   &__popover {
     background-color: var(--xh-menu-bg);
     border: var(--xh-menu-border);
