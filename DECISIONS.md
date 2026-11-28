@@ -143,6 +143,8 @@ still in force, with their amendments. Do not read the whole file.
 | [D119](#d119-the-thread-layer-asks-the-app-to-title-a-new-thread) | The thread layer asks the app to title a new thread | Accepted |
 | [D120](#d120-a-replayed-failure-reads-as-the-same-failure-live) | A replayed failure reads as the same failure live | Accepted |
 | [D121](#d121-a-tool-opts-in-to-being-allowed-for-the-conversation) | A tool opts in to being allowed for the conversation | Accepted |
+| [D122](#d122-the-chat-panel-is-the-drop-zone-for-files) | The chat panel is the drop zone for files | Accepted |
+| [D123](#d123-framed-chips-share-one-set-of-variables) | Framed chips share one set of variables | Accepted |
 
 ## D1. A standalone package that follows Hoist's own conventions
 
@@ -2495,3 +2497,52 @@ on the user's behalf.
 **Alternatives.** On by default, with a setting to keep a tool asking. Less setup for an app with
 many tools, but every existing approval would gain the choice at once. Persist the choice with the
 thread. A reloaded conversation would then run calls the user may no longer remember allowing.
+
+## D122. The chat panel is the drop zone for files
+
+**Status.** Accepted.
+
+**Decision.** A `ChatPanel` whose composer enables attachments takes a file dropped anywhere on
+it, shows one hint over the panel, and adds the files to the composer. With attachments off, the
+whole panel refuses the drop. A `ChatComposer` outside a `ChatPanel` keeps a zone of its own
+size. There is no setting for the zone.
+
+**Why.** An app asked for it. Its users drop a file on the conversation, as other chat tools let
+them, and miss a zone the size of the composer. The zone stops at the panel, as Slack's stops at
+the conversation: a drop on a thread list or on the rest of the app is not a message to this
+chat. An app page can hold two chats, or other drop targets, such as a grid.
+
+**Alternatives.** The whole document as the zone, as the Claude app and the `globalDrop` of
+Vercel's AI Elements have it. It claims drops meant for other parts of an app. An exported
+drop zone component for the app to place, as assistant-ui has. No app has asked for a zone
+beyond the panel, and the panel's zone can become one later. A prop to keep the zone to the
+composer: no one has asked for the smaller zone back.
+
+**Upstream.** The hint names the accepted file types from tables of the kit's own, in
+`core/composer/AttachmentTip.ts`. Hoist's `FileChooser` has the same need and prints raw
+extensions. Filed as [xh/hoist-react#5040](https://github.com/xh/hoist-react/issues/5040), for a
+shared utility. The kit drops its tables when Hoist ships one.
+
+## D123. Framed chips share one set of variables
+
+**Status.** Accepted.
+
+**Decision.** The kit's framed chips share `--xh-chat-chip-*` variables for height, font size,
+padding, gap, background, border color and hover. The font size and colors are unset by default,
+and each chip falls back to the kit variable it read before, such as `--xh-chat-bg`. A value
+derived on `body` would freeze there and stop following a container that restates the kit
+variable. These chips are composer pills, the scope chip
+(a pill), file chips and follow-up chips. Each kind keeps its own size variables, named for the
+component, and they default to the shared ones. A kind sets its own value only where its content
+needs one: a pill's tighter padding at the chevron, a file chip's max width, and a follow-up
+chip's link color and primary-tinted hover. Inline markers, such as citations, are not chips in
+this sense. They size to the line of text and keep their own variables.
+
+**Why.** A maintainer found the file chip had no variables, where the pill had several. The
+framed chips render as one family, 24px and framed on the chat background, but each had grown
+its own names and drifted: the follow-up chip took the code font size and Hoist's button border.
+An app that wanted bigger chips had to find and set three sets of variables.
+
+**Alternatives.** One set of variables for every chip, with no per-kind names. A file chip also
+shows on sent messages, and a pill name would be wrong there. An app could also no longer tune
+one kind alone. Separate variables per kind with no shared base. That is what drifted.

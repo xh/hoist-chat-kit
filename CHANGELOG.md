@@ -1,7 +1,8 @@
 # Changelog
 
 <!--
-  Entry conventions: docs/changelog-format.md - read it before adding entries here.
+  New entries go in a fragment in changelog.d/, not in this file. A release assembles them here.
+  Entry conventions: docs/changelog-format.md - read it before adding or editing entries.
 
   The three rules that account for most review feedback:
 
@@ -12,7 +13,54 @@
   3. Plain ASCII punctuation only. Use " - " for in-sentence breaks, never an em dash.
 -->
 
-## 3.0.0-SNAPSHOT - unreleased
+## 4.0.0-SNAPSHOT - unreleased
+
+## 3.1.0 - 2026-11-25
+
+### 🎁 New Features
+
+* `ChatPanel` now takes a file dropped anywhere on it, when its composer enables attachments. A
+  hint covers the panel while files are dragged over it and states the attachment rules, and a
+  drop adds the files to the composer. A `ChatComposer` used on its own still takes a drop on the
+  composer only.
+* `ChatPanel` now shows at compact density when it is narrow, as `ChatWorkspace` already did. It
+  measures its own width and adds `xh-chat--compact`, so a panel docked at the side of an app no
+  longer needs the class from the app. The new `ChatKit.defaults.compactMaxWidth` sets the width
+  at or below which both show at compact density. Default 380. Set it to null to never add the
+  class from the width.
+
+### 🐞 Bug Fixes
+
+* Compact density no longer hides text with no way to read it. The empty state and suggestions
+  show in full, and tool call titles and "Not found" details show in a tooltip.
+* A failed tool call row no longer cuts its title when the error beside it is long. The error now
+  gives way first.
+* The header of a generative UI card shows its title and meta in a tooltip. A narrow card cut them
+  with no way to read the rest.
+* `ChatComposerModel.addFilesAsync()` now types a text file by its extension when the browser
+  gives it no type, as it can for a markdown file. The codecs then send it as text, and no longer
+  leave it out of the request as an unreadable file.
+* `ChatThreadList` and `ChatWorkspace` now refuse a file dropped on them, as `ChatMessageList`
+  does. The browser no longer opens a file that misses the chat and lands on the thread list.
+
+### ⚙️ Technical
+
+* Moved changelog entries to fragments in `changelog.d/`, which a release assembles into
+  `CHANGELOG.md` with `pnpm changelog release`. Snapshot builds list the unreleased entries in
+  their published `CHANGELOG.md`. See `docs/changelog-format.md`.
+
+### ✨ Styles
+
+* Restyled the hint shown over a file drop zone, and added the `xh-chat-drop-hint` class to it,
+  with `xh-chat-panel__drop-hint` for the hint of a `ChatPanel`: a scrim, with a large icon over
+  a heading and the attachment rules. Added the `--xh-chat-drop-hint-*` variables for its scrim,
+  outline, colors and sizes.
+* A `ChatPanel` takes `xh-chat-panel--dragging` while files are over it. A composer inside a
+  `ChatPanel` no longer shows `xh-chat-composer__drop-hint` or takes `xh-chat-composer--dragging`.
+* The hint over a composer now takes its scrim from `--xh-chat-drop-hint-bg`, which fixes a
+  scrim too weak to cover the composer in the dark theme.
+
+## 3.0.0 - 2026-11-21
 
 Requires `@xh/hoist` 91 or later.
 
@@ -26,13 +74,6 @@ detailed, step-by-step upgrade instructions with before/after code examples.
 * The kit's components now take child elements as `children`, as Hoist 91's element factories do.
   The docs and examples use `children` too. The legacy `item` and `items` keys still work in Hoist
   91.
-* The kit now runs on Hoist 91 without Blueprint. Its popovers, tooltips and the expanded table and
-  chart dialog use Hoist's own `Popover`, `Tooltip` and `Dialog`. `ChatThreadListProps.rowMenuProps`
-  takes Hoist's `PopoverProps` in its `popoverProps` - set `offset` in place of Popper.js
-  `modifiers`.
-* The kit's styles now target Hoist 91's `xh-*` class names, such as `xh-button__text` and
-  `xh-control__indicator`, in place of Blueprint's `bp6-*` ones. Rename `bp6-*` classes in app CSS
-  that overrides the kit with Hoist's v91 codemod, `codemod-bp6-classes.mjs`.
 
 ### 🎁 New Features
 
@@ -62,6 +103,15 @@ detailed, step-by-step upgrade instructions with before/after code examples.
 
 * Removed the install step that added the kit to `extraIncludePaths`. `configureRsbuild()` compiles
   the kit's TypeScript without it, so apps can drop that entry.
+
+### 🤖 AI Docs + Tooling
+
+* The package now ships its Hoist Docs index (`hoist-docs/index.json.gz`), built at publish by
+  `@xh/hoist-docs-builder` and declared by `hoistDocs` in `package.json`. Hoist Docs
+  (`@xh/hoist-docs`) reads it from the installed package and serves the kit's docs and API to
+  agents in apps that install it, next to hoist-react's and hoist-core's.
+* Switched this repo's `.mcp.json` from the hoist-react MCP server to Hoist Docs, and removed
+  `.claude/start-hoist-react-mcp.sh`.
 
 ## 2.1.0 - 2026-11-16
 
@@ -154,15 +204,6 @@ detailed, step-by-step upgrade instructions with before/after code examples.
   `xh-chat-tool-call--unfinished`, `xh-chat-tool-call__glyph--unfinished` and
   `xh-chat-message-list__awaiting-reply` classes. A detached
   reply's timeline no longer takes `xh-chat-timeline--stopped`.
-
-### 🤖 AI Docs + Tooling
-
-* The package now ships its Hoist Docs index (`hoist-docs/index.json.gz`), built at publish by
-  `@xh/hoist-docs-builder` and declared by `hoistDocs` in `package.json`. Hoist Docs
-  (`@xh/hoist-docs`) reads it from the installed package and serves the kit's docs and API to
-  agents in apps that install it, next to hoist-react's and hoist-core's.
-* Switched this repo's `.mcp.json` from the hoist-react MCP server to Hoist Docs, and removed
-  `.claude/start-hoist-react-mcp.sh`.
 
 ## 1.0.0 - 2026-11-02
 

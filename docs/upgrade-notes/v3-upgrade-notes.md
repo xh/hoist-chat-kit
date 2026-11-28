@@ -1,16 +1,12 @@
 # Hoist Chat Kit v3 Upgrade Notes
 
-> **From:** v2.x → v3.0.0 | **Released:** unreleased | **Difficulty:** 🟢 LOW
+> **From:** v2.x → v3.0.0 | **Released:** 2026-11-21 | **Difficulty:** 🟢 LOW
 
 ## Overview
 
 Hoist Chat Kit v3 moves the kit to `@xh/hoist` v91. The kit's styles read Hoist's renamed CSS
 variables, and its code and docs pass child elements as `children`. The kit's own `--xh-chat-*`
 variables keep their names and their defaults.
-
-The kit no longer uses Blueprint, which Hoist v91 removes. Its popovers, tooltips and dialogs are
-Hoist's own. An app that passes `popoverProps` in `ChatThreadListProps.rowMenuProps` passes Hoist
-`PopoverProps`. Set `offset` there in place of Popper.js `modifiers`.
 
 - **Hoist v91 (required)** - upgrade the app to Hoist v91 first - see Prerequisites.
 - **The kit version (required)** - see Step 1.
