@@ -13,8 +13,7 @@ import {
     useLocalModel,
     uses
 } from '@xh/hoist/core';
-import {button} from '@xh/hoist/desktop/cmp/button';
-import {menuButton} from '@xh/hoist/desktop/cmp/menu';
+import {button, menuButton} from '@xh/hoist/cmp/button';
 import {useHotkeys} from '@xh/hoist/desktop/hooks';
 import {panel, type PanelProps} from '@xh/hoist/desktop/cmp/panel';
 import {Icon} from '@xh/hoist/icon';

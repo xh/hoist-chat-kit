@@ -10,7 +10,7 @@ import {
     useLocalModel
 } from '@xh/hoist/core';
 import {numberIs, required} from '@xh/hoist/data';
-import {button} from '@xh/hoist/desktop/cmp/button';
+import {button} from '@xh/hoist/cmp/button';
 import {formField} from '@xh/hoist/desktop/cmp/form';
 import {
     dateInput,

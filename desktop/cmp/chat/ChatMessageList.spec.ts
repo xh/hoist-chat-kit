@@ -1,6 +1,6 @@
 import {act, fireEvent, render, screen, within} from '@testing-library/react';
 import {div, fragment} from '@xh/hoist/cmp/layout';
-import {button} from '@xh/hoist/desktop/cmp/button';
+import {button} from '@xh/hoist/cmp/button';
 import {creates, hoistCmp, HoistModel, type HoistProps} from '@xh/hoist/core';
 import {initTestAppAsync} from '@xh/hoist/test-support';
 import {useEffect} from 'react';

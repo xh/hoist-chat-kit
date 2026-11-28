@@ -1,6 +1,6 @@
 import {div, img, span} from '@xh/hoist/cmp/layout';
 import {hoistCmp, type HoistProps} from '@xh/hoist/core';
-import {button} from '@xh/hoist/desktop/cmp/button';
+import {button} from '@xh/hoist/cmp/button';
 import {Icon} from '@xh/hoist/icon';
 import {type ChatImagePolicy, isChatImageAllowed} from '../../../cmp/markdown';
 import type {ChatFilePart} from '../../../core';

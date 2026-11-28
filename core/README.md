@@ -624,7 +624,7 @@ result for the model.
 
 ```typescript
 import {div, hbox} from '@xh/hoist/cmp/layout';
-import {button} from '@xh/hoist/desktop/cmp/button';
+import {button} from '@xh/hoist/cmp/button';
 
 const askUser: ChatToolSpec = {
     name: 'ask_user',

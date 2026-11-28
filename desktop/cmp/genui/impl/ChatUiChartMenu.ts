@@ -1,6 +1,6 @@
 import type {ChartModel} from '@xh/hoist/cmp/chart';
 import {hoistCmp, type HoistProps, type MenuItemLike} from '@xh/hoist/core';
-import {menuButton} from '@xh/hoist/desktop/cmp/menu';
+import {menuButton} from '@xh/hoist/cmp/button';
 import {Icon} from '@xh/hoist/icon';
 
 interface ChartMenuButtonProps extends HoistProps {

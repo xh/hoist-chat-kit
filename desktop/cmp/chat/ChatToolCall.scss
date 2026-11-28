@@ -47,8 +47,7 @@
   }
 
   @include hoist-button('.xh-chat-tool-call__header') {
-    // Hoist colors buttons through its `--xh-button-*` variables, with selectors that outrank
-    // component styles in the dark theme - so set the variables, not the colors.
+    // Set Hoist's `--xh-button-*` variables, not the colors, so Hoist still draws hover and press.
     --xh-button-text-color: var(--xh-chat-text-color);
     --xh-button-bg-darker: var(--xh-intent-neutral-trans1);
 
