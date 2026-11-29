@@ -733,7 +733,7 @@ result for the model.
 
 ```typescript
 import {div, hbox} from '@xh/hoist/cmp/layout';
-import {button} from '@xh/hoist/desktop/cmp/button';
+import {button} from '@xh/hoist/cmp/button';
 
 const askUser: ChatToolSpec = {
     name: 'ask_user',
@@ -1481,17 +1481,19 @@ are props of the `ChatComposer` component. See [`/desktop/cmp/chat/`](../desktop
 | `host` | `ChatComposerHost` | The conversation the composer sends to. Required for a composer you create. |
 | `enableAttachments` | `boolean` | True to let the user attach files. Default false. |
 | `accept` | `string[]` | MIME types (`image/*`, `application/pdf`) or extensions (`.csv`). Default any. |
+| `acceptLabel` | `string` | A user-friendly description of the accepted types, such as `'Images, PDF or CSV'`, shown in `attachmentTip`. Default built from `accept`. |
 | `maxFiles` | `number` | Most files per message. Default 10. |
 | `maxFileSize` | `number` | Largest file, in bytes. Default 10 MB. |
 | `drafts` | `'local' \| 'memory'` | Where to keep the draft text. Default `ChatKit.defaults.drafts`. See [Keep drafts](#keep-drafts). |
 
-The four file settings are also `@bindable` members of the model, so an app can change them after
+The five file settings are also `@bindable` members of the model, so an app can change them after
 construction, for example to allow files only while an agent that reads them is selected.
 
 | Member | Description |
 |--------|-------------|
 | `text` | Draft text. `@bindable` - assign it directly. |
 | `attachments` | Files attached to the draft, as `ChatFilePart[]`. |
+| `attachmentTip` | A user-friendly summary of the attachment rules, such as "Images, PDF or CSV. Up to 4 files, 5 MB each." |
 | `isEmpty` | True if the draft has no text and no files. |
 | `host` | The `ChatComposerHost` the composer sends to. |
 | `chatModel` | The host when it is a `ChatModel`, else null. Stop, per-thread drafts and the status region need one. |
@@ -1572,6 +1574,7 @@ Fields of `ChatKit.defaults`. See `ChatKit.ts`.
 | `statusRefreshMs` | `number` | Milliseconds between the checks `ChatThreadsModel` makes on a turn that runs on the server while its chat does not follow it. Null to check only on Refresh Status. `ChatThreadsConfig.statusRefreshMs` overrides it. Default 5,000. See [A turn running on the server](../threads/README.md#a-turn-running-on-the-server). |
 | `statusRefreshTimeoutMs` | `number` | Milliseconds after which `ChatThreadsModel` stops those checks and offers Refresh Status. `ChatThreadsConfig.statusRefreshTimeoutMs` overrides it. Default 1,800,000, 30 minutes. |
 | `drafts` | `'local' \| 'memory'` | Where the composer keeps its unsent draft text: local storage, per thread, or memory only. Default `local`. See [Keep drafts](#keep-drafts). |
+| `compactMaxWidth` | `number` | Widest chat, in pixels, that shows at compact density. `ChatPanel` and `ChatWorkspace` add `xh-chat--compact` at this width or less. Null to never add it. Default 380. See [Compact density](../desktop/cmp/chat/README.md#compact-density). |
 | `shortcuts` | `ChatShortcuts` | Key combos in the format of Hoist's `useHotkeys`, by action: `newChat`, `focusComposer`, `cycleRegions` and `toggleSidebar`. Null drops a shortcut. See [Keyboard](../desktop/cmp/chat/README.md#keyboard). |
 | `markdownTableMaxRows` | `number` | Most body rows a markdown table shows in full, in a reply, its reasoning or a tool's output. A longer table shows that many in a card, with Show All. Default 100. |
 | `workingCue` | `({message, chatModel}) => ReactNode` | The cue a reply shows while it waits for its first content, in a list with `showMessageHeader: false`. May call hooks. Null for the kit's own, the reply's live status. Default null. |

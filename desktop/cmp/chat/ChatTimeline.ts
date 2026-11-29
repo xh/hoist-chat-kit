@@ -1,6 +1,6 @@
 import {compact} from 'lodash';
 import {type ReactNode, useEffect, useId, useLayoutEffect, useRef} from 'react';
-import {button} from '@xh/hoist/desktop/cmp/button';
+import {button} from '@xh/hoist/cmp/button';
 import {div, span, ul} from '@xh/hoist/cmp/layout';
 import {hoistCmp, type HoistProps, useLocalModel} from '@xh/hoist/core';
 import {Icon} from '@xh/hoist/icon';

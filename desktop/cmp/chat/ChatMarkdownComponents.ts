@@ -8,7 +8,7 @@ import {
 } from 'react';
 import {div, span, table} from '@xh/hoist/cmp/layout';
 import {creates, hoistCmp, HoistModel, type HoistProps} from '@xh/hoist/core';
-import {button} from '@xh/hoist/desktop/cmp/button';
+import {button} from '@xh/hoist/cmp/button';
 import {fmtNumber} from '@xh/hoist/format';
 import {action, observable} from '@xh/hoist/mobx';
 import {type ChatMarkdownComponents, useChatMarkdownStreaming} from '../../../cmp/markdown';

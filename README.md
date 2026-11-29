@@ -80,7 +80,7 @@ controller and service.
 
 ## Installation
 
-The kit needs `@xh/hoist` v91 or later, with `react` and `react-dom` v19. Your app supplies these
+The kit needs `@xh/hoist` v92 or later, with `react` and `react-dom` v19. Your app supplies these
 as peer dependencies.
 
 The package ships as TypeScript and SCSS source, as `@xh/hoist` does, and your app compiles it
@@ -114,7 +114,8 @@ tasks to the right doc.
 ## Development
 
 This repo uses [pnpm](https://pnpm.io), pinned via the `packageManager` field in `package.json`.
-Run `corepack enable pnpm` once so Corepack provides the right version.
+Install any recent pnpm (see [pnpm.io/installation](https://pnpm.io/installation)), and it switches
+to the pinned version automatically.
 
 ```bash
 pnpm install     # needs a Font Awesome Pro registry token in ~/.npmrc

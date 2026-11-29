@@ -11,9 +11,9 @@ import {
     useLocalModel,
     uses
 } from '@xh/hoist/core';
-import {button, type ButtonProps} from '@xh/hoist/desktop/cmp/button';
+import type {ButtonProps, MenuButtonProps} from '@xh/hoist/cmp/button';
+import {button, menuButton} from '@xh/hoist/cmp/button';
 import {textInput} from '@xh/hoist/desktop/cmp/input';
-import {menuButton, type MenuButtonProps} from '@xh/hoist/desktop/cmp/menu';
 import {DATE_FMT, fmtDate, MONTH_DAY_FMT, TIME_FMT} from '@xh/hoist/format';
 import {Icon} from '@xh/hoist/icon';
 import {LocalDate} from '@xh/hoist/utils/datetime';
@@ -31,6 +31,7 @@ import {
 } from '../../../threads';
 import './ChatThreadList.scss';
 import {ChatThreadListLocalModel} from './impl/ChatThreadListLocalModel';
+import {refuseFileDrop} from '../chat/impl/FileDrop';
 
 /** Props for {@link ChatThreadList}. */
 export interface ChatThreadListProps extends HoistProps<ChatThreadsModel>, BoxProps {
@@ -174,6 +175,8 @@ export const [ChatThreadList, chatThreadList] = hoistCmp.withFactory<ChatThreadL
         return vframe({
             ref,
             className: classNames(className, compact && 'xh-chat-thread-list--compact'),
+            onDragOver: refuseFileDrop,
+            onDrop: refuseFileDrop,
             testId,
             ...rest,
             children: [
@@ -445,12 +448,9 @@ function rowActions(
                 ...rowMenuProps,
                 menuItems: () => moreMenuItems(impl, thread),
                 popoverProps: {
-                    ...rowMenuProps?.popoverProps,
                     // Clear of the button, so that the menu does not cover the next row.
-                    modifiers: {
-                        offset: {enabled: true, options: {offset: [0, 4]}},
-                        ...rowMenuProps?.popoverProps?.modifiers
-                    },
+                    offset: {mainAxis: 4},
+                    ...rowMenuProps?.popoverProps,
                     onOpening: node => {
                         rowMenuProps?.popoverProps?.onOpening?.(node);
                         impl.setMenuThreadId(thread.id);

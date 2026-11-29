@@ -4,24 +4,31 @@
 
 ## Overview
 
-Hoist Chat Kit v4 grows the generative UI layer: text formats such as OpenUI Lang, nested answers,
-forms and inputs, state, and more components over Hoist's own. The metrics spec becomes the stat
-cards spec, and the record card renders Hoist's `Card` and `PropertyTable`, so Hoist's variables
-replace the kit's own for both. Its required steps apply only to apps that write a
-`ChatUiAdapter`, that export a catalog for a server, that use the metrics component themselves,
-that set `state` on an `AgUiCodec`, or that style the record card.
+Hoist Chat Kit v4 moves the kit to `@xh/hoist` v92, which removes Blueprint. The kit's popovers,
+tooltips and dialogs are Hoist's own, and its styles target Hoist's `xh-*` class names in place of
+Blueprint's `bp6-*` ones.
 
+v4 also grows the generative UI layer: text formats such as OpenUI Lang, nested answers, forms and
+inputs, state, and more components over Hoist's own. The metrics spec becomes the stat cards spec,
+and the record card renders Hoist's `Card` and `PropertyTable`, so Hoist's variables replace the
+kit's own for both. These steps apply only to apps that write a `ChatUiAdapter`, that export a
+catalog for a server, that use the metrics component themselves, that set `state` on an
+`AgUiCodec`, or that style the record card.
+
+- **Hoist v92 (required)** - upgrade the app to Hoist v92 first - see Prerequisites.
 - **The kit version (required)** - see Step 1.
+- **Thread list row menu offset (required if the app sets it)** - see Step 2.
+- **App CSS that overrides the kit (required if it targets `bp6-*` classes)** - see Step 3.
 - **Protocol adapters (required if used)** - `ChatUiAdapter.translate()` takes a context object,
-  not the catalog - see Step 2.
+  not the catalog - see Step 4.
 - **Catalog exports with text formats (required if used)** - if you configure text formats,
-  regenerate the export - see Step 3.
+  regenerate the export - see Step 5.
 - **Metrics component (required if used)** - the metrics spec is now the stat cards spec, over
-  Hoist's `StatCard`, and the kit's own `ChatUiMetrics` is gone - see Step 4.
+  Hoist's `StatCard`, and the kit's own `ChatUiMetrics` is gone - see Step 6.
 - **Segment switches (required if used)** - `ChatUiTextSegment` gained a `document` member, so an
   exhaustive `switch` over segments needs a case for it.
 - **Agent state (required if used)** - `AgUiCodecConfig.state` is gone, as the chat now holds the
-  agent's state - see Step 5.
+  agent's state - see Step 7.
 - **Record card styles (required if used)** - `ChatUiCard` is now a Hoist `Card` that holds a
   `PropertyTable`. Move an override of `--xh-chat-card-section-pad` or of the
   `xh-chat-ui-card__fields`, `__field`, `__label` and `__value` classes to Hoist's `--xh-card-*`
@@ -31,7 +38,8 @@ that set `state` on an `AgUiCodec`, or that style the record card.
 
 Before starting, make sure:
 
-- [ ] The app runs Hoist Chat Kit v3.x, on `@xh/hoist` v91 or later.
+- [ ] The app runs Hoist Chat Kit v3.x.
+- [ ] The app runs `@xh/hoist` v92 or later, with the hoist-react v92 upgrade notes complete.
 
 ## Upgrade Steps
 
@@ -39,7 +47,40 @@ Before starting, make sure:
 
 Set `@xh/hoist-chat-kit` to `^4.0.0` in the app's `package.json`, then install.
 
-### 2. Update Protocol Adapters
+### 2. Set the Row Menu Offset with Hoist's `PopoverProps`
+
+`ChatThreadListProps.rowMenuProps` passes its `popoverProps` to Hoist's `Popover`. Hoist's
+`Popover` takes `offset` in place of Popper.js `modifiers`. Skip this step if the app does not set
+`popoverProps` there.
+
+Before:
+
+```typescript
+chatThreadList({
+    rowMenuProps: {
+        popoverProps: {modifiers: {offset: {enabled: true, options: {offset: [0, 4]}}}}
+    }
+});
+```
+
+After:
+
+```typescript
+chatThreadList({
+    rowMenuProps: {
+        popoverProps: {offset: {mainAxis: 4}}
+    }
+});
+```
+
+### 3. Rename `bp6-*` Classes in App CSS
+
+The kit's styles now target Hoist's `xh-*` classes, such as `xh-button__text` and
+`xh-control__indicator`. App CSS that overrides the kit through a `bp6-*` class no longer applies.
+Run hoist-react's v92 codemod, `codemod-bp6-classes.mjs`, as its upgrade notes describe. It also
+renames the selectors that target the kit's markup.
+
+### 4. Update Protocol Adapters
 
 `ChatUiAdapter.translate(payload, catalog)` is now `translate(payload, {catalog, isPartial})`. The
 chat calls it again as a reply streams, with `isPartial` true until the reply ends, so an adapter
@@ -76,7 +117,7 @@ const adapter: ChatUiAdapter = {
 };
 ```
 
-### 3. Regenerate the Catalog Export
+### 5. Regenerate the Catalog Export
 
 If you configure text formats, regenerate the export. `ChatUiCatalog.version` now covers the
 catalog's `textFormats`, unless they are the default tag format alone. A catalog with the default
@@ -89,7 +130,7 @@ the default format, need no change.
   in one call. See
   [Export the catalog for a server](../../genui/README.md#export-the-catalog-for-a-server).
 
-### 4. Move Metrics to the Stat Cards Spec
+### 6. Move Metrics to the Stat Cards Spec
 
 `chatUiMetricsSpec()` is now `chatUiStatCardsSpec()`, named for the Hoist `StatCard` it renders.
 It renders Hoist's `StatCardStrip`, with a `StatCard` per figure. Its catalog name is now
@@ -108,7 +149,7 @@ grep -rnE "chatUiMetrics|ChatUiMetric|xh-chat-ui-metrics|show_metrics|xh-chat-ti
   `ChatUiStatCardsSpecProps` and `ChatUiStatCardsSpecOptions`.
 - Update prompts, documents and adapters that name the `metrics` component, the `show_metrics`
   tool or the `metrics` prop. Use `statCards`, `show_stat_cards` and `cards`.
-- Regenerate a catalog export for a server, as the tool name changed - see Step 3.
+- Regenerate a catalog export for a server, as the tool name changed - see Step 5.
 - Replace a direct `chatUiMetrics()` call with Hoist's `statCardStrip()` and `statCard()`, from
   `@xh/hoist/cmp/statcard`. Format each value with `fmtChatUiNumber()` to match the chat.
 - Move style overrides of the `xh-chat-ui-metrics__*` classes to Hoist's `--xh-stat-card-*`
@@ -134,7 +175,7 @@ statCardStrip(
 );
 ```
 
-### 5. Move the Agent State to the Chat
+### 7. Move the Agent State to the Chat
 
 The chat now holds the state that an AG-UI agent shares, as `ChatModel.agentState`. The agent
 patches that state as it runs, and `AgUiCodec` sends it back with each run. The codec's own
@@ -184,6 +225,10 @@ See [Share state with an agent](../../core/README.md#share-state-with-an-agent).
 
 ## Verification Checklist
 
+- [ ] The chat shows its usual spacing, frames and colors in light and dark themes.
+- [ ] Composer pills, the scope chip and the thread list row menu open their popovers in place.
+- [ ] Tooltips show on hover and on keyboard focus.
+- [ ] The expanded table and chart dialog opens and closes.
 - [ ] `tsc` passes, and each `ChatUiAdapter` takes the context object.
 - [ ] A reply that shows stat cards draws a row of Hoist `StatCard`s, with deltas in color.
 - [ ] A reply that shows a record card draws a Hoist `Card` with its fields in a `PropertyTable`.

@@ -8,8 +8,7 @@
   min-width: 0;
 
   @include hoist-button('.xh-chat-reasoning__toggle') {
-    // Hoist colors buttons through its `--xh-button-*` variables, with selectors that outrank
-    // component styles in the dark theme - so set the variables, not the colors.
+    // Set Hoist's `--xh-button-*` variables, not the colors, so Hoist still draws hover and press.
     --xh-button-text-color: var(--xh-chat-meta-text-color);
     --xh-button-bg-darker: transparent;
 
@@ -19,11 +18,6 @@
     gap: var(--xh-chat-status-cue-gap);
     min-height: 24px;
     padding: 0 var(--xh-spacing-half) 0 0;
-
-    // Spaced by the gap alone, rather than by Hoist's icon margins.
-    > * {
-      margin: 0;
-    }
 
     > .xh-icon,
     > .svg-inline--fa {

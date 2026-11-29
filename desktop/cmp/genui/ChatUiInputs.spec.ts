@@ -330,7 +330,7 @@ describe('built-in form components', () => {
                 },
                 {top: 0.25}
             );
-            const labels = [...container.querySelectorAll('.bp6-slider-label')].map(
+            const labels = [...container.querySelectorAll('.xh-slider__label')].map(
                 it => it.textContent
             );
 
@@ -347,7 +347,7 @@ describe('built-in form components', () => {
                 },
                 {top: 25000000}
             );
-            const labels = [...container.querySelectorAll('.bp6-slider-label')].map(
+            const labels = [...container.querySelectorAll('.xh-slider__label')].map(
                 it => it.textContent
             );
 
@@ -425,7 +425,7 @@ describe('built-in form components', () => {
             });
         });
 
-        // Blueprint's slider hangs on some scales. Hoist's Slider adjusts them, so each of these
+        // A slider could hang on some scales. Hoist's Slider adjusts them, so each of these
         // draws at once, with a label at each end.
         it.each([
             ['a step far below the range', {min: 0, max: 10, step: 1e-310}],
@@ -443,7 +443,7 @@ describe('built-in form components', () => {
 
                 expect(screen.getByRole('slider')).toBeTruthy();
                 expect(
-                    container.querySelectorAll('.bp6-slider-axis .bp6-slider-label')
+                    container.querySelectorAll('.xh-slider__axis .xh-slider__label')
                 ).toHaveLength(2);
             },
             2000
@@ -473,7 +473,7 @@ describe('built-in form components', () => {
                 {top: 250000}
             );
 
-            expect(container.querySelectorAll('.bp6-slider-axis .bp6-slider-label')).toHaveLength(
+            expect(container.querySelectorAll('.xh-slider__axis .xh-slider__label')).toHaveLength(
                 2
             );
         });
@@ -767,7 +767,7 @@ describe('built-in form components', () => {
             );
             const button = screen.getByRole<HTMLButtonElement>('button', {name: 'Pay'});
             expect(button.disabled).toBe(true);
-            expect(button.title).toBe('This action is not valid, so it cannot run.');
+            expect(await hoverTooltip(button)).toBe('This action is not valid, so it cannot run.');
 
             await clickAsync(button);
             expect(chatModel.messages).toHaveLength(0);
@@ -785,7 +785,9 @@ describe('built-in form components', () => {
             });
             const button = screen.getByRole<HTMLButtonElement>('button', {name: 'Save'});
             expect(button.disabled).toBe(true);
-            expect(button.title).toBe('This action would change data, which a program cannot do.');
+            expect(await hoverTooltip(button)).toBe(
+                'This action would change data, which a program cannot do.'
+            );
 
             await clickAsync(button);
             expect(chatModel.messages).toHaveLength(2);
@@ -1159,4 +1161,10 @@ async function clickAsync(target: HTMLElement) {
         fireEvent.click(target);
         await new Promise(resolve => setTimeout(resolve, 0));
     });
+}
+
+/** The text of the tooltip that opens as the pointer rests on a button, disabled or not. */
+async function hoverTooltip(button: HTMLElement): Promise<string> {
+    fireEvent.pointerEnter(button);
+    return (await screen.findByRole('tooltip')).textContent;
 }

@@ -2,7 +2,7 @@ import {isString} from 'lodash';
 import type {ReactElement} from 'react';
 import {div, span} from '@xh/hoist/cmp/layout';
 import {hoistCmp, type HoistProps, uses} from '@xh/hoist/core';
-import {button} from '@xh/hoist/desktop/cmp/button';
+import {button} from '@xh/hoist/cmp/button';
 import type {ChatComposerModel} from '../../../core';
 import {ChatModel} from '../../../core';
 import '../../../styles/vars.scss';

@@ -270,4 +270,4 @@ old title again, and says nothing of its own.
 - [`/desktop/cmp/workspace/`](../workspace/README.md) - the full-page shell around the list
 - [`/desktop/cmp/chat/`](../chat/README.md) - the chat panel and the theme variables
 - hoist-react `/desktop/cmp/input/` - `TextInput`, for the search and rename inputs
-- hoist-react `/desktop/cmp/menu/` - `MenuButton`, for the More menu
+- hoist-react `/cmp/button/` - `MenuButton`, for the More menu
