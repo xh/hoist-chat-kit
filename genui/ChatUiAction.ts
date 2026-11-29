@@ -228,6 +228,16 @@ export function describeChatUiAction(action: ChatUiAction): string {
     }
 }
 
+/**
+ * Why a UI action cannot call this tool, or null if it can: a tool with `allowActions: false`
+ * runs only when the model calls it.
+ */
+export function refuseActionCall(tool: ChatToolSpec, name: string): string {
+    return tool?.allowActions === false
+        ? `Tool '${name}' runs only when the model calls it.`
+        : null;
+}
+
 //------------------
 // Implementation
 //------------------
@@ -308,13 +318,3 @@ const ACTION_FIELDS: Record<ChatUiActionType, {required: string[]; properties: P
         }
     }
 };
-
-/**
- * Why a UI action cannot call this tool, or null if it can: a tool with `allowActions: false`
- * runs only when the model calls it.
- */
-export function refuseActionCall(tool: ChatToolSpec, name: string): string {
-    return tool?.allowActions === false
-        ? `Tool '${name}' runs only when the model calls it.`
-        : null;
-}

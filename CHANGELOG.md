@@ -164,6 +164,15 @@ detailed, step-by-step upgrade instructions with before/after code examples.
 * The OpenUI Lang prompt now offers each action prop only the steps that its schema accepts, and
   says what lang-core's text names that the catalog lacks. The kit's rules sit with lang-core's
   own rules.
+* Added `ChatUiCatalogConfig.answers`, which takes a `ChatUiAnswerRenderer`. The renderer lays out
+  each document in place of the catalog, and supplies the document tool. The Hoist Blueprints AI
+  package provides one, which renders each answer as a blueprint. See
+  [Answer with blueprints](genui/README.md#answer-with-blueprints).
+* Added `ChatUiCatalog.renderComponent()` and `renderElementFallback()`, and made
+  `renderPlaceholder()`, `renderFallback()`, `elementProblems()` and `artifactsOf()` public, so
+  that an answer renderer draws each element as the catalog does.
+* Added `ChatUiCatalog.documentsOf()`, which lists the documents in a reply, and `callBudgetOf()`,
+  which gives the `ChatUiCallBudget` of tool calls that a chat's UI may start.
 * Added `ChatToolSpec.allowActions`. Set it to `false` for a tool that only the model may call. A
   `callTool` action that names the tool fails before it asks the user.
 

@@ -2,20 +2,22 @@ import {act, render, screen, waitFor} from '@testing-library/react';
 import {fragment} from '@xh/hoist/cmp/layout';
 import type {PlainObject} from '@xh/hoist/core';
 import {initTestAppAsync} from '@xh/hoist/test-support';
+import {isEmpty} from 'lodash';
 import type {ReactNode} from 'react';
 import {renderToStaticMarkup} from 'react-dom/server';
 import {beforeAll, describe, expect, it, onTestFinished, vi} from 'vitest';
 import {
     ChatModel,
     type ChatDataPart,
+    type ChatMessage,
     type ChatPartRenderContext,
     type ChatToolCallPart
 } from '../core';
 import {ScriptedChatTransport, dataEvents, toolCallEvents, textEvents} from '../transport';
 import {ChatArtifactRegistry, type ChatDataHandle} from './ChatArtifactRegistry';
-import {ChatUiCatalog, type ChatUiCatalogConfig} from './ChatUiCatalog';
+import {type ChatUiAnswerRenderer, ChatUiCatalog, type ChatUiCatalogConfig} from './ChatUiCatalog';
 import type {ChatUiComponentSpec, ChatUiDocumentContext} from './ChatUiComponentSpec';
-import type {ChatUiDocument} from './ChatUiDocument';
+import {type ChatUiDocument, toChatUiDocument} from './ChatUiDocument';
 import {validateSchema} from '../impl/SchemaUtils';
 
 /**
@@ -799,9 +801,150 @@ describe('ChatUiCatalog documents', () => {
     });
 });
 
+/** An extension reads a reply's documents, and the chat's call budget, through the catalog. */
+describe('ChatUiCatalog documents of a reply', () => {
+    it("lists a reply's documents in order: document tool calls, component calls and text UI", () => {
+        const catalog = createCatalog(),
+            notDocument = {root: 'x', widgets: {}},
+            message = {
+                id: 'm1',
+                role: 'assistant',
+                parts: [
+                    {type: 'toolCall', id: 'p1', toolName: 'show_ui', input: NESTED},
+                    {type: 'toolCall', id: 'p2', toolName: 'show_ui', input: notDocument},
+                    {type: 'toolCall', id: 'p3', toolName: 'show_note', input: {text: 'x'}},
+                    {type: 'toolCall', id: 'p4', toolName: 'lookup', input: {}},
+                    {type: 'text', id: 'p5', text: 'See <ui-note text="y" /> here.'}
+                ]
+            } as unknown as ChatMessage;
+        expect(catalog.documentsOf(message)).toEqual([
+            {kind: 'documentTool', partId: 'p1', document: NESTED},
+            {kind: 'documentTool', partId: 'p2', input: notDocument},
+            {kind: 'component', partId: 'p3', document: toChatUiDocument('note', {text: 'x'})},
+            {kind: 'text', partId: 'p5', document: toChatUiDocument('note', {text: 'y'})}
+        ]);
+    });
+
+    it("gives one call budget per chat, whichever catalog asks, as the chat's programs share it", () => {
+        const chat = {} as ChatModel,
+            budget = createCatalog().callBudgetOf(chat);
+        expect(createCatalog().callBudgetOf(chat)).toBe(budget);
+        expect(createCatalog().callBudgetOf({} as ChatModel)).not.toBe(budget);
+    });
+});
+
+/** An answer renderer lays a catalog's documents out its own way, with the catalog's parts. */
+describe('ChatUiCatalog answer renderer', () => {
+    it("supplies the document tool, given the catalog and the catalog's own tool", () => {
+        const documentTool = vi.fn((_, tool) => ({...tool, description: 'Mine.'})),
+            catalog = createCatalog({answers: {documentTool, renderDocument: () => null}});
+
+        expect(catalog.documentTool).toMatchObject({name: 'show_ui', description: 'Mine.'});
+        expect(documentTool).toHaveBeenCalledWith(
+            catalog,
+            expect.objectContaining({name: 'show_ui', display: 'inline'})
+        );
+    });
+
+    it('renders each document that passes the structure checks, repaired, in place of the catalog', () => {
+        silenceWarnings();
+        const renderDocument = vi.fn(() => 'mine'),
+            catalog = createCatalog({answers: {documentTool: (_, tool) => tool, renderDocument}}),
+            context = documentContext(),
+            unrepaired = {root: 'top', elements: {top: {component: 'note', props: {text: 'a'}}}},
+            broken = doc({top: stack(['top'])});
+
+        expect(markup(catalog.renderDocument(unrepaired, context))).toBe('mine');
+        expect(renderDocument).toHaveBeenCalledWith(
+            catalog,
+            catalog.repairDocument(unrepaired),
+            context
+        );
+
+        expect(markup(catalog.renderDocument(broken, context))).toContain(
+            'This content could not be displayed.'
+        );
+        expect(renderDocument).toHaveBeenCalledTimes(1);
+    });
+
+    it('draws each element with the component, placeholder and fallback of the catalog', () => {
+        silenceWarnings();
+        const catalog = createCatalog({answers: REVERSED}),
+            partial = doc({top: stack(['a', 'late']), a: noteEl('a')}),
+            complete = doc({
+                top: stack(['a', 'bad', 'gone']),
+                a: noteEl('a'),
+                bad: {component: 'note', props: {text: 1}}
+            });
+
+        expect(markup(catalog.renderDocument(NESTED, documentContext()))).toBe('[(b)(a)]');
+        expect(markup(catalog.renderDocument(partial, documentContext({isPartial: true})))).toMatch(
+            /^\[<div[^>]*>Building…<\/div>\(a\)\]$/
+        );
+
+        const html = markup(catalog.renderDocument(complete, documentContext()));
+        expect(html).toContain('(a)');
+        expect(html).toContain('This note could not be displayed.');
+        expect(html).toContain('elements.bad.props.text: expected string, got number');
+        expect(html).toContain('elements.gone: missing');
+    });
+
+    it('contains a component that throws in a fallback', () => {
+        silenceWarnings();
+        const error = vi.spyOn(console, 'error').mockImplementation(() => {});
+        onTestFinished(() => error.mockRestore());
+
+        const boom: ChatUiComponentSpec = {
+                name: 'boom',
+                description: 'Throws.',
+                props: {type: 'object'},
+                render: () => {
+                    throw new Error('Kaboom');
+                }
+            },
+            catalog = createCatalog({components: [STACK, NOTE, boom], answers: REVERSED}),
+            {container} = render(
+                fragment(
+                    catalog.renderDocument(
+                        doc({
+                            top: stack(['b', 'n']),
+                            b: {component: 'boom', props: {}},
+                            n: noteEl('alive')
+                        }),
+                        documentContext()
+                    )
+                )
+            );
+
+        expect(container.textContent).toContain('(alive)');
+        expect(container.textContent).toContain('This boom could not be displayed.');
+    });
+});
+
 //------------------
 // Helpers
 //------------------
+// Lays each container's children out last to first, and leaves its slots out.
+const REVERSED: ChatUiAnswerRenderer = {
+    documentTool: (_, tool) => tool,
+    renderDocument: (catalog, document, context) => {
+        const draw = (id: string): ReactNode => {
+            const element = document.elements[id];
+            if (!element && context.isPartial) return catalog.renderPlaceholder(null, id);
+            if (!element || !isEmpty(catalog.elementProblems(id, element))) {
+                return catalog.renderElementFallback(id, {element}, context, id);
+            }
+            return catalog.renderComponent(
+                catalog.getComponent(element.component),
+                {id, ...element},
+                context,
+                {children: [...(element.children ?? [])].reverse().map(draw), slots: {}}
+            );
+        };
+        return draw(document.root);
+    }
+};
+
 const STACK: ChatUiComponentSpec = {
         name: 'stack',
         description: 'A vertical stack.',

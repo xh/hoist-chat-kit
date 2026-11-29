@@ -490,7 +490,13 @@
         "setProp",
         "bindings",
         "document state",
-        "state action"
+        "state action",
+        "ChatUiAnswerRenderer",
+        "answers",
+        "documentsOf",
+        "callBudgetOf",
+        "ChatUiCallBudget",
+        "answer blueprints"
       ]
     },
     {

@@ -55,6 +55,9 @@ Key features:
 - **Protocol adapters** - a `ChatUiAdapter` translates the UI payload of a protocol, such as
   OpenUI or A2UI, into a document. The protocol's UI then draws with Hoist components, and
   renders as it streams.
+- **Answer renderers** - a `ChatUiAnswerRenderer` lays out each document its own way, and
+  supplies the document tool. [Hoist Blueprints](https://github.com/xh/hoist-blueprints) uses one
+  to render each answer as a blueprint.
 
 ## Architecture
 
@@ -65,6 +68,7 @@ ChatUiCatalog
 ├── documentTool: ChatToolSpec          # The show_ui tool, for nested documents
 ├── displayTools: ChatToolSpec[]        # Display-only specs, for a server-run loop
 ├── textFormats: ChatUiTextFormat[]     # Grammars for UI in the answer text
+├── answers: ChatUiAnswerRenderer       # Another renderer for documents, or null
 ├── instructions: string                # System prompt text for the tools mode
 ├── version: string                     # Content hash, to detect drift
 └── Methods:
@@ -75,6 +79,7 @@ ChatUiCatalog
     ├── parseText()                     # Split text into markdown and UI, with the text formats
     ├── parseTags()                     # Split text with the tag format alone
     ├── renderSegment()                 # Render a UI segment of parsed text
+    ├── documentsOf()                   # List the documents in a reply
     ├── toCopyText()                    # Words for parsed text, to copy or read aloud
     ├── runActionAsync()                # Check and run a typed action
     ├── isUrlAllowed()                  # Check a URL against urlAllowList
@@ -568,6 +573,31 @@ default.
 See [`/genui/openui/`](./openui/README.md) for the install, the prompt, the export, name
 mapping, state, queries and the parts of OpenUI Lang the kit does not run.
 
+### Answer with blueprints
+
+`answers` takes a `ChatUiAnswerRenderer`. It renders each document in place of the catalog, and
+supplies the document tool that goes with it. Without it, a document renders element by element.
+
+[Hoist Blueprints](https://github.com/xh/hoist-blueprints) provides one, in
+`@xh/hoist-blueprints-ai`. With it, `show_ui` takes an answer blueprint, which can read the app's
+datasets and the chat's artifacts. `show_ui` still reads input written as a document, as a stored
+reply holds it. Chat kit components look as they did.
+
+```typescript
+import {answerBlueprints} from '@xh/hoist-blueprints-ai/desktop/cmp/answer';
+
+const catalog = new ChatUiCatalog({
+    components,
+    modes: ['document'],
+    answers: answerBlueprints({dataCatalog, dataProvider})
+});
+```
+
+See
+[Hoist Blueprints AI](https://github.com/xh/hoist-blueprints/blob/develop/blueprints-ai/README.md#answer-questions-with-blueprints-in-a-chat)
+for what an answer blueprint holds, how it loads, and how a user adds one to a dashboard. To write
+a renderer of your own, see [ChatUiAnswerRenderer](#chatuianswerrenderer).
+
 ### Show data by reference
 
 A server tool stores its result and returns an artifact: an id, the columns, the total row count,
@@ -874,6 +904,7 @@ with the reason as its tooltip.
 | `limits` | `ChatUiLimits` | Caps on elements, depth and inline rows. |
 | `artifacts` | `(chatModel) => ChatArtifactRegistry` | The artifact registry of a chat, for reference props. Default `chatModel.artifacts`. |
 | `actionHandlers` | `Record<string, ChatUiActionHandler>` | Handlers for `app` actions, by name. |
+| `answers` | `ChatUiAnswerRenderer` | Another way to render documents, with its document tool. Default none, so a document renders element by element. See [Answer with blueprints](#answer-with-blueprints). |
 | `urlAllowList` | `string[] \| (url: URL) => boolean` | Origins, each with an optional path, or a check, for URLs that actions and components may open. An entry with a path allows only URLs under that path. Only http and https URLs open. Default none. |
 | `migrations` | `Record<string, (doc) => ChatUiDocument>` | Upgrades for stored documents, keyed by the version they upgrade from. |
 | `fallback` | `(spec: ChatUiFallbackSpec) => ReactNode` | Renders an element that cannot render. Default `chatUiFallback`, a caption with a "View input" disclosure, which a custom fallback can call for the cases it does not handle. |
@@ -893,6 +924,26 @@ with the reason as its tooltip.
 
 `toPrompt()`, `toToolSchemas()` and `toExport()` throw for a mode that is not `tools`,
 `document` or the name of a configured text format, as the constructor does.
+
+### ChatUiAnswerRenderer
+
+| Method | Returns | Description |
+|--------|---------|-------------|
+| `documentTool(catalog, defaultTool)` | `ChatToolSpec` | The catalog's document tool. It gets the catalog's own, to wrap or replace. |
+| `renderDocument(catalog, doc, context)` | `ReactNode` | Render a document. The catalog first migrates and repairs it, and checks its structure. A document that fails shows the catalog's fallback, and never reaches the renderer. |
+
+A renderer draws and reads with these methods of the catalog:
+
+| Method | Returns | Description |
+|--------|---------|-------------|
+| `renderComponent(spec, node, context, rendered)` | `ReactNode` | One component for an element, inside an error boundary. `rendered` holds its `children` and `slots`, already rendered. |
+| `renderPlaceholder(name, key)` | `ReactNode` | The stand-in for an element still streaming in. |
+| `renderElementFallback(id, stood, context, key)` | `ReactNode` | The fallback for an element, with the catalog's words for its problems. `stood` holds the `element`, or the `input` that stood for it, and `errors` to show if the catalog finds none. |
+| `renderFallback(spec, context, key)` | `ReactNode` | The fallback for a `ChatUiFallbackSpec`. Logs its problems once. |
+| `elementProblems(id, element, isPartial)` | `string[]` | The problems of one element, as `validateDocument()` words them. |
+| `artifactsOf(chatModel)` | `ChatArtifactRegistry` | The artifact registry of a chat. |
+| `documentsOf(message)` | `ChatUiDocumentOf[]` | The documents in a reply, in order: each document tool call, each component's tool call, and the UI in its text. |
+| `callBudgetOf(chatModel)` | `ChatUiCallBudget` | The tool calls that the chat's UI may start. Call `take(maxPerMinute)` before each data load, and skip the load if it returns false. OpenUI Lang programs draw on the same budget. |
 
 ### ChatUiComponentSpec
 
@@ -1062,6 +1113,8 @@ in `elements.chart.props.rows[3].value`. See `impl/validateSchema.ts` for the de
 - **Data sources** - implement `ChatDataSource` to page rows from the app's server.
 - **Adapters** - implement `ChatUiAdapter` for a protocol, and register it with
   `createDataRenderers()`.
+- **Answer renderers** - implement `ChatUiAnswerRenderer` to lay out documents your own way, and
+  pass it as `answers`. See [ChatUiAnswerRenderer](#chatuianswerrenderer).
 - **State** - give a document a `ChatUiStateSpec`, for a protocol with a data model. List
   `stateProps` on a component that the user changes.
 
@@ -1163,4 +1216,6 @@ prompt on the server, and send only `catalog.version` from the browser.
 - [`/desktop/cmp/chat/`](../desktop/cmp/chat/README.md) - the chat components that display tool
   calls, including inline ones
 - [Protocols](../docs/protocols.md) - how A2UI, OpenUI and MCP Apps relate to the catalog
+- [Hoist Blueprints](https://github.com/xh/hoist-blueprints) - dashboards and reports as JSON.
+  Its AI package renders chat answers as blueprints, through `answers`
 - hoist-react `/cmp/grid/` and `/cmp/chart/` - the Hoist components most catalog components wrap

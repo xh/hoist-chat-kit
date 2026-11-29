@@ -155,6 +155,7 @@ still in force, with their amendments. Do not read the whole file.
 | [D133](#d133-a-tool-opts-in-to-being-allowed-for-the-conversation) | A tool opts in to being allowed for the conversation | Accepted |
 | [D134](#d134-an-allow-list-entry-matches-by-origin-and-path-prefix) | An allow list entry matches by origin and path prefix | Accepted |
 | [D135](#d135-a-tool-can-refuse-calls-from-ui-actions) | A tool can refuse calls from UI actions | Accepted |
+| [D136](#d136-an-answer-renderer-lays-out-a-catalogs-documents) | An answer renderer lays out a catalog's documents | Accepted |
 
 ## D1. A standalone package that follows Hoist's own conventions
 
@@ -3051,3 +3052,36 @@ wording could frame the approval falsely. A call by the model shows the tool's o
 **Alternatives.** Give the tool's own prompt precedence over the action's `confirm`. The label of
 the button could still mislead. Refuse every tool with `needsApproval`. That breaks buttons that
 run a tool whose approval is routine.
+
+## D136. An answer renderer lays out a catalog's documents
+
+**Status.** Accepted.
+
+**Decision.** `ChatUiCatalogConfig.answers` takes a `ChatUiAnswerRenderer`. Its `documentTool()`
+returns the catalog's document tool, given the catalog's own. Its `renderDocument()` renders each
+document that the catalog migrated, repaired and checked for structure. Without a renderer, the
+catalog renders a document element by element, as before.
+
+The catalog makes public what a renderer needs to draw and read as the catalog does:
+
+- `renderComponent()`, `renderPlaceholder()`, `renderElementFallback()` and `renderFallback()`
+  draw one element, in the catalog's error boundary and with its fallback.
+- `elementProblems()` gives the problems of one element, and `artifactsOf()` the artifact registry
+  of a chat.
+- `documentsOf()` lists the documents in a reply: document tool calls, component tool calls and UI
+  in the text. An adapter's data part gives none, as the model may not have seen its data.
+- `callBudgetOf()` gives the chat's `ChatUiCallBudget`, which OpenUI Lang programs already draw
+  on. The class moved from `genui/openui/impl` to the `genui` package.
+- Each built-in spec factory sets `ChatUiComponentSpec.kitComponent`, so that a renderer knows a
+  kit component whatever name the app gives it.
+
+**Why.** Hoist Blueprints renders a chat answer as a blueprint, in a package of its own that
+depends on the kit. The kit cannot import that package, so the catalog takes the renderer as
+config. The renderer must show the same components, fallbacks and placeholders as the catalog.
+Its data loads must count against the same budget as the chat's programs. It gets those through
+public methods, so it imports no `impl` file.
+
+**Alternatives.** Subclass `ChatUiCatalog`. The renderer would then depend on private methods, and
+an app could not combine it with a subclass of its own. Register the renderer as a
+`ChatUiAdapter`. An adapter translates a data part into a document. It cannot replace the document
+tool, or the layout of a document the model wrote.

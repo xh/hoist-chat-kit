@@ -4,6 +4,7 @@ export * from './ChatDataView';
 export * from './ChatUiAction';
 export type * from './ChatUiAdapter';
 export * from './ChatUiCatalog';
+export {ChatUiCallBudget} from './impl/callBudget';
 export type * from './ChatUiComponentSpec';
 export * from './ChatUiDocument';
 export * from './ChatUiState';

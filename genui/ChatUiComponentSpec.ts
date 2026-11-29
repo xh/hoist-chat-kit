@@ -44,6 +44,13 @@ export interface ChatUiComponentSpec<P = PlainObject> {
      */
     name: string;
 
+    /**
+     * Which of the kit's own components this is, whatever name the app gives it, so that an
+     * answer renderer can treat it as that component. Set by the kit's spec factories.
+     * @internal
+     */
+    kitComponent?: string;
+
     /** Name of the component's tool, in place of `show_<name>`. */
     toolName?: string;
 
