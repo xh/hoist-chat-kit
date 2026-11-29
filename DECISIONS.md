@@ -154,6 +154,7 @@ still in force, with their amendments. Do not read the whole file.
 | [D132](#d132-a-spec-takes-the-name-of-the-hoist-component-it-renders) | A spec takes the name of the Hoist component it renders | Accepted |
 | [D133](#d133-a-tool-opts-in-to-being-allowed-for-the-conversation) | A tool opts in to being allowed for the conversation | Accepted |
 | [D134](#d134-an-allow-list-entry-matches-by-origin-and-path-prefix) | An allow list entry matches by origin and path prefix | Accepted |
+| [D135](#d135-a-tool-can-refuse-calls-from-ui-actions) | A tool can refuse calls from UI actions | Accepted |
 
 ## D1. A standalone package that follows Hoist's own conventions
 
@@ -3032,3 +3033,21 @@ in a chat and on a dashboard.
 **Alternatives.** Keep each entry as its origin. The list then allows more than it says, and a
 URL that a dashboard refuses could open from a chat. Match by string prefix. Then
 `https://example.com` would allow `https://example.com.evil.com`.
+
+## D135. A tool can refuse calls from UI actions
+
+**Status.** Accepted.
+
+**Decision.** A `ChatToolSpec` with `allowActions: false` refuses calls from a generative UI
+`callTool` action, so only the model calls the tool, under the tool's own approval. The default is
+true. `runActionAsync()` fails such an action before it asks the user to confirm.
+`refuseActionCall()` gives the reason, so a document tool can also refuse an answer that names
+such a tool as the model writes it.
+
+**Why.** The model writes a button's label and its `confirm` title. Some tools change what the
+user may do, such as one that asks to switch an app to a design mode. For such a tool, that
+wording could frame the approval falsely. A call by the model shows the tool's own approval card.
+
+**Alternatives.** Give the tool's own prompt precedence over the action's `confirm`. The label of
+the button could still mislead. Refuse every tool with `needsApproval`. That breaks buttons that
+run a tool whose approval is routine.

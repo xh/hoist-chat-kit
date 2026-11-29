@@ -1,6 +1,6 @@
 import type {Awaitable, PlainObject} from '@xh/hoist/core';
 import {isEmpty, isObject, isPlainObject} from 'lodash';
-import type {ChatPartRenderContext} from '../core';
+import type {ChatPartRenderContext, ChatToolSpec} from '../core';
 import {escapeInvisible, keyForDisplay, quoteForDisplay} from './impl/displayText';
 
 /** The kinds of {@link ChatUiAction}. */
@@ -308,3 +308,13 @@ const ACTION_FIELDS: Record<ChatUiActionType, {required: string[]; properties: P
         }
     }
 };
+
+/**
+ * Why a UI action cannot call this tool, or null if it can: a tool with `allowActions: false`
+ * runs only when the model calls it.
+ */
+export function refuseActionCall(tool: ChatToolSpec, name: string): string {
+    return tool?.allowActions === false
+        ? `Tool '${name}' runs only when the model calls it.`
+        : null;
+}

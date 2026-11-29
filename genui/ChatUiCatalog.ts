@@ -35,7 +35,8 @@ import {
     type ChatUiAction,
     type ChatUiActionHandler,
     chatUiActionSchema,
-    isChatUiMessagingAction
+    isChatUiMessagingAction,
+    refuseActionCall
 } from './ChatUiAction';
 import type {ChatUiAdapter} from './ChatUiAdapter';
 import type {
@@ -774,6 +775,8 @@ export class ChatUiCatalog {
                 const tool = chatModel.getToolSpec(action.name),
                     input = action.input ?? {};
                 throwIf(!tool?.execute, `No client tool named '${action.name}'.`);
+                const refused = refuseActionCall(tool, action.name);
+                throwIf(refused, refused);
                 throwIf(chatModel.isBusy, 'Wait for the reply to finish.');
                 // The check must cover the whole schema, or invalid input would reach the tool.
                 const schemaProblems = tool.parameters ? findSchemaProblems(tool.parameters) : [];

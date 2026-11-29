@@ -703,7 +703,9 @@ button({
 Each action may add a `label` and a `confirm: {title, message}`. An action with `confirm` asks the
 user with `XH.confirm()` first, and does nothing if they cancel. A `callTool` action for a tool
 with `needsApproval` asks first, with the tool's `approvalPrompt`. A `callTool` action waits while
-the chat is busy, and refuses a tool whose schema uses keywords the catalog cannot check. Its call
+the chat is busy, and refuses a tool whose schema uses keywords the catalog cannot check. It also
+refuses a tool with `allowActions: false`, before it asks the user. Set that on a tool that only
+the model may call, such as one whose approval a button's own wording could misstate. Its call
 is not part of the history. A format with state writes a `state` action, in code. `chatUiActionSchema()` allows one only
 where `types` lists `state`, and a document with no state refuses it. `send` and `callTool` need
 the render context's `chatModel`, which is

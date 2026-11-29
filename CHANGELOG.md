@@ -164,6 +164,8 @@ detailed, step-by-step upgrade instructions with before/after code examples.
 * The OpenUI Lang prompt now offers each action prop only the steps that its schema accepts, and
   says what lang-core's text names that the catalog lacks. The kit's rules sit with lang-core's
   own rules.
+* Added `ChatToolSpec.allowActions`. Set it to `false` for a tool that only the model may call. A
+  `callTool` action that names the tool fails before it asks the user.
 
 ### 🐞 Bug Fixes
 

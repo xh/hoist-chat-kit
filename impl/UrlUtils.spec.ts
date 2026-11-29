@@ -3,7 +3,7 @@ import {chatUiTextSpec} from '../desktop/cmp/genui';
 import {ChatUiCatalog} from '../genui';
 import {isAllowedUrl} from './UrlUtils';
 
-/** A catalog checks each URL through this matcher, so both read an allow list the same way. */
+/** The matcher and `ChatUiCatalog.isUrlAllowed()` decide each case alike. */
 describe('isAllowedUrl', () => {
     const cases: [string, string[], string, boolean][] = [
         ['a URL under an allowed origin', ['https://a.com'], 'https://a.com/any/path', true],
