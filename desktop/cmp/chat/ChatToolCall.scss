@@ -1,7 +1,7 @@
 @use '../../../styles/mixins' as *;
 
 // A row that is a Hoist button: the row's inset, the chat's type size, and a focus ring inside
-// the row, which clips its overflow and so would hide Blueprint's ring outside it.
+// the row, which clips its overflow and so would hide the button's own ring outside it.
 @mixin row-button {
   font-size: var(--xh-chat-font-size);
   justify-content: flex-start;
@@ -57,7 +57,7 @@
     border-radius: 0;
     min-height: 26px;
 
-    .bp6-button-text {
+    .xh-button__text {
       flex: 1;
       margin: 0;
       min-width: 0;
@@ -326,7 +326,7 @@
     border-radius: var(--xh-chat-border-radius);
     min-height: 28px;
 
-    .bp6-button-text {
+    .xh-button__text {
       flex: 1;
       margin: 0;
       min-width: 0;

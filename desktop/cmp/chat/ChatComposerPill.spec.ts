@@ -86,7 +86,7 @@ describe('ChatComposerPill', () => {
             chatComposerPill({
                 text: 'Skills',
                 onOpenChange,
-                // As a menu item that closes the popover, which Blueprint then dismisses too.
+                // As a menu item that closes the popover, which the popover then dismisses too.
                 content: close =>
                     button({
                         text: 'Charts',
