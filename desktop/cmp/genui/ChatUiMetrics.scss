@@ -17,19 +17,19 @@
     padding: 7px 10px 8px;
 
     &--primary {
-      border-color: var(--xh-card-primary-color, var(--xh-intent-primary));
+      border-color: var(--xh-card-primary-color);
     }
 
     &--success {
-      border-color: var(--xh-card-success-color, var(--xh-intent-success));
+      border-color: var(--xh-card-success-color);
     }
 
     &--warning {
-      border-color: var(--xh-card-warning-color, var(--xh-intent-warning));
+      border-color: var(--xh-card-warning-color);
     }
 
     &--danger {
-      border-color: var(--xh-card-danger-color, var(--xh-intent-danger));
+      border-color: var(--xh-card-danger-color);
     }
   }
 
@@ -81,7 +81,7 @@
     }
 
     &--flat {
-      color: var(--xh-neutral-val-color, var(--xh-chat-meta-text-color));
+      color: var(--xh-neutral-val-color);
     }
   }
 

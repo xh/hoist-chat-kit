@@ -38,12 +38,12 @@
     align-items: center;
     color: var(--xh-chat-sidebar-group-text-color);
     display: flex;
-    font-size: var(--xh-font-size-small);
-    font-weight: 600;
+    font-size: var(--xh-caps-font-size);
+    font-weight: var(--xh-caps-font-weight);
     height: 26px;
-    letter-spacing: 0.06em;
+    letter-spacing: var(--xh-caps-letter-spacing);
     padding: 6px 8px 0;
-    text-transform: uppercase;
+    text-transform: var(--xh-caps-text-transform);
   }
 
   // Two lines by default: the title over the time. A compact list puts both on one line.
