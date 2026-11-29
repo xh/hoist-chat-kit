@@ -22,7 +22,7 @@ describe('styles', () => {
         expect(unread).toEqual([]);
     });
 
-    it('reads only --xh-* variables that Hoist or the kit declares', () => {
+    it('reads only --xh-* variables that Hoist or the kit declares, or with a fallback', () => {
         const declared = new Set(
                 [...findStyles(hoistRoot), ...findSources(root)].flatMap(file =>
                     [...readFileSync(file, 'utf8').matchAll(/(--xh-[a-z0-9-]+)['"]?\s*:/g)].map(
@@ -33,12 +33,11 @@ describe('styles', () => {
             undeclared = findSources(root)
                 .filter(file => file.endsWith('.scss'))
                 .flatMap(file =>
-                    // A name Sass builds, such as `--xh-intent-#{$intent}`, is left out.
-                    [
-                        ...readFileSync(file, 'utf8').matchAll(
-                            /var\(\s*(--xh-[a-z0-9-]+)(?![a-z0-9-]|#)/g
-                        )
-                    ].map(it => `${path.relative(root, file)}: ${it[1]}`)
+                    // A name Sass builds, such as `--xh-intent-#{$intent}`, is left out. So is a
+                    // read with a fallback, as of a variable left unset for an app to set.
+                    [...readFileSync(file, 'utf8').matchAll(/var\(\s*(--xh-[a-z0-9-]+)\s*\)/g)].map(
+                        it => `${path.relative(root, file)}: ${it[1]}`
+                    )
                 )
                 .filter(it => !declared.has(it.split(': ')[1]));
         expect(uniq(undeclared)).toEqual([]);
