@@ -68,7 +68,7 @@ still in force, with their amendments. Do not read the whole file.
 | [D44](#d44-a-run-that-finishes-with-nothing-fails-coded-empty-response) | A run that finishes with nothing fails, coded `empty-response` | Amended by D64 |
 | [D45](#d45-the-thread-list-is-a-computed-overlay) | The thread list is a computed overlay | Accepted |
 | [D46](#d46-small-additions-to-the-thread-layer-spec) | Small additions to the thread layer spec | Accepted |
-| [D47](#d47-choices-in-the-generative-ui-core) | Choices in the generative UI core | Amended by D121 |
+| [D47](#d47-choices-in-the-generative-ui-core) | Choices in the generative UI core | Amended by D121, D134 |
 | [D48](#d48-only-the-latest-reply-with-changes-can-be-undone) | Only the latest reply with changes can be undone | Superseded by D92 |
 | [D49](#d49-choices-in-the-helper-agent-core-seams-and-chatcompletionscodec) | Choices in the helper agent core seams and `ChatCompletionsCodec` | Superseded in part by D52 |
 | [D50](#d50-chatservice-reads-chatconfig-and-its-prompt-is-static-text) | `ChatService` reads `chatConfig`, and its prompt is static text | Withdrawn by D81 |
@@ -153,6 +153,7 @@ still in force, with their amendments. Do not read the whole file.
 | [D129](#d129-each-built-in-input-owns-one-hoist-field-and-a-form-sends-within-the-caps-of-a-send) | Each built-in input owns one Hoist field, and a form sends within the caps of a send | Accepted |
 | [D132](#d132-a-spec-takes-the-name-of-the-hoist-component-it-renders) | A spec takes the name of the Hoist component it renders | Accepted |
 | [D133](#d133-a-tool-opts-in-to-being-allowed-for-the-conversation) | A tool opts in to being allowed for the conversation | Accepted |
+| [D134](#d134-an-allow-list-entry-matches-by-origin-and-path-prefix) | An allow list entry matches by origin and path prefix | Accepted |
 
 ## D1. A standalone package that follows Hoist's own conventions
 
@@ -828,7 +829,9 @@ by one list covers that case, and a newer rename survives an older one that fail
 ## D47. Choices in the generative UI core
 
 **Status.** Amended by [D121](#d121-reply-text-reaches-the-catalog-through-ui-formats): the choices
-for tag attributes apply to the tag format, one of the catalog's text formats.
+for tag attributes apply to the tag format, one of the catalog's text formats. Amended by
+[D134](#d134-an-allow-list-entry-matches-by-origin-and-path-prefix): an allow list entry matches
+by origin and path prefix.
 
 **Decision.** WP 7 step 1 builds the generative UI core, with these choices where the spec is open
 or differs from the kit's conventions:
@@ -3011,3 +3014,21 @@ on the user's behalf.
 **Alternatives.** On by default, with a setting to keep a tool asking. Less setup for an app with
 many tools, but every existing approval would gain the choice at once. Persist the choice with the
 thread. A reloaded conversation would then run calls the user may no longer remember allowing.
+
+## D134. An allow list entry matches by origin and path prefix
+
+**Status.** Accepted. Amends D47.
+
+**Decision.** `ChatUiCatalog.isUrlAllowed()` matches an entry of `urlAllowList` by its parsed
+origin and path prefix, never by string prefix, and only `http` and `https` URLs pass. An entry
+with a path, which counted as its origin, now limits the URLs it allows to that path. A function
+in `urlAllowList` still gets the parsed URL. Hoist Blueprints matches the allow list of a
+blueprint's `openUrl` action the same way.
+
+**Why.** An app that writes `https://example.com/reports` means that path, and the kit allowed the
+whole origin. A chat answer can render as a blueprint, so one allow list must permit the same URLs
+in a chat and on a dashboard.
+
+**Alternatives.** Keep each entry as its origin. The list then allows more than it says, and a
+URL that a dashboard refuses could open from a chat. Match by string prefix. Then
+`https://example.com` would allow `https://example.com.evil.com`.

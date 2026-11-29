@@ -37,6 +37,9 @@ detailed, step-by-step upgrade instructions with before/after code examples.
   with each run. Move a codec `state` to `ChatModelConfig.prepareAgentState`. A backend that
   emits `STATE_SNAPSHOT` now gets its state back with every run. See
   [Move the Agent State to the Chat](docs/upgrade-notes/v4-upgrade-notes.md#5-move-the-agent-state-to-the-chat).
+* `ChatUiCatalogConfig.urlAllowList` now matches each entry by its parsed origin and path prefix. An
+  entry with a path, which counted as its origin, now allows only URLs under that path. Check any
+  entry with a path, and widen it to its origin if needed.
 
 ### 🎁 New Features
 

@@ -9,7 +9,8 @@ forms and inputs, state, and more components over Hoist's own. The metrics spec 
 cards spec, and the record card renders Hoist's `Card` and `PropertyTable`, so Hoist's variables
 replace the kit's own for both. Its required steps apply only to apps that write a
 `ChatUiAdapter`, that export a catalog for a server, that use the metrics component themselves,
-that set `state` on an `AgUiCodec`, or that style the record card.
+that set `state` on an `AgUiCodec`, that style the record card, or that give `urlAllowList` an
+entry with a path.
 
 - **The kit version (required)** - see Step 1.
 - **Protocol adapters (required if used)** - `ChatUiAdapter.translate()` takes a context object,
@@ -26,6 +27,9 @@ that set `state` on an `AgUiCodec`, or that style the record card.
   `PropertyTable`. Move an override of `--xh-chat-card-section-pad` or of the
   `xh-chat-ui-card__fields`, `__field`, `__label` and `__value` classes to Hoist's `--xh-card-*`
   and `--xh-property-table-*` variables, under `.xh-chat-ui-card`.
+- **URL allow list (required if used)** - an entry of `ChatUiCatalogConfig.urlAllowList` with a
+  path, such as `https://example.com/reports`, counted as its origin. It now allows only URLs
+  under that path. Widen an entry to its origin if actions or links open other paths.
 
 ## Prerequisites
 
@@ -191,3 +195,5 @@ See [Share state with an agent](../../core/README.md#share-state-with-an-agent).
       drift for the current client.
 - [ ] If the app set `state` on an `AgUiCodec`, the agent still receives it, as the `state` of
       each run.
+- [ ] If `urlAllowList` has an entry with a path, each `openUrl` action and link the app relies
+      on still opens.
