@@ -14,9 +14,9 @@
 }
 
 // A date input fills the field, as the other inputs do. Hoist's DateInput holds its text input in
-// a Blueprint popover target, an inline box that keeps the width of its content. No DateInput prop
-// changes that, so the target is a block here.
-.xh-chat-ui-field .xh-date-input__wrapper > .bp6-popover-target {
+// a popover target wrapper, an inline box that keeps the width of its content. No DateInput prop
+// changes that, so the wrapper is a block here.
+.xh-chat-ui-field .xh-date-input__wrapper > .xh-popover__target-wrapper {
   display: block;
 }
 
@@ -26,7 +26,7 @@
   min-width: min-content;
 }
 
-// In a row of a stack, a slider keeps the least width of its track, 150px in Blueprint, and the
+// In a row of a stack, a slider keeps the least width of its track, 150px in Hoist, and the
 // 20px that Hoist's Slider pads each end with for its labels. A row that cannot hold it wraps.
 .xh-chat-ui-stack.xh-hbox > .xh-chat-ui-field.xh-form-field--slider {
   min-width: 190px;

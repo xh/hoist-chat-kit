@@ -1,8 +1,8 @@
+import {button} from '@xh/hoist/cmp/button';
 import {card} from '@xh/hoist/cmp/card';
 import {div, span} from '@xh/hoist/cmp/layout';
 import {propertyTable} from '@xh/hoist/cmp/propertytable';
 import {hoistCmp, type HoistProps} from '@xh/hoist/core';
-import {button} from '@xh/hoist/desktop/cmp/button';
 import {dropRight, isEmpty, isPlainObject, isString} from 'lodash';
 import type {ReactNode} from 'react';
 import type {ChatModel} from '../../../core';

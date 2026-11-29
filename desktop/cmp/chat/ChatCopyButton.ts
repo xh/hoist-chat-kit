@@ -1,5 +1,5 @@
 import {creates, hoistCmp, HoistModel, type HoistProps, XH} from '@xh/hoist/core';
-import {button} from '@xh/hoist/desktop/cmp/button';
+import {button} from '@xh/hoist/cmp/button';
 import {Icon} from '@xh/hoist/icon';
 import {action, observable} from '@xh/hoist/mobx';
 import {copyToClipboard} from '@xh/hoist/utils/js';

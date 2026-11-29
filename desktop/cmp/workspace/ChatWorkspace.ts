@@ -4,6 +4,7 @@ import {clipboardMenuItem} from '@xh/hoist/cmp/clipboard';
 import type {ErrorMessageProps} from '@xh/hoist/cmp/error';
 import {div, filler, nav, placeholder, span, vframe} from '@xh/hoist/cmp/layout';
 import {mask} from '@xh/hoist/cmp/mask';
+import {popover} from '@xh/hoist/cmp/popover';
 import {
     type BoxProps,
     hoistCmp,
@@ -12,12 +13,10 @@ import {
     useLocalModel,
     uses
 } from '@xh/hoist/core';
-import {button} from '@xh/hoist/desktop/cmp/button';
-import {menuButton} from '@xh/hoist/desktop/cmp/menu';
+import {button, menuButton} from '@xh/hoist/cmp/button';
 import {useHotkeys} from '@xh/hoist/desktop/hooks';
 import {panel, type PanelProps} from '@xh/hoist/desktop/cmp/panel';
 import {Icon} from '@xh/hoist/icon';
-import {popover} from '@xh/hoist/kit/blueprint';
 import {wait} from '@xh/hoist/promise';
 import {getTestId, throwIf} from '@xh/hoist/utils/js';
 import {useComposedRefs} from '@xh/hoist/utils/react';
@@ -39,6 +38,7 @@ import {ChatWorkspaceLocalModel} from './impl/ChatWorkspaceLocalModel';
 import {getThreadLabels, type ThreadLabels} from '../../impl/ThreadLabels';
 import {threadLoadFailed, threadNotFound} from '../../impl/ThreadStatus';
 import {useWorkspaceWidth} from './impl/useWorkspaceWidth';
+import {refuseFileDrop} from '../chat/impl/FileDrop';
 
 /** Content for the workspace's side panel: an element, or a function that renders one. */
 export type ChatWorkspaceSidePanel = ReactNode | (() => ReactNode);
@@ -148,6 +148,8 @@ export const [ChatWorkspace, chatWorkspace] = hoistCmp.withFactory<ChatWorkspace
             ref: rootRef,
             className: classNames(className, model.isCompact && 'xh-chat--compact'),
             testId,
+            onDragOver: refuseFileDrop,
+            onDrop: refuseFileDrop,
             ...rest,
             children: useHotkeys(
                 div({

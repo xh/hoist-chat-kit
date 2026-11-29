@@ -46,25 +46,28 @@ right doc, then read it. Use the symbol tools for exact signatures and members.
 
 The `xh:using-hoist-react-reference` skill covers these tools in more depth.
 
-### Other MCP Servers (opt-in)
+### Chrome DevTools MCP Server (opt-in)
 
-`.mcp.json` also defines three servers that are off by default. Each needs a local dependency. To
-turn one on for yourself, add its name to `enabledMcpjsonServers` in `.claude/settings.local.json`.
+`.mcp.json` also defines `chrome-devtools`, which is off by default. It lets an agent drive and
+inspect a Chrome window: navigate, click, read the console, and take screenshots. It needs Chrome
+started with `--remote-debugging-port=9222` and a separate `--user-data-dir`. To turn it on for
+yourself, add `"chrome-devtools"` to `enabledMcpjsonServers` in `.claude/settings.local.json`.
 Local settings merge with the shared `settings.json`.
 
-| Server | Provides | Requires |
-|--------|----------|----------|
-| `github` | GitHub API tools: issues, PRs, code search | Docker running, and `gh auth login` done. The server reads its token from `gh auth token`. |
-| `idea` | IntelliJ navigation, inspections, and symbol lookup | A running IntelliJ with its MCP server on port `64342` |
-| `chrome-devtools` | Drive and inspect a Chrome window: navigate, click, read the console, take screenshots | Chrome started with `--remote-debugging-port=9222` and a separate `--user-data-dir` |
+### GitHub
 
-If the `github` server is off, use the `gh` CLI. It covers the same operations. IntelliJ rewrites
-its own `.mcp.json` entry on startup. Take its changes rather than revert them.
+Use the GitHub CLI (`gh`) for GitHub operations: `gh pr view`, `gh issue list`, `gh pr create`,
+and `gh api` for anything else. Prefer it over raw `curl` calls to the GitHub API.
 
 ### hoist-ai plugin (`xh@hoist-ai`)
 
-The shared `.claude/settings.json` enables XH's `xh@hoist-ai` plugin. Claude Code offers to
-install it on your first session here. Three of its skills apply in this repo:
+The shared `.claude/settings.json` enables XH's `xh@hoist-ai` plugin, but enabling does not
+install it. Each developer should install it once per machine at user scope, which covers every
+repo and worktree and auto-updates. If no `xh:` skills appear in your available skills, tell the
+developer the plugin is missing and give them the command
+`claude plugin install xh@hoist-ai --scope user`. Offer to run it for them.
+
+Three of its skills apply in this repo:
 
 - `xh:clear-writing` - house style for CHANGELOG entries, PR descriptions, docs, and comments.
   Prose written here follows its rules. Lint a draft with its script before you commit it.
@@ -271,19 +274,14 @@ there. The harness loads only this repo's guide, so read the sibling's before yo
 
 ## Changelog
 
-**Before you add or edit an entry in `CHANGELOG.md`, read and follow
-[`docs/changelog-format.md`](docs/changelog-format.md).** It is the reference for section headers,
-voice, the issue and PR link policy, and the breaking change requirements. Do not rely on the
-summary below alone.
+**Before you add or edit a changelog entry, read and follow
+[`docs/changelog-format.md`](docs/changelog-format.md).** It is the reference for where entries go,
+section headers, voice, the issue and PR link policy, and the breaking change requirements.
 
-The essentials: new entries go under the topmost `-SNAPSHOT` heading, in emoji-prefixed sections
-such as `### 🎁 New Features` and `### 🐞 Bug Fixes`. Use past-tense, action-driven language, and
-name specific classes, methods and config keys in backticks. Write one bullet per change, one to
-three lines. Upgrade notes hold the detail when a change needs it. Do not add GitHub issue or PR
-links by default. They belong in the commit message and the PR description. Hard-wrap entries at
-100 characters, unlike commit bodies and PR descriptions.
+The essentials: new entries go in a fragment file in `changelog.d/`, never in `CHANGELOG.md`. Add
+one with `pnpm changelog add <section> "<text>"`. Run `pnpm changelog check` before you commit.
 
-**Declaring a new `@xh/hoist` minimum:** a `Requires @xh/hoist X or later` line in the changelog is
+**Declaring a new `@xh/hoist` minimum:** a `Requires @xh/hoist X or later` entry in the changelog is
 not self-enforcing. Also raise the `@xh/hoist` range in `peerDependencies`, and update the version
 in the README's Installation section. Set the floor only to what the kit genuinely cannot run
 without, which is normally the release its tests run against.
@@ -300,9 +298,8 @@ The essentials:
 - **Deploy Release** (`.github/workflows/deployRelease.yml`) runs by hand, from `main` or from a
   hotfix branch. It sets the version at publish time, publishes, then tags the commit and
   creates a GitHub release. It does not commit the version back.
-- `develop` always holds the next major version as a snapshot, as in all XH libraries. After a
-  major release, bump `package.json` to the next major `-SNAPSHOT`, such as `3.0.0-SNAPSHOT`, and
-  add a matching `## 3.0.0-SNAPSHOT - unreleased` heading at the top of `CHANGELOG.md`. A minor or
-  patch release leaves `package.json` alone, then restores the snapshot heading.
+- `develop` always holds the next major version as a snapshot, as in all XH libraries. Each
+  release starts with `pnpm changelog release <version>`. After a major release, bump
+  `package.json` to the next major snapshot.
 
 Both workflows use shared actions from `xh/hoist-dev-utils`, pinned by SHA.

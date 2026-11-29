@@ -68,7 +68,7 @@ still in force, with their amendments. Do not read the whole file.
 | [D44](#d44-a-run-that-finishes-with-nothing-fails-coded-empty-response) | A run that finishes with nothing fails, coded `empty-response` | Amended by D64 |
 | [D45](#d45-the-thread-list-is-a-computed-overlay) | The thread list is a computed overlay | Accepted |
 | [D46](#d46-small-additions-to-the-thread-layer-spec) | Small additions to the thread layer spec | Accepted |
-| [D47](#d47-choices-in-the-generative-ui-core) | Choices in the generative UI core | Amended by D121, D134 |
+| [D47](#d47-choices-in-the-generative-ui-core) | Choices in the generative UI core | Amended by D121, D136 |
 | [D48](#d48-only-the-latest-reply-with-changes-can-be-undone) | Only the latest reply with changes can be undone | Superseded by D92 |
 | [D49](#d49-choices-in-the-helper-agent-core-seams-and-chatcompletionscodec) | Choices in the helper agent core seams and `ChatCompletionsCodec` | Superseded in part by D52 |
 | [D50](#d50-chatservice-reads-chatconfig-and-its-prompt-is-static-text) | `ChatService` reads `chatConfig`, and its prompt is static text | Withdrawn by D81 |
@@ -153,9 +153,11 @@ still in force, with their amendments. Do not read the whole file.
 | [D129](#d129-each-built-in-input-owns-one-hoist-field-and-a-form-sends-within-the-caps-of-a-send) | Each built-in input owns one Hoist field, and a form sends within the caps of a send | Accepted |
 | [D132](#d132-a-spec-takes-the-name-of-the-hoist-component-it-renders) | A spec takes the name of the Hoist component it renders | Accepted |
 | [D133](#d133-a-tool-opts-in-to-being-allowed-for-the-conversation) | A tool opts in to being allowed for the conversation | Accepted |
-| [D134](#d134-an-allow-list-entry-matches-by-origin-and-path-prefix) | An allow list entry matches by origin and path prefix | Accepted |
-| [D135](#d135-a-tool-can-refuse-calls-from-ui-actions) | A tool can refuse calls from UI actions | Accepted |
-| [D136](#d136-an-answer-renderer-lays-out-a-catalogs-documents) | An answer renderer lays out a catalog's documents | Accepted |
+| [D134](#d134-the-chat-panel-is-the-drop-zone-for-files) | The chat panel is the drop zone for files | Accepted |
+| [D135](#d135-framed-chips-share-one-set-of-variables) | Framed chips share one set of variables | Accepted |
+| [D136](#d136-an-allow-list-entry-matches-by-origin-and-path-prefix) | An allow list entry matches by origin and path prefix | Accepted |
+| [D137](#d137-a-tool-can-refuse-calls-from-ui-actions) | A tool can refuse calls from UI actions | Accepted |
+| [D138](#d138-an-answer-renderer-lays-out-a-catalogs-documents) | An answer renderer lays out a catalog's documents | Accepted |
 
 ## D1. A standalone package that follows Hoist's own conventions
 
@@ -832,7 +834,7 @@ by one list covers that case, and a newer rename survives an older one that fail
 
 **Status.** Amended by [D121](#d121-reply-text-reaches-the-catalog-through-ui-formats): the choices
 for tag attributes apply to the tag format, one of the catalog's text formats. Amended by
-[D134](#d134-an-allow-list-entry-matches-by-origin-and-path-prefix): an allow list entry matches
+[D136](#d136-an-allow-list-entry-matches-by-origin-and-path-prefix): an allow list entry matches
 by origin and path prefix.
 
 **Decision.** WP 7 step 1 builds the generative UI core, with these choices where the spec is open
@@ -2253,7 +2255,7 @@ set a field for this one purpose.
 
 **Decision.** A `ChatComposerPill` opens its menu upward, and downward while `ChatPanel` shows the
 composer centered. `ChatPanel` tells the pill through a React context inside the kit. The pill has
-no placement prop. Blueprint's popover still flips a menu with no room on its side.
+no placement prop. Hoist's popover still flips a menu with no room on its side.
 
 **Why.** Upward suits a composer docked at the foot of the chat. In the centered empty state,
 upward covers the composer itself, for a pill in the bar or in `bottomItems`. `ChatPanel` decides
@@ -2264,7 +2266,7 @@ have to bind it to `chatModel.isEmpty`.
 
 **Horizontal alignment** is the app's call, through `popoverAlign: 'start' | 'end'`. The kit cannot
 tell that a pill sits at the end of its row without measuring the layout, and the app placed it
-there. Blueprint keeps a popover inside the viewport, not inside the composer.
+there. Hoist's popover keeps itself inside the viewport, not inside the composer.
 
 ## D113. The scope chip chooses any kind of option, and its selection is literal
 
@@ -3017,7 +3019,55 @@ on the user's behalf.
 many tools, but every existing approval would gain the choice at once. Persist the choice with the
 thread. A reloaded conversation would then run calls the user may no longer remember allowing.
 
-## D134. An allow list entry matches by origin and path prefix
+## D134. The chat panel is the drop zone for files
+
+**Status.** Accepted.
+
+**Decision.** A `ChatPanel` whose composer enables attachments takes a file dropped anywhere on
+it, shows one hint over the panel, and adds the files to the composer. With attachments off, the
+whole panel refuses the drop. A `ChatComposer` outside a `ChatPanel` keeps a zone of its own
+size. There is no setting for the zone.
+
+**Why.** An app asked for it. Its users drop a file on the conversation, as other chat tools let
+them, and miss a zone the size of the composer. The zone stops at the panel, as Slack's stops at
+the conversation: a drop on a thread list or on the rest of the app is not a message to this
+chat. An app page can hold two chats, or other drop targets, such as a grid.
+
+**Alternatives.** The whole document as the zone, as the Claude app and the `globalDrop` of
+Vercel's AI Elements have it. It claims drops meant for other parts of an app. An exported
+drop zone component for the app to place, as assistant-ui has. No app has asked for a zone
+beyond the panel, and the panel's zone can become one later. A prop to keep the zone to the
+composer: no one has asked for the smaller zone back.
+
+**Upstream.** The hint names the accepted file types from tables of the kit's own, in
+`core/composer/AttachmentTip.ts`. Hoist's `FileChooser` has the same need and prints raw
+extensions. Filed as [xh/hoist-react#5040](https://github.com/xh/hoist-react/issues/5040), for a
+shared utility. The kit drops its tables when Hoist ships one.
+
+## D135. Framed chips share one set of variables
+
+**Status.** Accepted.
+
+**Decision.** The kit's framed chips share `--xh-chat-chip-*` variables for height, font size,
+padding, gap, background, border color and hover. The font size and colors are unset by default,
+and each chip falls back to the kit variable it read before, such as `--xh-chat-bg`. A value
+derived on `body` would freeze there and stop following a container that restates the kit
+variable. These chips are composer pills, the scope chip
+(a pill), file chips and follow-up chips. Each kind keeps its own size variables, named for the
+component, and they default to the shared ones. A kind sets its own value only where its content
+needs one: a pill's tighter padding at the chevron, a file chip's max width, and a follow-up
+chip's link color and primary-tinted hover. Inline markers, such as citations, are not chips in
+this sense. They size to the line of text and keep their own variables.
+
+**Why.** A maintainer found the file chip had no variables, where the pill had several. The
+framed chips render as one family, 24px and framed on the chat background, but each had grown
+its own names and drifted: the follow-up chip took the code font size and Hoist's button border.
+An app that wanted bigger chips had to find and set three sets of variables.
+
+**Alternatives.** One set of variables for every chip, with no per-kind names. A file chip also
+shows on sent messages, and a pill name would be wrong there. An app could also no longer tune
+one kind alone. Separate variables per kind with no shared base. That is what drifted.
+## D136. An allow list entry matches by origin and path prefix
 
 **Status.** Accepted. Amends D47.
 
@@ -3033,7 +3083,7 @@ permit the same URLs.
 **Alternatives.** Keep each entry as its origin. The list then allows more than it says. Match by
 string prefix. Then `https://example.com` would allow `https://example.com.evil.com`.
 
-## D135. A tool can refuse calls from UI actions
+## D137. A tool can refuse calls from UI actions
 
 **Status.** Accepted.
 
@@ -3051,7 +3101,7 @@ wording could frame the approval falsely. A call by the model shows the tool's o
 the button could still mislead. Refuse every tool with `needsApproval`. That breaks buttons that
 run a tool whose approval is routine.
 
-## D136. An answer renderer lays out a catalog's documents
+## D138. An answer renderer lays out a catalog's documents
 
 **Status.** Accepted.
 

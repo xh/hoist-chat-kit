@@ -1,7 +1,7 @@
 @use '../../../styles/mixins' as *;
 
 // A row that is a Hoist button: the row's inset, the chat's type size, and a focus ring inside
-// the row, which clips its overflow and so would hide Blueprint's ring outside it.
+// the row, which clips its overflow and so would hide the button's own ring outside it.
 @mixin row-button {
   font-size: var(--xh-chat-font-size);
   justify-content: flex-start;
@@ -47,8 +47,7 @@
   }
 
   @include hoist-button('.xh-chat-tool-call__header') {
-    // Hoist colors buttons through its `--xh-button-*` variables, with selectors that outrank
-    // component styles in the dark theme - so set the variables, not the colors.
+    // Set Hoist's `--xh-button-*` variables, not the colors, so Hoist still draws hover and press.
     --xh-button-text-color: var(--xh-chat-text-color);
     --xh-button-bg-darker: var(--xh-intent-neutral-trans1);
 
@@ -57,7 +56,7 @@
     border-radius: 0;
     min-height: 26px;
 
-    .bp6-button-text {
+    .xh-button__text {
       flex: 1;
       margin: 0;
       min-width: 0;
@@ -123,9 +122,11 @@
     font-size: var(--xh-chat-code-font-size);
   }
 
+  // The error takes only the room the title and status leave, so it gives way first. A weighted
+  // shrink still took a fraction of a pixel from the title and cut it.
   &__detail {
     color: var(--xh-chat-error-color);
-    flex: 0 1000 auto;
+    flex: 1 1 0;
     font-size: var(--xh-chat-meta-font-size);
     min-width: 0;
     overflow: hidden;
@@ -301,7 +302,7 @@
   }
 }
 
-// A docked or narrow chat drops the tool name, so the title has the room.
+// A compact chat drops the tool name, so the title has the room. The title's tooltip names it.
 .xh-chat--compact .xh-chat-tool-call__name {
   display: none;
 }
@@ -324,7 +325,7 @@
     border-radius: var(--xh-chat-border-radius);
     min-height: 28px;
 
-    .bp6-button-text {
+    .xh-button__text {
       flex: 1;
       margin: 0;
       min-width: 0;

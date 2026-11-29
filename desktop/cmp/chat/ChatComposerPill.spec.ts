@@ -1,7 +1,7 @@
 import {fireEvent, render, screen} from '@testing-library/react';
 import {initTestAppAsync} from '@xh/hoist/test-support';
 import {beforeAll, describe, expect, it, vi} from 'vitest';
-import {button} from '@xh/hoist/desktop/cmp/button';
+import {button} from '@xh/hoist/cmp/button';
 import {chatComposerPill} from './ChatComposerPill';
 
 /**
@@ -86,7 +86,7 @@ describe('ChatComposerPill', () => {
             chatComposerPill({
                 text: 'Skills',
                 onOpenChange,
-                // As a menu item that closes the popover, which Blueprint then dismisses too.
+                // As a menu item that closes the popover, which the popover then dismisses too.
                 content: close =>
                     button({
                         text: 'Charts',

@@ -7,8 +7,7 @@
   grid-template-columns: repeat(auto-fill, minmax(min(240px, 100%), 1fr));
 
   @include hoist-button('.xh-chat-suggestions__card') {
-    // Hoist colors buttons through its `--xh-button-*` variables, with selectors that outrank
-    // component styles in the dark theme - so set the variables, not the colors.
+    // Set Hoist's `--xh-button-*` variables, not the colors, so Hoist still draws hover and press.
     --xh-button-text-color: var(--xh-chat-text-color);
 
     align-items: flex-start;
@@ -30,7 +29,7 @@
       margin-top: 2px;
     }
 
-    .bp6-button-text {
+    .xh-button__text {
       min-width: 0;
     }
   }
@@ -51,12 +50,9 @@
     font-size: var(--xh-chat-meta-font-size);
   }
 
-  // A narrow host shows three suggestions at most, in one column.
+  // A compact chat shows the suggestions in one column. It shows them all, as the app chose them,
+  // and the space under the composer scrolls when they do not fit.
   .xh-chat--compact & {
     grid-template-columns: 1fr;
-
-    > :nth-child(n + 4) {
-      display: none;
-    }
   }
 }

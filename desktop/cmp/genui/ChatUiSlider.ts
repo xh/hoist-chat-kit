@@ -108,7 +108,7 @@ export function chatUiSliderSpec(
                     min,
                     max,
                     stepSize: step,
-                    // A label at each end only. Blueprint draws one per label step.
+                    // A label at each end only. Hoist draws one per label step.
                     labelStepSize: max - min,
                     // Compact, as $150M, so that a label of a wide range fits the slider.
                     labelRenderer: it =>

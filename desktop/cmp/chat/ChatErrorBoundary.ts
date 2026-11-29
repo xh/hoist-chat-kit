@@ -2,7 +2,7 @@ import {type ReactNode, useEffect, useRef} from 'react';
 import {errorBoundary, ErrorBoundaryModel} from '@xh/hoist/cmp/error';
 import {details, div, pre, span, summary} from '@xh/hoist/cmp/layout';
 import {creates, hoistCmp, type HoistProps} from '@xh/hoist/core';
-import {button} from '@xh/hoist/desktop/cmp/button';
+import {button} from '@xh/hoist/cmp/button';
 import {Icon} from '@xh/hoist/icon';
 import '../../../styles/vars.scss';
 import './ChatErrorBoundary.scss';
