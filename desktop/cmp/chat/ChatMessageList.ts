@@ -1,7 +1,7 @@
 import {type ReactElement, type ReactNode, useContext} from 'react';
 import {div, vbox} from '@xh/hoist/cmp/layout';
 import {type BoxProps, hoistCmp, type HoistProps, useLocalModel, uses} from '@xh/hoist/core';
-import {button} from '@xh/hoist/desktop/cmp/button';
+import {button} from '@xh/hoist/cmp/button';
 import {Icon} from '@xh/hoist/icon';
 import {throwIf} from '@xh/hoist/utils/js';
 import {useComposedRefs, useOnResize} from '@xh/hoist/utils/react';

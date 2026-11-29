@@ -1,5 +1,6 @@
 import {hoistCmp, useContextModel, XH} from '@xh/hoist/core';
-import {button, type ButtonProps} from '@xh/hoist/desktop/cmp/button';
+import type {ButtonProps} from '@xh/hoist/cmp/button';
+import {button} from '@xh/hoist/cmp/button';
 import {Icon} from '@xh/hoist/icon';
 import {throwIf} from '@xh/hoist/utils/js';
 import {ChatModel} from '../../../core';

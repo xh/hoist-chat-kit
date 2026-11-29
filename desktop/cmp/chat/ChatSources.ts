@@ -1,7 +1,7 @@
 import {type MouseEvent, type ReactNode, useEffect, useId} from 'react';
 import {div, li, ol, span} from '@xh/hoist/cmp/layout';
 import {creates, hoistCmp, HoistModel, type HoistProps, managed} from '@xh/hoist/core';
-import {button} from '@xh/hoist/desktop/cmp/button';
+import {button} from '@xh/hoist/cmp/button';
 import {Icon} from '@xh/hoist/icon';
 import {action, observable, observableRef} from '@xh/hoist/mobx';
 import {pluralize} from '@xh/hoist/utils/js';

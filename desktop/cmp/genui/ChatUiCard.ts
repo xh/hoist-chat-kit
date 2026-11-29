@@ -1,7 +1,7 @@
 import {dropRight, isFinite, isPlainObject} from 'lodash';
 import {div} from '@xh/hoist/cmp/layout';
 import {hoistCmp, type HoistProps} from '@xh/hoist/core';
-import {button} from '@xh/hoist/desktop/cmp/button';
+import {button} from '@xh/hoist/cmp/button';
 import type {ChatModel} from '../../../core';
 import {
     type ChatUiAction,

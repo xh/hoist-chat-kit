@@ -1,6 +1,6 @@
 import {code, div, pre, span} from '@xh/hoist/cmp/layout';
 import {creates, hoistCmp, HoistModel, type HoistProps} from '@xh/hoist/core';
-import {button} from '@xh/hoist/desktop/cmp/button';
+import {button} from '@xh/hoist/cmp/button';
 import {action, observable} from '@xh/hoist/mobx';
 import {pluralize} from '@xh/hoist/utils/js';
 import '../../../styles/vars.scss';

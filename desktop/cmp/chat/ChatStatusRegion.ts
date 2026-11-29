@@ -2,7 +2,7 @@ import type {ReactElement, ReactNode} from 'react';
 import {useEffect} from 'react';
 import {div, span} from '@xh/hoist/cmp/layout';
 import {hoistCmp, type HoistProps, useLocalModel, uses} from '@xh/hoist/core';
-import {button} from '@xh/hoist/desktop/cmp/button';
+import {button} from '@xh/hoist/cmp/button';
 import {fmtTime} from '@xh/hoist/format';
 import {Icon} from '@xh/hoist/icon';
 import {throwIf} from '@xh/hoist/utils/js';
