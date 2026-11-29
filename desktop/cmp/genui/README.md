@@ -371,7 +371,8 @@ The stack takes three props, all optional:
   among the children, at least 150 px each, and wraps where they do not fit. A button takes only
   the width of its label.
 - `gap` - the space between the children: `none`, `small`, `medium` or `large`. Default `medium`.
-- `title` - puts the stack in a `ChatUiFrame` with this title. Default none, with no frame.
+- `title` - puts the stack in a `ChatUiFrame` with this title, and insets the children from its
+  border. The stack then takes `xh-chat-ui-stack--framed`. Default none, with no frame.
 
 The stack's `result()` returns its title, so Copy reads a titled stack as its title. An untitled
 stack adds no line.

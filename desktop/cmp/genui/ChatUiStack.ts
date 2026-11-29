@@ -65,7 +65,8 @@ export interface ChatUiStackProps extends HoistProps, ChatUiStackSpecProps {}
 /**
  * A column or row of children - the component that {@link chatUiStackSpec} renders. A column
  * fills the width of the reply. A row shares the width among its children, and wraps where they
- * do not fit. A `title` puts the stack in a {@link ChatUiFrame}.
+ * do not fit. A `title` puts the stack in a {@link ChatUiFrame}, with its children inset from the
+ * frame's border.
  */
 export const [ChatUiStack, chatUiStack] = hoistCmp.withFactory<ChatUiStackProps>({
     displayName: 'ChatUiStack',
@@ -75,7 +76,11 @@ export const [ChatUiStack, chatUiStack] = hoistCmp.withFactory<ChatUiStackProps>
     render({className, direction = 'column', gap = 'medium', title, children}) {
         const layout = direction === 'row' ? hbox : vbox,
             stack = layout({
-                className: classNames(className, `xh-chat-ui-stack--${gap}`),
+                className: classNames(
+                    className,
+                    `xh-chat-ui-stack--${gap}`,
+                    title ? 'xh-chat-ui-stack--framed' : null
+                ),
                 children
             });
 
