@@ -3071,7 +3071,7 @@ The catalog makes public what a renderer needs to draw and read as the catalog d
 - `documentsOf()` lists the documents in a reply: document tool calls, component tool calls and UI
   in the text. An adapter's data part gives none, as the model may not have seen its data.
 - `callBudgetOf()` gives the chat's `ChatUiCallBudget`, which OpenUI Lang programs already draw
-  on. The class moved from `genui/openui/impl` to the `genui` package.
+  on. The class moved from `genui/openui/impl` to `genui`, as a public class.
 - Each built-in spec factory sets `ChatUiComponentSpec.kitComponent`, so that a renderer knows a
   kit component whatever name the app gives it.
 

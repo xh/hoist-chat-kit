@@ -945,6 +945,9 @@ A renderer draws and reads with these methods of the catalog:
 | `documentsOf(message)` | `ChatUiDocumentOf[]` | The documents in a reply, in order: each document tool call, each component's tool call, and the UI in its text. |
 | `callBudgetOf(chatModel)` | `ChatUiCallBudget` | The tool calls that the chat's UI may start. Call `take(maxPerMinute)` before each data load, and skip the load if it returns false. OpenUI Lang programs draw on the same budget. |
 
+Each built-in spec factory sets `ChatUiComponentSpec.kitComponent`, such as `grid` or `statCards`.
+An app can give a component another name, so read `kitComponent` to know a kit component.
+
 ### ChatUiComponentSpec
 
 | Property | Type | Description |

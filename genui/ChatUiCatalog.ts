@@ -88,7 +88,8 @@ import {
     repairDocument
 } from './impl/documentStructure';
 import {getOwn} from '../impl/LangUtils';
-import {type ChatUiCallBudget, getCallBudget} from './impl/callBudget';
+import type {ChatUiCallBudget} from './ChatUiCallBudget';
+import {getCallBudget} from './impl/callBudget';
 import {isAllowedUrl, parseWebUrl} from '../impl/UrlUtils';
 import {hashJson} from './impl/hash';
 import {
