@@ -52,6 +52,7 @@ export function toHighchartsConfig(
             fmtChatUiNumber(v, format, decimals, {asHtml: true, compact: true});
 
     return {
+        // The card behind the chart supplies the surface.
         chart: {type, animation: false, backgroundColor: 'transparent'},
         legend: {enabled: true},
         xAxis: {
@@ -78,6 +79,8 @@ export function toHighchartsConfig(
         plotOptions: {
             // Markers only where points are far enough apart to read - not on a dense series.
             series: {animation: false, marker: {enabledThreshold: 6}, stacking},
+            // Quiet area fill, so overlapping series still read. The fill color is the series
+            // color.
             area: {fillOpacity: 0.25},
             pie: {
                 innerSize: '50%',
@@ -123,7 +126,14 @@ export function toSeries(
         };
         // The second series differs in dash as well as hue.
         if (idx === 1 && LINE_TYPES.includes(type ?? 'line')) ret.dashStyle = 'ShortDash';
-        if (colorBySign && validSeries.length === 1) Object.assign(ret, getSignColors());
+        // Hoist's value colors. Pass them as CSS variables, as Hoist's chart themes do, so the chart
+        // follows a theme change.
+        if (colorBySign && validSeries.length === 1) {
+            Object.assign(ret, {
+                color: 'var(--xh-pos-val-color)',
+                negativeColor: 'var(--xh-neg-val-color)'
+            });
+        }
         return ret;
     });
 }
@@ -392,15 +402,6 @@ function sampleIndexes(count: number, max: number): number[] {
     if (count <= max) return Array.from({length: count}, (_, idx) => idx);
     const step = (count - 1) / (max - 1);
     return uniq(Array.from({length: max}, (_, idx) => Math.round(idx * step)));
-}
-
-// Hoist's value colors for a series colored by sign. Highcharts draws to SVG attributes, which do
-// not resolve CSS variables, so read them as computed.
-function getSignColors(): PlainObject {
-    const style = window.getComputedStyle(document.body),
-        color = style.getPropertyValue('--xh-pos-val-color').trim(),
-        negativeColor = style.getPropertyValue('--xh-neg-val-color').trim();
-    return color && negativeColor ? {color, negativeColor} : {};
 }
 
 function toValue(value: unknown): number {

@@ -198,6 +198,32 @@ describe('toSeries dash', () => {
     });
 });
 
+describe('toSeries colorBySign', () => {
+    it("colors a single series with Hoist's value colors as CSS variables", () => {
+        const [series] = toSeries(
+            {type: 'column', colorBySign: true, series: [{name: 'P&L', data: [1, -2]}]},
+            false
+        );
+        expect(series.color).toBe('var(--xh-pos-val-color)');
+        expect(series.negativeColor).toBe('var(--xh-neg-val-color)');
+    });
+
+    it('leaves the colors of several series to the chart theme', () => {
+        const series = toSeries(
+            {
+                type: 'column',
+                colorBySign: true,
+                series: [
+                    {name: 'A', data: [1]},
+                    {name: 'B', data: [-1]}
+                ]
+            },
+            false
+        );
+        expect(series.map(it => it.negativeColor)).toEqual([undefined, undefined]);
+    });
+});
+
 describe('toChartProps', () => {
     const frame: ChatDataFrame = {
         columns: [

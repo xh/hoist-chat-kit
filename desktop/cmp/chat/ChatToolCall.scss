@@ -209,10 +209,11 @@
 
   &__section-label {
     color: var(--xh-chat-meta-text-color);
+    // Caps style at meta size, a step above the caps size.
     font-size: var(--xh-chat-meta-font-size);
-    font-weight: 500;
-    letter-spacing: 0.04em;
-    text-transform: uppercase;
+    font-weight: var(--xh-caps-font-weight);
+    letter-spacing: var(--xh-caps-letter-spacing);
+    text-transform: var(--xh-caps-text-transform);
   }
 
   &__error {
