@@ -181,9 +181,8 @@ export interface ChatUiCatalogConfig {
     urlAllowList?: string[] | ((url: URL) => boolean);
 
     /**
-     * Another way to render the catalog's documents, with the document tool that goes with it,
-     * such as the answer blueprints of Hoist Blueprints. Without it, a document renders element by
-     * element.
+     * Another way to render the catalog's documents, with the document tool that goes with it.
+     * Without it, a document renders element by element.
      */
     answers?: ChatUiAnswerRenderer;
 

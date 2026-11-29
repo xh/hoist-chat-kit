@@ -56,8 +56,7 @@ Key features:
   OpenUI or A2UI, into a document. The protocol's UI then draws with Hoist components, and
   renders as it streams.
 - **Answer renderers** - a `ChatUiAnswerRenderer` lays out each document its own way, and
-  supplies the document tool. [Hoist Blueprints](https://github.com/xh/hoist-blueprints) uses one
-  to render each answer as a blueprint.
+  supplies the document tool.
 
 ## Architecture
 
@@ -578,25 +577,9 @@ mapping, state, queries and the parts of OpenUI Lang the kit does not run.
 `answers` takes a `ChatUiAnswerRenderer`. It renders each document in place of the catalog, and
 supplies the document tool that goes with it. Without it, a document renders element by element.
 
-[Hoist Blueprints](https://github.com/xh/hoist-blueprints) provides one, in
-`@xh/hoist-blueprints-ai`. With it, `show_ui` takes an answer blueprint, which can read the app's
-datasets and the chat's artifacts. `show_ui` still reads input written as a document, as a stored
-reply holds it. Chat kit components look as they did.
-
-```typescript
-import {answerBlueprints} from '@xh/hoist-blueprints-ai/desktop/cmp/answer';
-
-const catalog = new ChatUiCatalog({
-    components,
-    modes: ['document'],
-    answers: answerBlueprints({dataCatalog, dataProvider})
-});
-```
-
-See
-[Hoist Blueprints AI](https://github.com/xh/hoist-blueprints/blob/develop/blueprints-ai/README.md#answer-questions-with-blueprints-in-a-chat)
-for what an answer blueprint holds, how it loads, and how a user adds one to a dashboard. To write
-a renderer of your own, see [ChatUiAnswerRenderer](#chatuianswerrenderer).
+A renderer can give `show_ui` a format of its own, such as a blueprint of widgets over the app's
+data. It can still draw each element with the catalog's components. To write one, see
+[ChatUiAnswerRenderer](#chatuianswerrenderer).
 
 ### Show data by reference
 
@@ -1219,6 +1202,4 @@ prompt on the server, and send only `catalog.version` from the browser.
 - [`/desktop/cmp/chat/`](../desktop/cmp/chat/README.md) - the chat components that display tool
   calls, including inline ones
 - [Protocols](../docs/protocols.md) - how A2UI, OpenUI and MCP Apps relate to the catalog
-- [Hoist Blueprints](https://github.com/xh/hoist-blueprints) - dashboards and reports as JSON.
-  Its AI package renders chat answers as blueprints, through `answers`
 - hoist-react `/cmp/grid/` and `/cmp/chart/` - the Hoist components most catalog components wrap

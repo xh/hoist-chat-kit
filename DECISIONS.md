@@ -3024,16 +3024,14 @@ thread. A reloaded conversation would then run calls the user may no longer reme
 **Decision.** `ChatUiCatalog.isUrlAllowed()` matches an entry of `urlAllowList` by its parsed
 origin and path prefix, never by string prefix, and only `http` and `https` URLs pass. An entry
 with a path, which counted as its origin, now limits the URLs it allows to that path. A function
-in `urlAllowList` still gets the parsed URL. Hoist Blueprints matches the allow list of a
-blueprint's `openUrl` action the same way.
+in `urlAllowList` still gets the parsed URL.
 
 **Why.** An app that writes `https://example.com/reports` means that path, and the kit allowed the
-whole origin. A chat answer can render as a blueprint, so one allow list must permit the same URLs
-in a chat and on a dashboard.
+whole origin. An app can give the same list to other code that opens URLs, and each reader must
+permit the same URLs.
 
-**Alternatives.** Keep each entry as its origin. The list then allows more than it says, and a
-URL that a dashboard refuses could open from a chat. Match by string prefix. Then
-`https://example.com` would allow `https://example.com.evil.com`.
+**Alternatives.** Keep each entry as its origin. The list then allows more than it says. Match by
+string prefix. Then `https://example.com` would allow `https://example.com.evil.com`.
 
 ## D135. A tool can refuse calls from UI actions
 
@@ -3075,11 +3073,11 @@ The catalog makes public what a renderer needs to draw and read as the catalog d
 - Each built-in spec factory sets `ChatUiComponentSpec.kitComponent`, so that a renderer knows a
   kit component whatever name the app gives it.
 
-**Why.** Hoist Blueprints renders a chat answer as a blueprint, in a package of its own that
-depends on the kit. The kit cannot import that package, so the catalog takes the renderer as
-config. The renderer must show the same components, fallbacks and placeholders as the catalog.
-Its data loads must count against the same budget as the chat's programs. It gets those through
-public methods, so it imports no `impl` file.
+**Why.** A package that depends on the kit can render a chat answer in a format of its own. The
+kit cannot import that package, so the catalog takes the renderer as config. The renderer must
+show the same components, fallbacks and placeholders as the catalog. Its data loads must count
+against the same budget as the chat's programs. It gets those through public methods, so it
+imports no `impl` file.
 
 **Alternatives.** Subclass `ChatUiCatalog`. The renderer would then depend on private methods, and
 an app could not combine it with a subclass of its own. Register the renderer as a

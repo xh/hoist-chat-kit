@@ -495,8 +495,7 @@
         "answers",
         "documentsOf",
         "callBudgetOf",
-        "ChatUiCallBudget",
-        "answer blueprints"
+        "ChatUiCallBudget"
       ]
     },
     {

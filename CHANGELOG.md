@@ -165,9 +165,8 @@ detailed, step-by-step upgrade instructions with before/after code examples.
   says what lang-core's text names that the catalog lacks. The kit's rules sit with lang-core's
   own rules.
 * Added `ChatUiCatalogConfig.answers`, which takes a `ChatUiAnswerRenderer`. The renderer lays out
-  each document in place of the catalog, and supplies the document tool. The Hoist Blueprints AI
-  package provides one, which renders each answer as a blueprint. See
-  [Answer with blueprints](genui/README.md#answer-with-blueprints).
+  each document in place of the catalog, and supplies the document tool. See
+  [ChatUiAnswerRenderer](genui/README.md#chatuianswerrenderer).
 * Added `ChatUiCatalog.renderComponent()` and `renderElementFallback()`, and made
   `renderPlaceholder()`, `renderFallback()`, `elementProblems()` and `artifactsOf()` public, so
   that an answer renderer draws each element as the catalog does.
