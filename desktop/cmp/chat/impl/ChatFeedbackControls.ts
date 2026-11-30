@@ -684,7 +684,6 @@ export const chatFeedbackForm = hoistCmp.factory<FeedbackFormProps>({
                     bind: 'comment',
                     commitOnChange: true,
                     spellCheck: true,
-                    width: null,
                     height: null,
                     disabled: isSubmitting,
                     inputRef: model.inputRef,

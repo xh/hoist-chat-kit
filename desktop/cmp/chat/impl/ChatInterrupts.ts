@@ -242,7 +242,6 @@ function answerControls(
                         model: impl,
                         bind: 'text',
                         commitOnChange: true,
-                        width: null,
                         placeholder: 'Your answer',
                         domAttrs: {'aria-label': 'Your answer'}
                     }),

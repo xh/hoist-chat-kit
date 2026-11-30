@@ -118,7 +118,6 @@ export const chatToolApproval = hoistCmp.factory<ChatToolApprovalProps>({
                             model: impl,
                             bind: 'reason',
                             commitOnChange: true,
-                            width: null,
                             placeholder: 'Reason (optional, sent to the agent)',
                             domAttrs: {'aria-label': 'Reason, sent to the agent'}
                         })

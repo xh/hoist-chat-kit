@@ -565,7 +565,6 @@ const editBox = hoistCmp.factory<EditBoxProps>({
                     commitOnChange: true,
                     autoFocus: true,
                     spellCheck: true,
-                    width: null,
                     height: null,
                     inputRef,
                     domAttrs: {'aria-label': 'Edit message'},

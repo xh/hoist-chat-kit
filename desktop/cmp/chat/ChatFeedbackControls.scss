@@ -47,11 +47,10 @@
     max-width: var(--xh-chat-feedback-max-width);
     padding: var(--xh-spacing);
 
-    .xh-text-area.xh-text-area {
+    .xh-text-area__input {
       box-sizing: border-box;
       font-size: var(--xh-chat-font-size);
       min-height: 56px;
-      width: 100%;
     }
   }
 

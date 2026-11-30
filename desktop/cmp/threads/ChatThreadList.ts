@@ -210,7 +210,6 @@ export const [ChatThreadList, chatThreadList] = hoistCmp.withFactory<ChatThreadL
                               enableClear: true,
                               placeholder: searchPlaceholder ?? `Search ${labels.plural}`,
                               inputRef: searchInputRef,
-                              width: null,
                               domAttrs: {'aria-label': `Search ${labels.plural}`},
                               testId: getTestId(testId, 'search'),
                               onKeyDown: impl.onSearchKeyDown
@@ -504,7 +503,6 @@ function renameInput(impl: ChatThreadListLocalModel, view: ListView): ReactNode 
             commitOnChange: true,
             autoFocus: true,
             selectOnFocus: true,
-            width: null,
             domAttrs: {'aria-label': `Rename ${view.labels.singular}`},
             onKeyDown: impl.onRenameKeyDown
         })

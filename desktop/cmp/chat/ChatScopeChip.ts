@@ -247,7 +247,6 @@ const scopeList = hoistCmp.factory<HoistProps & ScopeListProps>({
                               placeholder: `Search ${plural}`,
                               autoFocus: true,
                               enableClear: true,
-                              width: null,
                               domAttrs: {'aria-label': `Search ${plural}`}
                           })
                       })

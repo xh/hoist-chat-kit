@@ -236,7 +236,6 @@ export const [ChatComposer, chatComposer] = hoistCmp.withFactory<ChatComposerPro
                                     commitOnChange: true,
                                     spellCheck: true,
                                     autoFocus,
-                                    width: null,
                                     height: null,
                                     placeholder: withDefault(
                                         placeholder,
