@@ -48,8 +48,8 @@ body {
   //------------------------
   --xh-chat-bg: var(--xh-bg);
   --xh-chat-text-color: var(--xh-text-color);
-  // All meta-size text. Hoist's muted gray is too faint at this size in the light theme.
-  --xh-chat-meta-text-color: var(--xh-blue-gray);
+  // All meta-size text.
+  --xh-chat-meta-text-color: var(--xh-text-color-muted);
   // A light tint of the app's primary color, so a question stands out as the turn's marker.
   --xh-chat-user-bg: var(--xh-intent-primary-trans1);
   --xh-chat-user-text-color: var(--xh-text-color);
@@ -57,15 +57,15 @@ body {
   // Card header strips only. Card bodies use `--xh-chat-bg`.
   --xh-chat-part-header-bg: var(--xh-bg-alt);
   --xh-chat-code-bg: var(--xh-grid-odd-row-bg);
+  // Status colors serve text, icons and graphics such as dots and borders, as Hoist's Card does.
   --xh-chat-busy-color: var(--xh-intent-primary-text-color);
   --xh-chat-caret-color: var(--xh-chat-busy-color);
-  --xh-chat-attention-color: var(--xh-card-primary-color);
+  --xh-chat-attention-color: var(--xh-intent-primary-text-color);
   --xh-chat-warning-color: var(--xh-intent-warning-text-color);
   --xh-chat-error-color: var(--xh-intent-danger-text-color);
   --xh-chat-success-color: var(--xh-intent-success-text-color);
-  --xh-chat-mention-bg: var(--xh-intent-primary-trans1);
   --xh-chat-rated-color: var(--xh-intent-primary-text-color);
-  --xh-chat-rated-bg: var(--xh-chat-mention-bg);
+  --xh-chat-rated-bg: var(--xh-intent-primary-trans1);
 
   //------------------------
   // Chips
@@ -128,10 +128,10 @@ body {
 
   // The source viewer panel. Its width is the workspace's, set by breakpoint in code.
   --xh-chat-viewer-surround-bg: var(--xh-bg-alt);
-  // For the app's document renderer. Pages stay white in the dark theme: a document is never
-  // inverted.
+  // For the app's document renderer. A document page stays white in both themes. Its text reads
+  // --xh-black.
   --xh-chat-viewer-page-bg: var(--xh-white);
-  --xh-chat-viewer-page-text-color: var(--xh-blue-gray-dark);
+  --xh-chat-viewer-page-text-color: var(--xh-black);
 
   // The "not found" frame.
   --xh-chat-noanswer-border: var(--xh-border-dotted);
@@ -162,8 +162,9 @@ body {
   // The open sidebar's width is the workspace's, set by breakpoint in code.
   --xh-chat-sidebar-rail-width: 40px;
   --xh-chat-sidebar-row-height: 28px;
-  --xh-chat-sidebar-bg: var(--xh-bg);
+  --xh-chat-sidebar-bg: var(--xh-bg-alt);
   --xh-chat-sidebar-border-color: var(--xh-border-color);
+  // A gray hover stays distinct from the blue selected row.
   --xh-chat-sidebar-row-hover-bg: var(--xh-intent-neutral-trans2);
   --xh-chat-sidebar-row-selected-bg: var(--xh-bg-highlight);
   --xh-chat-sidebar-group-text-color: var(--xh-chat-meta-text-color);
@@ -198,12 +199,12 @@ body {
   // The room before the status region's line, to set its text level with the input's.
   --xh-chat-composer-status-inset: 4px;
   // The hint over a file drop zone. The icon's box, the heading and the tip show over a ChatPanel.
-  --xh-chat-drop-hint-bg: color-mix(in srgb, var(--xh-chat-bg) 90%, transparent);
+  --xh-chat-drop-hint-bg: oklch(from var(--xh-chat-bg) l c h / 0.9);
   --xh-chat-drop-hint-border: 2px dashed var(--xh-intent-primary);
   --xh-chat-drop-hint-color: var(--xh-intent-primary-text-color);
   --xh-chat-drop-hint-icon-size: 24px;
   --xh-chat-drop-hint-icon-box-size: 56px;
-  --xh-chat-drop-hint-icon-bg: color-mix(in srgb, var(--xh-intent-primary) 16%, transparent);
+  --xh-chat-drop-hint-icon-bg: var(--xh-intent-primary-trans1);
   --xh-chat-drop-hint-title-color: var(--xh-text-color-headings);
   --xh-chat-drop-hint-title-font-size: 18px;
   --xh-chat-drop-hint-tip-color: var(--xh-text-color);
@@ -243,13 +244,8 @@ body {
   // Text kept on screen while a reply is re-composed.
   --xh-chat-held-text-color: var(--xh-chat-meta-text-color);
   --xh-chat-focus-ring-color: var(--xh-focus-outline-color);
-  --xh-chat-focus-ring-width: 2px;
+  --xh-chat-focus-ring-width: var(--xh-focus-outline-width);
   --xh-chat-feedback-max-width: 480px;
-
-  &.xh-dark {
-    // Blue-gray is too faint on the dark background, where Hoist's muted gray reads well.
-    --xh-chat-meta-text-color: var(--xh-text-color-muted);
-  }
 }
 
 // Compact density, for narrow hosts such as a docked side panel. Each override sets a variable that

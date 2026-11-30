@@ -15,7 +15,7 @@
 
   &:focus-visible {
     border-radius: var(--xh-chat-border-radius);
-    outline: var(--xh-chat-focus-ring-width, 2px) solid var(--xh-chat-focus-ring-color);
+    outline: var(--xh-chat-focus-ring-width) solid var(--xh-chat-focus-ring-color);
     outline-offset: 4px;
   }
 

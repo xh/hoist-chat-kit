@@ -79,7 +79,7 @@ still in force, with their amendments. Do not read the whole file.
 | [D55](#d55-fixes-from-review-5-of-server-mode) | Fixes from review 5 of server mode | Accepted |
 | [D56](#d56-fixes-from-review-5-of-generative-ui) | Fixes from review 5 of generative UI | Accepted |
 | [D57](#d57-the-kit-is-usable-in-layers) | The kit is usable in layers | Accepted |
-| [D58](#d58-design-tokens-replace-the-kits-theme-variables) | Design tokens replace the kit's theme variables | Accepted |
+| [D58](#d58-design-tokens-replace-the-kits-theme-variables) | Design tokens replace the kit's theme variables | Amended by D136 |
 | [D59](#d59-kit-wide-settings-live-in-chatkitdefaults) | Kit-wide settings live in `ChatKit.defaults` | Accepted |
 | [D60](#d60-reduced-motion-with-reducedmotionspinner) | Reduced motion, with `reducedMotionSpinner` | Accepted |
 | [D61](#d61-the-assistant-icon-and-assistant-profiles) | The assistant icon and assistant profiles | Accepted |
@@ -155,6 +155,7 @@ still in force, with their amendments. Do not read the whole file.
 | [D133](#d133-a-tool-opts-in-to-being-allowed-for-the-conversation) | A tool opts in to being allowed for the conversation | Accepted |
 | [D134](#d134-the-chat-panel-is-the-drop-zone-for-files) | The chat panel is the drop zone for files | Accepted |
 | [D135](#d135-framed-chips-share-one-set-of-variables) | Framed chips share one set of variables | Accepted |
+| [D136](#d136-chat-colors-read-hoists-theme-roles) | Chat colors read Hoist's theme roles | Accepted |
 
 ## D1. A standalone package that follows Hoist's own conventions
 
@@ -1094,7 +1095,7 @@ kits. Both cost more than the reuse we know of today.
 
 ## D58. Design tokens replace the kit's theme variables
 
-**Status.** Accepted.
+**Status.** Amended by D136.
 
 **Decision.** `styles/vars.scss` takes the design's tokens and drops the old names, with no
 aliases. The kit is pre-1.0 (D26), so the changelog lists the renames as breaking.
@@ -3062,3 +3063,26 @@ An app that wanted bigger chips had to find and set three sets of variables.
 **Alternatives.** One set of variables for every chip, with no per-kind names. A file chip also
 shows on sent messages, and a pill name would be wrong there. An app could also no longer tune
 one kind alone. Separate variables per kind with no shared base. That is what drifted.
+
+## D136. Chat colors read Hoist's theme roles
+
+**Status.** Accepted.
+
+**Decision.** Each `--xh-chat-*` color reads the Hoist theme role for its job, as Hoist's
+`docs/theming.md` assigns them. This amends D58.
+
+- No `--xh-chat-*` variable has a dark override. `--xh-chat-meta-text-color` reads
+  `--xh-text-color-muted` in both themes.
+- The thread sidebar sits on `--xh-bg-alt`, Hoist's chrome surface.
+- Each status color stays one variable that reads an intent text color. It serves text, icons
+  and graphics, as Hoist's Card does.
+- Caps labels read Hoist's `--xh-caps-*` variables.
+- `--xh-chat-mention-bg` is gone. It had no reader of its own.
+
+**Why.** Hoist's theme refresh made its roles explicit. Colors that read a role follow an app's
+theme and re-tint with no per-theme values. In the refreshed palette, muted gray is the same step
+as blue-gray in light, and it was already the dark value, so the override had no job left.
+
+**Alternatives.** Split each status color into a text variable and a graphic variable that reads
+the intent fill. That adds five public variables. The fill is also darker, so dots and borders
+show less on a dark surface.

@@ -1379,7 +1379,7 @@ it.
 ## Theming
 
 Each `--xh-chat-*` variable defaults to a value built from Hoist's theme variables, so the chat
-follows the app's light or dark theme. Only `--xh-chat-meta-text-color` has its own dark value.
+follows the app's light or dark theme. No `--xh-chat-*` variable has its own dark value.
 The defaults live in `styles/vars.scss`, on `body`, beside Hoist's own variables.
 
 To change a variable, set it on `body.xh-app`, as with Hoist's own variables. A size or a time
@@ -1427,7 +1427,7 @@ pages, must restate the kit's type variables inside it: `--xh-chat-font-size`,
 | | `--xh-chat-user-border-radius` | `--xh-chat-border-radius`, for the user bubble. Takes four corners, such as `16px 16px 4px 16px` for a squared tail. |
 | | `--xh-chat-border-radius` | `--xh-border-radius` (4px), for every frame |
 | Color | `--xh-chat-bg`, `--xh-chat-text-color` | `--xh-bg`, `--xh-text-color` |
-| | `--xh-chat-meta-text-color` | `--xh-blue-gray`, `--xh-text-color-muted` in dark |
+| | `--xh-chat-meta-text-color` | `--xh-text-color-muted` |
 | | `--xh-chat-user-bg`, `--xh-chat-user-text-color` | `--xh-intent-primary-trans1`, a light tint of the primary color, and `--xh-text-color` |
 | | `--xh-chat-part-border-color` | `--xh-border-color` |
 | | `--xh-chat-part-header-bg` | `--xh-bg-alt` |
@@ -1439,9 +1439,9 @@ pages, must restate the kit's type variables inside it: `--xh-chat-font-size`,
 | | `--xh-chat-chip-bg`, `--xh-chat-chip-border-color` | Unset, so a chip falls back to `--xh-chat-bg` and `--xh-chat-part-border-color` |
 | | `--xh-chat-chip-hover-bg` | Unset, so a pill falls back to `--xh-chat-sidebar-row-hover-bg`. A follow-up chip uses `--xh-chat-followup-hover-bg` |
 | Status | `--xh-chat-busy-color` | `--xh-intent-primary-text-color` |
-| | `--xh-chat-attention-color` | `--xh-card-primary-color` |
+| | `--xh-chat-attention-color` | `--xh-intent-primary-text-color` |
 | | `--xh-chat-success-color`, `--xh-chat-warning-color`, `--xh-chat-error-color` | Hoist's intent text colors |
-| | `--xh-chat-rated-color`, `--xh-chat-rated-bg` | `--xh-intent-primary-text-color` and `--xh-chat-mention-bg`, for the chosen feedback thumb |
+| | `--xh-chat-rated-color`, `--xh-chat-rated-bg` | `--xh-intent-primary-text-color` and `--xh-intent-primary-trans1`, for the chosen feedback thumb |
 | Composer | `--xh-chat-composer-bg` | `--xh-input-bg` |
 | | `--xh-chat-composer-border-color` | `--xh-border-color` |
 | | `--xh-chat-composer-focus-border-color` | `--xh-form-field-focused-border-color` |
@@ -1459,7 +1459,7 @@ pages, must restate the kit's type variables inside it: `--xh-chat-font-size`,
 | | `--xh-chat-drop-hint-color` | `--xh-intent-primary-text-color`, for the icon, and for the text over a composer |
 | | `--xh-chat-drop-hint-icon-size` | `24px`, over a `ChatPanel` |
 | | `--xh-chat-drop-hint-icon-box-size` | `56px`, the circle around the icon |
-| | `--xh-chat-drop-hint-icon-bg` | `--xh-intent-primary` at 16% |
+| | `--xh-chat-drop-hint-icon-bg` | `--xh-intent-primary-trans1` |
 | | `--xh-chat-drop-hint-title-color` | `--xh-text-color-headings` |
 | | `--xh-chat-drop-hint-title-font-size` | `18px` |
 | | `--xh-chat-drop-hint-tip-color` | `--xh-text-color`, for the line of attachment rules |
