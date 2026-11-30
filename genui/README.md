@@ -572,13 +572,14 @@ default.
 See [`/genui/openui/`](./openui/README.md) for the install, the prompt, the export, name
 mapping, state, queries and the parts of OpenUI Lang the kit does not run.
 
-### Answer with blueprints
+### Answer with a custom renderer
 
 `answers` takes a `ChatUiAnswerRenderer`. It renders each document in place of the catalog, and
 supplies the document tool that goes with it. Without it, a document renders element by element.
 
-A renderer can give `show_ui` a format of its own, such as a blueprint of widgets over the app's
-data. It can still draw each element with the catalog's components. To write one, see
+An app can use it to answer in a generative UI format of its own. The renderer can give `show_ui`
+its own schema, such as a layout of the app's components over its data. It can still draw each
+element with the catalog's components. To write one, see
 [ChatUiAnswerRenderer](#chatuianswerrenderer).
 
 ### Show data by reference
@@ -887,7 +888,7 @@ with the reason as its tooltip.
 | `limits` | `ChatUiLimits` | Caps on elements, depth and inline rows. |
 | `artifacts` | `(chatModel) => ChatArtifactRegistry` | The artifact registry of a chat, for reference props. Default `chatModel.artifacts`. |
 | `actionHandlers` | `Record<string, ChatUiActionHandler>` | Handlers for `app` actions, by name. |
-| `answers` | `ChatUiAnswerRenderer` | Another way to render documents, with its document tool. Default none, so a document renders element by element. See [Answer with blueprints](#answer-with-blueprints). |
+| `answers` | `ChatUiAnswerRenderer` | Another way to render documents, with its document tool. Default none, so a document renders element by element. See [Answer with a custom renderer](#answer-with-a-custom-renderer). |
 | `urlAllowList` | `string[] \| (url: URL) => boolean` | Origins, each with an optional path, or a check, for URLs that actions and components may open. An entry with a path allows only URLs under that path. Only http and https URLs open. Default none. |
 | `migrations` | `Record<string, (doc) => ChatUiDocument>` | Upgrades for stored documents, keyed by the version they upgrade from. |
 | `fallback` | `(spec: ChatUiFallbackSpec) => ReactNode` | Renders an element that cannot render. Default `chatUiFallback`, a caption with a "View input" disclosure, which a custom fallback can call for the cases it does not handle. |
