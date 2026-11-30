@@ -4,7 +4,7 @@ import {div, input, span, vbox} from '@xh/hoist/cmp/layout';
 import {type BoxProps, hoistCmp, type HoistProps, useLocalModel, uses} from '@xh/hoist/core';
 import type {ButtonProps} from '@xh/hoist/cmp/button';
 import {button} from '@xh/hoist/cmp/button';
-import {textArea} from '@xh/hoist/desktop/cmp/input';
+import {textArea} from '@xh/hoist/cmp/input';
 import {Icon} from '@xh/hoist/icon';
 import {throwIf, withDefault} from '@xh/hoist/utils/js';
 import {useOnResize} from '@xh/hoist/utils/react';

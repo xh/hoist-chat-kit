@@ -3,7 +3,7 @@ import type {ReactElement, ReactNode, RefObject} from 'react';
 import {div, span} from '@xh/hoist/cmp/layout';
 import {hoistCmp, HoistModel, type HoistProps} from '@xh/hoist/core';
 import {button} from '@xh/hoist/cmp/button';
-import {textArea} from '@xh/hoist/desktop/cmp/input';
+import {textArea} from '@xh/hoist/cmp/input';
 import {Icon} from '@xh/hoist/icon';
 import {action, observable, observableRef} from '@xh/hoist/mobx';
 import {wait} from '@xh/hoist/promise';

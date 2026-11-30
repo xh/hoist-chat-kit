@@ -13,7 +13,7 @@ import {
 } from '@xh/hoist/core';
 import type {ButtonProps, MenuButtonProps} from '@xh/hoist/cmp/button';
 import {button, menuButton} from '@xh/hoist/cmp/button';
-import {textInput} from '@xh/hoist/desktop/cmp/input';
+import {textInput} from '@xh/hoist/cmp/input';
 import {DATE_FMT, fmtDate, MONTH_DAY_FMT, TIME_FMT} from '@xh/hoist/format';
 import {Icon} from '@xh/hoist/icon';
 import {LocalDate} from '@xh/hoist/utils/datetime';

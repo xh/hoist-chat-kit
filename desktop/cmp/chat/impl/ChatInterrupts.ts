@@ -12,14 +12,8 @@ import {
 import {numberIs, required} from '@xh/hoist/data';
 import {button} from '@xh/hoist/cmp/button';
 import {formField} from '@xh/hoist/desktop/cmp/form';
-import {
-    dateInput,
-    numberInput,
-    select,
-    switchInput,
-    textArea,
-    textInput
-} from '@xh/hoist/desktop/cmp/input';
+import {numberInput, switchInput, textArea, textInput} from '@xh/hoist/cmp/input';
+import {dateInput, select} from '@xh/hoist/desktop/cmp/input';
 import {Icon} from '@xh/hoist/icon';
 import {action, bindable, observable} from '@xh/hoist/mobx';
 import {LocalDate} from '@xh/hoist/utils/datetime';

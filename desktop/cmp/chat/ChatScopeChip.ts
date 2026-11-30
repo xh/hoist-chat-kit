@@ -5,7 +5,7 @@ import {div, span} from '@xh/hoist/cmp/layout';
 import {tooltip} from '@xh/hoist/cmp/tooltip';
 import {hoistCmp, type HoistProps, uses} from '@xh/hoist/core';
 import {button} from '@xh/hoist/cmp/button';
-import {checkbox, textInput} from '@xh/hoist/desktop/cmp/input';
+import {checkbox, textInput} from '@xh/hoist/cmp/input';
 import {Icon} from '@xh/hoist/icon';
 import {pluralize, throwIf} from '@xh/hoist/utils/js';
 import {ChatModel} from '../../../core';
