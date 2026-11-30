@@ -167,6 +167,8 @@
   components. They take their look from Hoist's `FormFieldSet`, `FormField` and `Button`.
 * `ChatUiCard` shows its subtitle beside the title in the card's header, and its actions in a row
   at the foot of the card. A compact chat gives its table Hoist's compact size.
+* Added the `xh-chat-ui-stack--framed` class to a titled stack, which insets its children from
+  the border of its frame.
 
 ### 📚 Libraries
 

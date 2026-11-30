@@ -18,6 +18,12 @@
     gap: calc(var(--xh-spacing) * 2);
   }
 
+  // A titled stack sits in a frame, whose body has no padding of its own. Inset the children from
+  // its border.
+  &--framed {
+    padding: var(--xh-spacing);
+  }
+
   &.xh-hbox {
     flex-wrap: wrap;
 

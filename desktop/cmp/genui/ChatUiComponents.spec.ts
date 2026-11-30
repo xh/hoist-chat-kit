@@ -220,12 +220,18 @@ describe('generative UI components', () => {
             expect(row.className).toContain('xh-chat-ui-stack--large');
         });
 
-        it('shows its title in a frame', () => {
-            const {container} = renderDoc({title: 'Summary'});
+        it('shows its title in a frame, with its children inset from the border', () => {
+            const {container, unmount} = renderDoc({title: 'Summary'});
             expect(container.querySelector('.xh-chat-ui-frame__header').textContent).toBe(
                 'Summary'
             );
-            expect(container.querySelector('.xh-chat-ui-frame .xh-chat-ui-stack')).toBeTruthy();
+            expect(
+                container.querySelector('.xh-chat-ui-frame .xh-chat-ui-stack--framed')
+            ).toBeTruthy();
+            unmount();
+
+            const untitled = renderDoc({}).container.querySelector('.xh-chat-ui-stack');
+            expect(untitled.className).not.toContain('xh-chat-ui-stack--framed');
         });
 
         it('is a container with a default slot, and lists it in the document prompt', () => {
