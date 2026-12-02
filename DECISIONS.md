@@ -68,7 +68,7 @@ still in force, with their amendments. Do not read the whole file.
 | [D44](#d44-a-run-that-finishes-with-nothing-fails-coded-empty-response) | A run that finishes with nothing fails, coded `empty-response` | Amended by D64 |
 | [D45](#d45-the-thread-list-is-a-computed-overlay) | The thread list is a computed overlay | Accepted |
 | [D46](#d46-small-additions-to-the-thread-layer-spec) | Small additions to the thread layer spec | Accepted |
-| [D47](#d47-choices-in-the-generative-ui-core) | Choices in the generative UI core | Amended by D121, D136 |
+| [D47](#d47-choices-in-the-generative-ui-core) | Choices in the generative UI core | Amended by D121, D137 |
 | [D48](#d48-only-the-latest-reply-with-changes-can-be-undone) | Only the latest reply with changes can be undone | Superseded by D92 |
 | [D49](#d49-choices-in-the-helper-agent-core-seams-and-chatcompletionscodec) | Choices in the helper agent core seams and `ChatCompletionsCodec` | Superseded in part by D52 |
 | [D50](#d50-chatservice-reads-chatconfig-and-its-prompt-is-static-text) | `ChatService` reads `chatConfig`, and its prompt is static text | Withdrawn by D81 |
@@ -79,7 +79,7 @@ still in force, with their amendments. Do not read the whole file.
 | [D55](#d55-fixes-from-review-5-of-server-mode) | Fixes from review 5 of server mode | Accepted |
 | [D56](#d56-fixes-from-review-5-of-generative-ui) | Fixes from review 5 of generative UI | Accepted |
 | [D57](#d57-the-kit-is-usable-in-layers) | The kit is usable in layers | Accepted |
-| [D58](#d58-design-tokens-replace-the-kits-theme-variables) | Design tokens replace the kit's theme variables | Amended by D139 |
+| [D58](#d58-design-tokens-replace-the-kits-theme-variables) | Design tokens replace the kit's theme variables | Amended by D136 |
 | [D59](#d59-kit-wide-settings-live-in-chatkitdefaults) | Kit-wide settings live in `ChatKit.defaults` | Accepted |
 | [D60](#d60-reduced-motion-with-reducedmotionspinner) | Reduced motion, with `reducedMotionSpinner` | Accepted |
 | [D61](#d61-the-assistant-icon-and-assistant-profiles) | The assistant icon and assistant profiles | Accepted |
@@ -155,10 +155,10 @@ still in force, with their amendments. Do not read the whole file.
 | [D133](#d133-a-tool-opts-in-to-being-allowed-for-the-conversation) | A tool opts in to being allowed for the conversation | Accepted |
 | [D134](#d134-the-chat-panel-is-the-drop-zone-for-files) | The chat panel is the drop zone for files | Accepted |
 | [D135](#d135-framed-chips-share-one-set-of-variables) | Framed chips share one set of variables | Accepted |
-| [D136](#d136-an-allow-list-entry-matches-by-origin-and-path-prefix) | An allow list entry matches by origin and path prefix | Accepted |
-| [D137](#d137-a-tool-can-refuse-calls-from-ui-actions) | A tool can refuse calls from UI actions | Accepted |
-| [D138](#d138-an-answer-renderer-lays-out-a-catalogs-documents) | An answer renderer lays out a catalog's documents | Accepted |
-| [D139](#d139-chat-colors-read-hoists-theme-roles) | Chat colors read Hoist's theme roles | Accepted |
+| [D136](#d136-chat-colors-read-hoists-theme-roles) | Chat colors read Hoist's theme roles | Accepted |
+| [D137](#d137-an-allow-list-entry-matches-by-origin-and-path-prefix) | An allow list entry matches by origin and path prefix | Accepted |
+| [D138](#d138-a-tool-can-refuse-calls-from-ui-actions) | A tool can refuse calls from UI actions | Accepted |
+| [D139](#d139-an-answer-renderer-lays-out-a-catalogs-documents) | An answer renderer lays out a catalog's documents | Accepted |
 
 ## D1. A standalone package that follows Hoist's own conventions
 
@@ -835,7 +835,7 @@ by one list covers that case, and a newer rename survives an older one that fail
 
 **Status.** Amended by [D121](#d121-reply-text-reaches-the-catalog-through-ui-formats): the choices
 for tag attributes apply to the tag format, one of the catalog's text formats. Amended by
-[D136](#d136-an-allow-list-entry-matches-by-origin-and-path-prefix): an allow list entry matches
+[D137](#d137-an-allow-list-entry-matches-by-origin-and-path-prefix): an allow list entry matches
 by origin and path prefix.
 
 **Decision.** WP 7 step 1 builds the generative UI core, with these choices where the spec is open
@@ -1100,7 +1100,7 @@ kits. Both cost more than the reuse we know of today.
 
 ## D58. Design tokens replace the kit's theme variables
 
-**Status.** Amended by D139.
+**Status.** Amended by D136.
 
 **Decision.** `styles/vars.scss` takes the design's tokens and drops the old names, with no
 aliases. The kit is pre-1.0 (D26), so the changelog lists the renames as breaking.
@@ -3068,7 +3068,31 @@ An app that wanted bigger chips had to find and set three sets of variables.
 **Alternatives.** One set of variables for every chip, with no per-kind names. A file chip also
 shows on sent messages, and a pill name would be wrong there. An app could also no longer tune
 one kind alone. Separate variables per kind with no shared base. That is what drifted.
-## D136. An allow list entry matches by origin and path prefix
+
+## D136. Chat colors read Hoist's theme roles
+
+**Status.** Accepted.
+
+**Decision.** Each `--xh-chat-*` color reads the Hoist theme role for its job, as Hoist's
+`docs/theming.md` assigns them. This amends D58.
+
+- No `--xh-chat-*` variable has a dark override. `--xh-chat-meta-text-color` reads
+  `--xh-text-color-muted` in both themes.
+- The thread sidebar sits on `--xh-bg-alt`, Hoist's chrome surface.
+- Each status color stays one variable that reads an intent text color. It serves text, icons
+  and graphics, as Hoist's Card does.
+- Caps labels read Hoist's `--xh-caps-*` variables.
+- `--xh-chat-mention-bg` is gone. It had no reader of its own.
+
+**Why.** Hoist's theme refresh made its roles explicit. Colors that read a role follow an app's
+theme and re-tint with no per-theme values. In the refreshed palette, muted gray is the same step
+as blue-gray in light, and it was already the dark value, so the override had no job left.
+
+**Alternatives.** Split each status color into a text variable and a graphic variable that reads
+the intent fill. That adds five public variables. The fill is also darker, so dots and borders
+show less on a dark surface.
+
+## D137. An allow list entry matches by origin and path prefix
 
 **Status.** Accepted. Amends D47.
 
@@ -3084,7 +3108,7 @@ permit the same URLs.
 **Alternatives.** Keep each entry as its origin. The list then allows more than it says. Match by
 string prefix. Then `https://example.com` would allow `https://example.com.evil.com`.
 
-## D137. A tool can refuse calls from UI actions
+## D138. A tool can refuse calls from UI actions
 
 **Status.** Accepted.
 
@@ -3102,7 +3126,7 @@ wording could frame the approval falsely. A call by the model shows the tool's o
 the button could still mislead. Refuse every tool with `needsApproval`. That breaks buttons that
 run a tool whose approval is routine.
 
-## D138. An answer renderer lays out a catalog's documents
+## D139. An answer renderer lays out a catalog's documents
 
 **Status.** Accepted.
 
@@ -3134,26 +3158,3 @@ imports no `impl` file.
 an app could not combine it with a subclass of its own. Register the renderer as a
 `ChatUiAdapter`. An adapter translates a data part into a document. It cannot replace the document
 tool, or the layout of a document the model wrote.
-
-## D139. Chat colors read Hoist's theme roles
-
-**Status.** Accepted.
-
-**Decision.** Each `--xh-chat-*` color reads the Hoist theme role for its job, as Hoist's
-`docs/theming.md` assigns them. This amends D58.
-
-- No `--xh-chat-*` variable has a dark override. `--xh-chat-meta-text-color` reads
-  `--xh-text-color-muted` in both themes.
-- The thread sidebar sits on `--xh-bg-alt`, Hoist's chrome surface.
-- Each status color stays one variable that reads an intent text color. It serves text, icons
-  and graphics, as Hoist's Card does.
-- Caps labels read Hoist's `--xh-caps-*` variables.
-- `--xh-chat-mention-bg` is gone. It had no reader of its own.
-
-**Why.** Hoist's theme refresh made its roles explicit. Colors that read a role follow an app's
-theme and re-tint with no per-theme values. In the refreshed palette, muted gray is the same step
-as blue-gray in light, and it was already the dark value, so the override had no job left.
-
-**Alternatives.** Split each status color into a text variable and a graphic variable that reads
-the intent fill. That adds five public variables. The fill is also darker, so dots and borders
-show less on a dark surface.
