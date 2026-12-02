@@ -67,10 +67,13 @@ repo and worktree and auto-updates. If no `xh:` skills appear in your available 
 developer the plugin is missing and give them the command
 `claude plugin install xh@hoist-ai --scope user`. Offer to run it for them.
 
-Three of its skills apply in this repo:
+Four of its skills apply in this repo:
 
 - `xh:clear-writing` - house style for CHANGELOG entries, PR descriptions, docs, and comments.
   Prose written here follows its rules. Lint a draft with its script before you commit it.
+- `xh:dev-servers` - rules for running an app's dev servers with `xh-server` and `xh-checkouts`.
+  Its description skips repos that are not Hoist apps, so load it yourself before you run Toolbox
+  against this checkout.
 - `xh:setup-worktree` - provisions a runnable worktree.
 - `xh:using-hoist-react-reference` - routes Hoist API questions to the MCP and CLI tools above.
 
@@ -86,6 +89,7 @@ pnpm lint:code                   # ESLint only
 pnpm lint:styles                 # Stylelint only
 pnpm lint:format                 # Prettier check only
 pnpm typecheck                   # tsc, against the installed @xh/hoist
+pnpm typecheck:local             # tsc, against the checkouts in xh-checkouts.local.json
 pnpm test                        # Run unit tests (Vitest)
 pnpm test chat/Foo               # Run spec files whose path contains "chat/Foo"
 pnpm test:watch                  # Re-run affected tests as files change
@@ -114,6 +118,10 @@ Consequences:
   tracks the latest Hoist release, and the peer range starts at the release the kit is tested on.
   When the kit needs an unreleased Hoist API, switch the devDependency to the `next` dist-tag
   until that API ships in a release.
+- To test against a local hoist-react checkout, such as a paired branch, run
+  `xh-checkouts set hoist-react [path]` in this repo. `pnpm test` and `pnpm typecheck:local` then
+  use that checkout. `pnpm typecheck` and CI always use the installed `@xh/hoist`.
+  `xh-checkouts remove hoist-react` goes back to the installed release.
 - `tsc` compiles Hoist's own `.ts` source. The packages Hoist imports types from are therefore
   devDependencies here too: `ag-grid-community`, `ag-grid-react`, `@types/lodash`, `type-fest`.
 - The `files` field in `package.json` lists what gets published. Add each new top-level source
@@ -198,15 +206,22 @@ Toolbox (`../toolbox`) is the default app for running the kit's components in a 
 tests cover models and logic. Toolbox shows that the components render and behave inside a real
 Hoist app. Use the `chrome-devtools` MCP server to drive and inspect it.
 
-Run the Toolbox server and client as described in hoist-react's agent guide, under "Running
-Toolbox against this checkout". Leave servers that you did not start running when you finish.
+Load the `xh:dev-servers` skill first and follow its rules. Run the commands in the Toolbox
+checkout, or pass `--dir <path of Toolbox>`.
 
-To run this checkout in place of the installed kit, start the app's client with
-`XH_INLINE_PACKAGES=@xh/hoist-chat-kit`. That takes a sibling checkout at `../hoist-chat-kit`. For
-another checkout, such as a worktree, pass `@xh/hoist-chat-kit=/abs/path`. The app needs
-`@xh/hoist-dev-utils` 16.4 or later, and this checkout needs its own `pnpm install`. The app gets
-one copy of Hoist and React, and edits to the kit reload in the browser. See "Inline packages" in
-the hoist-dev-utils README.
+1. Point Toolbox at this checkout with
+   `xh-checkouts set @xh/hoist-chat-kit <absolute path of this checkout>`. Without a path, `set`
+   picks the kit worktree paired by name with a Toolbox worktree, else `../hoist-chat-kit`.
+2. Start the servers with `xh-server`. Toolbox's `start` script installs this checkout's
+   dependencies.
+
+Rsbuild serves `http://localhost:3000` and rebuilds when files here change. Grails serves the API
+on port 8080. A Toolbox worktree uses other ports. The app gets one copy of Hoist and React.
+
+For an agent login, the user and password come from Toolbox's
+[`xh-server.json`](https://github.com/xh/toolbox/blob/develop/xh-server.json). To log in, POST them
+to `/api/xh/login` from a page on `localhost:3000`, then reload. See "Agent-driven sessions with a
+throwaway database" in `../toolbox/docs/running-locally.md`.
 
 ## Code Style
 
