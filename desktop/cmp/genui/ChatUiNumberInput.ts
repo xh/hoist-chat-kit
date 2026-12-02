@@ -1,4 +1,4 @@
-import {numberInput} from '@xh/hoist/desktop/cmp/input';
+import {numberInput} from '@xh/hoist/cmp/input';
 import {isFinite} from 'lodash';
 import type {ChatUiComponentSpec} from '../../../genui';
 import type {ChatUiInputSpecProps} from './ChatUiInput';

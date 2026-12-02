@@ -1444,7 +1444,7 @@ pages, must restate the kit's type variables inside it: `--xh-chat-font-size`,
 | | `--xh-chat-rated-color`, `--xh-chat-rated-bg` | `--xh-intent-primary-text-color` and `--xh-intent-primary-trans1`, for the chosen feedback thumb |
 | Composer | `--xh-chat-composer-bg` | `--xh-input-bg` |
 | | `--xh-chat-composer-border-color` | `--xh-border-color` |
-| | `--xh-chat-composer-focus-border-color` | `--xh-form-field-focused-border-color` |
+| | `--xh-chat-composer-focus-border-color` | `--xh-input-focused-border-color` |
 | | `--xh-chat-composer-bar-gap` | `6px` |
 | | `--xh-chat-composer-toolbar-padding` | `4px`, then `--xh-spacing` at the sides and bottom, around the bar of pills and Send |
 | | `--xh-chat-composer-row-gap` | `--xh-spacing`, between the box and the `topItems` and `bottomItems` rows |

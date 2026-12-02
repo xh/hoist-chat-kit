@@ -4,7 +4,7 @@ import {getRelativeTimestamp, relativeTimestamp} from '@xh/hoist/cmp/relativetim
 import {div, span} from '@xh/hoist/cmp/layout';
 import {hoistCmp, HoistModel, type HoistProps, managed, useLocalModel, uses} from '@xh/hoist/core';
 import {button} from '@xh/hoist/cmp/button';
-import {textArea} from '@xh/hoist/desktop/cmp/input';
+import {textArea} from '@xh/hoist/cmp/input';
 import {fmtDateTime} from '@xh/hoist/format';
 import {Icon} from '@xh/hoist/icon';
 import {action, bindable, observable} from '@xh/hoist/mobx';
@@ -566,7 +566,6 @@ const editBox = hoistCmp.factory<EditBoxProps>({
                     commitOnChange: true,
                     autoFocus: true,
                     spellCheck: true,
-                    width: null,
                     height: null,
                     inputRef,
                     domAttrs: {'aria-label': 'Edit message'},

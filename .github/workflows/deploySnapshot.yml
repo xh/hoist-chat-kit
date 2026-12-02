@@ -1,11 +1,11 @@
 # Deploy Snapshot - Publishes a SNAPSHOT build to npm on every push to develop.
 #
 # Snapshots are mutable development builds (version from package.json, e.g. 1.0.0-SNAPSHOT).
-# They are published with the `next` dist-tag so they don't affect `latest`. For numbered
-# releases, see Deploy Release.
+# They are published with the `next` dist-tag so they don't affect `latest`, then trigger a Toolbox
+# snapshot build, as Toolbox tracks `next`. For numbered releases, see Deploy Release.
 #
 # Run by hand from a feature branch, with a version of its own and a dist-tag such as `beta`, to
-# let an app try the branch without moving `next`:
+# let an app try the branch without moving `next` or triggering Toolbox:
 #   gh workflow run deploySnapshot.yml --ref my-branch -f version=1.0.0-my-branch -f dist-tag=beta
 
 name: Deploy Snapshot
@@ -49,6 +49,7 @@ jobs:
         # provided - the publish step authenticates via OIDC trusted publishing.
         env:
             NODE_AUTH_TOKEN: 'unused-outside-publish'
+            DIST_TAG: ${{ inputs.dist-tag || 'next' }}
 
         steps:
         - uses: actions/checkout@v7
@@ -125,7 +126,7 @@ jobs:
         #
         # Always pass an explicit `--tag` - an untagged publish defaults to `latest`.
         - name: Publish snapshot to npm
-          run: pnpm publish --no-git-checks --tag "${{ inputs.dist-tag || 'next' }}"
+          run: pnpm publish --no-git-checks --tag "$DIST_TAG"
 
         - name: Write job summary
           # Best-effort only - a summary glitch must never fail an otherwise-good publish.
@@ -136,7 +137,7 @@ jobs:
               {
                 echo "### 📦 Snapshot published to npm"
                 echo ""
-                echo "Version: [\`$SNAPSHOT_VERSION\`](https://www.npmjs.com/package/@xh/hoist-chat-kit/v/$SNAPSHOT_VERSION), tag \`${{ inputs.dist-tag || 'next' }}\`"
+                echo "Version: [\`$SNAPSHOT_VERSION\`](https://www.npmjs.com/package/@xh/hoist-chat-kit/v/$SNAPSHOT_VERSION), tag \`$DIST_TAG\`"
 
                 # Pack stats are a nice-to-have - skip the table silently if anything throws.
                 # Deliberately `npm pack`, not `pnpm pack`: pnpm's --json output is a different
@@ -153,3 +154,58 @@ jobs:
                     echo "| $FILES | $TARBALL | $UNPACKED |"
                 fi
               } >> "$GITHUB_STEP_SUMMARY"
+
+        # The publish step returns as soon as npm accepts the tarball, but npm can take 10+ minutes
+        # to make the new version resolvable. Toolbox's buildSnapshot.yml runs `pnpm update
+        # --no-save` on receipt of the dispatch below. If the registry has not caught up, that
+        # command keeps the previous snapshot without an error, and Toolbox deploys without this
+        # run's changes. So poll until `$DIST_TAG` resolves to this run's version before the job
+        # ends or dispatches.
+        #
+        # If npm has not caught up within 30 minutes, the step warns and skips the Toolbox trigger.
+        # It does not fail the job, because the build passed and published. The step timeout and
+        # `continue-on-error` are a backstop for a hung `npm view`.
+        - name: Wait for snapshot to be resolvable on npm
+          id: wait-npm
+          timeout-minutes: 35
+          continue-on-error: true
+          env:
+              SNAPSHOT_VERSION: ${{ steps.snapshot.outputs.snapshot-version }}
+          run: |
+              echo "Waiting for @xh/hoist-chat-kit@$DIST_TAG to resolve to $SNAPSHOT_VERSION..."
+              until [ "$(npm view "@xh/hoist-chat-kit@$DIST_TAG" version 2>/dev/null)" = "$SNAPSHOT_VERSION" ]; do
+                  if [ "$SECONDS" -ge 1800 ]; then
+                      MSG="@xh/hoist-chat-kit@$DIST_TAG did not resolve to $SNAPSHOT_VERSION within 30 minutes - Toolbox snapshot build NOT triggered."
+                      echo "::warning::$MSG"
+                      printf '\n⚠️ %s\n' "$MSG" >> "$GITHUB_STEP_SUMMARY"
+                      exit 0
+                  fi
+                  echo "Not yet available - retrying in 10s"
+                  sleep 10
+              done
+              echo "Confirmed: @xh/hoist-chat-kit@$DIST_TAG now resolves to $SNAPSHOT_VERSION"
+              echo "resolved=true" >> "$GITHUB_OUTPUT"
+
+        # Mint a short-lived installation token for the org-owned "XH Build Bot" GitHub App, scoped
+        # to the toolbox repo with Contents: write, which the repository_dispatch endpoint requires.
+        # Credentials live in the team 1Password vault under "GitHub App: XH Build Bot".
+        # This step and the trigger below run only for the `next` dist-tag, which Toolbox tracks,
+        # and only when the wait above confirmed the version.
+        - name: Mint Toolbox dispatch token
+          if: ${{ env.DIST_TAG == 'next' && steps.wait-npm.outputs.resolved == 'true' }}
+          id: toolbox-token
+          uses: actions/create-github-app-token@v3
+          with:
+              client-id: ${{ vars.XH_BUILD_BOT_CLIENT_ID }}
+              private-key: ${{ secrets.XH_BUILD_BOT_PRIVATE_KEY }}
+              owner: xh
+              repositories: toolbox
+              permission-contents: write
+
+        - name: Trigger Toolbox snapshot build
+          if: ${{ env.DIST_TAG == 'next' && steps.wait-npm.outputs.resolved == 'true' }}
+          env:
+              GH_TOKEN: ${{ steps.toolbox-token.outputs.token }}
+          run: |
+              gh api repos/xh/toolbox/dispatches \
+                  -f event_type=hoist-chat-kit-snapshot

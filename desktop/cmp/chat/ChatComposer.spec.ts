@@ -401,8 +401,8 @@ function input(): HTMLTextAreaElement {
 
 /** The field that eases to the input's height, around the input. */
 function field(): HTMLElement {
-    const ret = input().parentElement;
-    expect(ret.classList).toContain('xh-chat-composer__field');
+    const ret = input().closest<HTMLElement>('.xh-chat-composer__field');
+    expect(ret).not.toBeNull();
     return ret;
 }
 

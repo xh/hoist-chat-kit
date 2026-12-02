@@ -1,4 +1,4 @@
-import {checkbox} from '@xh/hoist/desktop/cmp/input';
+import {checkbox} from '@xh/hoist/cmp/input';
 import type {ChatUiComponentSpec} from '../../../genui';
 import type {ChatUiInputSpecProps} from './ChatUiInput';
 import {chatUiField} from './impl/ChatUiField';

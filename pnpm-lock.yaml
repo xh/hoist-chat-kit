@@ -233,7 +233,7 @@ importers:
         version: 8.1.0(supports-color@8.1.1)
       '@xh/hoist':
         specifier: next
-        version: 92.0.0-SNAPSHOT.1795919496470(@testing-library/dom@10.4.2)(@testing-library/react@16.3.3(@testing-library/dom@10.4.2)(@types/react-dom@19.3.0(@types/react@19.3.0))(@types/react@19.3.0)(react-dom@19.3.1(react@19.3.1))(react@19.3.1))(@types/react@19.3.0)(jsdom@31.0.1(@noble/hashes@1.8.0))(msw@3.0.7(@types/node@26.6.6)(supports-color@8.1.1)(typescript@7.0.2)(vite@8.3.8(@types/node@26.6.6)(sass-embedded@1.108.2)(sass@1.108.2)(yaml@2.9.1)))(react-dom@19.3.1(react@19.3.1))(react@19.3.1)(supports-color@8.1.1)(vitest@5.1.1)
+        version: 92.0.0-SNAPSHOT.1796220030338(@testing-library/dom@10.4.2)(@testing-library/react@16.3.3(@testing-library/dom@10.4.2)(@types/react-dom@19.3.0(@types/react@19.3.0))(@types/react@19.3.0)(react-dom@19.3.1(react@19.3.1))(react@19.3.1))(@types/react@19.3.0)(jsdom@31.0.1(@noble/hashes@1.8.0))(msw@3.0.7(@types/node@26.6.6)(supports-color@8.1.1)(typescript@7.0.2)(vite@8.3.8(@types/node@26.6.6)(sass-embedded@1.108.2)(sass@1.108.2)(yaml@2.9.1)))(react-dom@19.3.1(react@19.3.1))(react@19.3.1)(supports-color@8.1.1)(vitest@5.1.1)
       '@xh/hoist-dev-utils':
         specifier: ^16.6.0
         version: 16.6.0(@rspack/core@2.3.3(@swc/helpers@0.5.24))(core-js@3.51.0)(supports-color@8.1.1)
@@ -1607,8 +1607,8 @@ packages:
     engines: {node: '>=24'}
     hasBin: true
 
-  '@xh/hoist@92.0.0-SNAPSHOT.1795919496470':
-    resolution: {integrity: sha512-AxXVmAZIgRhWprxQfci5iqXyzjF8zGxoz/mEOy9sPS9qWyqalfWUyhvpfxeqCPN5p6ca3wtlMmYdJ4t87O55vA==}
+  '@xh/hoist@92.0.0-SNAPSHOT.1796220030338':
+    resolution: {integrity: sha512-xQIcF+aA5BvgGYlfp1qOCY0FvRnrOdInZm7uWhGON5OUZ9opjeyCNogqjVbnNng0GRYuueBLCK7W2xfGcwcHcQ==}
     peerDependencies:
       '@testing-library/dom': ^10.4.2
       '@testing-library/react': ^16.3.3
@@ -3061,9 +3061,6 @@ packages:
     resolution: {integrity: sha512-+T+jag2BFS2RKipKF80uCAuNztA8VC7T9PU716xMe9Ob1Su4uDZf9vj0JBeSxcQo1vy6EMdiwZFXTRmvuAhl0g==}
     engines: {node: '>=20.19.0'}
     hasBin: true
-
-  sass-material-colors@0.0.5:
-    resolution: {integrity: sha512-WqBonSUkR5U9xs9adPVIymIdcT2Ku7PN0Q57yFfcLHj/E63wDqZ/Y5i/m9RmkRyr/jmR85g6ZIS053fyAR8G2A==}
 
   sass@1.108.2:
     resolution: {integrity: sha512-kugK8djotnG9HQRPTOf36asKYlxg8rWWsNLYHOgWDIVOiZQqlRfKBgF4XXM6kfw146kIDMvm57B4GIkvDSyTzA==}
@@ -5077,7 +5074,7 @@ snapshots:
     dependencies:
       ts-morph: 28.0.0
 
-  '@xh/hoist@92.0.0-SNAPSHOT.1795919496470(@testing-library/dom@10.4.2)(@testing-library/react@16.3.3(@testing-library/dom@10.4.2)(@types/react-dom@19.3.0(@types/react@19.3.0))(@types/react@19.3.0)(react-dom@19.3.1(react@19.3.1))(react@19.3.1))(@types/react@19.3.0)(jsdom@31.0.1(@noble/hashes@1.8.0))(msw@3.0.7(@types/node@26.6.6)(supports-color@8.1.1)(typescript@7.0.2)(vite@8.3.8(@types/node@26.6.6)(sass-embedded@1.108.2)(sass@1.108.2)(yaml@2.9.1)))(react-dom@19.3.1(react@19.3.1))(react@19.3.1)(supports-color@8.1.1)(vitest@5.1.1)':
+  '@xh/hoist@92.0.0-SNAPSHOT.1796220030338(@testing-library/dom@10.4.2)(@testing-library/react@16.3.3(@testing-library/dom@10.4.2)(@types/react-dom@19.3.0(@types/react@19.3.0))(@types/react@19.3.0)(react-dom@19.3.1(react@19.3.1))(react@19.3.1))(@types/react@19.3.0)(jsdom@31.0.1(@noble/hashes@1.8.0))(msw@3.0.7(@types/node@26.6.6)(supports-color@8.1.1)(typescript@7.0.2)(vite@8.3.8(@types/node@26.6.6)(sass-embedded@1.108.2)(sass@1.108.2)(yaml@2.9.1)))(react-dom@19.3.1(react@19.3.1))(react@19.3.1)(supports-color@8.1.1)(vitest@5.1.1)':
     dependencies:
       '@auth0/auth0-spa-js': 2.30.0
       '@azure/msal-browser': 5.30.0
@@ -5121,7 +5118,6 @@ snapshots:
       remark-gfm: 4.0.1(supports-color@8.1.1)
       router5: 8.0.1
       router5-plugin-browser: 8.0.1(router5@8.0.1)
-      sass-material-colors: 0.0.5
       swiper: 14.4.0
       ts-morph: 28.0.0
       unified: 11.0.5
@@ -6731,8 +6727,6 @@ snapshots:
       sass-embedded-unknown-all: 1.108.2
       sass-embedded-win32-arm64: 1.108.2
       sass-embedded-win32-x64: 1.108.2
-
-  sass-material-colors@0.0.5: {}
 
   sass@1.108.2:
     dependencies:
