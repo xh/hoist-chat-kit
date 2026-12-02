@@ -269,5 +269,5 @@ old title again, and says nothing of its own.
 - [`/threads/`](../../../threads/README.md) - `ChatThreadsModel` and `groupThreadsByRecency()`
 - [`/desktop/cmp/workspace/`](../workspace/README.md) - the full-page shell around the list
 - [`/desktop/cmp/chat/`](../chat/README.md) - the chat panel and the theme variables
-- hoist-react `/desktop/cmp/input/` - `TextInput`, for the search and rename inputs
+- hoist-react `/cmp/input/` - `TextInput`, for the search and rename inputs
 - hoist-react `/cmp/button/` - `MenuButton`, for the More menu

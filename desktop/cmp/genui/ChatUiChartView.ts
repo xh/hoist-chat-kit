@@ -13,7 +13,8 @@ import {
     TaskObserver,
     XH
 } from '@xh/hoist/core';
-import {picker, segmentedControl, select} from '@xh/hoist/desktop/cmp/input';
+import {select} from '@xh/hoist/cmp/input';
+import {picker, segmentedControl} from '@xh/hoist/desktop/cmp/input';
 import {panel, type PanelProps} from '@xh/hoist/desktop/cmp/panel';
 import {Icon} from '@xh/hoist/icon';
 import {action, computed, observable, observableRef} from '@xh/hoist/mobx';

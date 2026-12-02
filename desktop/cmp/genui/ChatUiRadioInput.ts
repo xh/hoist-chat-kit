@@ -1,4 +1,4 @@
-import {radioInput} from '@xh/hoist/desktop/cmp/input';
+import {radioInput} from '@xh/hoist/cmp/input';
 import {uniqBy} from 'lodash';
 import type {ChatUiComponentSpec} from '../../../genui';
 import type {ChatUiInputSpecProps, ChatUiOption} from './ChatUiInput';
