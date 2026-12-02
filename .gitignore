@@ -10,6 +10,10 @@ build/
 node_modules/
 tsconfig.tsbuildinfo
 
+# Local library checkouts, read by xh-checkouts, Vitest and typecheck:local
+/xh-checkouts.local.json
+/tsconfig.local.json
+
 # Unit test reports
 .vitest/
 
