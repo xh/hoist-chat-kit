@@ -51,6 +51,11 @@ once the branch merges, with `npm dist-tag rm @xh/hoist-chat-kit beta`.
 Publishing authenticates with npm through OIDC trusted publishing, with no stored npm token.
 npm attaches a provenance attestation to each published tarball.
 
+After it publishes, the job polls npm until the dist-tag resolves to the new version. npm can take
+10 minutes or more to make a version available, so a green run means apps can install it. For the
+`next` dist-tag, the job then triggers a Toolbox snapshot build, which installs the new kit. If npm
+has not caught up within 30 minutes, the job warns and skips the trigger, but it does not fail.
+
 ## Deploy Release (`deployRelease.yml`)
 
 Publishes a numbered release to npm. **Run by hand** from the `main` branch. It takes two
@@ -140,6 +145,8 @@ hand with each Hoist release, and `rxjs`, which must match the version `@ag-ui/c
 |------|------|---------|---------|
 | `FONTAWESOME_PACKAGE_TOKEN` | Secret | CI, Snapshot, Release, Dependabot | Auth token for the Font Awesome Pro npm registry, which `@xh/hoist` depends on. Dependabot needs it in its own secrets. |
 | `GITHUB_TOKEN` | Secret | Release | Provided by GitHub Actions. Used to create the tag and the GitHub Release. |
+| `XH_BUILD_BOT_CLIENT_ID` | Variable (org) | Snapshot | Client ID of the "XH Build Bot" GitHub App, which triggers the Toolbox snapshot build. |
+| `XH_BUILD_BOT_PRIVATE_KEY` | Secret (org) | Snapshot | Private key of the "XH Build Bot" GitHub App. Kept in the team 1Password vault. |
 
 Font Awesome Pro packages come from the official registry at `npm.fontawesome.com`, configured in
 `.npmrc`. The workflows append the token to `.npmrc` at build time. It is never checked in.
