@@ -637,7 +637,7 @@ describe('built-in form components', () => {
             expect(chatModel.messages).toHaveLength(0);
             expect(container.textContent).toContain('Email is required.');
             expect(container.textContent).toContain('Quantity must be less than or equal to 10.');
-            // The Hoist field set takes the color of the worst problem.
+            // The Hoist field set takes the intent of the worst problem, which colors its header.
             expect(container.querySelector('.xh-chat-ui-form').className).toContain(
                 'xh-card--intent-danger'
             );

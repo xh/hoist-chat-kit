@@ -142,6 +142,8 @@
 * The OpenUI Lang prompt now offers each action prop only the steps that its schema accepts, and
   says what lang-core's text names that the catalog lacks. The kit's rules sit with lang-core's
   own rules.
+* The download button of `ChatUiGrid` and the Export button of `ChatUiTableView` now show a spinner
+  while an export runs.
 
 ### 🐞 Bug Fixes
 
