@@ -3,13 +3,14 @@
 * `ChatUiAdapter.translate()` now takes `{catalog, isPartial}` as its second argument, in place of
   the catalog. See
   [Update Protocol Adapters](docs/upgrade-notes/v4-upgrade-notes.md#4-update-protocol-adapters).
-* Renamed `chatUiMetricsSpec()` to `chatUiStatCardsSpec()`, which renders Hoist's `StatCardStrip`
-  with a `StatCard` per figure. Its catalog name is now `statCards`, its tool `show_stat_cards` and
-  its `metrics` prop `cards`. Renamed `ChatUiMetric` and the spec's props and options types to
-  match. Removed the `ChatUiMetrics` component, `chatUiMetrics()`, `ChatUiMetricsProps` and the
-  `xh-chat-ui-metrics__*` classes, and the `--xh-chat-tile-min-width` and
-  `--xh-chat-tile-value-font-size` variables. Set Hoist's `--xh-stat-card-*` variables instead. See
-  [Move Metrics to the Stat Cards Spec](docs/upgrade-notes/v4-upgrade-notes.md#6-move-metrics-to-the-stat-cards-spec).
+* Renamed `chatUiMetricsSpec()` to `chatUiStatCardStripSpec()`, which renders Hoist's
+  `StatCardStrip` with a `StatCard` per figure. Its catalog name is now `statCardStrip`, its tool
+  `show_stat_card_strip` and its `metrics` prop `cards`. Renamed `ChatUiMetric` to `ChatUiStatCard`,
+  and the spec's props and options types to match. Removed the `ChatUiMetrics` component,
+  `chatUiMetrics()`, `ChatUiMetricsProps` and the `xh-chat-ui-metrics__*` classes, and the
+  `--xh-chat-tile-min-width` and `--xh-chat-tile-value-font-size` variables. Set Hoist's
+  `--xh-stat-card-*` variables instead. See
+  [Move Metrics to the Stat Card Strip Spec](docs/upgrade-notes/v4-upgrade-notes.md#6-move-metrics-to-the-stat-card-strip-spec).
 * Renamed `chatUiCardSpec()` to `chatUiRecordCardSpec()` and `ChatUiCard` to `ChatUiRecordCard`.
   Its catalog name is now `recordCard`, its tool `show_record_card` and its class
   `xh-chat-ui-record-card`. Renamed `ChatUiCardField` and the props and options types to match.

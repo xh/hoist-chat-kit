@@ -135,4 +135,4 @@ const MAX_COLUMNS = 4;
 
 const DESCRIPTION =
     'A list of labeled values, such as the fields of a record. Use it for facts about one ' +
-    'thing. Use stat cards for headline figures, and a grid for many records.';
+    'thing. Use a stat card strip for headline figures, and a grid for many records.';

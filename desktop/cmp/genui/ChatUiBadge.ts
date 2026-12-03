@@ -60,5 +60,5 @@ export function chatUiBadgeSpec(
 //------------------
 const DESCRIPTION =
     'A badge: a short label, such as a status, a category or a tag of a record. Use it next to a ' +
-    'title or over a table, for a few words. Use stat cards for figures. Put several in a row ' +
-    'stack with a small gap.';
+    'title or over a table, for a few words. Use a stat card strip for figures. Put ' +
+    'several in a row stack with a small gap.';

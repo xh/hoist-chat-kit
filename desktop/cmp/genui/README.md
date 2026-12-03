@@ -9,7 +9,7 @@
 | [Overview](#overview) | What the built-in components are, and the key features |
 | [Architecture](#architecture) | Factories, components, and how a call becomes a rendered component |
 | [Configuration Pattern](#configuration-pattern) | Adding the components to a `ChatUiCatalog` and a `ChatModel` |
-| [Common Usage Patterns](#common-usage-patterns) | Grids, charts, stat cards, record cards, nested answers, tab containers, cards, callouts, labeled values, progress bars, forms and inputs, and direct use |
+| [Common Usage Patterns](#common-usage-patterns) | Grids, charts, stat card strips, record cards, nested answers, tab containers, cards, callouts, labeled values, progress bars, forms and inputs, and direct use |
 | [Properties/API Reference](#propertiesapi-reference) | Factory options and the props each component takes |
 | [Extension Points](#extension-points) | Renaming, describing, limiting, and writing your own |
 | [Common Pitfalls](#common-pitfalls) | Mistakes that compile but misbehave |
@@ -18,7 +18,7 @@
 ## Overview
 
 The `/desktop/cmp/genui/` package holds ready-made components for generative UI. A model shows
-them inline in its reply: a result table, a Hoist chart, a row of stat cards, and a record card. A
+them inline in its reply: a result table, a Hoist chart, a stat card strip, and a record card. A
 stack and a markdown component lay these out in a nested answer. Tabs, sections, callouts, badges,
 separators and a treemap add structure and emphasis. A property table shows labeled values, and
 a progress bar shows a value against a maximum. Each is a spec over a Hoist component. Add them to
@@ -29,7 +29,7 @@ Import from `@xh/hoist-chat-kit/desktop/cmp/genui`.
 
 Key features:
 
-- **Factories that return specs** - `chatUiGridSpec()`, `chatUiChartSpec()`, `chatUiStatCardsSpec()`,
+- **Factories that return specs** - `chatUiGridSpec()`, `chatUiChartSpec()`, `chatUiStatCardStripSpec()`,
   `chatUiRecordCardSpec()`, `chatUiStackSpec()` and `chatUiMarkdownSpec()` each return a
   `ChatUiComponentSpec`, with a props schema, checks, a description for the model, and an example.
 - **Nested answers** - a stack lays out components in a column or a row, and a markdown component
@@ -68,7 +68,7 @@ Key features:
 ```
 chatUiGridSpec(opts)    → ChatUiComponentSpec<ChatUiGridSpecProps>    → ChatUiGrid  → ChatUiTableView
 chatUiChartSpec(opts)   → ChatUiComponentSpec<ChatUiChartSpecProps>   → ChatUiChart → ChatUiChartView
-chatUiStatCardsSpec(opts) → ChatUiComponentSpec<ChatUiStatCardsSpecProps> → StatCardStrip (Hoist)
+chatUiStatCardStripSpec(opts) → ChatUiComponentSpec<ChatUiStatCardStripSpecProps> → StatCardStrip (Hoist)
 chatUiRecordCardSpec(opts)    → ChatUiComponentSpec<ChatUiRecordCardSpecProps>    → ChatUiRecordCard
 chatUiStackSpec(opts)   → ChatUiComponentSpec<ChatUiStackSpecProps>   → ChatUiStack
 chatUiMarkdownSpec(opts)    → ChatUiComponentSpec<ChatUiMarkdownSpecProps>    → ChatUiMarkdown
@@ -83,8 +83,8 @@ chatUiProgressBarSpec(opts) → ChatUiComponentSpec<ChatUiProgressBarSpecProps> 
 ```
 
 Each factory returns a spec for a `ChatUiCatalog`. The catalog turns the spec into a tool named
-`show_<name>`: `show_grid`, `show_chart`, `show_stat_cards`, `show_record_card`, `show_callout` and
-`show_tree_map` by default. When the
+for it, in snake case: `show_grid`, `show_chart`, `show_stat_card_strip`, `show_record_card`,
+`show_callout` and `show_tree_map` by default. With a `name`, the tool is `show_<name>`. When the
 model calls the tool, the catalog checks the props against the spec's schema and its `validate`
 function. It then calls the spec's `render`, which returns the matching component.
 
@@ -101,7 +101,7 @@ short. The components handle this:
   The last row is left out until the props are complete, as it may still be missing values.
 - `ChatUiChart` waits until the chart type and axes are complete, creates its `ChartModel`, and
   passes the series to `setSeries()`. Hoist updates the points in place.
-- The stat cards spec shows each card once its figure is complete.
+- The stat card strip spec shows each card once its figure is complete.
 - `ChatUiRecordCard` shows a placeholder until its first field is complete, then each field as it
   completes, and its actions once the props are complete.
 - `ChatUiStack` shows each child as it arrives. The catalog draws a placeholder for a child still
@@ -152,14 +152,14 @@ import {
     chatUiRecordCardSpec,
     chatUiChartSpec,
     chatUiGridSpec,
-    chatUiStatCardsSpec
+    chatUiStatCardStripSpec
 } from '@xh/hoist-chat-kit/desktop/cmp/genui';
 import {ChatUiCatalog} from '@xh/hoist-chat-kit/genui';
 import {AnthropicCodec, HoistChatTransport} from '@xh/hoist-chat-kit/transport';
 
 const catalog = new ChatUiCatalog({
     components: [
-        chatUiStatCardsSpec(),
+        chatUiStatCardStripSpec(),
         chatUiGridSpec({maxRows: 50}),
         chatUiChartSpec(),
         chatUiRecordCardSpec()
@@ -291,7 +291,7 @@ the `x` column and the numeric `y` columns, one series each, or one per value of
 The expanded chart switches between line, column, bar and area, and picks its x and y columns
 from the artifact. A change of type updates the series in place, so a zoom survives it.
 
-### Show stat cards and a record card
+### Show a stat card strip and a record card
 
 ```json
 {"cards": [
@@ -302,9 +302,9 @@ from the artifact. A change of type updates the series in place, so a zoom survi
 ]}
 ```
 
-The stat cards spec renders Hoist's `StatCardStrip`, with a `StatCard` per figure. Cards are
+The stat card strip spec renders Hoist's `StatCardStrip`, with a `StatCard` per figure. Cards are
 outlined, at least 150 px wide, and wrap to an even grid before a value is cut short. Style them
-through Hoist's `--xh-stat-card-*` variables, under `.xh-chat-ui-stat-cards`.
+through Hoist's `--xh-stat-card-*` variables, under `.xh-chat-ui-stat-card-strip`.
 A delta shows after the value with an arrow, in Hoist's positive color when up and its negative color when down.
 A screen reader hears the delta in words, such as "up 1.2%", as the arrow alone does not say which
 way the value moved.
@@ -350,7 +350,7 @@ actions](../../../genui/README.md#run-actions) for each type and its checks.
 
 ### Lay out a nested answer
 
-A stack is the root of an answer made of several components, such as headline stat cards over a
+A stack is the root of an answer made of several components, such as a stat card strip over a
 chart over a short note. The model writes it as a document, with the `show_ui` tool or a text
 format that writes documents:
 
@@ -359,7 +359,7 @@ format that writes documents:
     "root": "answer",
     "elements": {
         "answer": {"component": "stack", "props": {"title": "Q3 revenue"}, "children": ["kpis", "trend", "note"]},
-        "kpis": {"component": "statCards", "props": {"cards": [{"label": "Revenue", "value": 1250000, "format": "currency"}]}},
+        "kpis": {"component": "statCardStrip", "props": {"cards": [{"label": "Revenue", "value": 1250000, "format": "currency"}]}},
         "trend": {"component": "chart", "props": {"type": "line", "xAxis": {"categories": ["Jul", "Aug"]}, "series": [{"name": "Revenue", "data": [182000, 205000]}]}},
         "note": {"component": "markdown", "props": {"text": "Revenue **grew** in every region."}}
     }
@@ -386,7 +386,7 @@ Add both to the catalog with the components they lay out:
 
 ```typescript
 const catalog = new ChatUiCatalog({
-    components: [chatUiStackSpec(), chatUiMarkdownSpec(), chatUiStatCardsSpec(), chatUiChartSpec()],
+    components: [chatUiStackSpec(), chatUiMarkdownSpec(), chatUiStatCardStripSpec(), chatUiChartSpec()],
     modes: ['tools', 'document']
 });
 ```
@@ -639,8 +639,8 @@ does not fall back to sending its label.
 
 The components also work outside a catalog, for example in a data renderer or a custom tool
 renderer. Pass the props the model would write. A table by reference takes a `ChatDataHandle`,
-which the catalog loads for its own components. For stat cards, render Hoist's `statCardStrip()` and
-`statCard()` from `@xh/hoist/cmp/statcard`:
+which the catalog loads for its own components. For a stat card strip, render Hoist's `statCardStrip()`
+and `statCard()` from `@xh/hoist/cmp/statcard`:
 
 ```typescript
 chatUiGrid({columns, rows});
@@ -686,7 +686,7 @@ and `description`, the text that tells the model when to use the component.
 | | `maxRows` | `number` | Most rows of an artifact to chart, by reference. Default 5,000. |
 | | `height` | `number` | Chart body height, in pixels. Default the `--xh-chat-chart-height` variable. |
 | | `byReference` | `boolean` | Take an artifact and a chart view, not series. Default false. |
-| `chatUiStatCardsSpec` | `maxItems` | `number` | Most figures. Default 4. |
+| `chatUiStatCardStripSpec` | `maxItems` | `number` | Most figures. Default 4. |
 | | `maxTrendPoints` | `number` | Most values in the trend of a figure. Default 60. |
 | `chatUiRecordCardSpec` | `maxFields` | `number` | Most fields. Default 16. |
 | | `maxActions` | `number` | Most actions. Default 4. |

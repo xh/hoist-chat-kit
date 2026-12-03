@@ -18,9 +18,9 @@ follows Hoist's own conventions, so it reads and behaves like the rest of a Hois
 - **Human in the loop** - tool calls can wait for the user to approve them, with a question
   that suits each call, or for the user to answer them.
 - **Generative UI** - the model shows the app's own Hoist components inline in its reply: grids,
-  charts, stat cards and record cards, or components the app writes. A catalog the app controls limits
-  the model to known components with checked props. The kit reads OpenUI Lang as it streams, and
-  adapters draw A2UI payloads, with the same components.
+  charts, stat card strips and record cards, or components the app writes. A catalog the app
+  controls limits the model to known components with checked props. The kit reads OpenUI Lang as it
+  streams, and adapters draw A2UI payloads, with the same components.
 - **Rich message parts** - markdown text, reasoning, tool call cards, files, sources with inline
   citations, and app-defined data parts.
 - **Conversation actions** - stop, retry, regenerate, edit a past message, and persist history.

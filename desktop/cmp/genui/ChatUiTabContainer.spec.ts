@@ -10,9 +10,10 @@ import {chatUiStackSpec} from './ChatUiStack';
 import {chatUiTabContainer, chatUiTabContainerSpec} from './ChatUiTabContainer';
 
 /**
- * The tab container spec shows the children of a nested answer one at a time, in Hoist's TabContainer.
- * Apps rely on a tab per child, named by position, on one TabContainerModel for the life of the
- * component as children stream in, and on a tab that builds its child only when first shown.
+ * The tab container spec shows the children of a nested answer one at a time, in Hoist's
+ * TabContainer. Apps rely on a tab per child, named by position, on one TabContainerModel for the
+ * life of the component as children stream in, and on a tab that builds its child only when first
+ * shown.
  */
 describe('chatUiTabContainerSpec', () => {
     beforeAll(() => initTestAppAsync());

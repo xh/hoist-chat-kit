@@ -6,7 +6,11 @@ import type {ReactNode} from 'react';
 import {renderToStaticMarkup} from 'react-dom/server';
 import {beforeAll, describe, expect, it, onTestFinished, vi} from 'vitest';
 import {ChatModel, type ChatTextPart} from '../../core';
-import {chatUiStatCardsSpec, chatUiStackSpec, chatUiMarkdownSpec} from '../../desktop/cmp/genui';
+import {
+    chatUiStatCardStripSpec,
+    chatUiStackSpec,
+    chatUiMarkdownSpec
+} from '../../desktop/cmp/genui';
 import {type ChatEvent, ScriptedChatTransport, textEvents} from '../../transport';
 import {chatUiActionSchema} from '../ChatUiAction';
 import {ChatUiCatalog} from '../ChatUiCatalog';
@@ -66,15 +70,18 @@ describe('openUiLangFormat', () => {
             elements: {
                 root: {component: 'stack', children: ['lead', 'rev', 'mar']},
                 lead: {component: 'markdown', props: {text: 'Q3 at a glance.'}},
-                rev: {component: 'statCards', props: {cards: [{label: 'Revenue', value: 1250000}]}},
-                mar: {component: 'statCards', props: {cards: [{label: 'Margin', value: 0.184}]}}
+                rev: {
+                    component: 'statCardStrip',
+                    props: {cards: [{label: 'Revenue', value: 1250000}]}
+                },
+                mar: {component: 'statCardStrip', props: {cards: [{label: 'Margin', value: 0.184}]}}
             }
         });
     });
 
     it('shows a fenced program with no root as a placeholder while it streams, and a fallback once done', () => {
         const catalog = createCatalog(),
-            program = 'rev = StatCards([{label: "Revenue", value: 12}])';
+            program = 'rev = StatCardStrip([{label: "Revenue", value: 12}])';
 
         expect(catalog.parseText('root = St', {isStreaming: true})).toEqual([
             {type: 'placeholder', component: null, source: 'root = St'}
@@ -99,7 +106,7 @@ describe('openUiLangFormat', () => {
         onTestFinished(() => warn.mockRestore());
 
         const catalog = createCatalog(),
-            text = 'rev = StatCards([{label: "Revenue", value: 12}])',
+            text = 'rev = StatCardStrip([{label: "Revenue", value: 12}])',
             opts = {messageId: 'm-no-root', partId: 'p1'};
 
         expect(catalog.parseText(text, {...opts, isStreaming: true})).toEqual([
@@ -188,7 +195,7 @@ describe('openUiLangFormat', () => {
     it('streams prose and two fenced programs as segments in order, the first complete before the second opens', () => {
         const catalog = createCatalog(),
             second =
-                'root = Stack([mar], "row")\nmar = StatCards([{label: "Margin", value: 0.184}])',
+                'root = Stack([mar], "row")\nmar = StatCardStrip([{label: "Margin", value: 0.184}])',
             text = [
                 'Here is the quarter.',
                 '',
@@ -257,7 +264,7 @@ describe('openUiLangFormat', () => {
                 catalog.parseText(text, {isStreaming: true, messageId: 'm1', partId: 'p9'}),
             fenced =
                 '```openui-lang\nroot = Stack([rev], "column", "medium")\n' +
-                'rev = StatCards([{label: "Revenue"}])\n```\n\nRevenue is';
+                'rev = StatCardStrip([{label: "Revenue"}])\n```\n\nRevenue is';
         parsed.count = 0;
 
         parse(fenced);
@@ -317,7 +324,7 @@ describe('openUiLangFormat', () => {
 
         // One example in a fence: the root with the components that show data.
         expect(prompt).toContain(
-            '```openui-lang\nroot = Stack([statCards, markdown], "column", "medium")\nstatCards = StatCards('
+            '```openui-lang\nroot = Stack([statCardStrip, markdown], "column", "medium")\nstatCardStrip = StatCardStrip('
         );
         expect(prompt).toContain('\nmarkdown = Markdown("Revenue **grew** in every region.")\n```');
         expect(prompt.match(/^root = /gm)).toHaveLength(1);
@@ -344,14 +351,14 @@ describe('openUiLangFormat', () => {
         expect(wholeReply).not.toContain('fenced code block');
         expect(wholeReply).not.toContain('```');
         expect(wholeReply).toContain(
-            '\n\nroot = Stack([statCards, markdown], "column", "medium")\n'
+            '\n\nroot = Stack([statCardStrip, markdown], "column", "medium")\n'
         );
         expect(wholeReply).toContain('- Do not use $variables');
 
         expect(format.toExport({catalog})).toEqual({
             root: 'Stack',
             schema: expect.objectContaining({$defs: expect.any(Object)}),
-            components: expect.objectContaining({StatCards: expect.any(Object)}),
+            components: expect.objectContaining({StatCardStrip: expect.any(Object)}),
             prompt: expect.stringContaining('## Syntax Rules')
         });
     });
@@ -424,9 +431,9 @@ describe('openUiLangFormat', () => {
             chunks = [
                 'root = St',
                 'ack([lead, rev, mar], "column", "medium")\nlead = Mark',
-                'down("Q3 at a glance.")\nrev = StatCards([{label: "Rev',
+                'down("Q3 at a glance.")\nrev = StatCardStrip([{label: "Rev',
                 'enue", value: 1250000}])\nmar = Stat',
-                'Cards([{label: "Margin", va',
+                'CardStrip([{label: "Margin", va',
                 'lue: 0.184}])'
             ],
             events: ChatEvent[] = [
@@ -536,13 +543,13 @@ describe('openUiLangAdapter', () => {
 const PROGRAM = [
     'root = Stack([lead, rev, mar], "column", "medium")',
     'lead = Markdown("Q3 at a glance.")',
-    'rev = StatCards([{label: "Revenue", value: 1250000}])',
-    'mar = StatCards([{label: "Margin", value: 0.184}])'
+    'rev = StatCardStrip([{label: "Revenue", value: 1250000}])',
+    'mar = StatCardStrip([{label: "Margin", value: 0.184}])'
 ].join('\n');
 
 function createCatalog(opts: Partial<OpenUiLangFormatOptions> = {}): ChatUiCatalog {
     return new ChatUiCatalog({
-        components: [chatUiStackSpec(), chatUiStatCardsSpec(), chatUiMarkdownSpec()],
+        components: [chatUiStackSpec(), chatUiStatCardStripSpec(), chatUiMarkdownSpec()],
         textFormats: [openUiLangFormat({root: 'stack', ...opts})],
         modes: ['openui']
     });

@@ -637,7 +637,7 @@
       "keywords": [
         "chatUiGridSpec",
         "chatUiChartSpec",
-        "chatUiStatCardsSpec",
+        "chatUiStatCardStripSpec",
         "chatUiRecordCardSpec",
         "chatUiStackSpec",
         "chatUiMarkdownSpec",
@@ -685,7 +685,7 @@
         "generative UI",
         "show_grid",
         "show_chart",
-        "show_stat_cards",
+        "show_stat_card_strip",
         "GridModel",
         "ChartModel",
         "Highcharts",
@@ -892,7 +892,7 @@
       "title": "v4 Upgrade Notes",
       "mcpCategory": "upgrade",
       "viewerCategory": "upgrade",
-      "description": "Upgrade guide from v3.x to v4.0.0. Low difficulty. Requires @xh/hoist v92, which removes Blueprint. Covers the row menu offset in Hoist PopoverProps, renaming bp6-* classes in app CSS, protocol adapters, catalog exports with text formats, the metrics to stat cards rename, agent state and the card to record card rename.",
+      "description": "Upgrade guide from v3.x to v4.0.0. Low difficulty. Requires @xh/hoist v92, which removes Blueprint. Covers the row menu offset in Hoist PopoverProps, renaming bp6-* classes in app CSS, protocol adapters, catalog exports with text formats, the metrics to stat card strip rename, agent state and the card to record card rename.",
       "keywords": [
         "upgrade",
         "migration",

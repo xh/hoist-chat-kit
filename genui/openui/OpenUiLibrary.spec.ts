@@ -5,7 +5,7 @@ import {beforeAll, describe, expect, it} from 'vitest';
 import {
     chatUiRecordCardSpec,
     chatUiChartSpec,
-    chatUiStatCardsSpec,
+    chatUiStatCardStripSpec,
     chatUiStackSpec,
     chatUiMarkdownSpec
 } from '../../desktop/cmp/genui';
@@ -173,7 +173,7 @@ describe('toOpenUiLibrary', () => {
         const catalog = new ChatUiCatalog({
                 components: [
                     chatUiStackSpec(),
-                    chatUiStatCardsSpec(),
+                    chatUiStatCardStripSpec(),
                     chatUiChartSpec(),
                     chatUiRecordCardSpec()
                 ]
@@ -181,11 +181,11 @@ describe('toOpenUiLibrary', () => {
             {components} = toOpenUiLibrary(catalog, {root: 'stack'}),
             formats = '"number" | "percent" | "currency" | "none"';
 
-        expect(components.StatCards.signature).toContain(
-            `StatCards(cards: {label: string; value: number | string; format?: ${formats}; ` +
+        expect(components.StatCardStrip.signature).toContain(
+            `StatCardStrip(cards: {label: string; value: number | string; format?: ${formats}; ` +
                 'decimals?: number; delta?: number;'
         );
-        expect(components.StatCards.signature).toContain('; trend?: number[]}[])');
+        expect(components.StatCardStrip.signature).toContain('; trend?: number[]}[])');
         expect(components.Chart.signature).toContain(
             'xAxis?: {type?: "category" | "datetime"; categories?: string[]; title?: string}'
         );
@@ -199,11 +199,13 @@ describe('toOpenUiLibrary', () => {
     });
 
     it('adds a Props line to the description, with the first line of each prop description', () => {
-        const catalog = new ChatUiCatalog({components: [chatUiStackSpec(), chatUiStatCardsSpec()]}),
+        const catalog = new ChatUiCatalog({
+                components: [chatUiStackSpec(), chatUiStatCardStripSpec()]
+            }),
             {components} = toOpenUiLibrary(catalog, {root: 'stack'}),
-            [description, props] = components.StatCards.description.split('\n');
+            [description, props] = components.StatCardStrip.description.split('\n');
 
-        expect(description).toBe(chatUiStatCardsSpec().description);
+        expect(description).toBe(chatUiStatCardStripSpec().description);
         expect(props).toMatch(/^Props: /);
         expect(props).toContain(
             'cards[].value: A number, or short text shown as is. Send the full number - a ' +

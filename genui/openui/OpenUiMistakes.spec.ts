@@ -9,7 +9,7 @@ import {
     chatUiRecordCardSpec,
     chatUiSeparatorSpec,
     chatUiInputSpecs,
-    chatUiStatCardsSpec,
+    chatUiStatCardStripSpec,
     chatUiCardSpec,
     chatUiStackSpec,
     chatUiTabContainerSpec,
@@ -56,7 +56,7 @@ describe('OpenUI Lang mistakes', () => {
             const segment = parse(
                 createCatalog({bindings: true}),
                 'root = Stack([kpis, note])\n' +
-                    'kpis = StatCards([{label: "Revenue", value: 12}])\n' +
+                    'kpis = StatCardStrip([{label: "Revenue", value: 12}])\n' +
                     'note = Markdown($big ? "Large" : "Small")'
             );
 
@@ -103,7 +103,7 @@ describe('OpenUI Lang mistakes', () => {
             const segment = parse(
                 createCatalog(),
                 'root = Stack([kpis, missing])\n' +
-                    'kpis = StatCards([{label: "Revenue", value: 12}], "extra")\n' +
+                    'kpis = StatCardStrip([{label: "Revenue", value: 12}], "extra")\n' +
                     'unused = Markdown("Never shown")'
             );
 
@@ -112,15 +112,15 @@ describe('OpenUI Lang mistakes', () => {
             expect(segment.openui.unresolved).toEqual(['missing']);
             expect(segment.openui.orphaned).toEqual(['unused']);
             expect(segment.openui.errors).toEqual([
-                expect.stringMatching(/^elements\.kpis: StatCards takes 1 arg/)
+                expect.stringMatching(/^elements\.kpis: StatCardStrip takes 1 arg/)
             ]);
         });
 
         it('tells its own segments from those of another format', () => {
             const [tag] = new ChatUiCatalog({
-                components: [chatUiStatCardsSpec()],
+                components: [chatUiStatCardStripSpec()],
                 modes: ['tags']
-            }).parseText('<ui-statCards cards=\'[{"label": "A", "value": 1}]\'/>');
+            }).parseText('<ui-statCardStrip cards=\'[{"label": "A", "value": 1}]\'/>');
 
             expect(isOpenUiDocumentSegment(tag)).toBe(false);
         });
@@ -228,14 +228,14 @@ describe('OpenUI Lang mistakes', () => {
                     chatUiTabContainerSpec(),
                     chatUiCardSpec(),
                     chatUiMarkdownSpec(),
-                    chatUiStatCardsSpec(),
+                    chatUiStatCardStripSpec(),
                     ...chatUiInputSpecs()
                 ]
             });
 
             // The root holds no separator, no empty container and no input.
             expect(text.match(/^root = .*$/gm)).toEqual([
-                'root = Stack([markdown, statCards], "column", "medium")'
+                'root = Stack([markdown, statCardStrip], "column", "medium")'
             ]);
             expect(text).not.toMatch(
                 /^\w+ = (Separator|TabContainer|Card|Form|Button|TextInput)\(/m
@@ -286,7 +286,7 @@ function createCatalog(opts: Partial<OpenUiLangFormatOptions> = {}): ChatUiCatal
         components: [
             chatUiStackSpec(),
             chatUiMarkdownSpec(),
-            chatUiStatCardsSpec(),
+            chatUiStatCardStripSpec(),
             chatUiRecordCardSpec()
         ],
         textFormats: [openUiLangFormat({root: 'stack', ...opts})],

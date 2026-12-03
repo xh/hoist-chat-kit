@@ -96,4 +96,4 @@ export const [ChatUiStack, chatUiStack] = hoistCmp.withFactory<ChatUiStackProps>
 //------------------
 const DESCRIPTION =
     'A container that lays its children out in a column or a row. Use it as the root of an ' +
-    'answer made of several components, such as headline stat cards over a chart over a short note.';
+    'answer made of several components, such as a stat card strip over a chart over a short note.';

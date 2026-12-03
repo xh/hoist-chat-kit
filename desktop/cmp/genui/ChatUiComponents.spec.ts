@@ -11,7 +11,7 @@ import {type ChatUiAction, ChatUiCatalog, type ChatUiRenderContext} from '../../
 import {ScriptedChatTransport} from '../../../transport';
 import {chatUiRecordCard, chatUiRecordCardSpec} from './ChatUiRecordCard';
 import {chatUiChart, type ChatUiChartProps} from './ChatUiChart';
-import {chatUiStatCardsSpec, type ChatUiStatCardsSpecProps} from './ChatUiStatCards';
+import {chatUiStatCardStripSpec, type ChatUiStatCardStripSpecProps} from './ChatUiStatCardStrip';
 import {chatUiStackSpec} from './ChatUiStack';
 import {chatUiMarkdownSpec} from './ChatUiMarkdown';
 
@@ -56,23 +56,33 @@ describe('generative UI components', () => {
         });
     });
 
-    describe('chatUiStatCardsSpec', () => {
-        const renderStatCards = (props: ChatUiStatCardsSpecProps, isPartial = false) =>
+    describe('chatUiStatCardStripSpec', () => {
+        const renderStrip = (props: ChatUiStatCardStripSpecProps, isPartial = false) =>
             render(
-                chatUiStatCardsSpec().render(props, {
+                chatUiStatCardStripSpec().render(props, {
                     isPartial
                 } as ChatUiRenderContext) as ReactElement
             );
 
+        it('has the show_stat_card_strip tool, and show_<name> when renamed', () => {
+            const toolNames = (name?: string) =>
+                new ChatUiCatalog({components: [chatUiStatCardStripSpec({name})]})
+                    .toToolSchemas()
+                    .map(it => it.name);
+
+            expect(toolNames()).toEqual(['show_stat_card_strip']);
+            expect(toolNames('kpis')).toEqual(['show_kpis']);
+        });
+
         it('renders a Hoist StatCard for each figure, in a StatCardStrip', () => {
-            const {container} = renderStatCards({
+            const {container} = renderStrip({
                 cards: [
                     {label: 'Revenue', value: 12},
                     {label: 'Status', value: 'On track', intent: 'success'}
                 ]
             });
 
-            const strip = container.querySelector('.xh-stat-card-strip.xh-chat-ui-stat-cards'),
+            const strip = container.querySelector('.xh-stat-card-strip.xh-chat-ui-stat-card-strip'),
                 cards = strip.querySelectorAll('.xh-stat-card');
             expect(cards).toHaveLength(2);
             expect(cards[0].querySelector('.xh-stat-card__title').textContent).toBe('Revenue');
@@ -83,7 +93,7 @@ describe('generative UI components', () => {
         });
 
         it('shows a large value in a compact form, with the full value in a tooltip', () => {
-            renderStatCards({
+            renderStrip({
                 cards: [{label: 'Market cap', value: 48500000000, format: 'currency'}]
             });
 
@@ -91,7 +101,7 @@ describe('generative UI components', () => {
         });
 
         it('shows only complete figures while the props stream', () => {
-            renderStatCards(
+            renderStrip(
                 {
                     cards: [
                         {label: 'Revenue', value: 12},
@@ -106,7 +116,7 @@ describe('generative UI components', () => {
         });
 
         it('colors only the delta, with an arrow, and flips the colors with invert', () => {
-            const {container} = renderStatCards({
+            const {container} = renderStrip({
                 cards: [
                     {label: 'P&L', value: 4820000, delta: 1100000, deltaLabel: 'vs last week'},
                     {label: 'VaR', value: 6100000, delta: 400000, invert: true}
@@ -126,7 +136,7 @@ describe('generative UI components', () => {
         });
 
         it('says which way each delta moved in words, for a screen reader', () => {
-            const {container} = renderStatCards({
+            const {container} = renderStrip({
                 cards: [
                     {label: 'Revenue', value: 1250000, delta: 0.012, deltaFormat: 'percent'},
                     {label: 'VaR', value: 6100000, delta: -400000, invert: true},
@@ -141,7 +151,7 @@ describe('generative UI components', () => {
         });
 
         it('draws a trend as a Hoist Sparkline under the value, after the label of the delta', () => {
-            const {container} = renderStatCards({
+            const {container} = renderStrip({
                 cards: [
                     {
                         label: 'Revenue',
@@ -169,7 +179,7 @@ describe('generative UI components', () => {
         });
 
         it('draws no trend for fewer than two numbers, and keeps the label of the delta', () => {
-            const {container} = renderStatCards({
+            const {container} = renderStrip({
                 cards: [
                     {label: 'Revenue', value: 12, deltaLabel: 'vs Q2', trend: [5]},
                     {label: 'Margin', value: 3, trend: ['up', null, 4] as any},

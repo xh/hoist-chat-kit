@@ -25,8 +25,8 @@ reply text or in a data part. The kit parses it as it arrives, turns it into a
 ```
 root = Stack([lead, rev, mar], "column", "medium")
 lead = Markdown("Q3 at a glance.")
-rev = StatCards([{label: "Revenue", value: 1250000}])
-mar = StatCards([{label: "Margin", value: 0.184}])
+rev = StatCardStrip([{label: "Revenue", value: 1250000}])
+mar = StatCardStrip([{label: "Margin", value: 0.184}])
 ```
 
 Each statement assigns a component call to a name. The root statement holds the rest by name.
@@ -266,7 +266,7 @@ With `inline: true`, the default, the format reads fenced code blocks tagged `op
 markdown. The prompt tells the model to tag each fence `openui-lang`.
 
 A reply is one bare program, with no prose, when its first line is `root = ...` or a statement
-that calls a component of the library, such as `rev = StatCards(...)`. Prose such as
+that calls a component of the library, such as `rev = StatCardStrip(...)`. Prose such as
 `Total = revenue - cost` stays markdown. While the reply streams, a first line that can still
 start a program, or a fence opener still being written, shows as a placeholder.
 
@@ -368,7 +368,7 @@ import {ChatModel} from '@xh/hoist-chat-kit/core';
 import {
     chatUiChartSpec,
     chatUiGridSpec,
-    chatUiStatCardsSpec,
+    chatUiStatCardStripSpec,
     chatUiStackSpec,
     chatUiMarkdownSpec
 } from '@xh/hoist-chat-kit/desktop/cmp/genui';
@@ -382,7 +382,7 @@ export class AnalystModel extends HoistModel {
         components: [
             chatUiStackSpec(),
             chatUiMarkdownSpec(),
-            chatUiStatCardsSpec(),
+            chatUiStatCardStripSpec(),
             chatUiGridSpec({maxRows: 50}),
             chatUiChartSpec()
         ],
@@ -503,13 +503,13 @@ are such components:
 ```typescript
 import {
     chatUiInputSpecs,
-    chatUiStatCardsSpec,
+    chatUiStatCardStripSpec,
     chatUiStackSpec,
     chatUiMarkdownSpec
 } from '@xh/hoist-chat-kit/desktop/cmp/genui';
 
 const catalog = new ChatUiCatalog({
-    components: [chatUiStackSpec(), chatUiMarkdownSpec(), chatUiStatCardsSpec(), ...chatUiInputSpecs()],
+    components: [chatUiStackSpec(), chatUiMarkdownSpec(), chatUiStatCardStripSpec(), ...chatUiInputSpecs()],
     textFormats: [openUiLangFormat({root: 'stack', bindings: true})],
     modes: ['openui']
 });
@@ -579,7 +579,7 @@ root = Stack([region, total, refresh])
 $region = "emea"
 region = Select("region", ["emea", "apac"], "Region", null, null, null, $region)
 sales = Query("get_sales", {region: $region}, {total: 0})
-total = StatCards([{label: "Sales", value: sales.total, format: "currency"}])
+total = StatCardStrip([{label: "Sales", value: sales.total, format: "currency"}])
 refresh = Button("Refresh", @Run(sales))
 ```
 
@@ -730,7 +730,7 @@ list only those:
 ```typescript
 openUiLangFormat({
     root: 'stack',
-    slotAccepts: {stack: {default: ['markdown', 'statCards', 'grid', 'chart']}}
+    slotAccepts: {stack: {default: ['markdown', 'statCardStrip', 'grid', 'chart']}}
 });
 ```
 
@@ -779,11 +779,11 @@ const library = toOpenUiLibrary(catalog, {root: 'stack'}),
         root: 'root',
         elements: {
             root: {component: 'stack', props: {direction: 'column'}, children: ['rev']},
-            rev: {component: 'statCards', props: {cards: [{label: 'Revenue', value: 1250000}]}}
+            rev: {component: 'statCardStrip', props: {cards: [{label: 'Revenue', value: 1250000}]}}
         }
     });
 // root = Stack([rev], "column")
-// rev = StatCards([{label: "Revenue", value: 1250000}])
+// rev = StatCardStrip([{label: "Revenue", value: 1250000}])
 
 const format = openUiLangFormat({root: 'stack', examples: [program]});
 ```

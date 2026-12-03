@@ -20,7 +20,7 @@ import {
     chatUiInputSpecs,
     chatUiProgressBarSpec,
     chatUiPropertyTableSpec,
-    chatUiStatCardsSpec,
+    chatUiStatCardStripSpec,
     chatUiCardSpec,
     chatUiStackSpec,
     chatUiTabContainerSpec,
@@ -207,7 +207,7 @@ describe('OpenUI Lang prompt for the built-in components', () => {
             expect(brief.split('\n').map(it => it.replace(/\(.*/, ''))).toEqual([
                 'root = Stack',
                 'markdown = Markdown',
-                'statCards = StatCards',
+                'statCardStrip = StatCardStrip',
                 'chart = Chart'
             ]);
             expect(view.split('\n')).toEqual([
@@ -278,10 +278,10 @@ describe('OpenUI Lang prompt for the built-in components', () => {
 
             // A brief only, with the first components that show data.
             expect(noState).toEqual([
-                expect.stringMatching(/^root = Stack\(\[markdown, statCards, grid\]/)
+                expect.stringMatching(/^root = Stack\(\[markdown, statCardStrip, grid\]/)
             ]);
             expect(noInputs).toEqual([
-                expect.stringMatching(/^root = Stack\(\[markdown, statCards, grid\]/)
+                expect.stringMatching(/^root = Stack\(\[markdown, statCardStrip, grid\]/)
             ]);
             // The input alone, with no component to read its variable.
             expect(onlyInputs).toEqual([
@@ -358,7 +358,7 @@ const SALES_TOOL = {
     DISPLAY_NAMES = [
         ...[
             'markdown',
-            'statCards',
+            'statCardStrip',
             'grid',
             'chart',
             'recordCard',
@@ -392,7 +392,7 @@ function createCatalog(
     const components: ChatUiComponentSpec<any>[] = [
         chatUiStackSpec(),
         chatUiMarkdownSpec(),
-        chatUiStatCardsSpec(),
+        chatUiStatCardStripSpec(),
         // Inline, the model writes the rows. By reference, it names an artifact.
         byReference ? chatUiGridSpec({byReference}) : chatUiGridSpec(),
         byReference ? chatUiChartSpec({byReference}) : chatUiChartSpec(),

@@ -68,10 +68,10 @@ export interface ChatUiRecordCardSpecOptions extends ChatUiSpecOptions {
 }
 
 /**
- * A record card component for a {@link ChatUiCatalog}: the details of one record, as labeled
- * values under a title, with optional follow-up actions. Each action is a typed {@link ChatUiAction},
- * run through the catalog - by default a `send` action, whose text goes as the user's next
- * message, so the model can offer the obvious next steps.
+ * A record card component for a {@link ChatUiCatalog}: the details of one record, as labeled values
+ * under a title, with optional follow-up actions. Each action is a typed {@link ChatUiAction}, run
+ * through the catalog - by default a `send` action, whose text goes as the user's next message, so
+ * the model can offer the obvious next steps.
  *
  * The model writes the actions, so the user sees exactly what each one does: the button's tooltip
  * describes it, and a sent message shows as the user's own in the chat. Sent text is short - at
@@ -161,11 +161,11 @@ export interface ChatUiRecordCardProps extends HoistProps, Partial<ChatUiRecordC
 
 /**
  * A detail card of labeled values, with follow-up actions - the component that
- * {@link chatUiRecordCardSpec} renders. It is a Hoist `Card` that holds a `PropertyTable`. The title
- * and a muted subtitle sit in the card's header. The actions sit in a row at the foot of the card,
- * as outlined chips. A long chip is cut to one line. Its tooltip always shows what the click does,
- * as the label may not. Actions that send a message or run a tool are disabled while the chat is
- * busy, and hidden with no `ChatModel`.
+ * {@link chatUiRecordCardSpec} renders. It is a Hoist `Card` that holds a `PropertyTable`. The
+ * title and a muted subtitle sit in the card's header. The actions sit in a row at the foot of the
+ * card, as outlined chips. A long chip is cut to one line. Its tooltip always shows what the click
+ * does, as the label may not. Actions that send a message or run a tool are disabled while the chat
+ * is busy, and hidden with no `ChatModel`.
  */
 export const [ChatUiRecordCard, chatUiRecordCard] = hoistCmp.withFactory<ChatUiRecordCardProps>({
     displayName: 'ChatUiRecordCard',

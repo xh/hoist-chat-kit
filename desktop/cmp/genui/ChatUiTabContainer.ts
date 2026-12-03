@@ -77,9 +77,9 @@ export interface ChatUiTabContainerProps extends HoistProps, Partial<ChatUiTabCo
 }
 
 /**
- * Children shown one at a time under a row of tabs - the component that {@link chatUiTabContainerSpec}
- * renders. It owns one Hoist `TabContainerModel` for its life, and adds, renames and removes
- * tabs as its children and titles change.
+ * Children shown one at a time under a row of tabs - the component that
+ * {@link chatUiTabContainerSpec} renders. It owns one Hoist `TabContainerModel` for its life, and
+ * adds, renames and removes tabs as its children and titles change.
  */
 export const [ChatUiTabContainer, chatUiTabContainer] =
     hoistCmp.withFactory<ChatUiTabContainerProps>({
