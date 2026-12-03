@@ -593,8 +593,8 @@ their messages show under the input:
 | `min`, `max`, as `YYYY-MM-DD` | Date input | `dateIs`, and the bounds of the calendar |
 
 **The form** groups inputs and buttons in a Hoist `FormFieldSet`. Its children can be inputs,
-buttons, and any layout around them, such as a stack in a row. The set takes the color of the
-worst validation problem on show.
+buttons, and any layout around them, such as a stack in a row. The set shows the worst validation
+problem in its header and keeps a neutral border.
 
 **Sizing** follows Hoist: the container sets the width. The form fills the reply, and a field in
 it fills the form, or its share of a row. Put fields in a row stack to use a wide form, or set a
@@ -866,5 +866,5 @@ footer, and the full grid stays on offer. Have the tool sort and filter on the s
   `Callout`, `Badge` and `TreeMap`
 - hoist-react `/cmp/chart/` - `ChartModel`, and installing Highcharts
 - hoist-react `/format/` - the number and date formatters
-- hoist-react `/cmp/form/` and `/cmp/input/` - `FormField`, `FieldModel`, validation rules, and
-  the change and commit cycle of an input
+- hoist-react `/desktop/cmp/form/`, `/cmp/form/` and `/cmp/input/` - `FormField`, `FieldModel`,
+  validation rules, and the change and commit cycle of an input
