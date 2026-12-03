@@ -18,7 +18,7 @@ import {
     chatUiSeparatorSpec,
     chatUiGridSpec,
     chatUiInputSpecs,
-    chatUiProgressBarsSpec,
+    chatUiProgressBarSpec,
     chatUiPropertyTableSpec,
     chatUiStatCardsSpec,
     chatUiCardSpec,
@@ -366,7 +366,7 @@ const SALES_TOOL = {
             'card',
             'callout'
         ],
-        ...['badges', 'separator', 'treeMap', 'propertyTable', 'progressBars']
+        ...['badges', 'separator', 'treeMap', 'propertyTable', 'progressBar']
     ],
     CONTEXT = {
         chatModel: null as null,
@@ -404,7 +404,7 @@ function createCatalog(
         chatUiSeparatorSpec(),
         chatUiTreeMapSpec(),
         chatUiPropertyTableSpec(),
-        chatUiProgressBarsSpec(),
+        chatUiProgressBarSpec(),
         // The form, the button and each input.
         ...chatUiInputSpecs()
     ];

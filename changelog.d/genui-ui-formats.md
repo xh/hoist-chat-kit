@@ -57,10 +57,10 @@
 * Added `chatUiPropertyTableSpec()`, a list of labeled values over Hoist's `PropertyTable`. It
   formats each number, and shows its first `maxItems` entries with a count of the rest. A compact
   chat gives it Hoist's compact size. It is not standalone.
-* Added `chatUiProgressBarsSpec()`, a column of Hoist `ProgressBar`s, each a value against a
-  maximum with an optional target. It formats the figure over each bar, and shows its first
-  `maxItems` bars with a count of the rest. Hoist's `ProgressBar` has no compact size, so the bars
-  look the same in a compact chat. It is not standalone.
+* Added `chatUiProgressBarSpec()`, a Hoist `ProgressBar` with a value against a maximum and an
+  optional target. It formats the figure over the bar. The model puts several in a stack. Hoist's
+  `ProgressBar` has no compact size, so a bar looks the same in a compact chat. It is not
+  standalone.
 * Added `trend` to a card of `chatUiStatCardsSpec()`, the past values of that figure, which its
   `StatCard` draws as a Hoist `Sparkline` under the value. The `maxTrendPoints` option bounds it.
 * Added `chatUiRadioInputSpec()`, a list of choices with one selected over Hoist's `RadioInput`.

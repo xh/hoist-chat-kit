@@ -648,7 +648,7 @@
         "chatUiSeparatorSpec",
         "chatUiTreeMapSpec",
         "chatUiPropertyTableSpec",
-        "chatUiProgressBarsSpec",
+        "chatUiProgressBarSpec",
         "ChatUiTabContainer",
         "ChatUiTreeMap",
         "TabContainer",

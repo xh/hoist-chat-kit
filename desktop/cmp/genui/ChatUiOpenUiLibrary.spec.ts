@@ -7,7 +7,7 @@ import {ChatUiCatalog} from '../../../genui';
 import {openUiLangFormat, toOpenUiLibrary} from '../../../genui/openui';
 import {chatUiBadgesSpec} from './ChatUiBadges';
 import {chatUiCalloutSpec} from './ChatUiCallout';
-import {chatUiProgressBarsSpec} from './ChatUiProgressBars';
+import {chatUiProgressBarSpec} from './ChatUiProgressBar';
 import {chatUiPropertyTableSpec} from './ChatUiPropertyTable';
 import {chatUiSeparatorSpec} from './ChatUiSeparator';
 import {chatUiCardSpec} from './ChatUiCard';
@@ -28,7 +28,7 @@ describe('built-in specs as an OpenUI library', () => {
         FORMAT = '"number" | "percent" | "currency" | "none"',
         CHILDREN =
             '(Stack | Markdown | TabContainer | Card | Callout | Badges | Separator | TreeMap | ' +
-            'PropertyTable | ProgressBars)[]';
+            'PropertyTable | ProgressBar)[]';
 
     it('writes a signature per component, with a container taking its children first', () => {
         const {components} = toOpenUiLibrary(createCatalog(), {root: 'stack'});
@@ -56,9 +56,9 @@ describe('built-in specs as an OpenUI library', () => {
             'PropertyTable(entries: {label: string; value?: number | string | boolean; ' +
                 `format?: ${FORMAT}; decimals?: number; intent?: ${INTENT}}[], columns?: number)`
         );
-        expect(components.ProgressBars.signature).toBe(
-            'ProgressBars(bars: {label: string; value: number; max?: number; ' +
-                `format?: ${FORMAT}; intent?: ${INTENT}; target?: number}[])`
+        expect(components.ProgressBar.signature).toBe(
+            'ProgressBar(label: string, value: number, max?: number, ' +
+                `format?: ${FORMAT}, intent?: ${INTENT}, target?: number)`
         );
     });
 
@@ -97,8 +97,8 @@ describe('built-in specs as an OpenUI library', () => {
                 props: {entries: [{label: 'Desk', value: 'Rates'}], columns: 2}
             },
             usage: {
-                component: 'progressBars',
-                props: {bars: [{label: 'VaR', value: 8.1, max: 10, target: 7.5}]}
+                component: 'progressBar',
+                props: {label: 'VaR', value: 8.1, max: 10, target: 7.5}
             },
             rule: {component: 'separator', props: {}},
             views: {
@@ -137,7 +137,7 @@ describe('built-in specs as an OpenUI library', () => {
             container.querySelector('.xh-property-table.xh-chat-ui-property-table').textContent
         ).toBe('DeskRates');
         expect(
-            container.querySelector('.xh-chat-ui-progress-bars [role="progressbar"]').textContent
+            container.querySelector('.xh-chat-ui-progress-bar[role="progressbar"]').textContent
         ).toBe('VaR81%');
         expect(container.querySelectorAll('.xh-tab-container [role="tab"]')).toHaveLength(2);
         expect(container.querySelector('.xh-chat-ui-tree-map')).toBeTruthy();
@@ -187,7 +187,7 @@ const PROGRAM = [
     'note = Callout("warning", "Limit breach", "VaR is over its limit.")',
     'tags = Badges([{label: "Rates", intent: "danger"}])',
     'facts = PropertyTable([{label: "Desk", value: "Rates"}], 2)',
-    'usage = ProgressBars([{label: "VaR", value: 8.1, max: 10, target: 7.5}])',
+    'usage = ProgressBar("VaR", 8.1, 10, null, null, 7.5)',
     'rule = Separator()',
     'views = TabContainer([map, detail], ["Exposure", "Detail"])',
     'map = TreeMap("Exposure", [{label: "Rates", value: 42}])',
@@ -207,7 +207,7 @@ function createCatalog(): ChatUiCatalog {
             chatUiSeparatorSpec(),
             chatUiTreeMapSpec(),
             chatUiPropertyTableSpec(),
-            chatUiProgressBarsSpec()
+            chatUiProgressBarSpec()
         ],
         textFormats: [openUiLangFormat({root: 'stack'})],
         modes: ['openui']
