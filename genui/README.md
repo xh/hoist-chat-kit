@@ -154,7 +154,7 @@ server that sends a complete document mid-reply sees it render complete at once.
 
 A component with `standalone: false` shows only inside a nested answer: a document, or the
 program of a text format. The catalog gives it no tool and no tag of its own, but the document
-tool and the `document` prompt section keep it. The built-in stack, text, tabs, section, badges,
+tool and the `document` prompt section keep it. The built-in stack, markdown, tabs, section, badges,
 separator, property table and progress bars components are not standalone.
 
 ### How a call becomes a component
@@ -512,7 +512,7 @@ Add the format to the catalog, and name it in `modes` to add its `toPrompt()` to
 
 ```typescript
 const catalog = new ChatUiCatalog({
-    components: [chatUiStackSpec(), chatUiTextSpec(), chatUiGridSpec(), chatUiChartSpec()],
+    components: [chatUiStackSpec(), chatUiMarkdownSpec(), chatUiGridSpec(), chatUiChartSpec()],
     textFormats: [chatUiTagFormat(), fencedUiFormat],
     modes: ['tools', 'fenced-ui']
 });
@@ -555,7 +555,7 @@ part. Both need the optional peer `@openuidev/lang-core`, with `zod`:
 
 ```typescript
 const catalog = new ChatUiCatalog({
-    components: [chatUiStackSpec(), chatUiTextSpec(), chatUiStatCardsSpec(), chatUiGridSpec()],
+    components: [chatUiStackSpec(), chatUiMarkdownSpec(), chatUiStatCardsSpec(), chatUiGridSpec()],
     textFormats: [openUiLangFormat({root: 'stack'})],
     modes: ['openui']
 });
@@ -822,7 +822,7 @@ const orderAdapter: ChatUiAdapter = {
                         bindings: {value: {set: value => (order.quantity = value as number)}}
                     },
                     total: {
-                        component: 'text',
+                        component: 'markdown',
                         props: {text: `Total: ${order.quantity * payload.price}`}
                     }
                 }
@@ -1045,7 +1045,7 @@ in `elements.chart.props.rows[3].value`. See `impl/validateSchema.ts` for the de
   `CHAT_UI_DECIMALS_SCHEMA` give your components the same look and number formats as the
   built-in ones.
 - **The built-in components** - `chatUiGridSpec()`, `chatUiChartSpec()`, `chatUiStatCardsSpec()`,
-  `chatUiCardSpec()`, `chatUiStackSpec()`, `chatUiTextSpec()`, `chatUiTabsSpec()`,
+  `chatUiCardSpec()`, `chatUiStackSpec()`, `chatUiMarkdownSpec()`, `chatUiTabsSpec()`,
   `chatUiSectionSpec()`, `chatUiCalloutSpec()`, `chatUiBadgesSpec()`, `chatUiSeparatorSpec()`,
   `chatUiTreeMapSpec()`, `chatUiPropertyTableSpec()` and `chatUiProgressBarsSpec()` return specs
   with options for names, descriptions and limits. See
@@ -1141,7 +1141,7 @@ check user input.
 
 ### Expecting a tool or tag for a component that is not standalone
 
-A component with `standalone: false`, such as the built-in stack, text, tabs and section, has no
+A component with `standalone: false`, such as the built-in stack, markdown, tabs and section, has no
 tool and no tag. A tag that names one renders as a fallback, with the error `'<name>' shows only inside a
 document`. Add the `document` mode, or a text format whose program nests components, so the model
 can show it.
@@ -1155,7 +1155,7 @@ prompt on the server, and send only `catalog.version` from the browser.
 
 - [`/genui/openui/`](./openui/README.md) - the OpenUI Lang format and adapter
 - [`/desktop/cmp/genui/`](../desktop/cmp/genui/README.md) - the built-in grid, chart, stat cards,
-  card, stack and text components, the form, button and inputs, and the frame and number formats
+  card, stack and markdown components, the form, button and inputs, and the frame and number formats
   for your own
 - [`/core/`](../core/README.md) - `ChatModel`, `ChatToolSpec` and data renderers
 - [`/desktop/cmp/chat/`](../desktop/cmp/chat/README.md) - the chat components that display tool

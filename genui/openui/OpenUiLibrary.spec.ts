@@ -7,7 +7,7 @@ import {
     chatUiChartSpec,
     chatUiStatCardsSpec,
     chatUiStackSpec,
-    chatUiTextSpec
+    chatUiMarkdownSpec
 } from '../../desktop/cmp/genui';
 import {chatUiActionSchema} from '../ChatUiAction';
 import {ChatUiCatalog} from '../ChatUiCatalog';
@@ -289,12 +289,12 @@ describe('toOpenUiLibrary', () => {
 
     it("maps the kit's lowercase built-in names to uppercase OpenUI names by default", () => {
         const catalog = new ChatUiCatalog({
-                components: [chatUiStackSpec(), chatUiCardSpec(), chatUiTextSpec()]
+                components: [chatUiStackSpec(), chatUiCardSpec(), chatUiMarkdownSpec()]
             }),
             library = toOpenUiLibrary(catalog, {root: 'stack'});
 
         expect(library.root).toBe('Stack');
-        expect(Object.keys(library.components)).toEqual(['Stack', 'Card', 'Text']);
+        expect(Object.keys(library.components)).toEqual(['Stack', 'Card', 'Markdown']);
         expect(library.toCatalogName('Card')).toBe('card');
         expect(library.toCatalogName('card')).toBeNull();
     });

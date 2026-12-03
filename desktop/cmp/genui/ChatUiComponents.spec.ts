@@ -13,7 +13,7 @@ import {chatUiCard} from './ChatUiCard';
 import {chatUiChart, type ChatUiChartProps} from './ChatUiChart';
 import {chatUiStatCardsSpec, type ChatUiStatCardsSpecProps} from './ChatUiStatCards';
 import {chatUiStackSpec} from './ChatUiStack';
-import {chatUiTextSpec} from './ChatUiText';
+import {chatUiMarkdownSpec} from './ChatUiMarkdown';
 
 /**
  * The built-in generative UI components render props as the model writes them. Apps rely on each
@@ -184,14 +184,14 @@ describe('generative UI components', () => {
     });
 
     describe('ChatUiStack', () => {
-        const catalog = new ChatUiCatalog({components: [chatUiStackSpec(), chatUiTextSpec()]}),
+        const catalog = new ChatUiCatalog({components: [chatUiStackSpec(), chatUiMarkdownSpec()]}),
             context = {chatModel: null as ChatModel, messageId: 'm1'},
             doc = (props: object) => ({
                 root: 'top',
                 elements: {
                     top: {component: 'stack', props, children: ['a', 'b']},
-                    a: {component: 'text', props: {text: 'First'}},
-                    b: {component: 'text', props: {text: 'Second'}}
+                    a: {component: 'markdown', props: {text: 'First'}},
+                    b: {component: 'markdown', props: {text: 'Second'}}
                 }
             }),
             renderDoc = (props: object) =>
@@ -244,19 +244,19 @@ describe('generative UI components', () => {
             expect(catalog.validate('stack', {gap: 'huge'})).not.toEqual([]);
         });
 
-        it('shows only inside a document, as does the text component', () => {
+        it('shows only inside a document, as does the markdown component', () => {
             const all = new ChatUiCatalog({
-                components: [chatUiStackSpec(), chatUiTextSpec()],
+                components: [chatUiStackSpec(), chatUiMarkdownSpec()],
                 modes: ['tools', 'tags', 'document']
             });
 
             expect(chatUiStackSpec().standalone).toBe(false);
-            expect(chatUiTextSpec().standalone).toBe(false);
+            expect(chatUiMarkdownSpec().standalone).toBe(false);
             expect(all.toToolSchemas().map(it => it.name)).toEqual(['show_ui']);
             expect(all.instructions).not.toContain('ui-stack');
-            expect(all.parseText('<ui-text text="Hi"/>')[0]).toMatchObject({
+            expect(all.parseText('<ui-markdown text="Hi"/>')[0]).toMatchObject({
                 type: 'fallback',
-                errors: ["'text' shows only inside a document"]
+                errors: ["'markdown' shows only inside a document"]
             });
         });
 
@@ -272,25 +272,25 @@ describe('generative UI components', () => {
         });
     });
 
-    describe('ChatUiText', () => {
-        const spec = chatUiTextSpec(),
+    describe('ChatUiMarkdown', () => {
+        const spec = chatUiMarkdownSpec(),
             context = (isPartial: boolean) => ({isPartial}) as any;
 
         it('renders its text as markdown, streaming while partial', () => {
             const {container} = renderInChat(
                 fragment({children: spec.render({text: 'Some **bold**'}, context(true))})
             );
-            expect(container.querySelector('.xh-chat-ui-text strong').textContent).toBe('bold');
+            expect(container.querySelector('.xh-chat-ui-markdown strong').textContent).toBe('bold');
             expect(container.querySelector('.xh-chat-markdown--streaming')).toBeTruthy();
         });
 
         it('returns its text as the result, and refuses text over maxLength', () => {
-            const short = chatUiTextSpec({maxLength: 10}),
+            const short = chatUiMarkdownSpec({maxLength: 10}),
                 catalog = new ChatUiCatalog({components: [short]});
             expect(short.result({text: 'Hello'})).toBe('Hello');
-            expect(catalog.validate('text', {text: 'Hello'})).toEqual([]);
-            expect(catalog.validate('text', {text: 'Hello there, friend'})).not.toEqual([]);
-            expect(chatUiTextSpec().props.properties.text.maxLength).toBe(2000);
+            expect(catalog.validate('markdown', {text: 'Hello'})).toEqual([]);
+            expect(catalog.validate('markdown', {text: 'Hello there, friend'})).not.toEqual([]);
+            expect(chatUiMarkdownSpec().props.properties.text.maxLength).toBe(2000);
         });
     });
 

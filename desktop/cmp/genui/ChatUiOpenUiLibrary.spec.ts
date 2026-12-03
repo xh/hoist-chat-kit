@@ -13,7 +13,7 @@ import {chatUiSeparatorSpec} from './ChatUiSeparator';
 import {chatUiSectionSpec} from './ChatUiSection';
 import {chatUiStackSpec} from './ChatUiStack';
 import {chatUiTabsSpec} from './ChatUiTabs';
-import {chatUiTextSpec} from './ChatUiText';
+import {chatUiMarkdownSpec} from './ChatUiMarkdown';
 import {chatUiTreeMapSpec} from './ChatUiTreeMap';
 
 /**
@@ -27,7 +27,7 @@ describe('built-in specs as an OpenUI library', () => {
     const INTENT = '"none" | "primary" | "success" | "warning" | "danger"',
         FORMAT = '"number" | "percent" | "currency" | "none"',
         CHILDREN =
-            '(Stack | Text | Tabs | Section | Callout | Badges | Separator | Treemap | ' +
+            '(Stack | Markdown | Tabs | Section | Callout | Badges | Separator | Treemap | ' +
             'PropertyTable | ProgressBars)[]';
 
     it('writes a signature per component, with a container taking its children first', () => {
@@ -111,7 +111,7 @@ describe('built-in specs as an OpenUI library', () => {
                 props: {title: 'By desk', collapsible: true},
                 children: ['body']
             },
-            body: {component: 'text', props: {text: 'Rates leads.'}}
+            body: {component: 'markdown', props: {text: 'Rates leads.'}}
         });
         expect(catalog.validateDocument(segment.document)).toEqual([]);
 
@@ -188,14 +188,14 @@ const PROGRAM = [
     'views = Tabs([map, detail], ["Exposure", "Detail"])',
     'map = Treemap("Exposure", [{label: "Rates", value: 42}])',
     'detail = Section([body], "By desk", null, true)',
-    'body = Text("Rates leads.")'
+    'body = Markdown("Rates leads.")'
 ].join('\n');
 
 function createCatalog(): ChatUiCatalog {
     return new ChatUiCatalog({
         components: [
             chatUiStackSpec(),
-            chatUiTextSpec(),
+            chatUiMarkdownSpec(),
             chatUiTabsSpec(),
             chatUiSectionSpec(),
             chatUiCalloutSpec(),

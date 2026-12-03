@@ -24,7 +24,7 @@ reply text or in a data part. The kit parses it as it arrives, turns it into a
 
 ```
 root = Stack([lead, rev, mar], "column", "medium")
-lead = Text("Q3 at a glance.")
+lead = Markdown("Q3 at a glance.")
 rev = StatCards([{label: "Revenue", value: 1250000}])
 mar = StatCards([{label: "Margin", value: 0.184}])
 ```
@@ -360,7 +360,7 @@ lang-core runs a telemetry script when it installs. See
 [Letting lang-core send install telemetry](#letting-lang-core-send-install-telemetry).
 
 Add the format to the catalog's `textFormats`, and name it in `modes`. Its root must be a
-container. The built-in `chatUiStackSpec()` is one, and `chatUiTextSpec()` gives a program text
+container. The built-in `chatUiStackSpec()` is one, and `chatUiMarkdownSpec()` gives a program text
 of its own:
 
 ```typescript
@@ -370,7 +370,7 @@ import {
     chatUiGridSpec,
     chatUiStatCardsSpec,
     chatUiStackSpec,
-    chatUiTextSpec
+    chatUiMarkdownSpec
 } from '@xh/hoist-chat-kit/desktop/cmp/genui';
 import {ChatUiCatalog} from '@xh/hoist-chat-kit/genui';
 import {openUiLangFormat} from '@xh/hoist-chat-kit/genui/openui';
@@ -381,7 +381,7 @@ export class AnalystModel extends HoistModel {
     readonly catalog = new ChatUiCatalog({
         components: [
             chatUiStackSpec(),
-            chatUiTextSpec(),
+            chatUiMarkdownSpec(),
             chatUiStatCardsSpec(),
             chatUiGridSpec({maxRows: 50}),
             chatUiChartSpec()
@@ -444,7 +444,7 @@ The kit also replaces single lines of lang-core's other sections:
 |------|----------------|
 | Arguments by position, in Syntax Rules | The root with the values of its `example`, right and then wrong, such as `Stack([children], "column", "medium")` |
 | The types of action props, in Component Signatures | The types that the signatures show, such as `@ToAssistant[]`. No line where no prop takes an action |
-| The `@Each` template, in Built-in Functions | The simplest component that shows a string, such as `Text(item.field)` |
+| The `@Each` template, in Built-in Functions | The simplest component that shows a string, such as `Markdown(item.field)` |
 | The result and the refresh button, in Query | A result named `data`, and the catalog's own button |
 | What to do with no fitting tool, in Available Tools | Say in words that the data is not available, and never invent figures |
 
@@ -491,7 +491,7 @@ catalog's `instructions`:
 ```typescript
 openUiLangFormat({
     root: 'stack',
-    additionalRules: ['Lead each program with a Text that states the answer.']
+    additionalRules: ['Lead each program with a Markdown that states the answer.']
 });
 ```
 
@@ -505,11 +505,11 @@ import {
     chatUiInputSpecs,
     chatUiStatCardsSpec,
     chatUiStackSpec,
-    chatUiTextSpec
+    chatUiMarkdownSpec
 } from '@xh/hoist-chat-kit/desktop/cmp/genui';
 
 const catalog = new ChatUiCatalog({
-    components: [chatUiStackSpec(), chatUiTextSpec(), chatUiStatCardsSpec(), ...chatUiInputSpecs()],
+    components: [chatUiStackSpec(), chatUiMarkdownSpec(), chatUiStatCardsSpec(), ...chatUiInputSpecs()],
     textFormats: [openUiLangFormat({root: 'stack', bindings: true})],
     modes: ['openui']
 });
@@ -521,7 +521,7 @@ The model can then write a program such as this one:
 root = Stack([region, note, form])
 $region = "emea"
 region = Select("region", [{value: "emea", label: "EMEA"}, {value: "apac", label: "APAC"}], "Region", null, null, null, $region)
-note = Text("Showing " + ($region == "apac" ? "Asia Pacific" : "Europe"))
+note = Markdown("Showing " + ($region == "apac" ? "Asia Pacific" : "Europe"))
 form = Form([name, submit], "Details")
 name = TextInput("name", "Name", null, {required: true}, $name)
 submit = Button("Submit", @ToAssistant("Use these details", {name: $name, region: $region}), "primary")
@@ -730,7 +730,7 @@ list only those:
 ```typescript
 openUiLangFormat({
     root: 'stack',
-    slotAccepts: {stack: {default: ['text', 'statCards', 'grid', 'chart']}}
+    slotAccepts: {stack: {default: ['markdown', 'statCards', 'grid', 'chart']}}
 });
 ```
 

@@ -13,7 +13,7 @@ import {
     chatUiSectionSpec,
     chatUiStackSpec,
     chatUiTabsSpec,
-    chatUiTextSpec
+    chatUiMarkdownSpec
 } from '../../desktop/cmp/genui';
 import {ChatUiCatalog, type ChatUiCatalogConfig} from '../ChatUiCatalog';
 import type {ChatUiDocumentSegment} from '../ChatUiTextSegment';
@@ -38,7 +38,7 @@ describe('OpenUI Lang mistakes', () => {
             const catalog = createCatalog(),
                 segment = parse(
                     catalog,
-                    'root = Stack([note], direction: "row")\nnote = Text("Hello")'
+                    'root = Stack([note], direction: "row")\nnote = Markdown("Hello")'
                 );
 
             expect(segment.elementErrors).toEqual({
@@ -57,7 +57,7 @@ describe('OpenUI Lang mistakes', () => {
                 createCatalog({bindings: true}),
                 'root = Stack([kpis, note])\n' +
                     'kpis = StatCards([{label: "Revenue", value: 12}])\n' +
-                    'note = Text($big ? "Large" : "Small")'
+                    'note = Markdown($big ? "Large" : "Small")'
             );
 
             expect(segment.elementErrors).toBeUndefined();
@@ -104,7 +104,7 @@ describe('OpenUI Lang mistakes', () => {
                 createCatalog(),
                 'root = Stack([kpis, missing])\n' +
                     'kpis = StatCards([{label: "Revenue", value: 12}], "extra")\n' +
-                    'unused = Text("Never shown")'
+                    'unused = Markdown("Never shown")'
             );
 
             expect(isOpenUiDocumentSegment(segment)).toBe(true);
@@ -174,7 +174,7 @@ describe('OpenUI Lang mistakes', () => {
         });
 
         it('says nothing of actions where no prop takes one', () => {
-            const text = prompt({components: [chatUiStackSpec(), chatUiTextSpec()]});
+            const text = prompt({components: [chatUiStackSpec(), chatUiMarkdownSpec()]});
 
             expect(text).not.toContain('A prop typed');
             expect(text).not.toContain('Action');
@@ -187,7 +187,7 @@ describe('OpenUI Lang mistakes', () => {
                     ' To change something, send a message with @ToAssistant that asks the ' +
                     'assistant to do it.',
                 buttons = [chatUiStackSpec(), chatUiCardSpec(), chatUiButtonSpec()],
-                noActions = prompt({components: [chatUiStackSpec(), chatUiTextSpec()]}),
+                noActions = prompt({components: [chatUiStackSpec(), chatUiMarkdownSpec()]}),
                 noState = prompt({components: buttons}),
                 withState = prompt({components: buttons}, {bindings: true}),
                 withTool = prompt({components: buttons}, {queryTools: ['get_sales']});
@@ -209,7 +209,7 @@ describe('OpenUI Lang mistakes', () => {
 
         it('shows no button that the catalog lacks, and says when it has no inputs', () => {
             const text = prompt({
-                components: [chatUiStackSpec(), chatUiTextSpec(), chatUiCardSpec()]
+                components: [chatUiStackSpec(), chatUiMarkdownSpec(), chatUiCardSpec()]
             });
 
             expect(text).not.toContain('Button(');
@@ -227,7 +227,7 @@ describe('OpenUI Lang mistakes', () => {
                     chatUiSeparatorSpec(),
                     chatUiTabsSpec(),
                     chatUiSectionSpec(),
-                    chatUiTextSpec(),
+                    chatUiMarkdownSpec(),
                     chatUiStatCardsSpec(),
                     ...chatUiInputSpecs()
                 ]
@@ -235,14 +235,14 @@ describe('OpenUI Lang mistakes', () => {
 
             // The root holds no separator, no empty container and no input.
             expect(text.match(/^root = .*$/gm)).toEqual([
-                'root = Stack([text, statCards], "column", "medium")'
+                'root = Stack([markdown, statCards], "column", "medium")'
             ]);
             expect(text).not.toMatch(/^\w+ = (Separator|Tabs|Section|Form|Button|TextInput)\(/m);
         });
 
         it("puts the kit's rules with lang-core's rules, ahead of its final checks", () => {
             const text = prompt(
-                {components: [chatUiStackSpec(), chatUiTextSpec()]},
+                {components: [chatUiStackSpec(), chatUiMarkdownSpec()]},
                 {additionalRules: ['Lead with the answer.']}
             );
             const rules = text.indexOf('## Important Rules'),
@@ -281,7 +281,12 @@ const appContext = hoistCmp.factory({
 
 function createCatalog(opts: Partial<OpenUiLangFormatOptions> = {}): ChatUiCatalog {
     return new ChatUiCatalog({
-        components: [chatUiStackSpec(), chatUiTextSpec(), chatUiStatCardsSpec(), chatUiCardSpec()],
+        components: [
+            chatUiStackSpec(),
+            chatUiMarkdownSpec(),
+            chatUiStatCardsSpec(),
+            chatUiCardSpec()
+        ],
         textFormats: [openUiLangFormat({root: 'stack', ...opts})],
         modes: ['openui']
     });

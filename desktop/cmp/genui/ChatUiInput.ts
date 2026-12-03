@@ -72,7 +72,7 @@ export interface ChatUiOption {
  *
  * ```ts
  * const catalog = new ChatUiCatalog({
- *     components: [chatUiStackSpec(), chatUiTextSpec(), ...chatUiInputSpecs()],
+ *     components: [chatUiStackSpec(), chatUiMarkdownSpec(), ...chatUiInputSpecs()],
  *     modes: ['document']
  * });
  * ```

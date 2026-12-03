@@ -6,7 +6,7 @@ import type {ReactNode} from 'react';
 import {renderToStaticMarkup} from 'react-dom/server';
 import {beforeAll, describe, expect, it, onTestFinished, vi} from 'vitest';
 import {ChatModel, type ChatTextPart} from '../../core';
-import {chatUiStatCardsSpec, chatUiStackSpec, chatUiTextSpec} from '../../desktop/cmp/genui';
+import {chatUiStatCardsSpec, chatUiStackSpec, chatUiMarkdownSpec} from '../../desktop/cmp/genui';
 import {type ChatEvent, ScriptedChatTransport, textEvents} from '../../transport';
 import {chatUiActionSchema} from '../ChatUiAction';
 import {ChatUiCatalog} from '../ChatUiCatalog';
@@ -65,7 +65,7 @@ describe('openUiLangFormat', () => {
             isPartial: false,
             elements: {
                 root: {component: 'stack', children: ['lead', 'rev', 'mar']},
-                lead: {component: 'text', props: {text: 'Q3 at a glance.'}},
+                lead: {component: 'markdown', props: {text: 'Q3 at a glance.'}},
                 rev: {component: 'statCards', props: {cards: [{label: 'Revenue', value: 1250000}]}},
                 mar: {component: 'statCards', props: {cards: [{label: 'Margin', value: 0.184}]}}
             }
@@ -131,7 +131,7 @@ describe('openUiLangFormat', () => {
         onTestFinished(() => warn.mockRestore());
 
         const catalog = createCatalog(),
-            text = 'root = Stack([lead], "column")\nlead = Text("Q3 at a glance.", "extra")',
+            text = 'root = Stack([lead], "column")\nlead = Markdown("Q3 at a glance.", "extra")',
             opts = {messageId: 'm-errors', partId: 'p1'};
 
         catalog.parseText(text, {...opts, isStreaming: true});
@@ -141,7 +141,7 @@ describe('openUiLangFormat', () => {
         expectDocument(segment).toMatchObject({
             elements: {lead: {props: {text: 'Q3 at a glance.'}}}
         });
-        const warnings = warn.mock.calls.map(String).filter(it => it.includes('Text takes'));
+        const warnings = warn.mock.calls.map(String).filter(it => it.includes('Markdown takes'));
         expect(warnings).toHaveLength(1);
         expect(warnings[0]).toContain('elements.lead');
     });
@@ -302,7 +302,7 @@ describe('openUiLangFormat', () => {
     });
 
     it('writes a prompt from lang-core with no inline mode or bindings, and the kit rules', () => {
-        const catalog = createCatalog({additionalRules: ['Lead with a Text.']}),
+        const catalog = createCatalog({additionalRules: ['Lead with a Markdown.']}),
             prompt = catalog.toPrompt(),
             format = catalog.textFormats[0];
 
@@ -317,9 +317,9 @@ describe('openUiLangFormat', () => {
 
         // One example in a fence: the root with the components that show data.
         expect(prompt).toContain(
-            '```openui-lang\nroot = Stack([statCards, text], "column", "medium")\nstatCards = StatCards('
+            '```openui-lang\nroot = Stack([statCards, markdown], "column", "medium")\nstatCards = StatCards('
         );
-        expect(prompt).toContain('\ntext = Text("Revenue **grew** in every region.")\n```');
+        expect(prompt).toContain('\nmarkdown = Markdown("Revenue **grew** in every region.")\n```');
         expect(prompt.match(/^root = /gm)).toHaveLength(1);
 
         // The kit's rules, then the app's.
@@ -338,12 +338,14 @@ describe('openUiLangFormat', () => {
         expect(prompt).toContain('- A program cannot change data.');
         expect(prompt).not.toContain('Mutation');
         expect(prompt).toContain('at most 50 components');
-        expect(prompt).toContain('- Lead with a Text.');
+        expect(prompt).toContain('- Lead with a Markdown.');
 
         const wholeReply = createCatalog({inline: false}).toPrompt();
         expect(wholeReply).not.toContain('fenced code block');
         expect(wholeReply).not.toContain('```');
-        expect(wholeReply).toContain('\n\nroot = Stack([statCards, text], "column", "medium")\n');
+        expect(wholeReply).toContain(
+            '\n\nroot = Stack([statCards, markdown], "column", "medium")\n'
+        );
         expect(wholeReply).toContain('- Do not use $variables');
 
         expect(format.toExport({catalog})).toEqual({
@@ -421,8 +423,8 @@ describe('openUiLangFormat', () => {
             [start, , end] = textEvents('x', {messageId: 'a1'}),
             chunks = [
                 'root = St',
-                'ack([lead, rev, mar], "column", "medium")\nlead = Te',
-                'xt("Q3 at a glance.")\nrev = StatCards([{label: "Rev',
+                'ack([lead, rev, mar], "column", "medium")\nlead = Mark',
+                'down("Q3 at a glance.")\nrev = StatCards([{label: "Rev',
                 'enue", value: 1250000}])\nmar = Stat',
                 'Cards([{label: "Margin", va',
                 'lue: 0.184}])'
@@ -533,14 +535,14 @@ describe('openUiLangAdapter', () => {
 //------------------
 const PROGRAM = [
     'root = Stack([lead, rev, mar], "column", "medium")',
-    'lead = Text("Q3 at a glance.")',
+    'lead = Markdown("Q3 at a glance.")',
     'rev = StatCards([{label: "Revenue", value: 1250000}])',
     'mar = StatCards([{label: "Margin", value: 0.184}])'
 ].join('\n');
 
 function createCatalog(opts: Partial<OpenUiLangFormatOptions> = {}): ChatUiCatalog {
     return new ChatUiCatalog({
-        components: [chatUiStackSpec(), chatUiStatCardsSpec(), chatUiTextSpec()],
+        components: [chatUiStackSpec(), chatUiStatCardsSpec(), chatUiMarkdownSpec()],
         textFormats: [openUiLangFormat({root: 'stack', ...opts})],
         modes: ['openui']
     });

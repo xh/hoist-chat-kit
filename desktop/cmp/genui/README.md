@@ -19,7 +19,7 @@
 
 The `/desktop/cmp/genui/` package holds ready-made components for generative UI. A model shows
 them inline in its reply: a result table, a Hoist chart, a row of stat cards, and a detail card. A
-stack and a text component lay these out in a nested answer. Tabs, sections, callouts, badges,
+stack and a markdown component lay these out in a nested answer. Tabs, sections, callouts, badges,
 separators and a treemap add structure and emphasis. A property table shows labeled values, and
 progress bars show values against a maximum. Each is a spec over a Hoist component. Add them to a
 `ChatUiCatalog` next to your own components. The model can then answer with real Hoist UI in place
@@ -30,10 +30,10 @@ Import from `@xh/hoist-chat-kit/desktop/cmp/genui`.
 Key features:
 
 - **Factories that return specs** - `chatUiGridSpec()`, `chatUiChartSpec()`, `chatUiStatCardsSpec()`,
-  `chatUiCardSpec()`, `chatUiStackSpec()` and `chatUiTextSpec()` each return a
+  `chatUiCardSpec()`, `chatUiStackSpec()` and `chatUiMarkdownSpec()` each return a
   `ChatUiComponentSpec`, with a props schema, checks, a description for the model, and an example.
-- **Nested answers** - a stack lays out components in a column or a row, and a text component
-  holds the prose between them, as markdown.
+- **Nested answers** - a stack lays out components in a column or a row, and a markdown component
+  holds the prose between them.
 - **Hoist components for structure** - `chatUiTabsSpec()`, `chatUiSectionSpec()`,
   `chatUiCalloutSpec()`, `chatUiBadgesSpec()`, `chatUiSeparatorSpec()` and `chatUiTreeMapSpec()` map
   plain props to Hoist's `TabContainer`, `Card`, `Callout`, `Badge`, `Separator` and `TreeMap`.
@@ -71,7 +71,7 @@ chatUiChartSpec(opts)   → ChatUiComponentSpec<ChatUiChartSpecProps>   → Chat
 chatUiStatCardsSpec(opts) → ChatUiComponentSpec<ChatUiStatCardsSpecProps> → StatCardStrip (Hoist)
 chatUiCardSpec(opts)    → ChatUiComponentSpec<ChatUiCardSpecProps>    → ChatUiCard
 chatUiStackSpec(opts)   → ChatUiComponentSpec<ChatUiStackSpecProps>   → ChatUiStack
-chatUiTextSpec(opts)    → ChatUiComponentSpec<ChatUiTextSpecProps>    → ChatUiText
+chatUiMarkdownSpec(opts)    → ChatUiComponentSpec<ChatUiMarkdownSpecProps>    → ChatUiMarkdown
 chatUiTabsSpec(opts)    → ChatUiComponentSpec<ChatUiTabsSpecProps>    → ChatUiTabs → TabContainer (Hoist)
 chatUiSectionSpec(opts) → ChatUiComponentSpec<ChatUiSectionSpecProps> → Card (Hoist)
 chatUiCalloutSpec(opts) → ChatUiComponentSpec<ChatUiCalloutSpecProps> → Callout (Hoist)
@@ -88,7 +88,7 @@ Each factory returns a spec for a `ChatUiCatalog`. The catalog turns the spec in
 model calls the tool, the catalog checks the props against the spec's schema and its `validate`
 function. It then calls the spec's `render`, which returns the matching component.
 
-The stack, text, tabs, section, badges, separator, property table and progress bars components
+The stack, markdown, tabs, section, badges, separator, property table and progress bars components
 set `standalone: false`, so they have no tool or tag of their own. They show only inside a nested
 answer: a `show_ui` document, an `xh.chat.ui` data part, or a text format that writes documents.
 
@@ -105,7 +105,7 @@ short. The components handle this:
   completes, and its actions once the props are complete.
 - `ChatUiStack` shows each child as it arrives. The catalog draws a placeholder for a child still
   to come.
-- `ChatUiText` renders its markdown as it streams, as a reply's own text does.
+- `ChatUiMarkdown` renders its markdown as it streams, as a reply's own text does.
 - `ChatUiTabs` adds a tab once a child and its title arrive, and renames it as the title grows.
   It keeps one `TabContainerModel`, so the tab the user chose stays active.
 - The section spec shows its title over a placeholder while a format still writes its props,
@@ -360,7 +360,7 @@ format that writes documents:
         "answer": {"component": "stack", "props": {"title": "Q3 revenue"}, "children": ["kpis", "trend", "note"]},
         "kpis": {"component": "statCards", "props": {"cards": [{"label": "Revenue", "value": 1250000, "format": "currency"}]}},
         "trend": {"component": "chart", "props": {"type": "line", "xAxis": {"categories": ["Jul", "Aug"]}, "series": [{"name": "Revenue", "data": [182000, 205000]}]}},
-        "note": {"component": "text", "props": {"text": "Revenue **grew** in every region."}}
+        "note": {"component": "markdown", "props": {"text": "Revenue **grew** in every region."}}
     }
 }
 ```
@@ -377,7 +377,7 @@ The stack takes three props, all optional:
 The stack's `result()` returns its title, so Copy reads a titled stack as its title. An untitled
 stack adds no line.
 
-The text component renders its `text` prop as markdown, with no frame. Its `result()` returns the
+The markdown component renders its `text` prop as markdown, with no frame. Its `result()` returns the
 text, so Copy and screen readers read it as words. `maxLength` caps the text, 2,000 characters by
 default.
 
@@ -385,7 +385,7 @@ Add both to the catalog with the components they lay out:
 
 ```typescript
 const catalog = new ChatUiCatalog({
-    components: [chatUiStackSpec(), chatUiTextSpec(), chatUiStatCardsSpec(), chatUiChartSpec()],
+    components: [chatUiStackSpec(), chatUiMarkdownSpec(), chatUiStatCardsSpec(), chatUiChartSpec()],
     modes: ['tools', 'document']
 });
 ```
@@ -522,7 +522,7 @@ inside a nested answer:
 
 ```typescript
 const catalog = new ChatUiCatalog({
-    components: [chatUiStackSpec(), chatUiTextSpec(), ...chatUiInputSpecs()],
+    components: [chatUiStackSpec(), chatUiMarkdownSpec(), ...chatUiInputSpecs()],
     modes: ['document']
 });
 ```
@@ -690,7 +690,7 @@ and `description`, the text that tells the model when to use the component.
 | | `maxActions` | `number` | Most actions. Default 4. |
 | | `actionTypes` | `ChatUiActionType[]` | Kinds of action the model may put on the card. Default `['send']`. |
 | `chatUiStackSpec` | - | - | No options beyond `name` and `description`. |
-| `chatUiTextSpec` | `maxLength` | `number` | Most characters of text the model may send. Default 2,000. |
+| `chatUiMarkdownSpec` | `maxLength` | `number` | Most characters of text the model may send. Default 2,000. |
 | `chatUiButtonSpec` | `actionTypes` | `ChatUiActionType[]` | Kinds of action the model may put on the button. Default `['send', 'state']`. |
 | `chatUiSelectSpec` | `maxOptions` | `number` | Most choices. Default 50. |
 | `chatUiSegmentedControlSpec` | `maxOptions` | `number` | Most choices. Default 6. |
@@ -734,7 +734,7 @@ ChatUiGrid.defaults.exportConfirmAbove = 50_000;
 | `ChatUiChartView` | - | `request`, `tbarItems`, `panelProps` |
 | `ChatUiCard` | `title`, `subtitle`, `fields`, `actions` | `chatModel`, `runActionAsync`, `isPartial` |
 | `ChatUiStack` | `direction`, `gap`, `title` | `children` |
-| `ChatUiText` | `text` | `isPartial` |
+| `ChatUiMarkdown` | `text` | `isPartial` |
 | `ChatUiTabs` | `titles` | `children`, `isPartial` |
 | `ChatUiTreeMap` | `title`, `nodes`, `format`, `decimals`, `heatLabel`, `heatFormat` | `height`, `isPartial` |
 

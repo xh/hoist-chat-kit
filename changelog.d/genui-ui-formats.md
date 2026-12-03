@@ -35,8 +35,9 @@
   come. An adapter sets it from the `isPartial` of its context.
 * Added `ChatUiComponentSpec.standalone`. A component that sets it to `false` shows only inside a
   nested answer, with no tool or tag of its own.
-* Added `chatUiStackSpec()`, a column or row container for nested answers, and `chatUiTextSpec()`,
-  a markdown text component for the prose between their components. Neither is standalone.
+* Added `chatUiStackSpec()`, a column or row container for nested answers, and
+  `chatUiMarkdownSpec()`, markdown text for the prose between their components. Neither is
+  standalone.
 * Added `chatUiTabsSpec()` and `chatUiSectionSpec()`, containers for nested answers over Hoist's
   `TabContainer` and `Card`. Tabs show one child at a time, named by `titles`. A section groups
   its children under a title, and the user can collapse it. Neither is standalone.

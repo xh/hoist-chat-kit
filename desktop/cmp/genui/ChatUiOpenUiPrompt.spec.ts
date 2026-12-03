@@ -24,7 +24,7 @@ import {
     chatUiSectionSpec,
     chatUiStackSpec,
     chatUiTabsSpec,
-    chatUiTextSpec,
+    chatUiMarkdownSpec,
     chatUiTreeMapSpec
 } from './index';
 
@@ -111,13 +111,13 @@ describe('OpenUI Lang prompt for the built-in components', () => {
 
         it('shows an @Each template and a query result with no made-up name', () => {
             const prompt = createPrompt(FORMATS.tool),
-                noText = createPrompt(FORMATS.tool, ['text', 'callout']);
+                noText = createPrompt(FORMATS.tool, ['markdown', 'callout']);
 
             expect(section(prompt, 'Built-in Functions')).toContain(
-                '`@Each(data.rows, "item", Text(item.field))`'
+                '`@Each(data.rows, "item", Markdown(item.field))`'
             );
             expect(section(prompt, 'Built-in Functions')).toContain(
-                'CORRECT: `list = @Each(rows, "t", Text(t.name))`'
+                'CORRECT: `list = @Each(rows, "t", Markdown(t.name))`'
             );
             // With no component that shows a string, the template is the expression alone.
             expect(section(noText, 'Built-in Functions')).toContain(
@@ -206,7 +206,7 @@ describe('OpenUI Lang prompt for the built-in components', () => {
             expect(section(prompt, 'Examples').match(/```openui-lang\n/g)).toHaveLength(2);
             expect(brief.split('\n').map(it => it.replace(/\(.*/, ''))).toEqual([
                 'root = Stack',
-                'text = Text',
+                'markdown = Markdown',
                 'statCards = StatCards',
                 'chart = Chart'
             ]);
@@ -253,10 +253,10 @@ describe('OpenUI Lang prompt for the built-in components', () => {
 
         it('shows a text that reads the variable where no Query can take it', () => {
             const view = [
-                'root = Stack([select, text], "column", "medium")',
+                'root = Stack([select, markdown], "column", "medium")',
                 '$region = "emea"',
                 expect.stringMatching(/^select = Select\("region", .*, \$region\)$/),
-                'text = Text($region)'
+                'markdown = Markdown($region)'
             ];
 
             // With no tool, with a tool that the prompt knows by name only, and with no
@@ -278,10 +278,10 @@ describe('OpenUI Lang prompt for the built-in components', () => {
 
             // A brief only, with the first components that show data.
             expect(noState).toEqual([
-                expect.stringMatching(/^root = Stack\(\[text, statCards, grid\]/)
+                expect.stringMatching(/^root = Stack\(\[markdown, statCards, grid\]/)
             ]);
             expect(noInputs).toEqual([
-                expect.stringMatching(/^root = Stack\(\[text, statCards, grid\]/)
+                expect.stringMatching(/^root = Stack\(\[markdown, statCards, grid\]/)
             ]);
             // The input alone, with no component to read its variable.
             expect(onlyInputs).toEqual([
@@ -356,7 +356,7 @@ const SALES_TOOL = {
         .filter(it => it.stateProps?.length)
         .map(it => it.name),
     DISPLAY_NAMES = [
-        ...['text', 'statCards', 'grid', 'chart', 'card', 'tabs', 'section', 'callout'],
+        ...['markdown', 'statCards', 'grid', 'chart', 'card', 'tabs', 'section', 'callout'],
         ...['badges', 'separator', 'treemap', 'propertyTable', 'progressBars']
     ],
     CONTEXT = {
@@ -382,7 +382,7 @@ function createCatalog(
 ) {
     const components: ChatUiComponentSpec<any>[] = [
         chatUiStackSpec(),
-        chatUiTextSpec(),
+        chatUiMarkdownSpec(),
         chatUiStatCardsSpec(),
         // Inline, the model writes the rows. By reference, it names an artifact.
         byReference ? chatUiGridSpec({byReference}) : chatUiGridSpec(),
