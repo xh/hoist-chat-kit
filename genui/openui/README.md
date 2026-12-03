@@ -244,7 +244,7 @@ places reaches the limit sooner.
 | The variable of an `@Each` | A plain name in quotes, of at most 64 characters, that no statement has | The program is refused |
 | Components a program writes, with each shared statement counted at each use | 4 times the catalog's `maxElements` | The program is refused before the parse. The catalog then refuses a document past `maxElements` |
 | Values that the statements expand to, and that the defaults of the `$variables` cost | 100,000 | The program is refused before the parse |
-| Values that one evaluation costs, and that the state and the query results it reads hold | 100,000 | The program shows one fallback. Queries keep their last result |
+| Values that one evaluation costs, and that the state and the query results it reads hold | 100,000 | The program shows one fallback. Where the state and query results alone pass the cap, its caption says the data is too large to show. Queries keep their last result |
 | `@Each` inside `@Each` | 3 levels | The program is refused |
 | Steps in one action | 8 | The action is disabled |
 | Characters in the summary of an action | 1,000 | The action is disabled |

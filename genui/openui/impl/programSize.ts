@@ -18,6 +18,11 @@ export const TOO_LARGE =
     'This program is too large to evaluate: its values and expressions expand past ' +
     `${MAX_VALUES} values.`;
 
+/** Why the data a program reads is too large, for the user. @internal */
+export const TOO_MUCH_DATA =
+    'The data that this view reads is too large to show: its query results and state hold ' +
+    `more than ${MAX_VALUES} values. Ask for fewer rows or fields, or for a summary.`;
+
 /** Thrown for a program, or a value, past a size limit. Its message is for the user. @internal */
 export class SizeLimitError extends ChatUiRefusal {}
 

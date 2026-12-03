@@ -41,11 +41,13 @@ import {getCallBudget} from '../../impl/callBudget';
 import {toSafeValue} from './heldValue';
 import {OpenUiToolGate, toJson, type OpenUiToolCall} from './OpenUiToolGate';
 import {
+    MAX_VALUES,
     measureExpression,
     measureValue,
     scalarShape,
     SizeBudget,
     SizeLimitError,
+    TOO_MUCH_DATA,
     widest,
     type ValueShape
 } from './programSize';
@@ -541,7 +543,7 @@ export class OpenUiRuntime extends HoistBase implements ChatUiState {
     // that each value is walked once.
     private beginPass(): GatePass {
         this.pass = {
-            held: new SizeBudget(),
+            held: new SizeBudget(MAX_VALUES, TOO_MUCH_DATA),
             defaults: new SizeBudget(),
             seen: new Map(),
             shapes: new Map(),

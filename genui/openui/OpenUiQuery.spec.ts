@@ -146,6 +146,23 @@ describe('OpenUI Lang queries', () => {
             expect(getSales.execute).toHaveBeenCalledTimes(2);
         });
 
+        it('says the data is too large to show for a result past the cap on values', async () => {
+            silenceLogs();
+            const rows = Array.from({length: 40_000}, (_, idx) => ({d: idx, v: idx, w: idx})),
+                getSales = {
+                    ...salesTool(),
+                    execute: vi.fn(async () => ({total: 1, rows}))
+                };
+            renderProgram(SALES, {tools: [getSales], queryTools: ['get_sales']});
+
+            await waitFor(() =>
+                expect(document.body.textContent).toContain(
+                    'The data that this view reads is too large to show'
+                )
+            );
+            expect(document.body.textContent).toContain('Ask for fewer rows or fields');
+        });
+
         it('stops its refreshes once the program goes away', async () => {
             vi.useFakeTimers();
             const getSales = salesTool(),
