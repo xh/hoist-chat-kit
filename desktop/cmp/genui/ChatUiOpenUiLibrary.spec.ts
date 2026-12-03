@@ -10,7 +10,7 @@ import {chatUiCalloutSpec} from './ChatUiCallout';
 import {chatUiProgressBarsSpec} from './ChatUiProgressBars';
 import {chatUiPropertyTableSpec} from './ChatUiPropertyTable';
 import {chatUiSeparatorSpec} from './ChatUiSeparator';
-import {chatUiSectionSpec} from './ChatUiSection';
+import {chatUiCardSpec} from './ChatUiCard';
 import {chatUiStackSpec} from './ChatUiStack';
 import {chatUiTabContainerSpec} from './ChatUiTabContainer';
 import {chatUiMarkdownSpec} from './ChatUiMarkdown';
@@ -27,7 +27,7 @@ describe('built-in specs as an OpenUI library', () => {
     const INTENT = '"none" | "primary" | "success" | "warning" | "danger"',
         FORMAT = '"number" | "percent" | "currency" | "none"',
         CHILDREN =
-            '(Stack | Markdown | TabContainer | Section | Callout | Badges | Separator | TreeMap | ' +
+            '(Stack | Markdown | TabContainer | Card | Callout | Badges | Separator | TreeMap | ' +
             'PropertyTable | ProgressBars)[]';
 
     it('writes a signature per component, with a container taking its children first', () => {
@@ -36,8 +36,8 @@ describe('built-in specs as an OpenUI library', () => {
         expect(components.TabContainer.signature).toBe(
             `TabContainer(children?: ${CHILDREN}, titles: string[])`
         );
-        expect(components.Section.signature).toBe(
-            `Section(children?: ${CHILDREN}, title?: string, intent?: ${INTENT}, ` +
+        expect(components.Card.signature).toBe(
+            `Card(children?: ${CHILDREN}, title?: string, intent?: ${INTENT}, ` +
                 'collapsible?: boolean, collapsed?: boolean)'
         );
         expect(components.Callout.signature).toBe(
@@ -111,7 +111,7 @@ describe('built-in specs as an OpenUI library', () => {
                 props: {title: 'Exposure', nodes: [{label: 'Rates', value: 42}]}
             },
             detail: {
-                component: 'section',
+                component: 'card',
                 props: {title: 'By desk', collapsible: true},
                 children: ['body']
             },
@@ -143,12 +143,12 @@ describe('built-in specs as an OpenUI library', () => {
         expect(container.querySelector('.xh-chat-ui-tree-map')).toBeTruthy();
     });
 
-    it('never shows a section open that the program then collapses', () => {
+    it('never shows a card open that the program then collapses', () => {
         const catalog = createCatalog(),
             head = [
                 'root = Stack([sec])',
                 'inner = Badges([{label: "Inside"}, {label: "More"}])',
-                'sec = Section([inner], "Detail", "primary", true'
+                'sec = Card([inner], "Detail", "primary", true'
             ].join('\n'),
             renderProgram = (text: string, isStreaming: boolean) => {
                 const [segment] = catalog.parseText(text, {
@@ -191,7 +191,7 @@ const PROGRAM = [
     'rule = Separator()',
     'views = TabContainer([map, detail], ["Exposure", "Detail"])',
     'map = TreeMap("Exposure", [{label: "Rates", value: 42}])',
-    'detail = Section([body], "By desk", null, true)',
+    'detail = Card([body], "By desk", null, true)',
     'body = Markdown("Rates leads.")'
 ].join('\n');
 
@@ -201,7 +201,7 @@ function createCatalog(): ChatUiCatalog {
             chatUiStackSpec(),
             chatUiMarkdownSpec(),
             chatUiTabContainerSpec(),
-            chatUiSectionSpec(),
+            chatUiCardSpec(),
             chatUiCalloutSpec(),
             chatUiBadgesSpec(),
             chatUiSeparatorSpec(),

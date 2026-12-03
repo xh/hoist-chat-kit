@@ -5,39 +5,39 @@ import {CHAT_UI_INTENTS, toHoistIntent} from './impl/ChatUiIntents';
 import {inColumn} from './impl/ChatUiStackDirection';
 import type {ChatUiIntent, ChatUiSpecOptions} from './Types';
 import '../../../styles/vars.scss';
-import './ChatUiSection.scss';
+import './ChatUiCard.scss';
 
-/** Props of a section component, as written by the model. It shows as a Hoist `Card`. */
-export interface ChatUiSectionSpecProps {
-    /** Title of the section, shown in its header. A section with no title never collapses. */
+/** Props of a card component, as written by the model. It shows as a Hoist `Card`. */
+export interface ChatUiCardSpecProps {
+    /** Title of the card, shown in its header. A card with no title never collapses. */
     title?: string;
 
     /** Color of the border and the title - for example `warning`. Default `none`. */
     intent?: ChatUiIntent;
 
-    /** True to let the user collapse the section, with a click on its title. Default false. */
+    /** True to let the user collapse the card, with a click on its title. Default false. */
     collapsible?: boolean;
 
-    /** True to start the section collapsed, which also makes it collapsible. Default false. */
+    /** True to start the card collapsed, which also makes it collapsible. Default false. */
     collapsed?: boolean;
 }
 
 /**
- * A section container for a {@link ChatUiCatalog}: a bordered group of children under a title,
+ * A card container for a {@link ChatUiCatalog}: a bordered group of children under a title,
  * which the user can collapse. It renders Hoist's `Card`, with a `CardModel` that holds the
- * collapsed state. Several collapsible sections in a column read as an accordion.
+ * collapsed state. Several collapsible cards in a column read as an accordion.
  *
- * A section that starts collapsed renders its children on first expand, and keeps them after
- * that, so a chart inside is built once. While a format still writes the section's own props, it
- * shows its title over a placeholder, and mounts its children once they are complete. A section
+ * A card that starts collapsed renders its children on first expand, and keeps them after
+ * that, so a chart inside is built once. While a format still writes the card's own props, it
+ * shows its title over a placeholder, and mounts its children once they are complete. A card
  * that starts collapsed therefore never shows open first.
  *
  * It has no tool or tag of its own. The model nests it in a document.
  */
-export function chatUiSectionSpec(
+export function chatUiCardSpec(
     opts: ChatUiSpecOptions = {}
-): ChatUiComponentSpec<ChatUiSectionSpecProps> {
-    const {name = 'section', description = DESCRIPTION} = opts;
+): ChatUiComponentSpec<ChatUiCardSpecProps> {
+    const {name = 'card', description = DESCRIPTION} = opts;
 
     return {
         name,
@@ -53,12 +53,12 @@ export function chatUiSectionSpec(
                 },
                 collapsible: {
                     type: 'boolean',
-                    description: 'True to let the user collapse the section. Needs a title.'
+                    description: 'True to let the user collapse the card. Needs a title.'
                 },
                 collapsed: {
                     type: 'boolean',
                     description:
-                        'True to start the section collapsed. The user expands it. Needs a title.'
+                        'True to start the card collapsed. The user expands it. Needs a title.'
                 }
             }
         },
@@ -66,7 +66,7 @@ export function chatUiSectionSpec(
         standalone: false,
         render: ({title, intent, collapsible, collapsed}, {children, isPartial, element}) => {
             // An intent cut short as it streams is not yet one of Hoist's.
-            const frame = {className: 'xh-chat-ui-section', title, intent: toHoistIntent(intent)};
+            const frame = {className: 'xh-chat-ui-card', title, intent: toHoistIntent(intent)};
 
             // A format that tracks each element, as OpenUI Lang does, says while this one is
             // still being written. It writes the children first and `collapsed` last, so content
@@ -75,7 +75,7 @@ export function chatUiSectionSpec(
                 return card({key: 'writing', ...frame, children: chatUiSkeleton(SKELETON_HEIGHT)});
             }
 
-            // The header is the only way to expand, so a section with no title never collapses.
+            // The header is the only way to expand, so a card with no title never collapses.
             const canCollapse = (collapsible === true || collapsed === true) && !!title,
                 startCollapsed = canCollapse && collapsed === true;
             return inColumn(
@@ -107,4 +107,4 @@ const SKELETON_HEIGHT = 48;
 const DESCRIPTION =
     'A bordered group of components under a title, which the user can collapse. Use it to set ' +
     'apart one part of an answer, or several in a column for detail the reader opens on ' +
-    'demand. Start a section collapsed when its content is secondary.';
+    'demand. Start a card collapsed when its content is secondary.';

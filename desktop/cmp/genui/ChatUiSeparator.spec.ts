@@ -5,7 +5,7 @@ import {beforeAll, describe, expect, it} from 'vitest';
 import {ChatUiCatalog, type ChatUiRenderContext} from '../../../genui';
 import {chatUiSeparatorSpec} from './ChatUiSeparator';
 import {chatUiFormSpec} from './ChatUiForm';
-import {chatUiSectionSpec} from './ChatUiSection';
+import {chatUiCardSpec} from './ChatUiCard';
 import {chatUiStack, chatUiStackSpec} from './ChatUiStack';
 import {chatUiTabContainerSpec} from './ChatUiTabContainer';
 
@@ -75,7 +75,7 @@ describe('chatUiSeparatorSpec', () => {
     });
 
     it.each([
-        ['section', () => chatUiSectionSpec(), {title: 'Detail'}],
+        ['card', () => chatUiCardSpec(), {title: 'Detail'}],
         ['form', () => chatUiFormSpec(), {title: 'Detail'}],
         ['tabContainer', () => chatUiTabContainerSpec(), {titles: ['Detail']}]
     ])('lies across a %s that sits in a row, with its label', (_, container, props) => {

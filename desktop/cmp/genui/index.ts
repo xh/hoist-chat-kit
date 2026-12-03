@@ -1,6 +1,7 @@
 export * from './ChatUiBadges';
 export * from './ChatUiButton';
 export * from './ChatUiCallout';
+export * from './ChatUiCard';
 export * from './ChatUiChart';
 export * from './ChatUiChartView';
 export * from './ChatUiCheckbox';
@@ -17,7 +18,6 @@ export * from './ChatUiRadioInput';
 export * from './ChatUiProgressBars';
 export * from './ChatUiPropertyTable';
 export * from './ChatUiRecordCard';
-export * from './ChatUiSection';
 export * from './ChatUiSegmentedControl';
 export * from './ChatUiSelect';
 export * from './ChatUiSlider';

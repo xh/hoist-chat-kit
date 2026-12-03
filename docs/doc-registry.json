@@ -633,7 +633,7 @@
       "title": "Desktop Generative UI Components",
       "mcpCategory": "package",
       "viewerCategory": "desktop",
-      "description": "Built-in generative UI components for a ChatUiCatalog: a result table in two tiers, a Hoist chart, stat cards, a detail card, a treemap, a stack, tabs, sections, callouts, badges and markdown for nested answers, labeled values, progress bars, and a form, a button and inputs over Hoist's own.",
+      "description": "Built-in generative UI components for a ChatUiCatalog: a result table in two tiers, a Hoist chart, stat cards, a record card, a treemap, a stack, tab containers, cards, callouts, badges and markdown for nested answers, labeled values, progress bars, and a form, a button and inputs over Hoist's own.",
       "keywords": [
         "chatUiGridSpec",
         "chatUiChartSpec",
@@ -642,7 +642,7 @@
         "chatUiStackSpec",
         "chatUiMarkdownSpec",
         "chatUiTabContainerSpec",
-        "chatUiSectionSpec",
+        "chatUiCardSpec",
         "chatUiCalloutSpec",
         "chatUiBadgesSpec",
         "chatUiSeparatorSpec",

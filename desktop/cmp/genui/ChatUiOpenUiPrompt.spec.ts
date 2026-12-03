@@ -21,7 +21,7 @@ import {
     chatUiProgressBarsSpec,
     chatUiPropertyTableSpec,
     chatUiStatCardsSpec,
-    chatUiSectionSpec,
+    chatUiCardSpec,
     chatUiStackSpec,
     chatUiTabContainerSpec,
     chatUiMarkdownSpec,
@@ -225,7 +225,7 @@ describe('OpenUI Lang prompt for the built-in components', () => {
 
             expect(examplePrograms(prompt)).toHaveLength(2);
             expect(examples).not.toContain('Separator()');
-            ['TabContainer', 'Section', 'RecordCard', 'Button', 'Checkbox'].forEach(it =>
+            ['TabContainer', 'Card', 'RecordCard', 'Button', 'Checkbox'].forEach(it =>
                 expect(examples).not.toContain(`${it}(`)
             );
         });
@@ -363,7 +363,7 @@ const SALES_TOOL = {
             'chart',
             'recordCard',
             'tabContainer',
-            'section',
+            'card',
             'callout'
         ],
         ...['badges', 'separator', 'treeMap', 'propertyTable', 'progressBars']
@@ -398,7 +398,7 @@ function createCatalog(
         byReference ? chatUiChartSpec({byReference}) : chatUiChartSpec(),
         chatUiRecordCardSpec(),
         chatUiTabContainerSpec(),
-        chatUiSectionSpec(),
+        chatUiCardSpec(),
         chatUiCalloutSpec(),
         chatUiBadgesSpec(),
         chatUiSeparatorSpec(),

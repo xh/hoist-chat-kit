@@ -10,7 +10,7 @@ import {
     chatUiSeparatorSpec,
     chatUiInputSpecs,
     chatUiStatCardsSpec,
-    chatUiSectionSpec,
+    chatUiCardSpec,
     chatUiStackSpec,
     chatUiTabContainerSpec,
     chatUiMarkdownSpec
@@ -226,7 +226,7 @@ describe('OpenUI Lang mistakes', () => {
                     chatUiStackSpec(),
                     chatUiSeparatorSpec(),
                     chatUiTabContainerSpec(),
-                    chatUiSectionSpec(),
+                    chatUiCardSpec(),
                     chatUiMarkdownSpec(),
                     chatUiStatCardsSpec(),
                     ...chatUiInputSpecs()
@@ -238,7 +238,7 @@ describe('OpenUI Lang mistakes', () => {
                 'root = Stack([markdown, statCards], "column", "medium")'
             ]);
             expect(text).not.toMatch(
-                /^\w+ = (Separator|TabContainer|Section|Form|Button|TextInput)\(/m
+                /^\w+ = (Separator|TabContainer|Card|Form|Button|TextInput)\(/m
             );
         });
 

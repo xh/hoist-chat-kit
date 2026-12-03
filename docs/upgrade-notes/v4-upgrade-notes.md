@@ -239,7 +239,8 @@ grep -rnE "chatUiCard|ChatUiCard|xh-chat-ui-card|show_card|xh-chat-card-section-
   `ChatUiCardSpecOptions` and `ChatUiCardProps` to `ChatUiRecordCardField`,
   `ChatUiRecordCardSpecProps`, `ChatUiRecordCardSpecOptions` and `ChatUiRecordCardProps`.
 - Update prompts, documents and adapters that name the `card` component or the `show_card` tool.
-  Use `recordCard` and `show_record_card`.
+  Use `recordCard` and `show_record_card`. The name `card` now belongs to a container over Hoist's
+  `Card`, which groups other components under a title. It refuses the props of a record.
 - Regenerate a catalog export for a server, as the tool name changed - see Step 5.
 - Move style overrides of `.xh-chat-ui-card` and its `xh-chat-ui-card__*` classes to
   `.xh-chat-ui-record-card` and `xh-chat-ui-record-card__*`.
