@@ -457,7 +457,6 @@ class ChatUiTimeSeriesChartLocalModel extends ChatUiChartCardModel<TimeSeriesCha
     }
 
     protected override createChartModel(config: PlainObject): TimeSeriesChartModel {
-        // The config gives its formats as refs, which the model resolves as setSpec() does.
         return new TimeSeriesChartModel(config as TimeSeriesChartConfig);
     }
 

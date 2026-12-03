@@ -13,7 +13,8 @@ import type {PlainObject} from '@xh/hoist/core';
 import {
     CATEGORY_CHART_TYPES,
     type CategoryChartType,
-    type CategorySeriesSpec
+    type CategorySeriesSpec,
+    type ValueAxisSpec
 } from '@xh/hoist/cmp/chart';
 import {
     type CategoryChartSpec,
@@ -247,7 +248,7 @@ function isWaterfall(
 // The value axes with their formats - see `toAxisFormatRef()`. Units scale every axis that is
 // not `percent`: the axis' own units, else the chart's. A chart with units and no axes declares
 // the one axis Hoist would add, to give it the format.
-function toAxisSpecs(props: Partial<ChatUiCategoryChartSpecProps>): CategoryChartSpec['axes'] {
+function toAxisSpecs(props: Partial<ChatUiCategoryChartSpecProps>): ValueAxisSpec[] {
     const {axes, units} = props,
         declared = (isArray(axes) ? axes : []).filter(isPlainObject).map(
             ({format, decimals, units: axisUnits, ...rest}) =>
@@ -257,7 +258,7 @@ function toAxisSpecs(props: Partial<ChatUiCategoryChartSpecProps>): CategoryChar
                         format: toAxisFormatRef({format, decimals, units: axisUnits}, units)
                     },
                     isNil
-                ) as CategoryChartSpec['axes'][number]
+                ) as ValueAxisSpec
         );
     if (!isEmpty(declared)) return declared;
     return isScaled(units)

@@ -14,7 +14,12 @@ import {
     omitBy
 } from 'lodash';
 import type {PlainObject} from '@xh/hoist/core';
-import type {TimeSeriesRange, TimeSeriesRebase, TimeSeriesSpec} from '@xh/hoist/cmp/chart';
+import type {
+    TimeSeriesAxisSpec,
+    TimeSeriesRange,
+    TimeSeriesRebase,
+    TimeSeriesSpec
+} from '@xh/hoist/cmp/chart';
 import {
     type TimeSeriesChartSpec,
     validateTimeSeriesChartSpec
@@ -257,7 +262,7 @@ const NO_HIGHCHARTS = {allowHighchartsConfig: false},
 // The value axes with their formats - see `toAxisFormatRef()`. Units scale every axis that is
 // not `percent`: the axis' own units, else the chart's. Hoist adds an axis for each pane with
 // none, which is declared here to give it the chart's units.
-function toAxisSpecs(props: Partial<ChatUiTimeSeriesChartSpecProps>): TimeSeriesChartSpec['axes'] {
+function toAxisSpecs(props: Partial<ChatUiTimeSeriesChartSpecProps>): TimeSeriesAxisSpec[] {
     const {axes, panes, units} = props,
         declared = (isArray(axes) ? axes : []).filter(isPlainObject).map(
             ({format, decimals, units: axisUnits, ...rest}) =>
@@ -267,7 +272,7 @@ function toAxisSpecs(props: Partial<ChatUiTimeSeriesChartSpecProps>): TimeSeries
                         format: toAxisFormatRef({format, decimals, units: axisUnits}, units)
                     },
                     isNil
-                ) as TimeSeriesChartSpec['axes'][number]
+                ) as TimeSeriesAxisSpec
         );
     if (!isScaled(units)) return isEmpty(declared) ? null : declared;
 
@@ -284,7 +289,7 @@ function toAxisSpecs(props: Partial<ChatUiTimeSeriesChartSpecProps>): TimeSeries
                             format: toFormatRef('number', null, units)
                         },
                         isNil
-                    ) as TimeSeriesChartSpec['axes'][number]
+                    ) as TimeSeriesAxisSpec
             );
     return [...declared, ...added];
 }

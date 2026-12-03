@@ -16,12 +16,8 @@ import {
     without
 } from 'lodash';
 import type {PlainObject} from '@xh/hoist/core';
-import type {
-    ChartFormatArgs,
-    ChartFormatId,
-    ChartFormatRef
-} from '@xh/hoist/cmp/chart/impl/ChartFormats';
 import type {StoreConfig} from '@xh/hoist/data';
+import type {FormatRef, NumberFormatRefOptions} from '@xh/hoist/format';
 import {LocalDate} from '@xh/hoist/utils/datetime';
 import {
     applyDataView,
@@ -524,20 +520,20 @@ export function isScaled(units: ChatDataUnits): boolean {
 
 /**
  * The format ref of a value axis: its `format` in the kit's vocabulary, scaled by `units` unless
- * it is `percent`, with the same options as the kit's other components. Null for none.
+ * it is `percent`, with the same options as the kit's other components. A scaled format shows its
+ * unit label, such as `m`. Null for none.
  * @internal
  */
 export function toFormatRef(
     format: ChatUiChartAxisFormat,
     decimals: number,
     units: ChatDataUnits
-): ChartFormatRef {
+): FormatRef {
     if (format == null) return null;
-    const scaled = format !== 'percent' && isScaled(units);
-    return {
-        id: format === 'percent' ? 'percent' : scaled ? (units as ChartFormatId) : 'number',
-        args: getNumberFormatOptions(format, decimals) as ChartFormatArgs
-    };
+    // The kit's options are plain JSON, so they are options of a format ref too.
+    const opts = getNumberFormatOptions(format, decimals) as NumberFormatRefOptions;
+    if (format === 'percent') return {name: 'percent', ...opts};
+    return isScaled(units) ? {name: units, ...opts, label: true} : {name: 'number', ...opts};
 }
 
 /**
@@ -548,7 +544,7 @@ export function toFormatRef(
 export function toAxisFormatRef(
     axis: ChatUiChartAxisFormatProps,
     chartUnits: ChatDataUnits
-): ChartFormatRef {
+): FormatRef {
     const {format, decimals} = axis,
         units = axis.units ?? chartUnits;
     return toFormatRef(

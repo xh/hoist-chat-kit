@@ -4,7 +4,7 @@ import {TimeSeriesChartModel} from '@xh/hoist/cmp/chart';
 import {div, fragment} from '@xh/hoist/cmp/layout';
 import {hoistCmp, type HoistProps, type PlainObject, uses} from '@xh/hoist/core';
 import {initTestAppAsync} from '@xh/hoist/test-support';
-import {fmtNumber} from '@xh/hoist/format';
+import {Formats} from '@xh/hoist/format';
 import {LocalDate} from '@xh/hoist/utils/datetime';
 import {
     afterAll,
@@ -22,6 +22,7 @@ import {
     CHAT_DATA_ROW_ID,
     ChatArtifactRegistry,
     type ChatArtifact,
+    type ChatDataUnits,
     ChatUiCatalog,
     type ChatUiDocumentContext,
     type ChatUiDocumentSegment
@@ -283,7 +284,7 @@ describe('chatUiTimeSeriesChartSpec', () => {
             const base = {timeField: 'd', series: ['v']};
 
             expect(toTimeSeriesSpec({...base, units: 'millions'}).axes).toEqual([
-                {id: 'main', format: {id: 'millions', args: {precision: 'auto'}}}
+                {id: 'main', format: {name: 'millions', precision: 'auto', label: true}}
             ]);
             expect(
                 toTimeSeriesSpec({
@@ -296,9 +297,9 @@ describe('chatUiTimeSeriesChartSpec', () => {
                     ]
                 }).axes
             ).toEqual([
-                {id: 'a', format: {id: 'millions', args: {precision: 'auto'}}},
-                {id: 'b', format: {id: 'percent', args: {precision: 1}}},
-                {id: 'c', format: {id: 'millions', args: {prefix: '$', precision: 2}}}
+                {id: 'a', format: {name: 'millions', precision: 'auto', label: true}},
+                {id: 'b', format: {name: 'percent', precision: 1}},
+                {id: 'c', format: {name: 'millions', prefix: '$', precision: 2, label: true}}
             ]);
         });
 
@@ -315,14 +316,18 @@ describe('chatUiTimeSeriesChartSpec', () => {
                 {
                     id: 'px',
                     pane: 'price',
-                    format: {id: 'thousands', args: {prefix: '$', precision: 2}}
+                    format: {name: 'thousands', prefix: '$', precision: 2, label: true}
                 },
-                {id: 'volume', pane: 'volume', format: {id: 'thousands', args: {precision: 'auto'}}}
+                {
+                    id: 'volume',
+                    pane: 'volume',
+                    format: {name: 'thousands', precision: 'auto', label: true}
+                }
             ]);
             expect(
                 toTimeSeriesSpec({timeField: 'd', series: ['v'], axes: [{id: 'a', decimals: 0}]})
                     .axes
-            ).toEqual([{id: 'a', format: {id: 'number', args: {precision: 0}}}]);
+            ).toEqual([{id: 'a', format: {name: 'number', precision: 0}}]);
         });
 
         it('lets an axis set units of its own, over the units of the chart', () => {
@@ -341,12 +346,12 @@ describe('chatUiTimeSeriesChartSpec', () => {
                 {
                     id: 'px',
                     pane: 'price',
-                    format: {id: 'number', args: {prefix: '$', precision: 2}}
+                    format: {name: 'number', prefix: '$', precision: 2}
                 },
                 {
                     id: 'vol',
                     pane: 'volume',
-                    format: {id: 'thousands', args: {precision: 'auto'}}
+                    format: {name: 'thousands', precision: 'auto', label: true}
                 }
             ]);
             expect(
@@ -355,15 +360,24 @@ describe('chatUiTimeSeriesChartSpec', () => {
                     series: ['v'],
                     axes: [{id: 'a', format: 'percent', units: 'millions'}]
                 }).axes
-            ).toEqual([{id: 'a', format: {id: 'percent', args: {precision: 1}}}]);
+            ).toEqual([{id: 'a', format: {name: 'percent', precision: 1}}]);
         });
 
         it('formats currency as the kit formats it elsewhere', () => {
-            const {args} = toFormatRef('currency', null, 'none') as {args: PlainObject};
+            const ref = toFormatRef('currency', null, 'none');
 
-            expect(String(fmtNumber(-1234.5, args))).toBe(
+            expect(String(Formats.format(-1234.5, ref))).toBe(
                 String(fmtChatUiNumber(-1234.5, 'currency'))
             );
+        });
+
+        it('shows the unit label on an axis scaled by units', () => {
+            const fmt = (v: number, units: ChatDataUnits) =>
+                Formats.format(v, toFormatRef('number', 1, units), {output: 'text'});
+
+            expect(fmt(2_500_000, 'millions')).toBe('2.5m');
+            expect(fmt(2_500, 'thousands')).toBe('2.5k');
+            expect(fmt(2_500, 'none')).toBe('2,500.0');
         });
     });
 

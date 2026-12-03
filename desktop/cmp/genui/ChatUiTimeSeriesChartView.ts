@@ -1,9 +1,5 @@
 import type {ReactNode} from 'react';
-import {
-    timeSeriesChart,
-    type TimeSeriesChartConfig,
-    TimeSeriesChartModel
-} from '@xh/hoist/cmp/chart';
+import {timeSeriesChart, TimeSeriesChartModel} from '@xh/hoist/cmp/chart';
 import {creates, hoistCmp, type HoistProps} from '@xh/hoist/core';
 import {segmentedControl} from '@xh/hoist/desktop/cmp/input';
 import type {PanelProps} from '@xh/hoist/desktop/cmp/panel';
@@ -114,11 +110,10 @@ class ChatUiTimeSeriesChartViewLocalModel extends ChatUiChartViewModel<
     }
 
     protected override createChartModel(rows: ChatDataFrame): TimeSeriesChartModel {
-        // The config gives its formats as refs, which the model resolves as setSpec() does.
         return new TimeSeriesChartModel({
             ...toTimeSeriesSpec(this.props, {isExpanded: true, frame: rows}),
             rebase: toRebase(this.props.rebase),
             store: toChartStoreConfig(rows)
-        } as TimeSeriesChartConfig);
+        });
     }
 }

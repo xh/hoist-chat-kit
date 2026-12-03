@@ -366,7 +366,6 @@ class ChatUiCategoryChartLocalModel extends ChatUiChartCardModel<CategoryChartMo
     }
 
     protected override createChartModel(config: PlainObject): CategoryChartModel {
-        // The config gives its formats as refs, which the model resolves as setSpec() does.
         return new CategoryChartModel(config as CategoryChartConfig);
     }
 

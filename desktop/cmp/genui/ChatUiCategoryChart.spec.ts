@@ -238,7 +238,7 @@ describe('chatUiCategoryChartSpec', () => {
 
             expect(toCategoryChartSpec(base).axes).toBeUndefined();
             expect(toCategoryChartSpec({...base, units: 'millions'}).axes).toEqual([
-                {id: 'main', format: {id: 'millions', args: {precision: 'auto'}}}
+                {id: 'main', format: {name: 'millions', precision: 'auto', label: true}}
             ]);
             expect(
                 toCategoryChartSpec({
@@ -251,9 +251,9 @@ describe('chatUiCategoryChartSpec', () => {
                     ]
                 }).axes
             ).toEqual([
-                {id: 'main', format: {id: 'millions', args: {prefix: '$', precision: 2}}},
-                {id: 'pct', side: 'right', format: {id: 'percent', args: {precision: 1}}},
-                {id: 'count', format: {id: 'number', args: {precision: 0}}}
+                {id: 'main', format: {name: 'millions', prefix: '$', precision: 2, label: true}},
+                {id: 'pct', side: 'right', format: {name: 'percent', precision: 1}},
+                {id: 'count', format: {name: 'number', precision: 0}}
             ]);
         });
 
@@ -268,8 +268,8 @@ describe('chatUiCategoryChartSpec', () => {
                     ]
                 }).axes
             ).toEqual([
-                {id: 'main', format: {id: 'number', args: {prefix: '$', precision: 2}}},
-                {id: 'mv', format: {id: 'thousands', args: {prefix: '$', precision: 2}}}
+                {id: 'main', format: {name: 'number', prefix: '$', precision: 2}},
+                {id: 'mv', format: {name: 'thousands', prefix: '$', precision: 2, label: true}}
             ]);
         });
 
