@@ -86,6 +86,7 @@ export const [ChatUiTableView, chatUiTableView] = hoistCmp.withFactory<ChatUiTab
                     text: 'Export',
                     // A page that loads meanwhile would not join the export's rows.
                     disabled: !gridModel || impl.isExporting || impl.loadTask.isPending,
+                    loading: impl.isExporting,
                     onClick: () => impl.exportAsync()
                 })
             ],

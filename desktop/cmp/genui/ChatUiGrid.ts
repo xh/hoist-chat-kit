@@ -2,7 +2,16 @@ import {isPlainObject, isString, pick} from 'lodash';
 import type {ReactNode} from 'react';
 import {errorMessage} from '@xh/hoist/cmp/error';
 import {div, span} from '@xh/hoist/cmp/layout';
-import {hoistCmp, type HoistProps, type PlainObject, useLocalModel, uses, XH} from '@xh/hoist/core';
+import {
+    hoistCmp,
+    type HoistProps,
+    managed,
+    type PlainObject,
+    TaskObserver,
+    useLocalModel,
+    uses,
+    XH
+} from '@xh/hoist/core';
 import {button} from '@xh/hoist/cmp/button';
 import {Icon} from '@xh/hoist/icon';
 import {action, computed, observable} from '@xh/hoist/mobx';
@@ -338,6 +347,9 @@ class ChatUiGridLocalModel extends ChatUiExpandModel {
     @observable accessor width: number = null;
     @observable accessor isCompactHost = false;
 
+    /** Pending while a download runs, for the spinner on its button. */
+    @managed readonly downloadTask = TaskObserver.trackLast();
+
     /** Ref for the card's element - stable, so that a render does not re-attach it. */
     readonly nodeRef = (node: HTMLElement) => this.setNode(node);
 
@@ -438,7 +450,9 @@ class ChatUiGridLocalModel extends ChatUiExpandModel {
         if (!request) return;
         const {pageSize, exportConfirmAbove} = this.defaults;
         try {
-            await exportResultAsync({...request, pageSize, exportConfirmAbove});
+            await exportResultAsync({...request, pageSize, exportConfirmAbove}).linkTo(
+                this.downloadTask
+            );
         } catch (e) {
             XH.handleException(e, {title: 'Download failed'});
         }
@@ -564,6 +578,7 @@ function cardFrame(impl: ChatUiGridLocalModel, title: string): ReactNode {
                 tooltip: 'Download every row',
                 'aria-label': title ? `Download ${title}` : 'Download',
                 disabled: impl.isStreaming,
+                loading: impl.downloadTask,
                 onClick: () => impl.downloadAsync()
             })
         ]

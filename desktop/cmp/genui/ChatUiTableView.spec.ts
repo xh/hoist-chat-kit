@@ -113,6 +113,24 @@ describe('ChatUiTableView', () => {
             expect(screen.getByText('2,500 rows')).toBeTruthy();
         });
 
+        it('shows a spinner on Export while the export runs', async () => {
+            let release: () => void;
+            const exportAsync = vi
+                .spyOn(GridModel.prototype, 'exportAsync')
+                .mockImplementation(() => new Promise<void>(resolve => (release = resolve)));
+            onTestFinished(() => exportAsync.mockRestore());
+            const {request} = setup(10);
+            renderInHost(chatUiTableView({request}));
+            await screen.findByText('10 rows');
+
+            fireEvent.click(exportButton());
+            await vi.waitFor(() => expect(exportAsync).toHaveBeenCalledOnce());
+            expect(exportButton().getAttribute('aria-busy')).toBe('true');
+
+            await act(async () => release());
+            await vi.waitFor(() => expect(exportButton().getAttribute('aria-busy')).toBeNull());
+        });
+
         it('asks first above the threshold, and does nothing if the user declines', async () => {
             ChatUiGrid.defaults.exportConfirmAbove = 2000;
             const confirm = vi.spyOn(XH, 'confirm').mockResolvedValue(false),
