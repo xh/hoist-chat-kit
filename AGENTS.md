@@ -97,7 +97,8 @@ pnpm test:watch                  # Re-run affected tests as files change
 
 Linting and type-checking are separate checks. ESLint never reports compiler errors, so a genuine
 type error passes `pnpm lint`. Run both. A `pre-commit` hook (`.husky/pre-commit`) runs
-`lint-staged` on staged files, and runs `pnpm typecheck` when code or package files change.
+`lint-staged` on staged files, and runs `pnpm typecheck:local` when code or package files change.
+It goes back to `pnpm typecheck` once a published `@xh/hoist` holds the chart models.
 
 `pnpm install` needs a Font Awesome Pro token in `~/.npmrc`, because `@xh/hoist` depends on the
 private Font Awesome registry. `.npmrc` here points the `@fortawesome` scope at that registry.
