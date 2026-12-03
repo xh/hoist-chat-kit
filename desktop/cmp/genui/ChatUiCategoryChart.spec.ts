@@ -1,0 +1,956 @@
+import {act, fireEvent, render, screen, waitFor} from '@testing-library/react';
+import type {ReactElement} from 'react';
+import {CategoryChartModel} from '@xh/hoist/cmp/chart';
+import {div, fragment} from '@xh/hoist/cmp/layout';
+import {hoistCmp, type HoistProps, type PlainObject, uses} from '@xh/hoist/core';
+import {initTestAppAsync} from '@xh/hoist/test-support';
+import {afterEach, beforeAll, beforeEach, describe, expect, it, onTestFinished, vi} from 'vitest';
+import {ChatModel, type ChatCategoryChartRequest, ChatSidePanelModel} from '../../../core';
+import {
+    ChatArtifactRegistry,
+    type ChatArtifact,
+    ChatUiCatalog,
+    type ChatUiDocumentContext,
+    type ChatUiDocumentSegment
+} from '../../../genui';
+import {openUiLangFormat} from '../../../genui/openui';
+import {ScriptedChatTransport, textEvents} from '../../../transport';
+import {
+    getCategoryStoreTypes,
+    getCategoryTypeOptions,
+    getCategoryFrameFields,
+    toCategoryChartSpec,
+    toCategorySeriesSpecs
+} from './impl/ChatUiCategoryData';
+import {inferChartFrame, toChartStoreConfig, toEpochFrame} from './impl/ChatUiChartRows';
+import {chatUiCategoryChartView} from './ChatUiCategoryChartView';
+import {
+    chatUiCategoryChart,
+    type ChatUiCategoryChartProps,
+    chatUiCategoryChartSpec
+} from './ChatUiCategoryChart';
+import {chatUiStackSpec} from './ChatUiStack';
+
+/**
+ * The category chart component. Apps rely on the model writing a small, positional set of props,
+ * on an artifact and inline rows drawing the same chart, on checks the model can act on, on the
+ * user's type and stacking reaching the props, and on a chart that cannot draw saying why.
+ */
+describe('chatUiCategoryChartSpec', () => {
+    beforeAll(() => initTestAppAsync());
+
+    beforeEach(() => vi.stubGlobal('ResizeObserver', NoopResizeObserver));
+    afterEach(() => vi.unstubAllGlobals());
+
+    describe('props', () => {
+        it('declares its props in positional order, with data as an id or rows', () => {
+            const spec = chatUiCategoryChartSpec();
+
+            expect(spec.name).toBe('categoryChart');
+            expect(Object.keys(spec.props.properties)).toEqual([
+                'data',
+                'categoryField',
+                'series',
+                'title',
+                'type',
+                'stacking',
+                'axes',
+                'valueLines',
+                'filter',
+                'units'
+            ]);
+            expect(spec.props.required).toEqual(['data', 'categoryField', 'series']);
+            expect(spec.dataProps).toEqual([{name: 'data', pageSize: 5000, maxRows: 5000}]);
+            expect(spec.rowProps).toEqual([{name: 'data', maxInlineRows: 5000}]);
+            expect(spec.stateProps).toEqual(['type', 'stacking']);
+            expect(Object.keys(spec.props.properties.axes.items.properties)).toEqual([
+                'id',
+                'side',
+                'title',
+                'format',
+                'decimals',
+                'units',
+                'min',
+                'max'
+            ]);
+            expect(JSON.stringify(spec.props)).not.toContain('highchartsConfig');
+            expect(JSON.stringify(spec.props)).not.toContain('hidden');
+        });
+
+        it('takes an artifact id or rows in data, up to its row cap', () => {
+            const catalog = createCatalog({maxRows: 10}),
+                base = {categoryField: 'sector', series: ['pnl']};
+
+            expect(catalog.validate('categoryChart', {...base, data: 'pnl-1'})).toEqual([]);
+            expect(catalog.validate('categoryChart', {...base, data: rows(10)})).toEqual([]);
+            expect(catalog.validate('categoryChart', {...base, data: rows(11)})).toEqual([
+                'data: expected at most 10 items inline, got 11 - pass large data by reference'
+            ]);
+        });
+
+        it('refuses rows inline with more distinct fields than the chart reads', () => {
+            const catalog = createCatalog(),
+                wide = [Object.fromEntries(Array.from({length: 51}, (_, idx) => [`f${idx}`, idx]))];
+
+            expect(
+                catalog.validate('categoryChart', {data: wide, categoryField: 'f0', series: ['f1']})
+            ).toEqual([
+                'data: rows hold more than 50 distinct fields - pass only the fields the chart uses'
+            ]);
+        });
+
+        it('refuses an unknown type or stacking, and a series given as a string', () => {
+            const catalog = createCatalog(),
+                base = {data: 'pnl-1', categoryField: 'sector', series: ['pnl']};
+
+            expect(catalog.validate('categoryChart', {...base, type: 'donut'})).toHaveLength(1);
+            expect(catalog.validate('categoryChart', {...base, stacking: 'stacked'})).toHaveLength(
+                1
+            );
+            expect(catalog.validate('categoryChart', {...base, series: 'pnl' as any})).toHaveLength(
+                1
+            );
+        });
+
+        it('keeps Query() wording, component names and row caps for queries out of the tool and document modes', () => {
+            const catalog = new ChatUiCatalog({
+                components: [chatUiStackSpec(), chatUiCategoryChartSpec()],
+                modes: ['tools', 'document']
+            });
+            const text = JSON.stringify(catalog.toToolSchemas()) + catalog.toPrompt();
+
+            expect(text).not.toMatch(/Query|5000|timeSeriesChart/);
+            expect(text).toContain('write out at most 500 items in any list');
+            expect(catalog.getComponent('categoryChart').description).toContain(
+                'Values over dates belong in a time series chart'
+            );
+        });
+
+        it('caps rows written in tool calls at the catalog cap, and rows of a query at its own', () => {
+            const catalog = createCatalog(),
+                props = {categoryField: 'sector', series: ['pnl'], data: rows(501)};
+
+            expect(catalog.validate('categoryChart', props)).toEqual([
+                'data: expected at most 500 items inline, got 501 - pass large data by reference'
+            ]);
+            expect(catalog.validate('categoryChart', props, {queryRows: true})).toEqual([]);
+        });
+
+        it('checks what the schema cannot, before any data is at hand', () => {
+            const catalog = createCatalog(),
+                base = {data: 'pnl-1', categoryField: 'sector'};
+
+            expect(
+                catalog.validate('categoryChart', {
+                    ...base,
+                    series: [
+                        {field: 'pnl', splitBy: 'pnl'},
+                        {field: 'pnl', sumField: 'isTotal'},
+                        {field: 'ret', axis: 'pct'}
+                    ]
+                })
+            ).toEqual([
+                "series[0].splitBy: must not be the series' own field",
+                "series[2].axis: unknown axis 'pct'"
+            ]);
+            expect(
+                catalog.validate('categoryChart', {...base, type: 'pie', series: ['pnl', 'mv']})
+            ).toEqual(['series: a pie chart takes exactly one series']);
+            expect(
+                catalog.validate('categoryChart', {
+                    ...base,
+                    type: 'pie',
+                    series: [{field: 'pnl', splitBy: 'fund'}]
+                })
+            ).toEqual(['series[0].splitBy: not supported in a pie chart']);
+            expect(
+                catalog.validate('categoryChart', {
+                    ...base,
+                    type: 'waterfall',
+                    series: [{field: 'pnl', sumField: 'isTotal', intermediateSumField: 'isSub'}]
+                })
+            ).toEqual([]);
+        });
+    });
+
+    describe('mapping to a Hoist spec', () => {
+        it('maps shorthand series, and gives each a unique id', () => {
+            expect(
+                toCategorySeriesSpecs([
+                    'pnl',
+                    {field: 'pnl', name: 'P&L', color: 'series3'},
+                    {field: 'pnl', splitBy: 'fund'},
+                    {field: 'ret', type: 'line', axis: 'pct'},
+                    {field: 'pnl', colorBy: 'sign'}
+                ])
+            ).toEqual([
+                {id: 'pnl', field: 'pnl'},
+                {id: 'pnl-2', field: 'pnl', name: 'P&L', color: 'series3'},
+                {id: 'pnl-fund', field: 'pnl', splitBy: 'fund', splitLimit: 20},
+                {id: 'ret', field: 'ret', type: 'line', axis: 'pct'},
+                {id: 'pnl-3', field: 'pnl', colorBy: 'sign'}
+            ]);
+        });
+
+        it('keeps sum fields only on a series that draws as a waterfall', () => {
+            const series = [
+                {field: 'pnl', sumField: 'isTotal', intermediateSumField: 'isSub'},
+                {field: 'pnl', type: 'waterfall' as const, sumField: 'isTotal'}
+            ];
+
+            expect(toCategorySeriesSpecs(series, 'waterfall')[0]).toEqual({
+                id: 'pnl',
+                field: 'pnl',
+                sumField: 'isTotal',
+                intermediateSumField: 'isSub'
+            });
+            expect(toCategorySeriesSpecs(series, 'column')).toEqual([
+                {id: 'pnl', field: 'pnl'},
+                {id: 'pnl-2', field: 'pnl', type: 'waterfall', sumField: 'isTotal'}
+            ]);
+        });
+
+        it('reads a type or stacking that is not one as none, as a bound prop may hold any value', () => {
+            expect(
+                toCategoryChartSpec({
+                    categoryField: 'sector',
+                    series: ['pnl'],
+                    type: 'donut' as any,
+                    stacking: 7 as any
+                })
+            ).toEqual({
+                categoryField: 'sector',
+                categoryTitle: '',
+                series: [{id: 'pnl', field: 'pnl'}]
+            });
+            expect(
+                toCategoryChartSpec({
+                    categoryField: 'sector',
+                    series: ['pnl'],
+                    type: 'bar',
+                    stacking: 'percent'
+                })
+            ).toMatchObject({type: 'bar', stacking: 'percent'});
+        });
+
+        it('formats axes in the kit vocabulary, with units on all but percent axes', () => {
+            const base = {categoryField: 'sector', series: ['pnl']};
+
+            expect(toCategoryChartSpec(base).axes).toBeUndefined();
+            expect(toCategoryChartSpec({...base, units: 'millions'}).axes).toEqual([
+                {id: 'main', format: {id: 'millions', args: {precision: 'auto'}}}
+            ]);
+            expect(
+                toCategoryChartSpec({
+                    ...base,
+                    units: 'millions',
+                    axes: [
+                        {id: 'main', format: 'currency'},
+                        {id: 'pct', side: 'right', format: 'percent', decimals: 1},
+                        {id: 'count', units: 'none', decimals: 0}
+                    ]
+                }).axes
+            ).toEqual([
+                {id: 'main', format: {id: 'millions', args: {prefix: '$', precision: 2}}},
+                {id: 'pct', side: 'right', format: {id: 'percent', args: {precision: 1}}},
+                {id: 'count', format: {id: 'number', args: {precision: 0}}}
+            ]);
+        });
+
+        it('lets an axis set units of its own, with no units on the chart', () => {
+            expect(
+                toCategoryChartSpec({
+                    categoryField: 'sector',
+                    series: ['pnl', {field: 'mv', axis: 'mv'}],
+                    axes: [
+                        {id: 'main', format: 'currency'},
+                        {id: 'mv', format: 'currency', units: 'thousands'}
+                    ]
+                }).axes
+            ).toEqual([
+                {id: 'main', format: {id: 'number', args: {prefix: '$', precision: 2}}},
+                {id: 'mv', format: {id: 'thousands', args: {prefix: '$', precision: 2}}}
+            ]);
+        });
+
+        it('offers the types that fit the series, and its own', () => {
+            expect(getCategoryTypeOptions({series: ['pnl']})).toEqual([
+                'column',
+                'bar',
+                'line',
+                'area',
+                'pie'
+            ]);
+            expect(
+                getCategoryTypeOptions({series: [{field: 'pnl', splitBy: 'fund'}], type: 'spline'})
+            ).toEqual(['column', 'bar', 'line', 'area', 'spline']);
+            expect(
+                getCategoryTypeOptions({series: ['pnl', {field: 'ret', type: 'line'}]})
+            ).not.toContain('pie');
+            expect(getCategoryTypeOptions({series: ['pnl'], type: 'waterfall'})).toContain(
+                'waterfall'
+            );
+        });
+
+        it('offers a waterfall for series that mark sum rows, whatever the current type', () => {
+            expect(
+                getCategoryTypeOptions({
+                    series: [{field: 'pnl', sumField: 'isTotal'}],
+                    type: 'column'
+                })
+            ).toEqual(['column', 'bar', 'line', 'area', 'pie', 'waterfall']);
+            expect(
+                getCategoryTypeOptions({series: [{field: 'pnl', intermediateSumField: 'isSub'}]})
+            ).toContain('waterfall');
+        });
+    });
+
+    describe('data', () => {
+        it('reads the category, the series, their splits and sum fields and the filter', () => {
+            expect(
+                getCategoryFrameFields({
+                    categoryField: 'step',
+                    series: [
+                        'pnl',
+                        {field: 'amt', splitBy: 'fund', sumField: 'isTotal'},
+                        {field: 'amt', intermediateSumField: 'isSub'}
+                    ],
+                    filter: [{field: 'desk', op: 'eq', value: 'Rates'}]
+                })
+            ).toEqual({
+                fields: ['step', 'pnl', 'amt', 'fund', 'isTotal', 'isSub', 'desk'],
+                numberFields: ['pnl', 'amt'],
+                dateFields: ['step', 'desk'],
+                epochField: null
+            });
+        });
+
+        it('labels a category column of dates by its date', () => {
+            const frame = inferChartFrame(
+                [{month: '2024-01-31', pnl: 1}],
+                getCategoryFrameFields({categoryField: 'month', series: ['pnl']})
+            );
+
+            expect(getCategoryStoreTypes(frame.columns, 'month')).toEqual({month: 'date'});
+            expect(getCategoryStoreTypes(frame.columns, 'pnl')).toEqual({});
+        });
+
+        it('keeps codes in category and split columns as written, and reads values as numbers', () => {
+            const frame = inferChartFrame(
+                [
+                    {code: '00123', fund: '1e3', pnl: '5'},
+                    {code: '0456', fund: '007', pnl: 6}
+                ],
+                getCategoryFrameFields({
+                    categoryField: 'code',
+                    series: [{field: 'pnl', splitBy: 'fund'}]
+                })
+            );
+
+            expect(frame.columns).toEqual([
+                {name: 'code', type: 'string'},
+                {name: 'pnl', type: 'number'},
+                {name: 'fund', type: 'string'}
+            ]);
+            expect(frame.rows.map(it => [it.code, it.fund, it.pnl])).toEqual([
+                ['00123', '1e3', 5],
+                ['0456', '007', 6]
+            ]);
+        });
+
+        it('draws the same store from an artifact and from the same rows inline', async () => {
+            const registry = sectorRegistry(),
+                handle = registry.getHandle('pnl-1', {pageSize: 100});
+            await handle.loadRangeAsync(0, 100);
+
+            expect(toChartStoreConfig(inferChartFrame(SECTOR_ROWS))).toEqual(
+                toChartStoreConfig(toEpochFrame(handle.frame))
+            );
+        });
+    });
+
+    describe('card', () => {
+        it('renders a category chart, named for screen readers by its type', () => {
+            renderInHost(chatUiCategoryChart({...inlineProps(), type: 'bar'}));
+
+            expect(screen.getByRole('img', {name: 'P&L: bar chart of 1 series'})).toBeTruthy();
+        });
+
+        it('splits a series by a column, and stacks the series', () => {
+            const getSpec = spyOnSpec();
+            renderInHost(
+                chatUiCategoryChart({
+                    title: 'P&L',
+                    categoryField: 'sector',
+                    series: [{field: 'pnl', splitBy: 'fund'}],
+                    stacking: 'normal',
+                    rows: FUND_ROWS
+                })
+            );
+            const model = getSpec.mock.contexts[0] as CategoryChartModel;
+
+            expect(model.stacking).toBe('normal');
+            expect(model.resolvedSeries.map(it => it.id)).toEqual([
+                'pnl-fund|Alpha',
+                'pnl-fund|Beta'
+            ]);
+            expect(screen.getByRole('img', {name: 'P&L: column chart of 2 series'})).toBeTruthy();
+        });
+
+        it('draws a combo, with a line on a second axis', () => {
+            const getSpec = spyOnSpec();
+            renderInHost(
+                chatUiCategoryChart({
+                    ...inlineProps(),
+                    series: ['pnl', {field: 'ret', type: 'line', axis: 'pct'}],
+                    axes: [
+                        {id: 'main', format: 'currency'},
+                        {id: 'pct', side: 'right', format: 'percent'}
+                    ]
+                })
+            );
+            const model = getSpec.mock.contexts[0] as CategoryChartModel;
+
+            expect(model.resolvedSeries.map(it => [it.id, it.type, it.axis])).toEqual([
+                ['pnl', 'column', 'main'],
+                ['ret', 'line', 'pct']
+            ]);
+        });
+
+        it('says there is nothing to chart, and why, for a column the rows lack', () => {
+            renderInHost(chatUiCategoryChart({...inlineProps(), series: ['pnll']}));
+
+            expect(screen.getByText('Nothing to chart')).toBeTruthy();
+            expect(screen.getByText("series[0]: unknown column 'pnll'")).toBeTruthy();
+            expect(screen.getByRole('button', {name: 'Show as Table'})).toBeTruthy();
+        });
+
+        it('says when a series is not numeric, a category is unknown, and when no rows pass', () => {
+            const {unmount} = renderInHost(
+                chatUiCategoryChart({...inlineProps(), series: ['sector']})
+            );
+            expect(screen.getByText("series[0]: column 'sector' is not numeric")).toBeTruthy();
+            unmount();
+
+            const second = renderInHost(
+                chatUiCategoryChart({...inlineProps(), categoryField: 'desk'})
+            );
+            expect(screen.getByText("categoryField: unknown column 'desk'")).toBeTruthy();
+            second.unmount();
+
+            renderInHost(
+                chatUiCategoryChart({
+                    ...inlineProps(),
+                    filter: [{field: 'pnl', op: 'gt', value: 1e9}]
+                })
+            );
+            expect(screen.getByText('No rows to chart')).toBeTruthy();
+        });
+
+        it('says when a sum field is not a column of true and false', () => {
+            renderInHost(
+                chatUiCategoryChart({
+                    ...inlineProps(),
+                    type: 'waterfall',
+                    series: [{field: 'pnl', sumField: 'sector'}]
+                })
+            );
+
+            expect(screen.getByText('Nothing to chart')).toBeTruthy();
+            expect(screen.getByText(/series\[0\]\.sumField: .*'sector'/)).toBeTruthy();
+        });
+
+        it('labels categories and splits with the codes the rows hold', () => {
+            const getSpec = spyOnSpec();
+            renderInHost(
+                chatUiCategoryChart({
+                    title: 'P&L',
+                    categoryField: 'account',
+                    series: [{field: 'pnl', splitBy: 'fund'}],
+                    rows: [
+                        {account: '00123', fund: '007', pnl: 1},
+                        {account: '0456', fund: '1e3', pnl: 2}
+                    ]
+                })
+            );
+            const model = getSpec.mock.contexts[0] as CategoryChartModel;
+
+            expect(model.store.records.map(it => it.data.account)).toEqual(['00123', '0456']);
+            expect(model.resolvedSeries.map(it => it.id)).toEqual(['pnl-fund|007', 'pnl-fund|1e3']);
+        });
+
+        it('says when rows repeat a category of a series, rather than show one of them', () => {
+            const {unmount} = renderInHost(
+                chatUiCategoryChart({...inlineProps(), rows: FUND_ROWS})
+            );
+            expect(screen.getByText('Nothing to chart')).toBeTruthy();
+            expect(
+                screen.getByText(
+                    "series[0]: rows repeat category 'Technology' - aggregate them first, or set splitBy"
+                )
+            ).toBeTruthy();
+            expect(screen.getByRole('button', {name: 'Show as Table'})).toBeTruthy();
+            unmount();
+
+            renderInHost(
+                chatUiCategoryChart({
+                    ...inlineProps(),
+                    rows: FUND_ROWS,
+                    filter: [{field: 'fund', op: 'eq', value: 'Alpha'}]
+                })
+            );
+            expect(screen.getByRole('img', {name: 'P&L: column chart of 1 series'})).toBeTruthy();
+        });
+
+        it('says when rows repeat a category for one value of a split', () => {
+            renderInHost(
+                chatUiCategoryChart({
+                    ...inlineProps(),
+                    series: [{field: 'pnl', splitBy: 'fund'}],
+                    rows: [...FUND_ROWS, {sector: 'Energy', fund: 'Beta', pnl: 1}]
+                })
+            );
+
+            expect(
+                screen.getByText(
+                    "series[0]: rows repeat category 'Energy' for fund 'Beta' - aggregate them first"
+                )
+            ).toBeTruthy();
+        });
+
+        it('notes split values past the limit, which it does not draw', () => {
+            const getSpec = spyOnSpec(),
+                manyFunds = Array.from({length: 25}, (_, idx) => ({
+                    sector: 'Technology',
+                    fund: `F${idx}`,
+                    pnl: idx
+                }));
+            renderInHost(
+                chatUiCategoryChart({
+                    ...inlineProps(),
+                    series: [{field: 'pnl', splitBy: 'fund'}],
+                    rows: manyFunds
+                })
+            );
+            const model = getSpec.mock.contexts[0] as CategoryChartModel;
+
+            expect(model.resolvedSeries).toHaveLength(20);
+            expect(screen.getByText('fund has 25 values - showing the first 20')).toBeTruthy();
+        });
+
+        it('says an artifact past its row limit is too large, and offers the table', () => {
+            const registry = sectorRegistry();
+            renderInHost(
+                chatUiCategoryChart({
+                    title: 'P&L',
+                    categoryField: 'sector',
+                    series: ['pnl'],
+                    dataHandle: registry.getHandle('pnl-1', {maxRows: 2}),
+                    registry
+                })
+            );
+
+            expect(screen.getByText('Too many rows to chart here')).toBeTruthy();
+            expect(screen.getByRole('button', {name: 'Show as Table'})).toBeTruthy();
+        });
+
+        it('shows rows as loading while they are placeholders', () => {
+            renderInHost(chatUiCategoryChart({...inlineProps(), rows: [], isLoading: true}));
+
+            expect(screen.getByText('Loading rows…')).toBeTruthy();
+            expect(screen.queryByText('No rows to chart')).toBeNull();
+        });
+
+        it('keeps its chart for new rows of the same columns, as from a Query that runs again', () => {
+            const getSpec = spyOnSpec();
+            const {rerender} = renderInHost(chatUiCategoryChart(inlineProps())),
+                model = getSpec.mock.contexts[0] as CategoryChartModel,
+                newRows = SECTOR_ROWS.map(it => ({...it, pnl: it.pnl * 2, extra: 1}));
+
+            rerender(
+                inHost(
+                    chatUiCategoryChart({
+                        ...inlineProps(),
+                        rows: newRows,
+                        series: [{field: 'pnl', name: 'P&L x2'}],
+                        type: 'line'
+                    })
+                )
+            );
+            expect(model.isDestroyed).toBe(false);
+            expect(model.store.records.map(it => it.data.pnl)).toEqual(newRows.map(it => it.pnl));
+            expect(model.resolvedSeries[0].name).toBe('P&L x2');
+            expect(model.type).toBe('line');
+
+            rerender(
+                inHost(
+                    chatUiCategoryChart({...inlineProps(), rows: newRows, series: ['pnl', 'extra']})
+                )
+            );
+            expect(model.isDestroyed).toBe(true);
+        });
+
+        it('ignores a bound type or stacking that is not valid, and keeps drawing', () => {
+            const getSpec = spyOnSpec();
+            renderInHost(
+                chatUiCategoryChart({...inlineProps(), type: 'donut' as any, stacking: 3 as any})
+            );
+            const model = getSpec.mock.contexts[0] as CategoryChartModel;
+
+            expect(model.type).toBeNull();
+            expect(model.stacking).toBeNull();
+            expect(screen.getByRole('img', {name: 'P&L: column chart of 1 series'})).toBeTruthy();
+        });
+
+        it('names a download for its title, with characters a file system refuses as hyphens', async () => {
+            const exportAsync = vi
+                .spyOn(CategoryChartModel.prototype, 'localExportAsync')
+                .mockResolvedValue(undefined);
+            onTestFinished(() => exportAsync.mockRestore());
+            renderInHost(chatUiCategoryChart({...inlineProps(), title: 'P&L: Q1/Q2'}));
+
+            fireEvent.click(screen.getByRole('button', {name: 'Chart options'}));
+            const item = await screen.findByText('Download CSV');
+            fireEvent.click(item.closest('[role="menuitem"]') ?? item);
+            await waitFor(() => expect(exportAsync).toHaveBeenCalledWith('P&L- Q1-Q2', 'csv'));
+        });
+
+        it('destroys its chart and the registry of its inline rows when it unmounts', () => {
+            const sidePanel = new ChatSidePanelModel(),
+                getSpec = spyOnSpec();
+            onTestFinished(() => sidePanel.destroy());
+            const {unmount} = renderInHost(chatUiCategoryChart(inlineProps()), {sidePanel}),
+                card = getSpec.mock.contexts[0] as CategoryChartModel;
+            fireEvent.click(screen.getByRole('button', {name: 'Expand P&L'}));
+            const {registry} = sidePanel.request as ChatCategoryChartRequest;
+            sidePanel.close();
+
+            unmount();
+            expect(card.isDestroyed).toBe(true);
+            expect(registry.isDestroyed).toBe(true);
+        });
+
+        it("opens the full chart with its props, and writes the user's type and stacking back", () => {
+            const sidePanel = new ChatSidePanelModel(),
+                onPropChange = vi.fn(),
+                getSpec = spyOnSpec();
+            onTestFinished(() => sidePanel.destroy());
+            renderInHost(chatUiCategoryChart({...inlineProps(), type: 'bar', onPropChange}), {
+                sidePanel
+            });
+            const card = getSpec.mock.contexts[0] as CategoryChartModel;
+
+            fireEvent.click(screen.getByRole('button', {name: 'Expand P&L'}));
+            const request = sidePanel.request as ChatCategoryChartRequest;
+            expect(request).toMatchObject({
+                type: 'categoryChart',
+                title: 'P&L',
+                props: {categoryField: 'sector', series: ['pnl'], type: 'bar'}
+            });
+            expect(request.registry.get(request.artifactId).totalRows).toBe(3);
+            expect(onPropChange).not.toHaveBeenCalled();
+
+            act(() => request.onStateChange({type: 'line', stacking: 'normal'}));
+            expect(card.type).toBe('line');
+            expect(card.stacking).toBe('normal');
+            expect(onPropChange.mock.calls).toEqual([
+                ['type', 'line'],
+                ['stacking', 'normal']
+            ]);
+        });
+
+        it('opens the full chart in a dialog where the chat has no side panel', async () => {
+            renderInHost(chatUiCategoryChart(inlineProps()));
+            fireEvent.click(screen.getByRole('button', {name: 'Expand P&L'}));
+            await waitFor(() =>
+                expect(
+                    document.querySelector(
+                        '.xh-chat-ui-expand-dialog .xh-chat-ui-category-chart-view'
+                    )
+                ).toBeTruthy()
+            );
+        });
+    });
+
+    describe('expanded view', () => {
+        it('loads the artifact, switches type in place, and destroys its chart when it unmounts', async () => {
+            const registry = sectorRegistry(),
+                onStateChange = vi.fn(),
+                getSpec = spyOnSpec();
+            const {unmount} = renderInHost(
+                chatUiCategoryChartView({
+                    request: {
+                        type: 'categoryChart',
+                        artifactId: 'pnl-1',
+                        registry,
+                        title: 'P&L',
+                        props: {
+                            categoryField: 'sector',
+                            series: ['pnl'],
+                            filter: [{field: 'pnl', op: 'gt', value: 0}]
+                        },
+                        onStateChange
+                    }
+                })
+            );
+            await waitFor(() => expect(getSpec.mock.contexts.length).toBeGreaterThan(0));
+            const model = getSpec.mock.contexts[0] as CategoryChartModel;
+            expect(model.store.count).toBe(2);
+            expect(screen.getAllByRole('radio').map(it => it.textContent)).toEqual([
+                'Column',
+                'Bar',
+                'Line',
+                'Area',
+                'Pie'
+            ]);
+
+            fireEvent.click(screen.getByRole('radio', {name: 'Pie'}));
+            await waitFor(() => expect(model.type).toBe('pie'));
+            expect(new Set(getSpec.mock.contexts).size).toBe(1);
+            expect(onStateChange).toHaveBeenLastCalledWith({type: 'pie', stacking: null});
+
+            unmount();
+            expect(model.isDestroyed).toBe(true);
+        });
+    });
+
+    describe('expanded view notes and types', () => {
+        it('offers Waterfall after a bound type moved off it, and notes a split past its limit', async () => {
+            const rows = Array.from({length: 25}, (_, idx) => ({
+                    sector: 'Technology',
+                    fund: `F${idx}`,
+                    pnl: idx,
+                    isTotal: false
+                })),
+                registry = new ChatArtifactRegistry({
+                    artifacts: [
+                        {
+                            id: 'funds-1',
+                            columns: [
+                                {name: 'sector', type: 'string'},
+                                {name: 'fund', type: 'string'},
+                                {name: 'pnl', type: 'number'},
+                                {name: 'isTotal', type: 'boolean'}
+                            ],
+                            rows,
+                            totalRows: rows.length
+                        }
+                    ]
+                });
+            onTestFinished(() => registry.destroy());
+            renderInHost(
+                chatUiCategoryChartView({
+                    request: {
+                        type: 'categoryChart',
+                        artifactId: 'funds-1',
+                        registry,
+                        title: 'P&L',
+                        props: {
+                            categoryField: 'sector',
+                            series: [{field: 'pnl', splitBy: 'fund', sumField: 'isTotal'}],
+                            type: 'column'
+                        }
+                    }
+                })
+            );
+
+            await waitFor(() =>
+                expect(screen.getByText('fund has 25 values - showing the first 20')).toBeTruthy()
+            );
+            expect(screen.getByRole('radio', {name: 'Waterfall'})).toBeTruthy();
+        });
+    });
+
+    describe('in OpenUI Lang', () => {
+        it('parses a positional call over a Query result, which validates and renders', async () => {
+            let resolveRows: (value: PlainObject) => void;
+            const getPnl = {
+                    name: 'get_pnl',
+                    parameters: {type: 'object', properties: {}},
+                    execute: vi.fn(() => new Promise<PlainObject>(it => (resolveRows = it)))
+                },
+                catalog = new ChatUiCatalog({
+                    components: [chatUiStackSpec(), chatUiCategoryChartSpec()],
+                    textFormats: [openUiLangFormat({root: 'stack', queryTools: ['get_pnl']})],
+                    modes: ['openui']
+                }),
+                program =
+                    'root = Stack([chart])\n' +
+                    'pnl = Query("get_pnl", {}, {rows: []})\n' +
+                    'chart = CategoryChart(pnl.rows, "sector", ["pnl"], "P&L", "bar")',
+                [segment] = catalog.parseText(program, {messageId: 'm1', partId: 'p1'});
+
+            expect(segment.type).toBe('document');
+            expect((segment as ChatUiDocumentSegment).document.elements.chart).toMatchObject({
+                component: 'categoryChart',
+                props: {categoryField: 'sector', series: ['pnl'], type: 'bar', title: 'P&L'}
+            });
+
+            const chatModel = new ChatModel({
+                    tools: [getPnl],
+                    initialMessages: [{id: 'm1', role: 'assistant', parts: []}],
+                    transport: new ScriptedChatTransport({respond: () => textEvents('Done.')})
+                }),
+                context: ChatUiDocumentContext = {
+                    chatModel,
+                    messageId: 'm1',
+                    part: {type: 'text', id: 'p1', text: program, state: 'done'},
+                    isPartial: false
+                };
+            onTestFinished(() => chatModel.destroy());
+            render(div({children: catalog.renderSegment(segment, context)}));
+
+            // The Query's defaults are placeholders until its first result.
+            expect(screen.getByText('Loading rows…')).toBeTruthy();
+            await waitFor(() => expect(getPnl.execute).toHaveBeenCalledOnce());
+            expect(screen.queryByText('No rows to chart')).toBeNull();
+
+            resolveRows({rows: SECTOR_ROWS});
+            await waitFor(() =>
+                expect(screen.getByRole('img', {name: 'P&L: bar chart of 1 series'})).toBeTruthy()
+            );
+            expect(document.body.textContent).not.toContain('could not be displayed');
+        });
+
+        it('lets a bound type move off a waterfall and back', () => {
+            const sidePanel = new ChatSidePanelModel(),
+                getSpec = spyOnSpec(),
+                catalog = new ChatUiCatalog({
+                    components: [chatUiStackSpec(), chatUiCategoryChartSpec()],
+                    textFormats: [openUiLangFormat({root: 'stack', bindings: true})],
+                    modes: ['openui']
+                }),
+                program =
+                    'root = Stack([chart])\n' +
+                    '$t = "waterfall"\n' +
+                    'chart = CategoryChart([{step: "Open", amt: 10}, {step: "Trades", amt: 5}, ' +
+                    '{step: "Close", isTotal: true}], "step", [{field: "amt", sumField: "isTotal"}], ' +
+                    '"Bridge", $t)',
+                [segment] = catalog.parseText(program, {messageId: 'm1', partId: 'p1'});
+            onTestFinished(() => sidePanel.destroy());
+            hostModel = new ChatModel({
+                initialMessages: [{id: 'm1', role: 'assistant', parts: []}],
+                transport: new ScriptedChatTransport()
+            });
+            const chatModel = hostModel,
+                context: ChatUiDocumentContext = {
+                    chatModel,
+                    messageId: 'm1',
+                    part: {type: 'text', id: 'p1', text: program, state: 'done'},
+                    isPartial: false
+                },
+                lastType = () => (getSpec.mock.contexts.at(-1) as CategoryChartModel).type;
+            onTestFinished(() => chatModel.destroy());
+            render(inHost(div({children: catalog.renderSegment(segment, context)}), sidePanel));
+            expect(lastType()).toBe('waterfall');
+
+            fireEvent.click(screen.getByRole('button', {name: 'Expand Bridge'}));
+            const request = sidePanel.request as ChatCategoryChartRequest;
+            act(() => request.onStateChange({type: 'column', stacking: null}));
+            expect(document.body.textContent).not.toContain('could not be displayed');
+            expect(lastType()).toBe('column');
+
+            act(() => request.onStateChange({type: 'waterfall', stacking: null}));
+            expect(document.body.textContent).not.toContain('could not be displayed');
+            expect(lastType()).toBe('waterfall');
+        });
+
+        it('reports a model slip with a message it can act on', () => {
+            const catalog = new ChatUiCatalog({
+                    components: [chatUiStackSpec(), chatUiCategoryChartSpec()],
+                    textFormats: [openUiLangFormat({root: 'stack'})],
+                    modes: ['openui']
+                }),
+                program =
+                    'root = Stack([chart])\n' +
+                    'chart = CategoryChart("pnl-1", "sector", ["pnl", "mv"], "Mix", "pie")',
+                [segment] = catalog.parseText(program, {messageId: 'm1', partId: 'p1'}),
+                {document} = segment as ChatUiDocumentSegment;
+
+            expect(catalog.validateDocument(document)).toContain(
+                'elements.chart.props.series: a pie chart takes exactly one series'
+            );
+        });
+    });
+});
+
+//------------------
+// Helpers
+//------------------
+const SECTOR_ROWS = [
+        {sector: 'Technology', pnl: 1_200_000, ret: 0.04},
+        {sector: 'Energy', pnl: -300_000, ret: -0.02},
+        {sector: 'Financials', pnl: 450_000, ret: 0.01}
+    ],
+    FUND_ROWS = [
+        {sector: 'Technology', fund: 'Alpha', pnl: 700_000},
+        {sector: 'Technology', fund: 'Beta', pnl: 500_000},
+        {sector: 'Energy', fund: 'Alpha', pnl: -100_000},
+        {sector: 'Energy', fund: 'Beta', pnl: -200_000}
+    ];
+
+function inlineProps(): ChatUiCategoryChartProps {
+    return {title: 'P&L', categoryField: 'sector', series: ['pnl'], rows: SECTOR_ROWS};
+}
+
+function rows(count: number): PlainObject[] {
+    return Array.from({length: count}, (_, idx) => ({sector: `S${idx}`, pnl: idx}));
+}
+
+function createCatalog(opts: {maxRows?: number} = {}): ChatUiCatalog {
+    return new ChatUiCatalog({components: [chatUiCategoryChartSpec(opts)]});
+}
+
+function spyOnSpec() {
+    const ret = vi.spyOn(CategoryChartModel.prototype, 'getSpec');
+    onTestFinished(() => ret.mockRestore());
+    return ret;
+}
+
+function sectorRegistry(): ChatArtifactRegistry {
+    const artifact: ChatArtifact = {
+            id: 'pnl-1',
+            columns: [
+                {name: 'sector', type: 'string'},
+                {name: 'pnl', type: 'number'},
+                {name: 'ret', type: 'number'}
+            ],
+            rows: SECTOR_ROWS,
+            totalRows: SECTOR_ROWS.length
+        },
+        ret = new ChatArtifactRegistry({artifacts: [artifact]});
+    onTestFinished(() => ret.destroy());
+    return ret;
+}
+
+class NoopResizeObserver {
+    observe() {}
+    unobserve() {}
+    disconnect() {}
+}
+
+const chatHost = hoistCmp.factory<HoistProps<ChatModel>>({
+    displayName: 'ChatHost',
+    model: uses(ChatModel),
+    render: ({children}) => fragment({children})
+});
+
+const sidePanelHost = hoistCmp.factory<HoistProps<ChatSidePanelModel>>({
+    displayName: 'SidePanelHost',
+    model: uses(ChatSidePanelModel),
+    render: ({children}) => fragment({children})
+});
+
+let hostModel: ChatModel = null;
+
+function inHost(content: ReactElement, sidePanel: ChatSidePanelModel = null): ReactElement {
+    const inChat = chatHost({model: hostModel, children: content});
+    return sidePanel ? sidePanelHost({model: sidePanel, children: inChat}) : inChat;
+}
+
+function renderInHost(content: ReactElement, opts: {sidePanel?: ChatSidePanelModel} = {}) {
+    hostModel = new ChatModel({transport: new ScriptedChatTransport()});
+    const model = hostModel;
+    onTestFinished(() => model.destroy());
+    return render(inHost(content, opts.sidePanel));
+}

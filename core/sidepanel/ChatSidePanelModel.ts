@@ -146,6 +146,7 @@ export class ChatSidePanelModel extends HoistModel implements ChatSidePanelHost 
             case 'table':
             case 'chart':
             case 'timeSeriesChart':
+            case 'categoryChart':
                 return !!request.registry;
             default:
                 return false;

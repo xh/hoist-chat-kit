@@ -1,0 +1,507 @@
+import {isArray, isEqual, omit} from 'lodash';
+import type {ReactNode} from 'react';
+import {
+    type ChartColor,
+    type ChartDashStyle,
+    TIME_SERIES_TYPES,
+    type TimeBandSpec,
+    timeSeriesChart,
+    TimeSeriesChartModel,
+    type TimeSeriesChartSpec,
+    type TimeMarkerSpec,
+    type TimeSeriesPaneSpec,
+    type TimeSeriesRebase,
+    type TimeSeriesType,
+    type ValueLineSpec
+} from '@xh/hoist/cmp/chart';
+import {div} from '@xh/hoist/cmp/layout';
+import {hoistCmp, type PlainObject, useLocalModel, uses} from '@xh/hoist/core';
+import {Icon} from '@xh/hoist/icon';
+import {action} from '@xh/hoist/mobx';
+import {
+    CHAT_DATA_VIEW_PROPERTIES,
+    type ChatDataColumn,
+    type ChatDataFilter,
+    type ChatDataFrame,
+    type ChatDataUnits,
+    type ChatUiComponentSpec
+} from '../../../genui';
+import type {ChatTimeSeriesChartRequest} from '../../../core';
+import {
+    CHART_CARD_PROPS,
+    ChatUiChartCardModel,
+    type ChatUiChartCardProps,
+    chartCardFrame,
+    getChartAriaLabel
+} from './impl/ChatUiChartCard';
+import {
+    CHART_AXIS_FORMAT_PROPERTIES,
+    CHART_COLOR_SCHEMA,
+    CHART_DASH_SCHEMA,
+    CHART_FIELD_SCHEMA,
+    CHART_ID_SCHEMA,
+    CHART_LABEL_SCHEMA,
+    CHART_SERIES_DESCRIPTION,
+    CHART_UNITS_SCHEMA,
+    CHART_VALUE_LINES_SCHEMA,
+    CHART_DATA_SCHEMA,
+    type ChatUiChartAxisFormat,
+    type ChatUiChartAxisFormatProps,
+    type ChatUiChartFrameFields
+} from './impl/ChatUiChartRows';
+import {expandDialog} from './impl/ChatUiExpand';
+import {
+    findTimeSeriesDataProblems,
+    findTimeSeriesRowProblems,
+    fromHoistRange,
+    getTimeSeriesFrameFields,
+    TIME_SERIES_RANGE_TOKENS,
+    toHoistRange,
+    toRebase,
+    toTimeSeriesSpec,
+    validateTimeSeriesChartProps
+} from './impl/ChatUiTimeSeriesData';
+import type {ChatUiSpecOptions} from './Types';
+import './ChatUiChart.scss';
+
+/**
+ * A visible window of a {@link ChatUiTimeSeriesChart}: a token such as `1y`, `ytd` or `all`, or
+ * `{start, end}` as ISO dates or date-times.
+ */
+export type ChatUiTimeSeriesRange = string | {start: string; end: string};
+
+/** A series of a {@link ChatUiTimeSeriesChart}, as written by the model. */
+export interface ChatUiTimeSeriesShorthand {
+    /** The numeric column to plot. */
+    field: string;
+    name?: string;
+    type?: TimeSeriesType;
+    /** A column whose values each make a series of `field`. */
+    splitBy?: string;
+    pane?: string;
+    axis?: string;
+    color?: ChartColor;
+    /** `sign` to color values at or above zero positive, and those below negative, as for P&L. */
+    colorBy?: 'sign';
+    dashStyle?: ChartDashStyle;
+    /** True to keep the values of this series while the chart rebases, as for a volume. */
+    excludeFromRebase?: boolean;
+}
+
+/**
+ * How a value axis of a {@link ChatUiTimeSeriesChart} shows its values: the kit's number formats,
+ * without `none`. `percent` takes fractions. `units` scales the others.
+ */
+export type ChatUiTimeSeriesFormat = ChatUiChartAxisFormat;
+
+/** A value axis of a {@link ChatUiTimeSeriesChart}, as written by the model. */
+export interface ChatUiTimeSeriesAxis extends ChatUiChartAxisFormatProps {
+    id: string;
+    pane?: string;
+    side?: 'left' | 'right';
+    title?: string;
+    min?: number;
+    max?: number;
+    type?: 'linear' | 'logarithmic';
+}
+
+/** Props of a {@link ChatUiTimeSeriesChart}, as written by the model - in this order. */
+export interface ChatUiTimeSeriesChartSpecProps {
+    /** The id of an artifact, or the rows themselves, such as the result of a `Query()`. */
+    data: string | PlainObject[];
+
+    /** The column of dates or times. */
+    timeField: string;
+
+    /** The series: a numeric column name, or an object with a `field` and options. */
+    series: (string | ChatUiTimeSeriesShorthand)[];
+
+    /** Title shown above the chart. */
+    title?: string;
+
+    /**
+     * The visible window. Default all data. A relative token, such as `1y`, counts back from the
+     * last date in the data.
+     */
+    range?: ChatUiTimeSeriesRange;
+
+    /** Rebase every series: `percent` for the change in percent, `index100` for an index. */
+    rebase?: TimeSeriesRebase;
+
+    /** Stacked panes that share the time axis. Default one. */
+    panes?: TimeSeriesPaneSpec[];
+
+    /** Value axes. Default one per pane. */
+    axes?: ChatUiTimeSeriesAxis[];
+
+    /** Horizontal reference lines. */
+    valueLines?: ValueLineSpec[];
+
+    /** Shaded time ranges. */
+    timeBands?: TimeBandSpec[];
+
+    /** Vertical lines at points in time. */
+    timeMarkers?: TimeMarkerSpec[];
+
+    /** Conditions a row must all meet. */
+    filter?: ChatDataFilter[];
+
+    /**
+     * The unit of every value axis that is not `percent`, unless the axis sets its own. Default
+     * `none`.
+     */
+    units?: ChatDataUnits;
+}
+
+/** Options for {@link chatUiTimeSeriesChartSpec}. */
+export interface ChatUiTimeSeriesChartSpecOptions extends ChatUiSpecOptions {
+    /**
+     * Most rows the chart takes - inline, or from an artifact. A larger artifact shows a notice,
+     * with the table to open instead. Default 5,000.
+     */
+    maxRows?: number;
+
+    /** Most series the model may declare. A split series counts once. Default 8. */
+    maxSeries?: number;
+
+    /**
+     * Height of the chart body, in pixels. Default the `--xh-chat-chart-height` CSS variable: 220
+     * px, and 160 px at compact density.
+     */
+    height?: number;
+}
+
+/**
+ * A time series chart component for a {@link ChatUiCatalog}, drawn by Hoist's
+ * `TimeSeriesChartModel`. The model names an artifact by id, or passes rows - the result of an
+ * OpenUI `Query()`, or a short series it writes out. It picks the date column and the series,
+ * and may rebase them, pick a range, and add panes, axes and annotations.
+ *
+ * The card is compact, with no navigator or range buttons. Expand opens the full chart, with
+ * both, in the chat's side panel or a dialog. `range` and `rebase` are state props: a user's zoom
+ * writes `range` back, and an OpenUI `$variable` can drive either.
+ *
+ * Requires Highcharts Stock, installed by the app - see Hoist's `cmp/chart` README. Without it,
+ * the chart shows Hoist's error placeholder.
+ *
+ * The model's tool is `show_timeSeriesChart`, unless renamed with `name`.
+ */
+export function chatUiTimeSeriesChartSpec(
+    opts: ChatUiTimeSeriesChartSpecOptions = {}
+): ChatUiComponentSpec<ChatUiTimeSeriesChartSpecProps> {
+    const {
+        name = 'timeSeriesChart',
+        description = DESCRIPTION,
+        maxRows = 5_000,
+        maxSeries = 8,
+        height = null
+    } = opts;
+
+    return {
+        name,
+        kitComponent: 'timeSeriesChart',
+        description,
+        props: {
+            type: 'object',
+            required: ['data', 'timeField', 'series'],
+            additionalProperties: false,
+            properties: {
+                data: CHART_DATA_SCHEMA,
+                timeField: {
+                    type: 'string',
+                    minLength: 1,
+                    maxLength: 100,
+                    description: 'The date or time column.'
+                },
+                series: {
+                    type: 'array',
+                    minItems: 1,
+                    maxItems: maxSeries,
+                    description: CHART_SERIES_DESCRIPTION,
+                    items: {anyOf: [CHART_FIELD_SCHEMA, SERIES_SCHEMA]}
+                },
+                title: {type: 'string', maxLength: 120, description: 'Short title.'},
+                range: {
+                    description:
+                        'The visible window, as a token or {start, end}. Relative tokens count ' +
+                        'back from the last date in the data. Default all.',
+                    anyOf: [{enum: RANGE_TOKENS}, WINDOW_SCHEMA]
+                },
+                rebase: {
+                    enum: ['percent', 'index100'],
+                    description: 'To compare series that start at different levels.'
+                },
+                panes: {
+                    type: 'array',
+                    maxItems: 4,
+                    description: 'Stacked panes, such as prices over volumes.',
+                    items: {
+                        type: 'object',
+                        required: ['id'],
+                        additionalProperties: false,
+                        properties: {
+                            id: CHART_ID_SCHEMA,
+                            size: {type: 'number', minimum: 0.1, maximum: 10},
+                            title: CHART_LABEL_SCHEMA
+                        }
+                    }
+                },
+                axes: {
+                    type: 'array',
+                    maxItems: 6,
+                    description: 'Value axes. Default one per pane, with its id.',
+                    items: {
+                        type: 'object',
+                        required: ['id'],
+                        additionalProperties: false,
+                        properties: {
+                            id: CHART_ID_SCHEMA,
+                            pane: CHART_ID_SCHEMA,
+                            side: {enum: ['left', 'right']},
+                            ...CHART_AXIS_FORMAT_PROPERTIES,
+                            type: {enum: ['linear', 'logarithmic']}
+                        }
+                    }
+                },
+                valueLines: CHART_VALUE_LINES_SCHEMA,
+                timeBands: {
+                    type: 'array',
+                    maxItems: 20,
+                    description: 'Shaded time ranges.',
+                    items: {
+                        type: 'object',
+                        required: ['from', 'to'],
+                        additionalProperties: false,
+                        properties: {from: DATE_SCHEMA, to: DATE_SCHEMA, label: CHART_LABEL_SCHEMA}
+                    }
+                },
+                timeMarkers: {
+                    type: 'array',
+                    maxItems: 20,
+                    description: 'Vertical lines at dates.',
+                    items: {
+                        type: 'object',
+                        required: ['date'],
+                        additionalProperties: false,
+                        properties: {date: DATE_SCHEMA, label: CHART_LABEL_SCHEMA}
+                    }
+                },
+                filter: CHAT_DATA_VIEW_PROPERTIES.filter,
+                units: CHART_UNITS_SCHEMA
+            }
+        },
+        dataProps: [{name: 'data', pageSize: maxRows, maxRows}],
+        rowProps: [{name: 'data', maxInlineRows: maxRows}],
+        stateProps: ['range', 'rebase'],
+        validate: validateTimeSeriesChartProps,
+        render: ({data, ...props}, {isPartial, isLoading, data: handles, artifacts, setProp}) =>
+            chatUiTimeSeriesChart({
+                ...props,
+                rows: isArray(data) ? data : null,
+                dataHandle: handles.data ?? null,
+                registry: artifacts,
+                isPartial,
+                isLoading,
+                height,
+                onPropChange: setProp
+            }),
+        example: {
+            data: 'nav-1',
+            timeField: 'date',
+            series: ['fund', {field: 'benchmark', dashStyle: 'dot'}],
+            title: 'Fund vs. benchmark',
+            range: '1y',
+            rebase: 'percent'
+        }
+    };
+}
+
+/** Props for {@link ChatUiTimeSeriesChart}. */
+export interface ChatUiTimeSeriesChartProps
+    extends ChatUiChartCardProps, Partial<Omit<ChatUiTimeSeriesChartSpecProps, 'data'>> {
+    /** Called with a new `range` or `rebase` as the user changes it - see `context.setProp()`. */
+    onPropChange?: (name: string, value: unknown) => void;
+}
+
+/**
+ * A time series chart card - the component that {@link chatUiTimeSeriesChartSpec} renders: the
+ * title in the header strip, a Hoist time series chart at a fixed height, Expand, and an options
+ * menu to copy the image or download it, or the data as CSV. Its `TimeSeriesChartModel` is
+ * created once the props are complete and the rows are at hand, and destroyed with the card.
+ */
+export const [ChatUiTimeSeriesChart, chatUiTimeSeriesChart] =
+    hoistCmp.withFactory<ChatUiTimeSeriesChartProps>({
+        displayName: 'ChatUiTimeSeriesChart',
+        // Takes any model in context, as `useLocalModel()` needs a component with a model spec.
+        model: uses('*', {optional: true}),
+        className: 'xh-chat-ui-time-series-chart',
+
+        render({className, title, height}) {
+            const impl = useLocalModel(ChatUiTimeSeriesChartLocalModel);
+            return div({
+                // The chart card's own classes, for its body and plot.
+                className: `${className} xh-chat-ui-chart`,
+                children: [cardFrame(impl, title, height), expandDialog(impl)]
+            });
+        }
+    });
+
+//------------------
+// Implementation
+//------------------
+const DESCRIPTION =
+    'Values over a date or time column, such as prices, NAV, P&L or volumes, on a time axis ' +
+    'the user can zoom. The right choice for data from a tool or query result. Name the date ' +
+    'column in `timeField`, and a numeric column per series.';
+
+const RANGE_TOKENS = Object.keys(TIME_SERIES_RANGE_TOKENS),
+    // A "YYYY-MM-DD" date, or an ISO date-time.
+    DATE_SCHEMA = {type: 'string', maxLength: 30, pattern: '^\\d{4}-\\d{2}-\\d{2}'},
+    WINDOW_SCHEMA = {
+        type: 'object',
+        required: ['start', 'end'],
+        additionalProperties: false,
+        properties: {start: DATE_SCHEMA, end: DATE_SCHEMA}
+    },
+    SERIES_SCHEMA = {
+        type: 'object',
+        required: ['field'],
+        additionalProperties: false,
+        properties: {
+            field: CHART_FIELD_SCHEMA,
+            name: CHART_LABEL_SCHEMA,
+            type: {enum: [...TIME_SERIES_TYPES]},
+            splitBy: CHART_FIELD_SCHEMA,
+            pane: CHART_ID_SCHEMA,
+            axis: CHART_ID_SCHEMA,
+            color: CHART_COLOR_SCHEMA,
+            colorBy: {enum: ['sign']},
+            dashStyle: CHART_DASH_SCHEMA,
+            excludeFromRebase: {
+                type: 'boolean',
+                description: 'True to keep raw values while rebased, as for a volume.'
+            }
+        }
+    },
+    REBASE_LABELS: Record<TimeSeriesRebase, string> = {
+        percent: 'Change since start',
+        index100: 'Index, start = 100'
+    },
+    STATE_PROPS = ['range', 'rebase'];
+
+class ChatUiTimeSeriesChartLocalModel extends ChatUiChartCardModel<TimeSeriesChartModel> {
+    override get props(): ChatUiTimeSeriesChartProps {
+        return this.componentProps as ChatUiTimeSeriesChartProps;
+    }
+
+    override onLinked() {
+        super.onLinked();
+        this.addReaction(
+            {
+                // A new range or rebase in the props - from a $variable, or written back.
+                track: () => [this.chartModel, this.props.range, this.props.rebase] as const,
+                run: ([chartModel, range, rebase]) => this.applyState(chartModel, range, rebase),
+                equals: 'structural'
+            },
+            {
+                // The user's zoom or range button - written back to the props.
+                track: () => [this.chartModel?.range, this.chartModel?.rebase] as const,
+                run: () => this.writeState()
+            }
+        );
+    }
+
+    /** Open the full chart in the side panel, or a dialog. */
+    openExpanded(opener: HTMLElement) {
+        const {chartModel, props} = this,
+            target = this.getTarget();
+        if (!target || !chartModel) return;
+        const request: ChatTimeSeriesChartRequest = {
+            type: 'timeSeriesChart',
+            ...target,
+            props: {
+                ...omit(props, CHART_CARD_PROPS),
+                range: fromHoistRange(chartModel.range),
+                rebase: chartModel.rebase
+            },
+            title: props.title,
+            onStateChange: ({range, rebase}) =>
+                this.applyState(this.chartModel, range as ChatUiTimeSeriesRange, rebase)
+        };
+        this.expand(request, opener);
+    }
+
+    //------------------
+    // Implementation
+    //------------------
+    protected override getFrameFields(): ChatUiChartFrameFields {
+        return getTimeSeriesFrameFields(this.props);
+    }
+
+    protected override findDataProblems(columns: ChatDataColumn[]): string[] {
+        return findTimeSeriesDataProblems(this.props, columns);
+    }
+
+    protected override findRowProblems(frame: ChatDataFrame): string[] {
+        return findTimeSeriesRowProblems(this.props, frame);
+    }
+
+    // The definition without the state, which changes in place.
+    protected override toSpec(): PlainObject {
+        return toTimeSeriesSpec(omit(this.props, [...CHART_CARD_PROPS, ...STATE_PROPS]));
+    }
+
+    protected override withState(spec: PlainObject): PlainObject {
+        const {range, rebase} = this.props;
+        return {...spec, range: toHoistRange(range), rebase: toRebase(rebase)};
+    }
+
+    protected override createChartModel(config: PlainObject): TimeSeriesChartModel {
+        return new TimeSeriesChartModel(config as TimeSeriesChartSpec & {store: PlainObject});
+    }
+
+    @action
+    private applyState(
+        chartModel: TimeSeriesChartModel,
+        range: ChatUiTimeSeriesRange,
+        rebase: string
+    ) {
+        if (!chartModel) return;
+        const hoistRange = toHoistRange(range);
+        if (!isEqual(chartModel.range ?? null, hoistRange)) chartModel.setRange(hoistRange);
+        const rebaseMode = toRebase(rebase);
+        if (chartModel.rebase !== rebaseMode) chartModel.setRebase(rebaseMode);
+    }
+
+    // Write the chart's state back to the props, where it differs.
+    private writeState() {
+        const {chartModel, props} = this,
+            {onPropChange} = props;
+        if (!chartModel || !onPropChange) return;
+        if (!isEqual(toHoistRange(props.range), chartModel.range ?? null)) {
+            onPropChange('range', fromHoistRange(chartModel.range));
+        }
+        if (toRebase(props.rebase) !== chartModel.rebase) {
+            onPropChange('rebase', chartModel.rebase);
+        }
+    }
+}
+
+function cardFrame(
+    impl: ChatUiTimeSeriesChartLocalModel,
+    title: string,
+    height: number
+): ReactNode {
+    const {chartModel} = impl,
+        rebase = chartModel?.rebase;
+    return chartCardFrame(impl, {
+        title,
+        height,
+        icon: Icon.chartLine(),
+        noun: 'time series chart',
+        meta: rebase ? REBASE_LABELS[rebase] : null,
+        ariaLabel: getChartAriaLabel(title, 'time series chart', impl.seriesCount),
+        renderChart: () => timeSeriesChart({model: chartModel}),
+        onExpand: opener => impl.openExpanded(opener)
+    });
+}

@@ -4,18 +4,23 @@ import {dialog} from '@xh/hoist/desktop/cmp/dialog';
 import {Icon} from '@xh/hoist/icon';
 import {action, observableRef, untracked} from '@xh/hoist/mobx';
 import {
+    type ChatCategoryChartRequest,
     type ChatChartRequest,
     type ChatSidePanelHost,
     type ChatTableRequest,
+    type ChatTimeSeriesChartRequest,
     isChatSidePanelHost
 } from '../../../../core';
 import type {ChatArtifactRegistry} from '../../../../genui';
+import {chatUiCategoryChartView} from '../ChatUiCategoryChartView';
 import {chatUiChartView} from '../ChatUiChartView';
 import {chatUiTableView} from '../ChatUiTableView';
+import {chatUiTimeSeriesChartView} from '../ChatUiTimeSeriesChartView';
 import './ChatUiExpand.scss';
 
 /** A request a result card opens in the side panel, or in a dialog. @internal */
-export type ChatUiExpandRequest = ChatTableRequest | ChatChartRequest;
+export type ChatUiExpandRequest =
+    ChatTableRequest | ChatChartRequest | ChatTimeSeriesChartRequest | ChatCategoryChartRequest;
 
 /**
  * The local model of a card that opens its full tier: in the side panel of the chat when one is
@@ -117,12 +122,23 @@ export const chatUiExpandDialog = hoistCmp.factory<
             isOpen: true,
             canOutsideClickClose: true,
             onClose,
-            children: isTable
-                ? chatUiTableView({request: request as ChatTableRequest})
-                : chatUiChartView({request: request as ChatChartRequest})
+            children: renderView(request)
         });
     }
 });
+
+function renderView(request: ChatUiExpandRequest): ReactNode {
+    switch (request.type) {
+        case 'table':
+            return chatUiTableView({request});
+        case 'chart':
+            return chatUiChartView({request});
+        case 'timeSeriesChart':
+            return chatUiTimeSeriesChartView({request});
+        case 'categoryChart':
+            return chatUiCategoryChartView({request});
+    }
+}
 
 /** The dialog of a card's model, if one is open - for the card to render. @internal */
 export function expandDialog(model: ChatUiExpandModel): ReactNode {
