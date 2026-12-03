@@ -1,6 +1,12 @@
 import {find} from 'lodash';
 import type {ReactNode} from 'react';
-import {fmtNumber, fmtPercent, type NumberFormatOptions, type Precision} from '@xh/hoist/format';
+import {
+    fmtNumber,
+    fmtPercent,
+    type NumberFormatOptions,
+    type NumberFormatRefOptions,
+    type Precision
+} from '@xh/hoist/format';
 import type {ChatUiNumberFormat} from './Types';
 
 /**
@@ -44,6 +50,17 @@ export function getNumberFormatOptions(
     format: ChatUiNumberFormat = 'number',
     decimals: number = null
 ): NumberFormatOptions {
+    return getNumberFormatRefOptions(format, decimals);
+}
+
+/**
+ * The options of {@link getNumberFormatOptions}, typed as the options of a Hoist format reference.
+ * @internal
+ */
+export function getNumberFormatRefOptions(
+    format: ChatUiNumberFormat = 'number',
+    decimals: number = null
+): NumberFormatRefOptions {
     const precision = (fixed: Precision) => (decimals ?? fixed) as Precision;
     switch (format) {
         case 'percent':

@@ -17,7 +17,7 @@ import {
 } from 'lodash';
 import type {PlainObject} from '@xh/hoist/core';
 import type {StoreConfig} from '@xh/hoist/data';
-import type {FormatRef, NumberFormatRefOptions} from '@xh/hoist/format';
+import type {FormatRef} from '@xh/hoist/format';
 import {LocalDate} from '@xh/hoist/utils/datetime';
 import {
     applyDataView,
@@ -30,7 +30,7 @@ import {
     type ChatDataUnits,
     findDataViewProblems
 } from '../../../../genui';
-import {CHAT_UI_DECIMALS_SCHEMA, getNumberFormatOptions} from '../ChatUiFormat';
+import {CHAT_UI_DECIMALS_SCHEMA, getNumberFormatRefOptions} from '../ChatUiFormat';
 import {toTimestamp} from './ChatUiChartData';
 
 // Rows, schemas and formats shared by the chart components over Hoist's declarative chart models:
@@ -530,8 +530,8 @@ export function toFormatRef(
     units: ChatDataUnits
 ): FormatRef {
     if (format == null) return null;
-    // The kit's options are plain JSON, so they are options of a format ref too.
-    const opts = getNumberFormatOptions(format, decimals) as NumberFormatRefOptions;
+    // A unit label draws as plain text, with no span, as in the kit's compact numbers.
+    const opts = {...getNumberFormatRefOptions(format, decimals), labelCls: null};
     if (format === 'percent') return {name: 'percent', ...opts};
     return isScaled(units) ? {name: units, ...opts, label: true} : {name: 'number', ...opts};
 }
