@@ -19,19 +19,20 @@
 
 The `/desktop/cmp/genui/` package holds ready-made components for generative UI. A model shows
 them inline in its reply: a result table, a Hoist chart, a stat card strip, and a record card. A
-stack and a markdown component lay these out in a nested answer. Tabs, sections, callouts, badges,
-separators and a treemap add structure and emphasis. A property table shows labeled values, and
-a progress bar shows a value against a maximum. Each is a spec over a Hoist component. Add them to
-a `ChatUiCatalog` next to your own components. The model can then answer with real Hoist UI in place
-of long tables of text.
+stack and a markdown component lay these out in a nested answer. A tab container, a card, a
+callout, a badge, a separator and a treemap add structure and emphasis. A property table shows
+labeled values, and a progress bar shows a value against a maximum. Each is a spec over a Hoist
+component, and takes its name. Add them to a `ChatUiCatalog` next to your own components. The
+model can then answer with real Hoist UI in place of long tables of text.
 
 Import from `@xh/hoist-chat-kit/desktop/cmp/genui`.
 
 Key features:
 
-- **Factories that return specs** - `chatUiGridSpec()`, `chatUiChartSpec()`, `chatUiStatCardStripSpec()`,
-  `chatUiRecordCardSpec()`, `chatUiStackSpec()` and `chatUiMarkdownSpec()` each return a
-  `ChatUiComponentSpec`, with a props schema, checks, a description for the model, and an example.
+- **Factories that return specs** - `chatUiGridSpec()`, `chatUiChartSpec()`,
+  `chatUiStatCardStripSpec()`, `chatUiRecordCardSpec()`, `chatUiStackSpec()` and
+  `chatUiMarkdownSpec()` each return a `ChatUiComponentSpec`, with a props schema, checks, a
+  description for the model, and an example.
 - **Nested answers** - a stack lays out components in a column or a row, and a markdown component
   holds the prose between them.
 - **Hoist components for structure** - `chatUiTabContainerSpec()`, `chatUiCardSpec()`,
@@ -66,20 +67,20 @@ Key features:
 ## Architecture
 
 ```
-chatUiGridSpec(opts)    → ChatUiComponentSpec<ChatUiGridSpecProps>    → ChatUiGrid  → ChatUiTableView
-chatUiChartSpec(opts)   → ChatUiComponentSpec<ChatUiChartSpecProps>   → ChatUiChart → ChatUiChartView
+chatUiGridSpec(opts)          → ChatUiComponentSpec<ChatUiGridSpecProps> → ChatUiGrid → ChatUiTableView
+chatUiChartSpec(opts)         → ChatUiComponentSpec<ChatUiChartSpecProps> → ChatUiChart → ChatUiChartView
 chatUiStatCardStripSpec(opts) → ChatUiComponentSpec<ChatUiStatCardStripSpecProps> → StatCardStrip (Hoist)
-chatUiRecordCardSpec(opts)    → ChatUiComponentSpec<ChatUiRecordCardSpecProps>    → ChatUiRecordCard
-chatUiStackSpec(opts)   → ChatUiComponentSpec<ChatUiStackSpecProps>   → ChatUiStack
-chatUiMarkdownSpec(opts)    → ChatUiComponentSpec<ChatUiMarkdownSpecProps>    → ChatUiMarkdown
-chatUiTabContainerSpec(opts)    → ChatUiComponentSpec<ChatUiTabContainerSpecProps>    → ChatUiTabContainer → TabContainer (Hoist)
-chatUiCardSpec(opts) → ChatUiComponentSpec<ChatUiCardSpecProps> → Card (Hoist)
-chatUiCalloutSpec(opts) → ChatUiComponentSpec<ChatUiCalloutSpecProps> → Callout (Hoist)
-chatUiBadgeSpec(opts)  → ChatUiComponentSpec<ChatUiBadgeSpecProps>  → Badge (Hoist)
-chatUiSeparatorSpec(opts) → ChatUiComponentSpec<ChatUiSeparatorSpecProps> → Separator (Hoist)
-chatUiTreeMapSpec(opts) → ChatUiComponentSpec<ChatUiTreeMapSpecProps> → ChatUiTreeMap → TreeMap (Hoist)
+chatUiRecordCardSpec(opts)    → ChatUiComponentSpec<ChatUiRecordCardSpecProps> → ChatUiRecordCard
+chatUiStackSpec(opts)         → ChatUiComponentSpec<ChatUiStackSpecProps> → ChatUiStack
+chatUiMarkdownSpec(opts)      → ChatUiComponentSpec<ChatUiMarkdownSpecProps> → ChatUiMarkdown
+chatUiTabContainerSpec(opts)  → ChatUiComponentSpec<ChatUiTabContainerSpecProps> → ChatUiTabContainer → TabContainer (Hoist)
+chatUiCardSpec(opts)          → ChatUiComponentSpec<ChatUiCardSpecProps> → Card (Hoist)
+chatUiCalloutSpec(opts)       → ChatUiComponentSpec<ChatUiCalloutSpecProps> → Callout (Hoist)
+chatUiBadgeSpec(opts)         → ChatUiComponentSpec<ChatUiBadgeSpecProps> → Badge (Hoist)
+chatUiSeparatorSpec(opts)     → ChatUiComponentSpec<ChatUiSeparatorSpecProps> → Separator (Hoist)
+chatUiTreeMapSpec(opts)       → ChatUiComponentSpec<ChatUiTreeMapSpecProps> → ChatUiTreeMap → TreeMap (Hoist)
 chatUiPropertyTableSpec(opts) → ChatUiComponentSpec<ChatUiPropertyTableSpecProps> → PropertyTable (Hoist)
-chatUiProgressBarSpec(opts) → ChatUiComponentSpec<ChatUiProgressBarSpecProps> → ProgressBar (Hoist)
+chatUiProgressBarSpec(opts)   → ChatUiComponentSpec<ChatUiProgressBarSpecProps> → ProgressBar (Hoist)
 ```
 
 Each factory returns a spec for a `ChatUiCatalog`. The catalog turns the spec into a tool named
