@@ -1,0 +1,13 @@
+// A Hoist Badge keeps the size of its label. A column stretches each child to its own width, so
+// the badge aligns to the start of the column. Named with Hoist's own class, to outrank Hoist's
+// rules whatever the stylesheet order.
+.xh-badge.xh-chat-ui-badge {
+  align-self: flex-start;
+}
+
+// In a row of a stack, the badge takes no share of the width, and centers on the row.
+.xh-chat-ui-stack.xh-hbox > .xh-badge.xh-chat-ui-badge {
+  align-self: center;
+  flex: none;
+  min-width: var(--xh-badge-min-width);
+}

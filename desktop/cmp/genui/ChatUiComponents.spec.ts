@@ -9,11 +9,11 @@ import {beforeAll, beforeEach, describe, expect, it, onTestFinished, vi} from 'v
 import {ChatModel} from '../../../core';
 import {type ChatUiAction, ChatUiCatalog, type ChatUiRenderContext} from '../../../genui';
 import {ScriptedChatTransport} from '../../../transport';
-import {chatUiCard} from './ChatUiCard';
+import {chatUiRecordCard, chatUiRecordCardSpec} from './ChatUiRecordCard';
 import {chatUiChart, type ChatUiChartProps} from './ChatUiChart';
-import {chatUiStatCardsSpec, type ChatUiStatCardsSpecProps} from './ChatUiStatCards';
+import {chatUiStatCardStripSpec, type ChatUiStatCardStripSpecProps} from './ChatUiStatCardStrip';
 import {chatUiStackSpec} from './ChatUiStack';
-import {chatUiTextSpec} from './ChatUiText';
+import {chatUiMarkdownSpec} from './ChatUiMarkdown';
 
 /**
  * The built-in generative UI components render props as the model writes them. Apps rely on each
@@ -56,23 +56,33 @@ describe('generative UI components', () => {
         });
     });
 
-    describe('chatUiStatCardsSpec', () => {
-        const renderStatCards = (props: ChatUiStatCardsSpecProps, isPartial = false) =>
+    describe('chatUiStatCardStripSpec', () => {
+        const renderStrip = (props: ChatUiStatCardStripSpecProps, isPartial = false) =>
             render(
-                chatUiStatCardsSpec().render(props, {
+                chatUiStatCardStripSpec().render(props, {
                     isPartial
                 } as ChatUiRenderContext) as ReactElement
             );
 
+        it('has the show_stat_card_strip tool, and show_<name> when renamed', () => {
+            const toolNames = (name?: string) =>
+                new ChatUiCatalog({components: [chatUiStatCardStripSpec({name})]})
+                    .toToolSchemas()
+                    .map(it => it.name);
+
+            expect(toolNames()).toEqual(['show_stat_card_strip']);
+            expect(toolNames('kpis')).toEqual(['show_kpis']);
+        });
+
         it('renders a Hoist StatCard for each figure, in a StatCardStrip', () => {
-            const {container} = renderStatCards({
+            const {container} = renderStrip({
                 cards: [
                     {label: 'Revenue', value: 12},
                     {label: 'Status', value: 'On track', intent: 'success'}
                 ]
             });
 
-            const strip = container.querySelector('.xh-stat-card-strip.xh-chat-ui-stat-cards'),
+            const strip = container.querySelector('.xh-stat-card-strip.xh-chat-ui-stat-card-strip'),
                 cards = strip.querySelectorAll('.xh-stat-card');
             expect(cards).toHaveLength(2);
             expect(cards[0].querySelector('.xh-stat-card__title').textContent).toBe('Revenue');
@@ -83,7 +93,7 @@ describe('generative UI components', () => {
         });
 
         it('shows a large value in a compact form, with the full value in a tooltip', () => {
-            renderStatCards({
+            renderStrip({
                 cards: [{label: 'Market cap', value: 48500000000, format: 'currency'}]
             });
 
@@ -91,7 +101,7 @@ describe('generative UI components', () => {
         });
 
         it('shows only complete figures while the props stream', () => {
-            renderStatCards(
+            renderStrip(
                 {
                     cards: [
                         {label: 'Revenue', value: 12},
@@ -106,7 +116,7 @@ describe('generative UI components', () => {
         });
 
         it('colors only the delta, with an arrow, and flips the colors with invert', () => {
-            const {container} = renderStatCards({
+            const {container} = renderStrip({
                 cards: [
                     {label: 'P&L', value: 4820000, delta: 1100000, deltaLabel: 'vs last week'},
                     {label: 'VaR', value: 6100000, delta: 400000, invert: true}
@@ -126,7 +136,7 @@ describe('generative UI components', () => {
         });
 
         it('says which way each delta moved in words, for a screen reader', () => {
-            const {container} = renderStatCards({
+            const {container} = renderStrip({
                 cards: [
                     {label: 'Revenue', value: 1250000, delta: 0.012, deltaFormat: 'percent'},
                     {label: 'VaR', value: 6100000, delta: -400000, invert: true},
@@ -141,7 +151,7 @@ describe('generative UI components', () => {
         });
 
         it('draws a trend as a Hoist Sparkline under the value, after the label of the delta', () => {
-            const {container} = renderStatCards({
+            const {container} = renderStrip({
                 cards: [
                     {
                         label: 'Revenue',
@@ -169,7 +179,7 @@ describe('generative UI components', () => {
         });
 
         it('draws no trend for fewer than two numbers, and keeps the label of the delta', () => {
-            const {container} = renderStatCards({
+            const {container} = renderStrip({
                 cards: [
                     {label: 'Revenue', value: 12, deltaLabel: 'vs Q2', trend: [5]},
                     {label: 'Margin', value: 3, trend: ['up', null, 4] as any},
@@ -184,14 +194,14 @@ describe('generative UI components', () => {
     });
 
     describe('ChatUiStack', () => {
-        const catalog = new ChatUiCatalog({components: [chatUiStackSpec(), chatUiTextSpec()]}),
+        const catalog = new ChatUiCatalog({components: [chatUiStackSpec(), chatUiMarkdownSpec()]}),
             context = {chatModel: null as ChatModel, messageId: 'm1'},
             doc = (props: object) => ({
                 root: 'top',
                 elements: {
                     top: {component: 'stack', props, children: ['a', 'b']},
-                    a: {component: 'text', props: {text: 'First'}},
-                    b: {component: 'text', props: {text: 'Second'}}
+                    a: {component: 'markdown', props: {text: 'First'}},
+                    b: {component: 'markdown', props: {text: 'Second'}}
                 }
             }),
             renderDoc = (props: object) =>
@@ -244,19 +254,19 @@ describe('generative UI components', () => {
             expect(catalog.validate('stack', {gap: 'huge'})).not.toEqual([]);
         });
 
-        it('shows only inside a document, as does the text component', () => {
+        it('shows only inside a document, as does the markdown component', () => {
             const all = new ChatUiCatalog({
-                components: [chatUiStackSpec(), chatUiTextSpec()],
+                components: [chatUiStackSpec(), chatUiMarkdownSpec()],
                 modes: ['tools', 'tags', 'document']
             });
 
             expect(chatUiStackSpec().standalone).toBe(false);
-            expect(chatUiTextSpec().standalone).toBe(false);
+            expect(chatUiMarkdownSpec().standalone).toBe(false);
             expect(all.toToolSchemas().map(it => it.name)).toEqual(['show_ui']);
             expect(all.instructions).not.toContain('ui-stack');
-            expect(all.parseText('<ui-text text="Hi"/>')[0]).toMatchObject({
+            expect(all.parseText('<ui-markdown text="Hi"/>')[0]).toMatchObject({
                 type: 'fallback',
-                errors: ["'text' shows only inside a document"]
+                errors: ["'markdown' shows only inside a document"]
             });
         });
 
@@ -272,29 +282,29 @@ describe('generative UI components', () => {
         });
     });
 
-    describe('ChatUiText', () => {
-        const spec = chatUiTextSpec(),
+    describe('ChatUiMarkdown', () => {
+        const spec = chatUiMarkdownSpec(),
             context = (isPartial: boolean) => ({isPartial}) as any;
 
         it('renders its text as markdown, streaming while partial', () => {
             const {container} = renderInChat(
                 fragment({children: spec.render({text: 'Some **bold**'}, context(true))})
             );
-            expect(container.querySelector('.xh-chat-ui-text strong').textContent).toBe('bold');
+            expect(container.querySelector('.xh-chat-ui-markdown strong').textContent).toBe('bold');
             expect(container.querySelector('.xh-chat-markdown--streaming')).toBeTruthy();
         });
 
         it('returns its text as the result, and refuses text over maxLength', () => {
-            const short = chatUiTextSpec({maxLength: 10}),
+            const short = chatUiMarkdownSpec({maxLength: 10}),
                 catalog = new ChatUiCatalog({components: [short]});
             expect(short.result({text: 'Hello'})).toBe('Hello');
-            expect(catalog.validate('text', {text: 'Hello'})).toEqual([]);
-            expect(catalog.validate('text', {text: 'Hello there, friend'})).not.toEqual([]);
-            expect(chatUiTextSpec().props.properties.text.maxLength).toBe(2000);
+            expect(catalog.validate('markdown', {text: 'Hello'})).toEqual([]);
+            expect(catalog.validate('markdown', {text: 'Hello there, friend'})).not.toEqual([]);
+            expect(chatUiMarkdownSpec().props.properties.text.maxLength).toBe(2000);
         });
     });
 
-    describe('ChatUiCard', () => {
+    describe('ChatUiRecordCard', () => {
         const send: ChatUiAction = {
                 type: 'send',
                 label: 'Show trades',
@@ -306,9 +316,19 @@ describe('generative UI components', () => {
                 url: 'https://example.com/report'
             };
 
+        it('has the show_record_card tool, and show_<name> when renamed', () => {
+            const toolNames = (name?: string) =>
+                new ChatUiCatalog({components: [chatUiRecordCardSpec({name})]})
+                    .toToolSchemas()
+                    .map(it => it.name);
+
+            expect(toolNames()).toEqual(['show_record_card']);
+            expect(toolNames('account')).toEqual(['show_account']);
+        });
+
         it('renders a Hoist Card, with the title and subtitle in its header', () => {
             const {container} = render(
-                    chatUiCard({
+                    chatUiRecordCard({
                         title: 'Acme Corp',
                         subtitle: 'Counterparty - Tier 1',
                         fields: [],
@@ -316,12 +336,12 @@ describe('generative UI components', () => {
                         runActionAsync: vi.fn()
                     })
                 ),
-                card = container.querySelector('fieldset.xh-card.xh-chat-ui-card');
+                card = container.querySelector('fieldset.xh-card.xh-chat-ui-record-card');
 
-            expect(card.querySelector('legend .xh-chat-ui-card__title').textContent).toBe(
+            expect(card.querySelector('legend .xh-chat-ui-record-card__title').textContent).toBe(
                 'Acme Corp'
             );
-            expect(card.querySelector('legend .xh-chat-ui-card__subtitle').textContent).toBe(
+            expect(card.querySelector('legend .xh-chat-ui-record-card__subtitle').textContent).toBe(
                 'Counterparty - Tier 1'
             );
             // A record card does not collapse, so its header is not a button.
@@ -330,7 +350,7 @@ describe('generative UI components', () => {
 
         it('shows fields in a Hoist PropertyTable, each number in its format', () => {
             const {container} = render(
-                chatUiCard({
+                chatUiRecordCard({
                     title: 'Acme Corp',
                     fields: [
                         {label: 'Exposure', value: 4200000, format: 'currency', decimals: 0},
@@ -358,13 +378,17 @@ describe('generative UI components', () => {
         it('leaves out the last field while streaming, and holds its place until one arrives', () => {
             const props = {title: 'Acme', chatModel: null as ChatModel, runActionAsync: vi.fn()},
                 {container, rerender} = render(
-                    chatUiCard({...props, fields: [{label: 'Exp', value: 4}], isPartial: true})
+                    chatUiRecordCard({
+                        ...props,
+                        fields: [{label: 'Exp', value: 4}],
+                        isPartial: true
+                    })
                 );
             expect(container.querySelector('.xh-property-table')).toBeNull();
             expect(container.querySelector('.xh-card__content .xh-chat-ui-skeleton')).toBeTruthy();
 
             rerender(
-                chatUiCard({
+                chatUiRecordCard({
                     ...props,
                     fields: [
                         {label: 'Exposure', value: 42},
@@ -380,7 +404,7 @@ describe('generative UI components', () => {
         it('shows actions as chips in a row at the foot of the card, under its fields', () => {
             const chatModel = createChatModel(),
                 {container} = render(
-                    chatUiCard({
+                    chatUiRecordCard({
                         title: 'Acme Corp',
                         fields: [{label: 'Rating', value: 'A+'}],
                         actions: [send],
@@ -389,10 +413,10 @@ describe('generative UI components', () => {
                     })
                 ),
                 chip = screen.getByRole('button', {name: 'Show trades'}),
-                content = container.querySelector('.xh-chat-ui-card .xh-card__content');
+                content = container.querySelector('.xh-chat-ui-record-card .xh-card__content');
 
-            expect(chip.className).toContain('xh-chat-ui-card__action');
-            expect(chip.parentElement.className).toBe('xh-chat-ui-card__actions');
+            expect(chip.className).toContain('xh-chat-ui-record-card__action');
+            expect(chip.parentElement.className).toBe('xh-chat-ui-record-card__actions');
             expect(content.lastElementChild).toBe(chip.parentElement);
             expect(content.firstElementChild.className).toContain('xh-property-table');
         });
@@ -401,7 +425,7 @@ describe('generative UI components', () => {
             const chatModel = createChatModel(),
                 runActionAsync = vi.fn().mockResolvedValue(null);
             render(
-                chatUiCard({
+                chatUiRecordCard({
                     title: 'Acme Corp',
                     fields: [],
                     actions: [send],
@@ -425,11 +449,11 @@ describe('generative UI components', () => {
                     chatModel,
                     runActionAsync
                 },
-                {rerender} = render(chatUiCard({...props, isPartial: true}));
+                {rerender} = render(chatUiRecordCard({...props, isPartial: true}));
             expect(screen.queryByRole('button', {name: 'Show trades'})).toBeNull();
 
             runInAction(() => (chatModel.status = 'streaming'));
-            rerender(chatUiCard(props));
+            rerender(chatUiRecordCard(props));
 
             const sendButton = screen.getByRole('button', {
                     name: 'Show trades'
@@ -441,7 +465,7 @@ describe('generative UI components', () => {
 
         it('hides actions that message the chat where it shows without a ChatModel', () => {
             render(
-                chatUiCard({
+                chatUiRecordCard({
                     title: 'Acme Corp',
                     fields: [],
                     actions: [send, open],
@@ -459,7 +483,7 @@ describe('generative UI components', () => {
                 runActionAsync = vi.fn();
             chatModel.addSendBlocker(() => 'Choose a document first.');
             render(
-                chatUiCard({
+                chatUiRecordCard({
                     title: 'Acme Corp',
                     fields: [],
                     actions: [send, open],

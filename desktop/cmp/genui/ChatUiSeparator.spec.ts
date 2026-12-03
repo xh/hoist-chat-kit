@@ -5,9 +5,9 @@ import {beforeAll, describe, expect, it} from 'vitest';
 import {ChatUiCatalog, type ChatUiRenderContext} from '../../../genui';
 import {chatUiSeparatorSpec} from './ChatUiSeparator';
 import {chatUiFormSpec} from './ChatUiForm';
-import {chatUiSectionSpec} from './ChatUiSection';
+import {chatUiCardSpec} from './ChatUiCard';
 import {chatUiStack, chatUiStackSpec} from './ChatUiStack';
-import {chatUiTabsSpec} from './ChatUiTabs';
+import {chatUiTabContainerSpec} from './ChatUiTabContainer';
 
 /**
  * The separator spec draws a rule between the parts of a nested answer, with Hoist's `Separator`.
@@ -75,9 +75,9 @@ describe('chatUiSeparatorSpec', () => {
     });
 
     it.each([
-        ['section', () => chatUiSectionSpec(), {title: 'Detail'}],
+        ['card', () => chatUiCardSpec(), {title: 'Detail'}],
         ['form', () => chatUiFormSpec(), {title: 'Detail'}],
-        ['tabs', () => chatUiTabsSpec(), {titles: ['Detail']}]
+        ['tabContainer', () => chatUiTabContainerSpec(), {titles: ['Detail']}]
     ])('lies across a %s that sits in a row, with its label', (_, container, props) => {
         const rule = chatUiSeparatorSpec().render({label: 'Middle'}, {} as ChatUiRenderContext),
             inner = container().render(

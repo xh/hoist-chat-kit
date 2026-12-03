@@ -158,8 +158,8 @@ server that sends a complete document mid-reply sees it render complete at once.
 
 A component with `standalone: false` shows only inside a nested answer: a document, or the
 program of a text format. The catalog gives it no tool and no tag of its own, but the document
-tool and the `document` prompt section keep it. The built-in stack, text, tabs, section, badges,
-separator, property table and progress bars components are not standalone.
+tool and the `document` prompt section keep it. The built-in stack, markdown, tab container, card,
+badge, separator, property table and progress bar components are not standalone.
 
 ### How a call becomes a component
 
@@ -215,9 +215,9 @@ avoid most of this cost: a tag costs no call, and a reference costs a few tokens
   `urlAllowList` allows, and no URL by default. An action with `confirm` asks the user first.
 - For data the model should not see, a component takes a reference in its props and loads the
   data itself.
-- A `send` action shows exactly what it sends. The built-in card shows each action in its
-  tooltip, and a sent message as the user's own, capped at 200 characters. Structured context is
-  a flat object of at most 8 short values, such as record ids. It goes on the message's
+- A `send` action shows exactly what it sends. The built-in record card shows each action in
+  its tooltip, and a sent message as the user's own, capped at 200 characters. Structured
+  context is a flat object of at most 8 short values, such as record ids. It goes on the message's
   `metadata.context`, never inside its text, and shows under the sent message and in the tooltip.
 - `describeChatUiAction()` writes the tooltip. It shows the text of a `send`, each context value
   and the url of an `openUrl` as a JSON string, in quotes. A character the user could not see, such as a zero-width
@@ -406,9 +406,9 @@ prop that is not in `stateProps`. The built-in inputs are specs of this kind. Se
 ### Write a container
 
 The built-in `chatUiStackSpec()` lays its children out in a column or a row,
-`chatUiTabsSpec()` shows one at a time, and `chatUiSectionSpec()` groups them under a title. See
-[`/desktop/cmp/genui/`](../desktop/cmp/genui/README.md#lay-out-a-nested-answer). Write a
-container of your own for any other layout. A container lists its child lists in `slots`:
+`chatUiTabContainerSpec()` shows one at a time, and `chatUiCardSpec()` groups them under a
+title. See [`/desktop/cmp/genui/`](../desktop/cmp/genui/README.md#lay-out-a-nested-answer). Write
+a container of your own for any other layout. A container lists its child lists in `slots`:
 `default` for its `children`, and other names for named slots. It renders the children it
 receives:
 
@@ -516,7 +516,7 @@ Add the format to the catalog, and name it in `modes` to add its `toPrompt()` to
 
 ```typescript
 const catalog = new ChatUiCatalog({
-    components: [chatUiStackSpec(), chatUiTextSpec(), chatUiGridSpec(), chatUiChartSpec()],
+    components: [chatUiStackSpec(), chatUiMarkdownSpec(), chatUiGridSpec(), chatUiChartSpec()],
     textFormats: [chatUiTagFormat(), fencedUiFormat],
     modes: ['tools', 'fenced-ui']
 });
@@ -559,7 +559,7 @@ part. Both need the optional peer `@openuidev/lang-core`, with `zod`:
 
 ```typescript
 const catalog = new ChatUiCatalog({
-    components: [chatUiStackSpec(), chatUiTextSpec(), chatUiStatCardsSpec(), chatUiGridSpec()],
+    components: [chatUiStackSpec(), chatUiMarkdownSpec(), chatUiStatCardStripSpec(), chatUiGridSpec()],
     textFormats: [openUiLangFormat({root: 'stack'})],
     modes: ['openui']
 });
@@ -652,7 +652,7 @@ a loaded range is cached for the life of the registry. Each row gets a synthetic
 `CHAT_DATA_ROW_ID`, the row's index in the whole result. Use it as a store's `idSpec`, so a result
 with duplicate values in its own `id` column cannot break the store.
 
-Inline data stays fine for small components, such as stat cards and cards, under schema
+Inline data stays fine for small components, such as stat card strips and record cards, under schema
 `maxItems`.
 
 ### Slice data with a view
@@ -779,7 +779,7 @@ function toElement(c: PlainObject): ChatUiElement {
         case 'Column':
             return {component: 'stack', props: {}, children: c.childIds};
         case 'Stat':
-            return {component: 'statCards', props: {cards: [{label: c.label, value: c.value}]}};
+            return {component: 'statCardStrip', props: {cards: [{label: c.label, value: c.value}]}};
         default:
             return {component: c.type, props: {}}; // Renders as a fallback.
     }
@@ -838,7 +838,7 @@ const orderAdapter: ChatUiAdapter = {
                         bindings: {value: {set: value => (order.quantity = value as number)}}
                     },
                     total: {
-                        component: 'text',
+                        component: 'markdown',
                         props: {text: `Total: ${order.quantity * payload.price}`}
                     }
                 }
@@ -929,7 +929,7 @@ A renderer draws and reads with these methods of the catalog:
 | `documentsOf(message)` | `ChatUiDocumentOf[]` | The documents in a reply, in order: each document tool call, each component's tool call, and the UI in its text. |
 | `callBudgetOf(chatModel)` | `ChatUiCallBudget` | The tool calls that the chat's UI may start. Call `take(maxPerMinute)` before each data load, and skip the load if it returns false. OpenUI Lang programs draw on the same budget. |
 
-Each built-in spec factory sets `ChatUiComponentSpec.kitComponent`, such as `grid` or `statCards`.
+Each built-in spec factory sets `ChatUiComponentSpec.kitComponent`, such as `grid` or `statCardStrip`.
 An app can give a component another name, so read `kitComponent` to know a kit component.
 
 ### ChatUiComponentSpec
@@ -1084,10 +1084,10 @@ in `elements.chart.props.rows[3].value`. See `impl/validateSchema.ts` for the de
   built-in `chatUiFrame`, `fmtChatUiNumber`, `CHAT_UI_NUMBER_FORMAT_SCHEMA` and
   `CHAT_UI_DECIMALS_SCHEMA` give your components the same look and number formats as the
   built-in ones.
-- **The built-in components** - `chatUiGridSpec()`, `chatUiChartSpec()`, `chatUiStatCardsSpec()`,
-  `chatUiCardSpec()`, `chatUiStackSpec()`, `chatUiTextSpec()`, `chatUiTabsSpec()`,
-  `chatUiSectionSpec()`, `chatUiCalloutSpec()`, `chatUiBadgesSpec()`, `chatUiSeparatorSpec()`,
-  `chatUiTreeMapSpec()`, `chatUiPropertyTableSpec()` and `chatUiProgressBarsSpec()` return specs
+- **The built-in components** - `chatUiGridSpec()`, `chatUiChartSpec()`, `chatUiStatCardStripSpec()`,
+  `chatUiRecordCardSpec()`, `chatUiStackSpec()`, `chatUiMarkdownSpec()`, `chatUiTabContainerSpec()`,
+  `chatUiCardSpec()`, `chatUiCalloutSpec()`, `chatUiBadgeSpec()`, `chatUiSeparatorSpec()`,
+  `chatUiTreeMapSpec()`, `chatUiPropertyTableSpec()` and `chatUiProgressBarSpec()` return specs
   with options for names, descriptions and limits. See
   [`/desktop/cmp/genui/`](../desktop/cmp/genui/README.md).
 - **Text formats** - implement `ChatUiTextFormat` for a grammar of UI in the answer text, and add
@@ -1183,7 +1183,7 @@ check user input.
 
 ### Expecting a tool or tag for a component that is not standalone
 
-A component with `standalone: false`, such as the built-in stack, text, tabs and section, has no
+A component with `standalone: false`, such as the built-in stack, markdown, tab container and card, has no
 tool and no tag. A tag that names one renders as a fallback, with the error `'<name>' shows only inside a
 document`. Add the `document` mode, or a text format whose program nests components, so the model
 can show it.
@@ -1196,9 +1196,9 @@ prompt on the server, and send only `catalog.version` from the browser.
 ## Related Packages
 
 - [`/genui/openui/`](./openui/README.md) - the OpenUI Lang format and adapter
-- [`/desktop/cmp/genui/`](../desktop/cmp/genui/README.md) - the built-in grid, chart, stat cards,
-  card, stack and text components, the form, button and inputs, and the frame and number formats
-  for your own
+- [`/desktop/cmp/genui/`](../desktop/cmp/genui/README.md) - the built-in grid, chart, stat card
+  strip, record card, stack and markdown components, the form, button and inputs, and the frame and
+  number formats for your own
 - [`/core/`](../core/README.md) - `ChatModel`, `ChatToolSpec` and data renderers
 - [`/desktop/cmp/chat/`](../desktop/cmp/chat/README.md) - the chat components that display tool
   calls, including inline ones

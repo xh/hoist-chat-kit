@@ -3,30 +3,30 @@ import type {ChatUiComponentSpec} from '../../../genui';
 import {chatMarkdown} from '../../../cmp/markdown';
 import type {ChatUiSpecOptions} from './Types';
 
-/** Props of a {@link ChatUiText}, as written by the model. */
-export interface ChatUiTextSpecProps {
+/** Props of a {@link ChatUiMarkdown}, as written by the model. */
+export interface ChatUiMarkdownSpecProps {
     /** The text, in markdown. */
     text: string;
 }
 
-/** Options for {@link chatUiTextSpec}. */
-export interface ChatUiTextSpecOptions extends ChatUiSpecOptions {
+/** Options for {@link chatUiMarkdownSpec}. */
+export interface ChatUiMarkdownSpecOptions extends ChatUiSpecOptions {
     /** Most characters of text the model may send. Default 2000. */
     maxLength?: number;
 }
 
 /**
- * A text component for a {@link ChatUiCatalog}: markdown text, for the prose between the other
+ * A markdown component for a {@link ChatUiCatalog}: markdown text, for the prose between the other
  * components of a nested answer. It has no frame, and no tool or tag of its own.
  */
-export function chatUiTextSpec(
-    opts: ChatUiTextSpecOptions = {}
-): ChatUiComponentSpec<ChatUiTextSpecProps> {
-    const {name = 'text', description = DESCRIPTION, maxLength = 2000} = opts;
+export function chatUiMarkdownSpec(
+    opts: ChatUiMarkdownSpecOptions = {}
+): ChatUiComponentSpec<ChatUiMarkdownSpecProps> {
+    const {name = 'markdown', description = DESCRIPTION, maxLength = 2000} = opts;
 
     return {
         name,
-        kitComponent: 'text',
+        kitComponent: 'markdown',
         description,
         props: {
             type: 'object',
@@ -35,23 +35,23 @@ export function chatUiTextSpec(
             properties: {text: {type: 'string', maxLength}}
         },
         standalone: false,
-        render: ({text}, {isPartial}) => chatUiText({text, isPartial}),
+        render: ({text}, {isPartial}) => chatUiMarkdown({text, isPartial}),
         result: ({text}) => text,
         example: {text: 'Revenue **grew** in every region.'}
     };
 }
 
-/** Props for {@link ChatUiText}. */
-export interface ChatUiTextProps extends HoistProps, Partial<ChatUiTextSpecProps> {
+/** Props for {@link ChatUiMarkdown}. */
+export interface ChatUiMarkdownProps extends HoistProps, Partial<ChatUiMarkdownSpecProps> {
     /** True while the props stream - the text renders as it arrives. */
     isPartial?: boolean;
 }
 
-/** Markdown text - the component that {@link chatUiTextSpec} renders. */
-export const [ChatUiText, chatUiText] = hoistCmp.withFactory<ChatUiTextProps>({
-    displayName: 'ChatUiText',
+/** Markdown text - the component that {@link chatUiMarkdownSpec} renders. */
+export const [ChatUiMarkdown, chatUiMarkdown] = hoistCmp.withFactory<ChatUiMarkdownProps>({
+    displayName: 'ChatUiMarkdown',
     model: false,
-    className: 'xh-chat-ui-text',
+    className: 'xh-chat-ui-markdown',
 
     render({className, text, isPartial}) {
         return chatMarkdown({className, content: text ?? '', isStreaming: !!isPartial});

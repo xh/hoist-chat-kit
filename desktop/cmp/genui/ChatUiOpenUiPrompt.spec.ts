@@ -11,20 +11,20 @@ import {
 } from '../../../genui/openui';
 import {rewritePromptSections} from '../../../genui/openui/impl/promptSections';
 import {
-    chatUiBadgesSpec,
+    chatUiBadgeSpec,
     chatUiCalloutSpec,
-    chatUiCardSpec,
+    chatUiRecordCardSpec,
     chatUiChartSpec,
     chatUiSeparatorSpec,
     chatUiGridSpec,
     chatUiInputSpecs,
-    chatUiProgressBarsSpec,
+    chatUiProgressBarSpec,
     chatUiPropertyTableSpec,
-    chatUiStatCardsSpec,
-    chatUiSectionSpec,
+    chatUiStatCardStripSpec,
+    chatUiCardSpec,
     chatUiStackSpec,
-    chatUiTabsSpec,
-    chatUiTextSpec,
+    chatUiTabContainerSpec,
+    chatUiMarkdownSpec,
     chatUiTreeMapSpec
 } from './index';
 
@@ -111,13 +111,13 @@ describe('OpenUI Lang prompt for the built-in components', () => {
 
         it('shows an @Each template and a query result with no made-up name', () => {
             const prompt = createPrompt(FORMATS.tool),
-                noText = createPrompt(FORMATS.tool, ['text', 'callout']);
+                noText = createPrompt(FORMATS.tool, ['markdown', 'callout', 'badge']);
 
             expect(section(prompt, 'Built-in Functions')).toContain(
-                '`@Each(data.rows, "item", Text(item.field))`'
+                '`@Each(data.rows, "item", Markdown(item.field))`'
             );
             expect(section(prompt, 'Built-in Functions')).toContain(
-                'CORRECT: `list = @Each(rows, "t", Text(t.name))`'
+                'CORRECT: `list = @Each(rows, "t", Markdown(t.name))`'
             );
             // With no component that shows a string, the template is the expression alone.
             expect(section(noText, 'Built-in Functions')).toContain(
@@ -206,8 +206,8 @@ describe('OpenUI Lang prompt for the built-in components', () => {
             expect(section(prompt, 'Examples').match(/```openui-lang\n/g)).toHaveLength(2);
             expect(brief.split('\n').map(it => it.replace(/\(.*/, ''))).toEqual([
                 'root = Stack',
-                'text = Text',
-                'statCards = StatCards',
+                'markdown = Markdown',
+                'statCardStrip = StatCardStrip',
                 'chart = Chart'
             ]);
             expect(view.split('\n')).toEqual([
@@ -225,7 +225,7 @@ describe('OpenUI Lang prompt for the built-in components', () => {
 
             expect(examplePrograms(prompt)).toHaveLength(2);
             expect(examples).not.toContain('Separator()');
-            ['Tabs', 'Section', 'Card', 'Button', 'Checkbox'].forEach(it =>
+            ['TabContainer', 'Card', 'RecordCard', 'Button', 'Checkbox'].forEach(it =>
                 expect(examples).not.toContain(`${it}(`)
             );
         });
@@ -253,10 +253,10 @@ describe('OpenUI Lang prompt for the built-in components', () => {
 
         it('shows a text that reads the variable where no Query can take it', () => {
             const view = [
-                'root = Stack([select, text], "column", "medium")',
+                'root = Stack([select, markdown], "column", "medium")',
                 '$region = "emea"',
                 expect.stringMatching(/^select = Select\("region", .*, \$region\)$/),
-                'text = Text($region)'
+                'markdown = Markdown($region)'
             ];
 
             // With no tool, with a tool that the prompt knows by name only, and with no
@@ -278,10 +278,10 @@ describe('OpenUI Lang prompt for the built-in components', () => {
 
             // A brief only, with the first components that show data.
             expect(noState).toEqual([
-                expect.stringMatching(/^root = Stack\(\[text, statCards, grid\]/)
+                expect.stringMatching(/^root = Stack\(\[markdown, statCardStrip, grid\]/)
             ]);
             expect(noInputs).toEqual([
-                expect.stringMatching(/^root = Stack\(\[text, statCards, grid\]/)
+                expect.stringMatching(/^root = Stack\(\[markdown, statCardStrip, grid\]/)
             ]);
             // The input alone, with no component to read its variable.
             expect(onlyInputs).toEqual([
@@ -356,8 +356,17 @@ const SALES_TOOL = {
         .filter(it => it.stateProps?.length)
         .map(it => it.name),
     DISPLAY_NAMES = [
-        ...['text', 'statCards', 'grid', 'chart', 'card', 'tabs', 'section', 'callout'],
-        ...['badges', 'separator', 'treemap', 'propertyTable', 'progressBars']
+        ...[
+            'markdown',
+            'statCardStrip',
+            'grid',
+            'chart',
+            'recordCard',
+            'tabContainer',
+            'card',
+            'callout'
+        ],
+        ...['badge', 'separator', 'treeMap', 'propertyTable', 'progressBar']
     ],
     CONTEXT = {
         chatModel: null as null,
@@ -382,20 +391,20 @@ function createCatalog(
 ) {
     const components: ChatUiComponentSpec<any>[] = [
         chatUiStackSpec(),
-        chatUiTextSpec(),
-        chatUiStatCardsSpec(),
+        chatUiMarkdownSpec(),
+        chatUiStatCardStripSpec(),
         // Inline, the model writes the rows. By reference, it names an artifact.
         byReference ? chatUiGridSpec({byReference}) : chatUiGridSpec(),
         byReference ? chatUiChartSpec({byReference}) : chatUiChartSpec(),
+        chatUiRecordCardSpec(),
+        chatUiTabContainerSpec(),
         chatUiCardSpec(),
-        chatUiTabsSpec(),
-        chatUiSectionSpec(),
         chatUiCalloutSpec(),
-        chatUiBadgesSpec(),
+        chatUiBadgeSpec(),
         chatUiSeparatorSpec(),
         chatUiTreeMapSpec(),
         chatUiPropertyTableSpec(),
-        chatUiProgressBarsSpec(),
+        chatUiProgressBarSpec(),
         // The form, the button and each input.
         ...chatUiInputSpecs()
     ];

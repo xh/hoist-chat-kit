@@ -76,18 +76,19 @@ export interface ChatUiTreeMapSpecOptions extends ChatUiSpecOptions {
  * `highcharts/modules/heatmap`, then `highcharts/modules/treemap`. The first holds the color axis
  * that colors a box by its heat. With no heatmap module, every box takes one default color.
  *
- * The model writes the boxes before the formats, so that `Treemap("Title", [...])` is a whole
+ * The model writes the boxes before the formats, so that `TreeMap("Title", [...])` is a whole
  * call in OpenUI Lang. The tooltip reads the formats when it shows.
  *
- * The model's tool is `show_treemap`, unless renamed with `name`.
+ * The model's tool is `show_tree_map`. With a `name`, it is `show_<name>`.
  */
 export function chatUiTreeMapSpec(
     opts: ChatUiTreeMapSpecOptions = {}
 ): ChatUiComponentSpec<ChatUiTreeMapSpecProps> {
-    const {name = 'treemap', description = DESCRIPTION, maxNodes = 60, height} = opts;
+    const {name = NAME, description = DESCRIPTION, maxNodes = 60, height} = opts;
 
     return {
         name,
+        toolName: name === NAME ? 'show_tree_map' : null,
         description,
         props: {
             type: 'object',
@@ -164,7 +165,7 @@ export interface ChatUiTreeMapProps extends HoistProps, Partial<ChatUiTreeMapSpe
  */
 export const [ChatUiTreeMap, chatUiTreeMap] = hoistCmp.withFactory<ChatUiTreeMapProps>({
     displayName: 'ChatUiTreeMap',
-    className: 'xh-chat-ui-treemap',
+    className: 'xh-chat-ui-tree-map',
     // Its own model, kept out of context, so that it needs no model above it.
     model: creates(() => new ChatUiTreeMapLocalModel(), {publishMode: 'none'}),
 
@@ -179,7 +180,7 @@ export const [ChatUiTreeMap, chatUiTreeMap] = hoistCmp.withFactory<ChatUiTreeMap
             icon: Icon.treeList(),
             status: isBuilding && !title ? 'Building treemap…' : null,
             children: div({
-                className: 'xh-chat-ui-treemap__body',
+                className: 'xh-chat-ui-tree-map__body',
                 style: height ? {height} : null,
                 children: isBuilding
                     ? chatUiSkeleton(null)
@@ -198,11 +199,12 @@ export const [ChatUiTreeMap, chatUiTreeMap] = hoistCmp.withFactory<ChatUiTreeMap
 //------------------
 // Implementation
 //------------------
-const DESCRIPTION =
-    'A treemap: one box per item, sized by its value and optionally colored by a second ' +
-    'number, its heat. Use it for the parts of a whole where relative size matters, such as ' +
-    'exposure by desk colored by the day change. Prefer a chart for a trend, and a grid when ' +
-    'exact values matter.';
+const NAME = 'treeMap',
+    DESCRIPTION =
+        'A treemap: one box per item, sized by its value and optionally colored by a second ' +
+        'number, its heat. Use it for the parts of a whole where relative size matters, such as ' +
+        'exposure by desk colored by the day change. Prefer a chart for a trend, and a grid when ' +
+        'exact values matter.';
 
 class ChatUiTreeMapLocalModel extends HoistModel {
     override xhImpl = true;

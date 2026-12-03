@@ -5,20 +5,20 @@ import {chatUiField} from './impl/ChatUiField';
 import {LABEL_SCHEMA, NAME_SCHEMA} from './impl/ChatUiInputSupport';
 import type {ChatUiSpecOptions} from './Types';
 
-/** Props of the built-in switch, as written by the model. It takes no rules. */
-export type ChatUiSwitchSpecProps = Omit<ChatUiInputSpecProps<boolean>, 'rules'>;
+/** Props of the built-in switch input, as written by the model. It takes no rules. */
+export type ChatUiSwitchInputSpecProps = Omit<ChatUiInputSpecProps<boolean>, 'rules'>;
 
 /**
- * A switch for a {@link ChatUiCatalog}: an on or off, over Hoist's `SwitchInput` in a
+ * A switch input for a {@link ChatUiCatalog}: an on or off, over Hoist's `SwitchInput` in a
  * `FormField`. Its `value` is a state prop, true or false, written on each click. The label
  * shows beside the switch.
  *
  * It shows only inside a nested answer, so it has no tool or tag of its own.
  */
-export function chatUiSwitchSpec(
+export function chatUiSwitchInputSpec(
     opts: ChatUiSpecOptions = {}
-): ChatUiComponentSpec<ChatUiSwitchSpecProps> {
-    const {name = 'switch', description = DESCRIPTION} = opts;
+): ChatUiComponentSpec<ChatUiSwitchInputSpecProps> {
+    const {name = 'switchInput', description = DESCRIPTION} = opts;
 
     return {
         name,

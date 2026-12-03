@@ -24,9 +24,9 @@ reply text or in a data part. The kit parses it as it arrives, turns it into a
 
 ```
 root = Stack([lead, rev, mar], "column", "medium")
-lead = Text("Q3 at a glance.")
-rev = StatCards([{label: "Revenue", value: 1250000}])
-mar = StatCards([{label: "Margin", value: 0.184}])
+lead = Markdown("Q3 at a glance.")
+rev = StatCardStrip([{label: "Revenue", value: 1250000}])
+mar = StatCardStrip([{label: "Margin", value: 0.184}])
 ```
 
 Each statement assigns a component call to a name. The root statement holds the rest by name.
@@ -266,7 +266,7 @@ With `inline: true`, the default, the format reads fenced code blocks tagged `op
 markdown. The prompt tells the model to tag each fence `openui-lang`.
 
 A reply is one bare program, with no prose, when its first line is `root = ...` or a statement
-that calls a component of the library, such as `rev = StatCards(...)`. Prose such as
+that calls a component of the library, such as `rev = StatCardStrip(...)`. Prose such as
 `Total = revenue - cost` stays markdown. While the reply streams, a first line that can still
 start a program, or a fence opener still being written, shows as a placeholder.
 
@@ -322,7 +322,7 @@ that has one clear meaning, and shows an error where a slip would render wrong:
 
 | The model writes | The kit does |
 |------------------|--------------|
-| One value where a prop takes a list, such as `Card(..., @ToAssistant("More"))` | Reads it as a list of one. |
+| One value where a prop takes a list, such as `RecordCard(..., @ToAssistant("More"))` | Reads it as a list of one. |
 | An argument by name, such as `Stack([a], direction: "row")` | Renders the element as a fallback that names the argument. lang-core reads the name as a reference and shifts the arguments after it, so the element would render with the wrong props. |
 | An action that the prop's schema refuses | Drops the action with a warning, and renders the rest. The prompt offers each prop only the steps it accepts. |
 | A reference to a name the program never defines | Drops the reference, logs it once the program is complete, and reports it on the segment. |
@@ -360,7 +360,7 @@ lang-core runs a telemetry script when it installs. See
 [Letting lang-core send install telemetry](#letting-lang-core-send-install-telemetry).
 
 Add the format to the catalog's `textFormats`, and name it in `modes`. Its root must be a
-container. The built-in `chatUiStackSpec()` is one, and `chatUiTextSpec()` gives a program text
+container. The built-in `chatUiStackSpec()` is one, and `chatUiMarkdownSpec()` gives a program text
 of its own:
 
 ```typescript
@@ -368,9 +368,9 @@ import {ChatModel} from '@xh/hoist-chat-kit/core';
 import {
     chatUiChartSpec,
     chatUiGridSpec,
-    chatUiStatCardsSpec,
+    chatUiStatCardStripSpec,
     chatUiStackSpec,
-    chatUiTextSpec
+    chatUiMarkdownSpec
 } from '@xh/hoist-chat-kit/desktop/cmp/genui';
 import {ChatUiCatalog} from '@xh/hoist-chat-kit/genui';
 import {openUiLangFormat} from '@xh/hoist-chat-kit/genui/openui';
@@ -381,8 +381,8 @@ export class AnalystModel extends HoistModel {
     readonly catalog = new ChatUiCatalog({
         components: [
             chatUiStackSpec(),
-            chatUiTextSpec(),
-            chatUiStatCardsSpec(),
+            chatUiMarkdownSpec(),
+            chatUiStatCardStripSpec(),
             chatUiGridSpec({maxRows: 50}),
             chatUiChartSpec()
         ],
@@ -403,7 +403,7 @@ export class AnalystModel extends HoistModel {
 
 Every component of the catalog is a component of the program. For more variety, add the
 built-in specs over Hoist's `TabContainer`, `Card`, `Callout`, `Badge` and `TreeMap`: a program
-can then write `Tabs([chart, table], ["Chart", "Data"])` or `Callout("warning", "Limit breach", "VaR is over its limit.")`.
+can then write `TabContainer([chart, table], ["Chart", "Data"])` or `Callout("warning", "Limit breach", "VaR is over its limit.")`.
 See [`/desktop/cmp/genui/`](../../desktop/cmp/genui/README.md#group-tab-and-call-out-parts-of-an-answer).
 
 The format's name is `openui`. With only `openui` in `modes`, the chat sends no catalog tools.
@@ -444,7 +444,7 @@ The kit also replaces single lines of lang-core's other sections:
 |------|----------------|
 | Arguments by position, in Syntax Rules | The root with the values of its `example`, right and then wrong, such as `Stack([children], "column", "medium")` |
 | The types of action props, in Component Signatures | The types that the signatures show, such as `@ToAssistant[]`. No line where no prop takes an action |
-| The `@Each` template, in Built-in Functions | The simplest component that shows a string, such as `Text(item.field)` |
+| The `@Each` template, in Built-in Functions | The simplest component that shows a string, such as `Markdown(item.field)` |
 | The result and the refresh button, in Query | A result named `data`, and the catalog's own button |
 | What to do with no fitting tool, in Available Tools | Say in words that the data is not available, and never invent figures |
 
@@ -491,7 +491,7 @@ catalog's `instructions`:
 ```typescript
 openUiLangFormat({
     root: 'stack',
-    additionalRules: ['Lead each program with a Text that states the answer.']
+    additionalRules: ['Lead each program with a Markdown that states the answer.']
 });
 ```
 
@@ -503,13 +503,13 @@ are such components:
 ```typescript
 import {
     chatUiInputSpecs,
-    chatUiStatCardsSpec,
+    chatUiStatCardStripSpec,
     chatUiStackSpec,
-    chatUiTextSpec
+    chatUiMarkdownSpec
 } from '@xh/hoist-chat-kit/desktop/cmp/genui';
 
 const catalog = new ChatUiCatalog({
-    components: [chatUiStackSpec(), chatUiTextSpec(), chatUiStatCardsSpec(), ...chatUiInputSpecs()],
+    components: [chatUiStackSpec(), chatUiMarkdownSpec(), chatUiStatCardStripSpec(), ...chatUiInputSpecs()],
     textFormats: [openUiLangFormat({root: 'stack', bindings: true})],
     modes: ['openui']
 });
@@ -521,7 +521,7 @@ The model can then write a program such as this one:
 root = Stack([region, note, form])
 $region = "emea"
 region = Select("region", [{value: "emea", label: "EMEA"}, {value: "apac", label: "APAC"}], "Region", null, null, null, $region)
-note = Text("Showing " + ($region == "apac" ? "Asia Pacific" : "Europe"))
+note = Markdown("Showing " + ($region == "apac" ? "Asia Pacific" : "Europe"))
 form = Form([name, submit], "Details")
 name = TextInput("name", "Name", null, {required: true}, $name)
 submit = Button("Submit", @ToAssistant("Use these details", {name: $name, region: $region}), "primary")
@@ -579,7 +579,7 @@ root = Stack([region, total, refresh])
 $region = "emea"
 region = Select("region", ["emea", "apac"], "Region", null, null, null, $region)
 sales = Query("get_sales", {region: $region}, {total: 0})
-total = StatCards([{label: "Sales", value: sales.total, format: "currency"}])
+total = StatCardStrip([{label: "Sales", value: sales.total, format: "currency"}])
 refresh = Button("Refresh", @Run(sales))
 ```
 
@@ -730,7 +730,7 @@ list only those:
 ```typescript
 openUiLangFormat({
     root: 'stack',
-    slotAccepts: {stack: {default: ['text', 'statCards', 'grid', 'chart']}}
+    slotAccepts: {stack: {default: ['markdown', 'statCardStrip', 'grid', 'chart']}}
 });
 ```
 
@@ -779,11 +779,11 @@ const library = toOpenUiLibrary(catalog, {root: 'stack'}),
         root: 'root',
         elements: {
             root: {component: 'stack', props: {direction: 'column'}, children: ['rev']},
-            rev: {component: 'statCards', props: {cards: [{label: 'Revenue', value: 1250000}]}}
+            rev: {component: 'statCardStrip', props: {cards: [{label: 'Revenue', value: 1250000}]}}
         }
     });
 // root = Stack([rev], "column")
-// rev = StatCards([{label: "Revenue", value: 1250000}])
+// rev = StatCardStrip([{label: "Revenue", value: 1250000}])
 
 const format = openUiLangFormat({root: 'stack', examples: [program]});
 ```
@@ -936,8 +936,8 @@ warning.
 The kit checks all that an action needs before its first step runs: the chat is free for a
 message, and each URL is allowed. An action that cannot finish changes nothing.
 
-Where a prop's action schema requires a `label`, as the built-in card's actions do, the kit fills
-one: the text of a `send`, cut to 40 characters, or the host of an `openUrl`.
+Where a prop's action schema requires a `label`, as the built-in record card's actions do, the kit
+fills one: the text of a `send`, cut to 40 characters, or the host of an `openUrl`.
 
 With a catalog, the kit checks each action against the prop's action schema: its type, and the
 url of an `openUrl` against the schema's pattern. The element keeps its other actions. An action
@@ -1024,8 +1024,8 @@ render: ({value}) => select({value, options})
 ### Expecting a state action to run on a prop that does not take one
 
 A `@Set`, `@Reset` or `@Run` becomes a `state` action. A prop runs it only if its schema lists
-`state` among its action types. The built-in card takes `send` by default, so the kit drops a
-`@Set` there, with a warning. The prompt offers each prop only the steps it accepts.
+`state` among its action types. The built-in record card takes `send` by default, so the kit
+drops a `@Set` there, with a warning. The prompt offers each prop only the steps it accepts.
 
 ### Expecting a reply loaded from history to keep its state
 

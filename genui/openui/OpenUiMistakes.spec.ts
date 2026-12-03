@@ -6,14 +6,14 @@ import {renderToStaticMarkup} from 'react-dom/server';
 import {beforeAll, describe, expect, it, onTestFinished, vi} from 'vitest';
 import {
     chatUiButtonSpec,
-    chatUiCardSpec,
+    chatUiRecordCardSpec,
     chatUiSeparatorSpec,
     chatUiInputSpecs,
-    chatUiStatCardsSpec,
-    chatUiSectionSpec,
+    chatUiStatCardStripSpec,
+    chatUiCardSpec,
     chatUiStackSpec,
-    chatUiTabsSpec,
-    chatUiTextSpec
+    chatUiTabContainerSpec,
+    chatUiMarkdownSpec
 } from '../../desktop/cmp/genui';
 import {ChatUiCatalog, type ChatUiCatalogConfig} from '../ChatUiCatalog';
 import type {ChatUiDocumentSegment} from '../ChatUiTextSegment';
@@ -38,7 +38,7 @@ describe('OpenUI Lang mistakes', () => {
             const catalog = createCatalog(),
                 segment = parse(
                     catalog,
-                    'root = Stack([note], direction: "row")\nnote = Text("Hello")'
+                    'root = Stack([note], direction: "row")\nnote = Markdown("Hello")'
                 );
 
             expect(segment.elementErrors).toEqual({
@@ -56,8 +56,8 @@ describe('OpenUI Lang mistakes', () => {
             const segment = parse(
                 createCatalog({bindings: true}),
                 'root = Stack([kpis, note])\n' +
-                    'kpis = StatCards([{label: "Revenue", value: 12}])\n' +
-                    'note = Text($big ? "Large" : "Small")'
+                    'kpis = StatCardStrip([{label: "Revenue", value: 12}])\n' +
+                    'note = Markdown($big ? "Large" : "Small")'
             );
 
             expect(segment.elementErrors).toBeUndefined();
@@ -70,7 +70,7 @@ describe('OpenUI Lang mistakes', () => {
                 segment = parse(
                     catalog,
                     'root = Stack([acme])\n' +
-                        'acme = Card("Acme", null, [{label: "Rating", value: "A+"}], @ToAssistant("More"))'
+                        'acme = RecordCard("Acme", null, [{label: "Rating", value: "A+"}], @ToAssistant("More"))'
                 );
 
             expect(segment.document.elements.acme.props.actions).toEqual([
@@ -84,7 +84,7 @@ describe('OpenUI Lang mistakes', () => {
                 segment = parse(
                     catalog,
                     'root = Stack([acme])\n' +
-                        'acme = Card("Acme", null, [{label: "Rating", value: "A+"}], @ToAssistant("More"))'
+                        'acme = RecordCard("Acme", null, [{label: "Rating", value: "A+"}], @ToAssistant("More"))'
                 ),
                 resolved = segment.document.state.resolve(
                     segment.document.state.create({...CONTEXT, isPartial: false}),
@@ -103,8 +103,8 @@ describe('OpenUI Lang mistakes', () => {
             const segment = parse(
                 createCatalog(),
                 'root = Stack([kpis, missing])\n' +
-                    'kpis = StatCards([{label: "Revenue", value: 12}], "extra")\n' +
-                    'unused = Text("Never shown")'
+                    'kpis = StatCardStrip([{label: "Revenue", value: 12}], "extra")\n' +
+                    'unused = Markdown("Never shown")'
             );
 
             expect(isOpenUiDocumentSegment(segment)).toBe(true);
@@ -112,15 +112,15 @@ describe('OpenUI Lang mistakes', () => {
             expect(segment.openui.unresolved).toEqual(['missing']);
             expect(segment.openui.orphaned).toEqual(['unused']);
             expect(segment.openui.errors).toEqual([
-                expect.stringMatching(/^elements\.kpis: StatCards takes 1 arg/)
+                expect.stringMatching(/^elements\.kpis: StatCardStrip takes 1 arg/)
             ]);
         });
 
         it('tells its own segments from those of another format', () => {
             const [tag] = new ChatUiCatalog({
-                components: [chatUiStatCardsSpec()],
+                components: [chatUiStatCardStripSpec()],
                 modes: ['tags']
-            }).parseText('<ui-statCards cards=\'[{"label": "A", "value": 1}]\'/>');
+            }).parseText('<ui-statCardStrip cards=\'[{"label": "A", "value": 1}]\'/>');
 
             expect(isOpenUiDocumentSegment(tag)).toBe(false);
         });
@@ -137,7 +137,7 @@ describe('OpenUI Lang mistakes', () => {
 
         it('offers each action prop only the steps that its schema accepts', () => {
             const text = prompt(
-                {components: [chatUiStackSpec(), chatUiCardSpec(), chatUiButtonSpec()]},
+                {components: [chatUiStackSpec(), chatUiRecordCardSpec(), chatUiButtonSpec()]},
                 {bindings: true}
             );
 
@@ -159,7 +159,7 @@ describe('OpenUI Lang mistakes', () => {
             const text = prompt({
                 components: [
                     chatUiStackSpec(),
-                    chatUiCardSpec({actionTypes: ['send', 'openUrl']}),
+                    chatUiRecordCardSpec({actionTypes: ['send', 'openUrl']}),
                     chatUiButtonSpec()
                 ]
             });
@@ -174,7 +174,7 @@ describe('OpenUI Lang mistakes', () => {
         });
 
         it('says nothing of actions where no prop takes one', () => {
-            const text = prompt({components: [chatUiStackSpec(), chatUiTextSpec()]});
+            const text = prompt({components: [chatUiStackSpec(), chatUiMarkdownSpec()]});
 
             expect(text).not.toContain('A prop typed');
             expect(text).not.toContain('Action');
@@ -186,8 +186,8 @@ describe('OpenUI Lang mistakes', () => {
                 send =
                     ' To change something, send a message with @ToAssistant that asks the ' +
                     'assistant to do it.',
-                buttons = [chatUiStackSpec(), chatUiCardSpec(), chatUiButtonSpec()],
-                noActions = prompt({components: [chatUiStackSpec(), chatUiTextSpec()]}),
+                buttons = [chatUiStackSpec(), chatUiRecordCardSpec(), chatUiButtonSpec()],
+                noActions = prompt({components: [chatUiStackSpec(), chatUiMarkdownSpec()]}),
                 noState = prompt({components: buttons}),
                 withState = prompt({components: buttons}, {bindings: true}),
                 withTool = prompt({components: buttons}, {queryTools: ['get_sales']});
@@ -209,7 +209,7 @@ describe('OpenUI Lang mistakes', () => {
 
         it('shows no button that the catalog lacks, and says when it has no inputs', () => {
             const text = prompt({
-                components: [chatUiStackSpec(), chatUiTextSpec(), chatUiCardSpec()]
+                components: [chatUiStackSpec(), chatUiMarkdownSpec(), chatUiRecordCardSpec()]
             });
 
             expect(text).not.toContain('Button(');
@@ -225,24 +225,26 @@ describe('OpenUI Lang mistakes', () => {
                 components: [
                     chatUiStackSpec(),
                     chatUiSeparatorSpec(),
-                    chatUiTabsSpec(),
-                    chatUiSectionSpec(),
-                    chatUiTextSpec(),
-                    chatUiStatCardsSpec(),
+                    chatUiTabContainerSpec(),
+                    chatUiCardSpec(),
+                    chatUiMarkdownSpec(),
+                    chatUiStatCardStripSpec(),
                     ...chatUiInputSpecs()
                 ]
             });
 
             // The root holds no separator, no empty container and no input.
             expect(text.match(/^root = .*$/gm)).toEqual([
-                'root = Stack([text, statCards], "column", "medium")'
+                'root = Stack([markdown, statCardStrip], "column", "medium")'
             ]);
-            expect(text).not.toMatch(/^\w+ = (Separator|Tabs|Section|Form|Button|TextInput)\(/m);
+            expect(text).not.toMatch(
+                /^\w+ = (Separator|TabContainer|Card|Form|Button|TextInput)\(/m
+            );
         });
 
         it("puts the kit's rules with lang-core's rules, ahead of its final checks", () => {
             const text = prompt(
-                {components: [chatUiStackSpec(), chatUiTextSpec()]},
+                {components: [chatUiStackSpec(), chatUiMarkdownSpec()]},
                 {additionalRules: ['Lead with the answer.']}
             );
             const rules = text.indexOf('## Important Rules'),
@@ -281,7 +283,12 @@ const appContext = hoistCmp.factory({
 
 function createCatalog(opts: Partial<OpenUiLangFormatOptions> = {}): ChatUiCatalog {
     return new ChatUiCatalog({
-        components: [chatUiStackSpec(), chatUiTextSpec(), chatUiStatCardsSpec(), chatUiCardSpec()],
+        components: [
+            chatUiStackSpec(),
+            chatUiMarkdownSpec(),
+            chatUiStatCardStripSpec(),
+            chatUiRecordCardSpec()
+        ],
         textFormats: [openUiLangFormat({root: 'stack', ...opts})],
         modes: ['openui']
     });

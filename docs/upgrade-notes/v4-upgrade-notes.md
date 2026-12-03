@@ -9,11 +9,13 @@ tooltips and dialogs are Hoist's own, and its styles target Hoist's `xh-*` class
 Blueprint's `bp6-*` ones.
 
 v4 also grows the generative UI layer: text formats such as OpenUI Lang, nested answers, forms and
-inputs, state, and more components over Hoist's own. The metrics spec becomes the stat cards spec,
-and the record card renders Hoist's `Card` and `PropertyTable`, so Hoist's variables replace the
-kit's own for both. These steps apply only to apps that write a `ChatUiAdapter`, that export a
-catalog for a server, that use the metrics component themselves, that set `state` on an
-`AgUiCodec`, that style the record card, or that give `urlAllowList` an entry with a path.
+inputs, state, and more components over Hoist's own. Each built-in spec now takes the name of the
+Hoist component it renders. The metrics spec becomes the stat card strip spec, and the card spec
+becomes the record card spec, which renders Hoist's `Card` and `PropertyTable`. Hoist's variables
+replace the kit's own for both. These steps apply only to apps that write a `ChatUiAdapter`, that
+export a catalog for a server, that use the metrics or card components themselves, that set
+`state` on an `AgUiCodec`, that style the record card, or that give `urlAllowList` an entry with a
+path.
 
 - **Hoist v92 (required)** - upgrade the app to Hoist v92 first - see Prerequisites.
 - **The kit version (required)** - see Step 1.
@@ -23,16 +25,14 @@ catalog for a server, that use the metrics component themselves, that set `state
   not the catalog - see Step 4.
 - **Catalog exports with text formats (required if used)** - if you configure text formats,
   regenerate the export - see Step 5.
-- **Metrics component (required if used)** - the metrics spec is now the stat cards spec, over
-  Hoist's `StatCard`, and the kit's own `ChatUiMetrics` is gone - see Step 6.
+- **Metrics component (required if used)** - the metrics spec is now the stat card strip spec,
+  over Hoist's `StatCardStrip`, and the kit's own `ChatUiMetrics` is gone - see Step 6.
 - **Segment switches (required if used)** - `ChatUiTextSegment` gained a `document` member, so an
   exhaustive `switch` over segments needs a case for it.
 - **Agent state (required if used)** - `AgUiCodecConfig.state` is gone, as the chat now holds the
   agent's state - see Step 7.
-- **Record card styles (required if used)** - `ChatUiCard` is now a Hoist `Card` that holds a
-  `PropertyTable`. Move an override of `--xh-chat-card-section-pad` or of the
-  `xh-chat-ui-card__fields`, `__field`, `__label` and `__value` classes to Hoist's `--xh-card-*`
-  and `--xh-property-table-*` variables, under `.xh-chat-ui-card`.
+- **Record card (required if used)** - the card spec is now the record card spec, with the
+  catalog name `recordCard`. It renders a Hoist `Card` that holds a `PropertyTable` - see Step 8.
 - **URL allow list (required if used)** - an entry of `ChatUiCatalogConfig.urlAllowList` with a
   path, such as `https://example.com/reports`, counted as its origin. It now allows only URLs
   under that path. Widen an entry to its origin if actions or links open other paths.
@@ -133,11 +133,11 @@ the default format, need no change.
   in one call. See
   [Export the catalog for a server](../../genui/README.md#export-the-catalog-for-a-server).
 
-### 6. Move Metrics to the Stat Cards Spec
+### 6. Move Metrics to the Stat Card Strip Spec
 
-`chatUiMetricsSpec()` is now `chatUiStatCardsSpec()`, named for the Hoist `StatCard` it renders.
-It renders Hoist's `StatCardStrip`, with a `StatCard` per figure. Its catalog name is now
-`statCards`, its tool `show_stat_cards`, and its `metrics` prop is now `cards`. The kit's own
+`chatUiMetricsSpec()` is now `chatUiStatCardStripSpec()`, named for the Hoist `StatCardStrip` it
+renders, with a `StatCard` per figure. Its catalog name is now `statCardStrip`, its tool
+`show_stat_card_strip`, and its `metrics` prop is now `cards`. The kit's own
 `ChatUiMetrics` component, its `chatUiMetrics()` factory, the `ChatUiMetricsProps` type and the
 `xh-chat-ui-metrics__*` classes are gone.
 
@@ -147,19 +147,19 @@ It renders Hoist's `StatCardStrip`, with a `StatCard` per figure. Its catalog na
 grep -rnE "chatUiMetrics|ChatUiMetric|xh-chat-ui-metrics|show_metrics|xh-chat-tile" client-app/src/
 ```
 
-- Rename `chatUiMetricsSpec()` to `chatUiStatCardsSpec()`. Rename the types `ChatUiMetric`,
+- Rename `chatUiMetricsSpec()` to `chatUiStatCardStripSpec()`. Rename the types `ChatUiMetric`,
   `ChatUiMetricsSpecProps` and `ChatUiMetricsSpecOptions` to `ChatUiStatCard`,
-  `ChatUiStatCardsSpecProps` and `ChatUiStatCardsSpecOptions`.
+  `ChatUiStatCardStripSpecProps` and `ChatUiStatCardStripSpecOptions`.
 - Update prompts, documents and adapters that name the `metrics` component, the `show_metrics`
-  tool or the `metrics` prop. Use `statCards`, `show_stat_cards` and `cards`.
+  tool or the `metrics` prop. Use `statCardStrip`, `show_stat_card_strip` and `cards`.
 - Regenerate a catalog export for a server, as the tool name changed - see Step 5.
 - Replace a direct `chatUiMetrics()` call with Hoist's `statCardStrip()` and `statCard()`, from
   `@xh/hoist/cmp/statcard`. Format each value with `fmtChatUiNumber()` to match the chat.
 - Move style overrides of the `xh-chat-ui-metrics__*` classes to Hoist's `--xh-stat-card-*`
-  variables, set under `.xh-chat-ui-stat-cards`.
+  variables, set under `.xh-chat-ui-stat-card-strip`.
 - Move an override of `--xh-chat-tile-min-width` or `--xh-chat-tile-value-font-size`, both
   removed, to `--xh-stat-card-min-content-width` or `--xh-stat-card-value-font-size`, set under
-  `.xh-chat-ui-stat-cards`.
+  `.xh-chat-ui-stat-card-strip`.
 
 **Before:**
 
@@ -226,6 +226,45 @@ new ChatModel({
 
 See [Share state with an agent](../../core/README.md#share-state-with-an-agent).
 
+### 8. Rename the Card Spec
+
+`chatUiCardSpec()` is now `chatUiRecordCardSpec()`, and `ChatUiCard` is now `ChatUiRecordCard`.
+Its catalog name is now `recordCard`, its tool `show_record_card`, and its class
+`xh-chat-ui-record-card`. Its props do not change. It now renders a Hoist `Card` that holds a
+`PropertyTable`, so the kit's own field markup is gone.
+
+**Find affected code:**
+
+```bash
+grep -rnE "chatUiCard|ChatUiCard|xh-chat-ui-card|show_card|xh-chat-card-section-pad" client-app/src/
+```
+
+- Rename `chatUiCardSpec()` to `chatUiRecordCardSpec()`, and `chatUiCard()` to
+  `chatUiRecordCard()`. Rename the types `ChatUiCardField`, `ChatUiCardSpecProps`,
+  `ChatUiCardSpecOptions` and `ChatUiCardProps` to `ChatUiRecordCardField`,
+  `ChatUiRecordCardSpecProps`, `ChatUiRecordCardSpecOptions` and `ChatUiRecordCardProps`.
+- Update prompts, documents and adapters that name the `card` component or the `show_card` tool.
+  Use `recordCard` and `show_record_card`. The name `card` now belongs to a container over Hoist's
+  `Card`, which groups other components under a title. It refuses the props of a record.
+- Regenerate a catalog export for a server, as the tool name changed - see Step 5.
+- Move style overrides of `.xh-chat-ui-card` and its `xh-chat-ui-card__*` classes to
+  `.xh-chat-ui-record-card` and `xh-chat-ui-record-card__*`.
+- Move an override of `--xh-chat-card-section-pad` or of the `xh-chat-ui-card__fields`, `__field`,
+  `__label` and `__value` classes, all removed, to Hoist's `--xh-card-*` and
+  `--xh-property-table-*` variables, set under `.xh-chat-ui-record-card`.
+
+**Before:**
+
+```typescript
+new ChatUiCatalog({components: [chatUiCardSpec({maxFields: 8})]});
+```
+
+**After:**
+
+```typescript
+new ChatUiCatalog({components: [chatUiRecordCardSpec({maxFields: 8})]});
+```
+
 ## Verification Checklist
 
 - [ ] The chat shows its usual spacing, frames and colors in light and dark themes.
@@ -233,7 +272,7 @@ See [Share state with an agent](../../core/README.md#share-state-with-an-agent).
 - [ ] Tooltips show on hover and on keyboard focus.
 - [ ] The expanded table and chart dialog opens and closes.
 - [ ] `tsc` passes, and each `ChatUiAdapter` takes the context object.
-- [ ] A reply that shows stat cards draws a row of Hoist `StatCard`s, with deltas in color.
+- [ ] A reply that shows a stat card strip draws a row of Hoist `StatCard`s, with deltas in color.
 - [ ] A reply that shows a record card draws a Hoist `Card` with its fields in a `PropertyTable`.
 - [ ] If the catalog configures text formats, a server that loads its export reports no version
       drift for the current client.

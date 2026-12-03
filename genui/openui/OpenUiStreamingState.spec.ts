@@ -27,7 +27,7 @@ describe('OpenUI Lang streaming with state', () => {
         CARDS_PROGRAM =
             'root = Stack([cards])\n' +
             'desks = [{name: "Rates", pnl: 4200000}, {name: "Credit", pnl: -1300000}]\n' +
-            'cards = Stack(@Each(desks, "desk", Card(desk.name, "Desk", [{label: "P&L", value: desk.pnl, format: "currency", decimals: 0}])), "row")';
+            'cards = Stack(@Each(desks, "desk", RecordCard(desk.name, "Desk", [{label: "P&L", value: desk.pnl, format: "currency", decimals: 0}])), "row")';
 
     it('keeps a statement partial while its last argument is a name still being written', () => {
         const catalog = createCatalog(),
@@ -92,7 +92,7 @@ describe('OpenUI Lang streaming with state', () => {
         onTestFinished(() => warn.mockRestore());
         const catalog = createCatalog(),
             [segment] = catalog.parseText(
-                'root = Stack([cards])\ncards = Stack(@Each([1, 2], item, Card("A", "B", [])))',
+                'root = Stack([cards])\ncards = Stack(@Each([1, 2], item, RecordCard("A", "B", [])))',
                 {messageId: 'm1', partId: 'p1'}
             ),
             {container} = render(
@@ -152,10 +152,10 @@ const STACK: ChatUiComponentSpec = {
         },
         render: ({title}: PlainObject) => div(title)
     },
-    // A card with a list of fields that takes no unknown key, as the built-in card has.
-    CARD: ChatUiComponentSpec = {
-        name: 'card',
-        description: 'A card.',
+    // A record card with a list of fields that takes no unknown key, as the built-in one has.
+    RECORD_CARD: ChatUiComponentSpec = {
+        name: 'recordCard',
+        description: 'A record card.',
         props: {
             type: 'object',
             required: ['title'],
@@ -185,7 +185,7 @@ const STACK: ChatUiComponentSpec = {
 
 function createCatalog(): ChatUiCatalog {
     return new ChatUiCatalog({
-        components: [STACK, GRID, CARD],
+        components: [STACK, GRID, RECORD_CARD],
         textFormats: [
             openUiLangFormat({root: 'stack', bindings: true, queryTools: ['query_positions']})
         ],
