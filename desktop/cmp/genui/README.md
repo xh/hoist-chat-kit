@@ -600,7 +600,8 @@ worst validation problem on show.
 it fills the form, or its share of a row. Put fields in a row stack to use a wide form, or set a
 `max-width` on `.xh-chat-ui-form`. Outside a form, a field is at most 360 px wide. A segmented
 control keeps the width of its options, and a slider keeps the 190 px its track needs. A row that
-cannot hold either wraps. A button keeps the size of its label. In a row, it sits at the bottom, level with the input of a field beside it.
+cannot hold either wraps. A date input keeps its natural width inside its field, as a Hoist
+`DateInput` does. A button keeps the size of its label. In a row, it sits at the bottom, level with the input of a field beside it.
 
 **The button** runs one typed action. With no action, it sends its label as the user's next
 message. Inside a form, a click first validates every field, and shows each message. If all are
