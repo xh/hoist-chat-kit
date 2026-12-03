@@ -151,12 +151,12 @@ still in force, with their amendments. Do not read the whole file.
 | [D127](#d127-openui-lang-state-and-queries-run-on-lang-cores-runtime-and-a-program-cannot-change-data) | OpenUI Lang state and queries run on lang-core's runtime, and a program cannot change data | Accepted |
 | [D128](#d128-a-spec-gives-a-hoist-component-plain-data-safe-text-and-one-model) | A spec gives a Hoist component plain data, safe text and one model | Amended by D132 |
 | [D129](#d129-each-built-in-input-owns-one-hoist-field-and-a-form-sends-within-the-caps-of-a-send) | Each built-in input owns one Hoist field, and a form sends within the caps of a send | Accepted |
-| [D132](#d132-a-spec-takes-the-name-of-the-hoist-component-it-renders) | A spec takes the name of the Hoist component it renders | Amended by D137 |
+| [D132](#d132-a-spec-takes-the-name-of-the-hoist-component-it-renders) | A spec takes the name of the Hoist component it renders | Amended by D140 |
 | [D133](#d133-a-tool-opts-in-to-being-allowed-for-the-conversation) | A tool opts in to being allowed for the conversation | Accepted |
 | [D134](#d134-the-chat-panel-is-the-drop-zone-for-files) | The chat panel is the drop zone for files | Accepted |
 | [D135](#d135-framed-chips-share-one-set-of-variables) | Framed chips share one set of variables | Accepted |
 | [D136](#d136-chat-colors-read-hoists-theme-roles) | Chat colors read Hoist's theme roles | Accepted |
-| [D137](#d137-every-built-in-spec-has-the-name-of-its-hoist-component) | Every built-in spec has the name of its Hoist component | Accepted |
+| [D140](#d140-every-built-in-spec-has-the-name-of-its-hoist-component) | Every built-in spec has the name of its Hoist component | Accepted |
 
 ## D1. A standalone package that follows Hoist's own conventions
 
@@ -2970,7 +2970,7 @@ to tell typed text from a default.
 
 ## D132. A spec takes the name of the Hoist component it renders
 
-**Status.** Accepted. Amends D124 and D128. Amended by D137.
+**Status.** Accepted. Amends D124 and D128. Amended by D140.
 
 **Decision.** Each built-in spec takes the name of the hoist-react component it renders. Its
 factory, catalog name, tool, props and classes use that name, and the kit keeps no term of its own
@@ -3088,7 +3088,7 @@ as blue-gray in light, and it was already the dark value, so the override had no
 the intent fill. That adds five public variables. The fill is also darker, so dots and borders
 show less on a dark surface.
 
-## D137. Every built-in spec has the name of its Hoist component
+## D140. Every built-in spec has the name of its Hoist component
 
 **Status.** Accepted. Amends D132.
 
