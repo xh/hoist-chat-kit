@@ -97,6 +97,7 @@ import {
     findSchemaProblems,
     formatError,
     propPath,
+    takesString,
     typeOf,
     validateSchema
 } from '../impl/SchemaUtils';
@@ -1669,11 +1670,11 @@ function checkComponent(component: ChatUiComponentSpec) {
             'declares, each with a maxInlineRows of 1 or more.'
     );
     getDataProps({...component, dataProps}).forEach(it => {
-        const type = castArray(props.properties?.[it.name]?.type ?? []);
         throwIf(
-            type.length !== 1 || type[0] !== 'string',
+            !takesString(props.properties?.[it.name]),
             `ChatUiCatalog component '${name}' declares data prop '${it.name}', which its ` +
-                'props schema must type as a string - the id of an artifact.'
+                'props schema must type as a string - the id of an artifact - or as an anyOf ' +
+                'or oneOf with a string branch, for a prop that also takes the data itself.'
         );
     });
 }

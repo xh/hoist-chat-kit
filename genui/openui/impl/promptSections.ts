@@ -7,9 +7,11 @@ import {
     isNumber,
     isRegExp,
     isString,
+    map,
     mapValues,
     minBy,
     omit,
+    partition,
     size,
     uniq,
     without
@@ -18,6 +20,7 @@ import {isChatUiActionSchema} from '../../ChatUiAction';
 import type {ChatUiCatalog} from '../../ChatUiCatalog';
 import type {ChatUiComponentSpec, ChatUiDataPropSpec} from '../../ChatUiComponentSpec';
 import type {ChatUiDocument, ChatUiElement} from '../../ChatUiDocument';
+import {takesArray} from '../../../impl/SchemaUtils';
 import type {OpenUiLibrary} from '../OpenUiLibrary';
 
 /** What {@link rewritePromptSections} needs to know of the format. */
@@ -447,10 +450,16 @@ class SectionWriter {
         const {toolCalls, builtinFunctions} = this.opts;
         if (!toolCalls) return null;
 
-        // The arguments that take data by reference, such as `data` of Grid.
-        const refs = this.opts.catalog.components.flatMap(spec =>
-                getDataPropNames(spec).map(it => `\`${it}\` of ${this.openUiName(spec)}`)
+        // The arguments that take data by reference, such as `data` of Grid. Some of them also
+        // take the rows themselves, and so the rows of a Query result.
+        const {components} = this.opts.catalog,
+            refs = components.flatMap(spec =>
+                getDataPropNames(spec).map(name => ({
+                    label: `\`${name}\` of ${this.openUiName(spec)}`,
+                    takesRows: takesArray(spec.props?.properties?.[name])
+                }))
             ),
+            [rowRefs, idRefs] = partition(refs, 'takesRows').map(it => map(it, 'label')),
             rules = compact([
                 ...(isEmpty(refs)
                     ? [
@@ -460,12 +469,20 @@ class SectionWriter {
                     : [
                           'Choose how a view gets its data. For a fixed view, call the tool ' +
                               'yourself, then pass the id of its result to an argument that ' +
-                              `takes data by reference: ${refs.join(', ')}. For a view that ` +
-                              'the user changes, such as one with a filter, use Query(). ' +
-                              'Either way, do not write the result of a tool as a literal ' +
-                              'list or object.',
-                          'A Query result is plain data, and keeps no artifact. It cannot go ' +
-                              'in an argument that takes data by reference.'
+                              `takes data by reference: ${map(refs, 'label').join(', ')}. For a ` +
+                              'view that the user changes, such as one with a filter, use ' +
+                              'Query(). Either way, do not write the result of a tool as a ' +
+                              'literal list or object.',
+                          isEmpty(idRefs)
+                              ? null
+                              : 'A Query result is plain data, and keeps no artifact. It cannot ' +
+                                (isEmpty(rowRefs)
+                                    ? 'go in an argument that takes data by reference.'
+                                    : `go in an argument that takes only an id: ${idRefs.join(', ')}.`),
+                          isEmpty(rowRefs)
+                              ? null
+                              : 'These arguments take the id of a result, or the rows of a ' +
+                                `Query result: ${rowRefs.join(', ')}.`
                       ]),
                 'Give each Query short defaults, with the shape of the real result, so that ' +
                     'the UI renders at once.',

@@ -97,9 +97,10 @@ export interface ChatUiComponentSpec<P = PlainObject> {
 
     /**
      * Props that name data by reference - an artifact a tool produced - rather than hold it. Type
-     * each as a string in `props`. The catalog resolves each one to a {@link ChatDataHandle} in
-     * `context.data`, and loads its first page of rows. Give a name, or a spec with the page size
-     * and row limit of the component.
+     * each as a string in `props`. For a prop that may also hold the rows themselves, use an
+     * `anyOf` with a string branch. The catalog resolves each string value to a
+     * {@link ChatDataHandle} in `context.data`, and loads its first page of rows. Give a name, or
+     * a spec with the page size and row limit of the component.
      */
     dataProps?: (string | ChatUiDataPropSpec)[];
 

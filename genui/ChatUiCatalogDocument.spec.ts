@@ -772,6 +772,52 @@ describe('ChatUiCatalog documents', () => {
             ).toBe('waiting');
         });
 
+        it('takes a data prop that is an id or the rows themselves, and resolves only an id', () => {
+            const DUAL: ChatUiComponentSpec<{data: string | PlainObject[]}> = {
+                    ...TABLE,
+                    props: {
+                        type: 'object',
+                        required: ['data'],
+                        properties: {
+                            data: {
+                                anyOf: [{type: 'string'}, {type: 'array', items: {type: 'object'}}]
+                            }
+                        }
+                    },
+                    render: ({data}, {data: handles}) =>
+                        handles.data
+                            ? describeHandle(handles.data)
+                            : `rows:${(data as PlainObject[]).map(it => it.r).join(',')}`
+                },
+                registry = new ChatArtifactRegistry({
+                    artifacts: [{id: 'sales', columns: COLUMNS, rows: [{r: 'A'}], totalRows: 1}]
+                }),
+                catalog = createCatalog({components: [DUAL], artifacts: () => registry}),
+                rowsDoc = doc({t: {component: 'table', props: {data: [{r: 'X'}, {r: 'Y'}]}}}, 't');
+
+            expect(markup(catalog.renderDocument(tableDoc('sales'), documentContext()))).toBe(
+                'ready:A of 1'
+            );
+            expect(markup(catalog.renderDocument(rowsDoc, documentContext()))).toBe('rows:X,Y');
+        });
+
+        it('refuses a data prop that its schema does not type as a string, alone or in a branch', () => {
+            const withData = (data: PlainObject) => () =>
+                createCatalog({
+                    components: [{...TABLE, props: {type: 'object', properties: {data}}}]
+                });
+
+            expect(withData({type: 'string'})).not.toThrow();
+            expect(withData({oneOf: [{type: 'string'}, {type: 'array'}]})).not.toThrow();
+            [
+                {type: 'array'},
+                {type: ['string', 'null']},
+                {anyOf: [{type: 'number'}, {type: 'array'}]}
+            ].forEach(it =>
+                expect(withData(it)).toThrow("declares data prop 'data', which its props schema")
+            );
+        });
+
         it('loads the first page from the data source, and renders again once it arrives', async () => {
             let resolveLoad: (rows: PlainObject[]) => void;
             const loadAsync = vi.fn(

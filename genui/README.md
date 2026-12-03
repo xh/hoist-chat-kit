@@ -665,6 +665,11 @@ The cap may be higher or lower than the catalog's. A call over the cap fails wit
 path and its own cap, as in `rows: expected at most 5000 items inline, got 5200`. The OpenUI
 Lang prompt states each such cap.
 
+One prop can take either form. Type it as an `anyOf` with a string branch and a list branch,
+and list it in both `dataProps` and `rowProps`. The catalog resolves a string to a handle in
+`context.data`, and passes a list to `render` as it is. The OpenUI Lang prompt tells the model
+that such a prop takes the rows of a `Query()` result.
+
 ### Slice data with a view
 
 A view is the closed grammar the model uses to ask for a slice of an artifact. `applyDataView()`
@@ -955,7 +960,7 @@ An app can give a component another name, so read `kitComponent` to know a kit c
 | `result` | `(props) => string` | The result sent to the model once the component shows. Default "Rendered `<name>` for the user." |
 | `example` | `P` | Example props, shown to the model in the prompt. |
 | `slots` | `string[]` | Child lists of a container: `default` for `children`, other names for named slots. Default none. |
-| `dataProps` | `(string \| ChatUiDataPropSpec)[]` | Props that name an artifact, typed as strings. Each takes a `pageSize`, default 100, and a `maxRows`. |
+| `dataProps` | `(string \| ChatUiDataPropSpec)[]` | Props that name an artifact, typed as strings, or as an `anyOf` with a string branch for a prop that also takes the rows. Each takes a `pageSize`, default 100, and a `maxRows`. |
 | `rowProps` | `ChatUiRowPropSpec[]` | Array props with a cap of their own on inline items: each a `name` and a `maxInlineRows`, in place of the catalog's. Default none. |
 | `stateProps` | `string[]` | Props that hold a value the user changes. `props` holds the current value, and `context.setProp()` writes one. Default none. |
 | `standalone` | `boolean` | False for a component that shows only inside a nested answer, with no tool or tag of its own. Default true. |
