@@ -1,10 +1,9 @@
 import {hbox, vbox} from '@xh/hoist/cmp/layout';
 import {hoistCmp, type HoistProps} from '@xh/hoist/core';
 import classNames from 'classnames';
-import {createElement} from 'react';
 import type {ChatUiComponentSpec} from '../../../genui';
 import {chatUiFrame} from './ChatUiFrame';
-import {ChatUiStackDirection} from './impl/ChatUiStackDirection';
+import {chatUiStackDirectionProvider} from './impl/ChatUiStackDirection';
 import type {ChatUiSpecOptions} from './Types';
 import './ChatUiStack.scss';
 
@@ -85,11 +84,10 @@ export const [ChatUiStack, chatUiStack] = hoistCmp.withFactory<ChatUiStackProps>
             });
 
         // A child that draws itself to suit its stack, such as a separator, reads the direction.
-        return createElement(
-            ChatUiStackDirection.Provider,
-            {value: direction === 'row' ? 'row' : 'column'},
-            title ? chatUiFrame({title, children: stack}) : stack
-        );
+        return chatUiStackDirectionProvider({
+            value: direction === 'row' ? 'row' : 'column',
+            children: title ? chatUiFrame({title, children: stack}) : stack
+        });
     }
 });
 

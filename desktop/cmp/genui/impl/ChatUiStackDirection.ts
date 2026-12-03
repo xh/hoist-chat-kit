@@ -1,4 +1,5 @@
-import {createContext, createElement, type ReactElement} from 'react';
+import {elementFactory} from '@xh/hoist/core';
+import {createContext, type ReactElement} from 'react';
 
 /**
  * The direction of the stack that holds a component, for a component that draws itself to suit,
@@ -8,10 +9,13 @@ import {createContext, createElement, type ReactElement} from 'react';
  */
 export const ChatUiStackDirection = createContext<'column' | 'row'>('column');
 
+/** @internal */
+export const chatUiStackDirectionProvider = elementFactory(ChatUiStackDirection.Provider);
+
 /**
  * An element whose children lay out in a column, whatever the stack around it.
  * @internal
  */
 export function inColumn(element: ReactElement): ReactElement {
-    return createElement(ChatUiStackDirection.Provider, {value: 'column'}, element);
+    return chatUiStackDirectionProvider({value: 'column', children: element});
 }
