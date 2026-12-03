@@ -18,9 +18,9 @@ export interface ChatUiFormSpecProps {
  * layout around them.
  *
  * A button inside the form submits it. The click validates every field, and shows each message
- * beside its input. The set takes the color of the worst problem, as a Hoist `FormFieldSet`
- * does. If all fields are valid, the button's action runs, and a `send` carries the value of
- * each field in its `context`, by field name.
+ * beside its input. The set shows the worst problem in its header and keeps a neutral border, as
+ * a Hoist `FormFieldSet` does. If all fields are valid, the button's action runs, and a `send`
+ * carries the value of each field in its `context`, by field name.
  *
  * It shows only inside a nested answer, so it has no tool or tag of its own.
  */
