@@ -3,7 +3,6 @@ import type {ReactNode} from 'react';
 import {
     type ChartColor,
     type ChartDashStyle,
-    TIME_SERIES_TYPES,
     type TimeBandSpec,
     timeSeriesChart,
     type TimeSeriesChartConfig,
@@ -14,7 +13,10 @@ import {
     type TimeSeriesType,
     type ValueLineSpec
 } from '@xh/hoist/cmp/chart';
-import type {TimeSeriesChartSpec} from '@xh/hoist/cmp/chart/impl/TimeSeriesChartSpec';
+import {
+    TIME_SERIES_TYPES,
+    type TimeSeriesChartSpec
+} from '@xh/hoist/cmp/chart/impl/TimeSeriesChartSpec';
 import {div} from '@xh/hoist/cmp/layout';
 import {hoistCmp, type PlainObject, useLocalModel, uses} from '@xh/hoist/core';
 import {Icon} from '@xh/hoist/icon';

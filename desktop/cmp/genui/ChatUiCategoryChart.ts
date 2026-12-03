@@ -1,8 +1,6 @@
 import {isArray, omit} from 'lodash';
 import type {ReactElement, ReactNode} from 'react';
 import {
-    CATEGORY_CHART_TYPES,
-    CATEGORY_SERIES_TYPES,
     categoryChart,
     type CategoryChartConfig,
     CategoryChartModel,
@@ -12,6 +10,10 @@ import {
     type ValueLineSpec
 } from '@xh/hoist/cmp/chart';
 import type {CategoryChartSpec} from '@xh/hoist/cmp/chart/impl/CategoryChartSpec';
+import {
+    CATEGORY_CHART_TYPES,
+    CATEGORY_SERIES_TYPES
+} from '@xh/hoist/cmp/chart/impl/CategorySpecSupport';
 import {div} from '@xh/hoist/cmp/layout';
 import {hoistCmp, type PlainObject, useLocalModel, uses} from '@xh/hoist/core';
 import {Icon} from '@xh/hoist/icon';

@@ -10,16 +10,12 @@ import {
     omitBy
 } from 'lodash';
 import type {PlainObject} from '@xh/hoist/core';
-import {
-    CATEGORY_CHART_TYPES,
-    type CategoryChartType,
-    type CategorySeriesSpec,
-    type ValueAxisSpec
-} from '@xh/hoist/cmp/chart';
+import type {CategoryChartType, CategorySeriesSpec, ValueAxisSpec} from '@xh/hoist/cmp/chart';
 import {
     type CategoryChartSpec,
     validateCategoryChartSpec
 } from '@xh/hoist/cmp/chart/impl/CategoryChartSpec';
+import {CATEGORY_CHART_TYPES} from '@xh/hoist/cmp/chart/impl/CategorySpecSupport';
 import type {ChatDataColumn, ChatDataFrame} from '../../../../genui';
 import type {ChatUiCategoryChartSpecProps, ChatUiCategorySeries} from '../ChatUiCategoryChart';
 import {
