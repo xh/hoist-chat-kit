@@ -322,7 +322,7 @@ that has one clear meaning, and shows an error where a slip would render wrong:
 
 | The model writes | The kit does |
 |------------------|--------------|
-| One value where a prop takes a list, such as `Card(..., @ToAssistant("More"))` | Reads it as a list of one. |
+| One value where a prop takes a list, such as `RecordCard(..., @ToAssistant("More"))` | Reads it as a list of one. |
 | An argument by name, such as `Stack([a], direction: "row")` | Renders the element as a fallback that names the argument. lang-core reads the name as a reference and shifts the arguments after it, so the element would render with the wrong props. |
 | An action that the prop's schema refuses | Drops the action with a warning, and renders the rest. The prompt offers each prop only the steps it accepts. |
 | A reference to a name the program never defines | Drops the reference, logs it once the program is complete, and reports it on the segment. |
@@ -936,8 +936,8 @@ warning.
 The kit checks all that an action needs before its first step runs: the chat is free for a
 message, and each URL is allowed. An action that cannot finish changes nothing.
 
-Where a prop's action schema requires a `label`, as the built-in card's actions do, the kit fills
-one: the text of a `send`, cut to 40 characters, or the host of an `openUrl`.
+Where a prop's action schema requires a `label`, as the built-in record card's actions do, the kit
+fills one: the text of a `send`, cut to 40 characters, or the host of an `openUrl`.
 
 With a catalog, the kit checks each action against the prop's action schema: its type, and the
 url of an `openUrl` against the schema's pattern. The element keeps its other actions. An action
@@ -1024,8 +1024,8 @@ render: ({value}) => select({value, options})
 ### Expecting a state action to run on a prop that does not take one
 
 A `@Set`, `@Reset` or `@Run` becomes a `state` action. A prop runs it only if its schema lists
-`state` among its action types. The built-in card takes `send` by default, so the kit drops a
-`@Set` there, with a warning. The prompt offers each prop only the steps it accepts.
+`state` among its action types. The built-in record card takes `send` by default, so the kit
+drops a `@Set` there, with a warning. The prompt offers each prop only the steps it accepts.
 
 ### Expecting a reply loaded from history to keep its state
 

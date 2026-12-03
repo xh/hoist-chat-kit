@@ -4,7 +4,7 @@ import {creates, hoistCmp, HoistModel} from '@xh/hoist/core';
 import {initTestAppAsync} from '@xh/hoist/test-support';
 import {beforeAll, beforeEach, describe, expect, it, vi} from 'vitest';
 import {
-    chatUiCardSpec,
+    chatUiRecordCardSpec,
     chatUiChartSpec,
     chatUiStatCardsSpec,
     chatUiStackSpec,
@@ -32,7 +32,7 @@ describe('OpenUI Lang streaming', () => {
         'lead = Markdown("Q3 at a glance.")\n' +
         'kpis = StatCards([{label: "P&L", value: -12656923, format: "currency"}, ' +
         '{label: "Margin", value: 0.184, format: "percent", delta: -0.012}])\n' +
-        'acme = Card("Acme Corp", "Tier 1", [{label: "Exposure", value: 4200000, ' +
+        'acme = RecordCard("Acme Corp", "Tier 1", [{label: "Exposure", value: 4200000, ' +
         'format: "currency", decimals: 0}, {label: "Rating", value: "A+"}], ' +
         '[@ToAssistant("Show my open trades with Acme Corp.")])\n' +
         'trend = Chart("Monthly revenue", "column", {categories: ["Jan", "Feb", "Mar"]}, ' +
@@ -109,7 +109,7 @@ function createCatalog(
             chatUiStackSpec(),
             chatUiMarkdownSpec(),
             chatUiStatCardsSpec(),
-            chatUiCardSpec(),
+            chatUiRecordCardSpec(),
             chatUiChartSpec()
         ],
         textFormats: [openUiLangFormat({root: 'stack', ...opts})],

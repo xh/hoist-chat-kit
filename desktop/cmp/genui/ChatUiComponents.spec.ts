@@ -9,7 +9,7 @@ import {beforeAll, beforeEach, describe, expect, it, onTestFinished, vi} from 'v
 import {ChatModel} from '../../../core';
 import {type ChatUiAction, ChatUiCatalog, type ChatUiRenderContext} from '../../../genui';
 import {ScriptedChatTransport} from '../../../transport';
-import {chatUiCard} from './ChatUiCard';
+import {chatUiRecordCard, chatUiRecordCardSpec} from './ChatUiRecordCard';
 import {chatUiChart, type ChatUiChartProps} from './ChatUiChart';
 import {chatUiStatCardsSpec, type ChatUiStatCardsSpecProps} from './ChatUiStatCards';
 import {chatUiStackSpec} from './ChatUiStack';
@@ -294,7 +294,7 @@ describe('generative UI components', () => {
         });
     });
 
-    describe('ChatUiCard', () => {
+    describe('ChatUiRecordCard', () => {
         const send: ChatUiAction = {
                 type: 'send',
                 label: 'Show trades',
@@ -306,9 +306,19 @@ describe('generative UI components', () => {
                 url: 'https://example.com/report'
             };
 
+        it('has the show_record_card tool, and show_<name> when renamed', () => {
+            const toolNames = (name?: string) =>
+                new ChatUiCatalog({components: [chatUiRecordCardSpec({name})]})
+                    .toToolSchemas()
+                    .map(it => it.name);
+
+            expect(toolNames()).toEqual(['show_record_card']);
+            expect(toolNames('account')).toEqual(['show_account']);
+        });
+
         it('renders a Hoist Card, with the title and subtitle in its header', () => {
             const {container} = render(
-                    chatUiCard({
+                    chatUiRecordCard({
                         title: 'Acme Corp',
                         subtitle: 'Counterparty - Tier 1',
                         fields: [],
@@ -316,12 +326,12 @@ describe('generative UI components', () => {
                         runActionAsync: vi.fn()
                     })
                 ),
-                card = container.querySelector('fieldset.xh-card.xh-chat-ui-card');
+                card = container.querySelector('fieldset.xh-card.xh-chat-ui-record-card');
 
-            expect(card.querySelector('legend .xh-chat-ui-card__title').textContent).toBe(
+            expect(card.querySelector('legend .xh-chat-ui-record-card__title').textContent).toBe(
                 'Acme Corp'
             );
-            expect(card.querySelector('legend .xh-chat-ui-card__subtitle').textContent).toBe(
+            expect(card.querySelector('legend .xh-chat-ui-record-card__subtitle').textContent).toBe(
                 'Counterparty - Tier 1'
             );
             // A record card does not collapse, so its header is not a button.
@@ -330,7 +340,7 @@ describe('generative UI components', () => {
 
         it('shows fields in a Hoist PropertyTable, each number in its format', () => {
             const {container} = render(
-                chatUiCard({
+                chatUiRecordCard({
                     title: 'Acme Corp',
                     fields: [
                         {label: 'Exposure', value: 4200000, format: 'currency', decimals: 0},
@@ -358,13 +368,17 @@ describe('generative UI components', () => {
         it('leaves out the last field while streaming, and holds its place until one arrives', () => {
             const props = {title: 'Acme', chatModel: null as ChatModel, runActionAsync: vi.fn()},
                 {container, rerender} = render(
-                    chatUiCard({...props, fields: [{label: 'Exp', value: 4}], isPartial: true})
+                    chatUiRecordCard({
+                        ...props,
+                        fields: [{label: 'Exp', value: 4}],
+                        isPartial: true
+                    })
                 );
             expect(container.querySelector('.xh-property-table')).toBeNull();
             expect(container.querySelector('.xh-card__content .xh-chat-ui-skeleton')).toBeTruthy();
 
             rerender(
-                chatUiCard({
+                chatUiRecordCard({
                     ...props,
                     fields: [
                         {label: 'Exposure', value: 42},
@@ -380,7 +394,7 @@ describe('generative UI components', () => {
         it('shows actions as chips in a row at the foot of the card, under its fields', () => {
             const chatModel = createChatModel(),
                 {container} = render(
-                    chatUiCard({
+                    chatUiRecordCard({
                         title: 'Acme Corp',
                         fields: [{label: 'Rating', value: 'A+'}],
                         actions: [send],
@@ -389,10 +403,10 @@ describe('generative UI components', () => {
                     })
                 ),
                 chip = screen.getByRole('button', {name: 'Show trades'}),
-                content = container.querySelector('.xh-chat-ui-card .xh-card__content');
+                content = container.querySelector('.xh-chat-ui-record-card .xh-card__content');
 
-            expect(chip.className).toContain('xh-chat-ui-card__action');
-            expect(chip.parentElement.className).toBe('xh-chat-ui-card__actions');
+            expect(chip.className).toContain('xh-chat-ui-record-card__action');
+            expect(chip.parentElement.className).toBe('xh-chat-ui-record-card__actions');
             expect(content.lastElementChild).toBe(chip.parentElement);
             expect(content.firstElementChild.className).toContain('xh-property-table');
         });
@@ -401,7 +415,7 @@ describe('generative UI components', () => {
             const chatModel = createChatModel(),
                 runActionAsync = vi.fn().mockResolvedValue(null);
             render(
-                chatUiCard({
+                chatUiRecordCard({
                     title: 'Acme Corp',
                     fields: [],
                     actions: [send],
@@ -425,11 +439,11 @@ describe('generative UI components', () => {
                     chatModel,
                     runActionAsync
                 },
-                {rerender} = render(chatUiCard({...props, isPartial: true}));
+                {rerender} = render(chatUiRecordCard({...props, isPartial: true}));
             expect(screen.queryByRole('button', {name: 'Show trades'})).toBeNull();
 
             runInAction(() => (chatModel.status = 'streaming'));
-            rerender(chatUiCard(props));
+            rerender(chatUiRecordCard(props));
 
             const sendButton = screen.getByRole('button', {
                     name: 'Show trades'
@@ -441,7 +455,7 @@ describe('generative UI components', () => {
 
         it('hides actions that message the chat where it shows without a ChatModel', () => {
             render(
-                chatUiCard({
+                chatUiRecordCard({
                     title: 'Acme Corp',
                     fields: [],
                     actions: [send, open],
@@ -459,7 +473,7 @@ describe('generative UI components', () => {
                 runActionAsync = vi.fn();
             chatModel.addSendBlocker(() => 'Choose a document first.');
             render(
-                chatUiCard({
+                chatUiRecordCard({
                     title: 'Acme Corp',
                     fields: [],
                     actions: [send, open],

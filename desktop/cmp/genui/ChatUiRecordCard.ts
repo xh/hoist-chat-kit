@@ -19,10 +19,10 @@ import {chatUiSkeleton} from './ChatUiFrame';
 import {toPropertyTableEntry} from './impl/ChatUiPropertyEntries';
 import type {ChatUiSpecOptions, ChatUiNumberFormat} from './Types';
 import '../../../styles/vars.scss';
-import './ChatUiCard.scss';
+import './ChatUiRecordCard.scss';
 
-/** A labeled value on a {@link ChatUiCard}, as written by the model. */
-export interface ChatUiCardField {
+/** A labeled value on a {@link ChatUiRecordCard}, as written by the model. */
+export interface ChatUiRecordCardField {
     /** What the value is, such as `Owner`. */
     label: string;
 
@@ -36,8 +36,8 @@ export interface ChatUiCardField {
     decimals?: number;
 }
 
-/** Props of a {@link ChatUiCard}, as written by the model. */
-export interface ChatUiCardSpecProps {
+/** Props of a {@link ChatUiRecordCard}, as written by the model. */
+export interface ChatUiRecordCardSpecProps {
     /** Title of the card - the name of the record it shows. */
     title: string;
 
@@ -45,14 +45,14 @@ export interface ChatUiCardSpecProps {
     subtitle?: string;
 
     /** Labeled values, in display order. */
-    fields: ChatUiCardField[];
+    fields: ChatUiRecordCardField[];
 
     /** Follow-up actions, shown as buttons, each with a `label`. */
     actions?: ChatUiAction[];
 }
 
-/** Options for {@link chatUiCardSpec}. */
-export interface ChatUiCardSpecOptions extends ChatUiSpecOptions {
+/** Options for {@link chatUiRecordCardSpec}. */
+export interface ChatUiRecordCardSpecOptions extends ChatUiSpecOptions {
     /** Most fields the model may send. Default 16. */
     maxFields?: number;
 
@@ -68,8 +68,8 @@ export interface ChatUiCardSpecOptions extends ChatUiSpecOptions {
 }
 
 /**
- * A card component for a {@link ChatUiCatalog}: the details of one record, as labeled values
- * under a title, with optional follow-up actions. Each action is a typed {@link ChatUiAction},
+ * A record card component for a {@link ChatUiCatalog}: the details of one record, as labeled
+ * values under a title, with optional follow-up actions. Each action is a typed {@link ChatUiAction},
  * run through the catalog - by default a `send` action, whose text goes as the user's next
  * message, so the model can offer the obvious next steps.
  *
@@ -78,13 +78,13 @@ export interface ChatUiCardSpecOptions extends ChatUiSpecOptions {
  * most 200 characters - so that the tooltip shows all of it, and a prompt injection cannot hide a
  * long instruction behind a harmless label.
  *
- * The model's tool is `show_card`, unless renamed with `name`.
+ * The model's tool is `show_record_card`. With a `name`, it is `show_<name>`.
  */
-export function chatUiCardSpec(
-    opts: ChatUiCardSpecOptions = {}
-): ChatUiComponentSpec<ChatUiCardSpecProps> {
+export function chatUiRecordCardSpec(
+    opts: ChatUiRecordCardSpecOptions = {}
+): ChatUiComponentSpec<ChatUiRecordCardSpecProps> {
     const {
-        name = 'card',
+        name = NAME,
         description = DESCRIPTION,
         maxFields = 16,
         maxActions = 4,
@@ -93,6 +93,7 @@ export function chatUiCardSpec(
 
     return {
         name,
+        toolName: name === NAME ? 'show_record_card' : null,
         description,
         props: {
             type: 'object',
@@ -128,7 +129,7 @@ export function chatUiCardSpec(
             }
         },
         render: (props, {chatModel, isPartial, runActionAsync}) =>
-            chatUiCard({...props, chatModel, isPartial, runActionAsync}),
+            chatUiRecordCard({...props, chatModel, isPartial, runActionAsync}),
         example: {
             title: 'Acme Corp',
             subtitle: 'Counterparty - Tier 1',
@@ -143,8 +144,8 @@ export function chatUiCardSpec(
     };
 }
 
-/** Props for {@link ChatUiCard}. */
-export interface ChatUiCardProps extends HoistProps, Partial<ChatUiCardSpecProps> {
+/** Props for {@link ChatUiRecordCard}. */
+export interface ChatUiRecordCardProps extends HoistProps, Partial<ChatUiRecordCardSpecProps> {
     /**
      * The chat that shows the card. Actions that message it are disabled while it is busy, and
      * hidden where it is null - in a message list over a host that is not a `ChatModel`.
@@ -160,16 +161,16 @@ export interface ChatUiCardProps extends HoistProps, Partial<ChatUiCardSpecProps
 
 /**
  * A detail card of labeled values, with follow-up actions - the component that
- * {@link chatUiCardSpec} renders. It is a Hoist `Card` that holds a `PropertyTable`. The title
+ * {@link chatUiRecordCardSpec} renders. It is a Hoist `Card` that holds a `PropertyTable`. The title
  * and a muted subtitle sit in the card's header. The actions sit in a row at the foot of the card,
  * as outlined chips. A long chip is cut to one line. Its tooltip always shows what the click does,
  * as the label may not. Actions that send a message or run a tool are disabled while the chat is
  * busy, and hidden with no `ChatModel`.
  */
-export const [ChatUiCard, chatUiCard] = hoistCmp.withFactory<ChatUiCardProps>({
-    displayName: 'ChatUiCard',
+export const [ChatUiRecordCard, chatUiRecordCard] = hoistCmp.withFactory<ChatUiRecordCardProps>({
+    displayName: 'ChatUiRecordCard',
     model: false,
-    className: 'xh-chat-ui-card',
+    className: 'xh-chat-ui-record-card',
 
     render({className, title, subtitle, fields, actions, chatModel, isPartial, runActionAsync}) {
         // While streaming, the last field may be cut short - its value still being written.
@@ -197,14 +198,14 @@ export const [ChatUiCard, chatUiCard] = hoistCmp.withFactory<ChatUiCardProps>({
                 body,
                 validActions.length
                     ? div({
-                          className: 'xh-chat-ui-card__actions',
+                          className: 'xh-chat-ui-record-card__actions',
                           children: validActions.map((action, idx) => {
                               // A blocked chat ignores a send, so say why the button waits.
                               const isMessaging = isChatUiMessagingAction(action),
                                   blockedReason = isMessaging ? chatModel.sendBlockedReason : null;
                               return button({
                                   key: idx,
-                                  className: 'xh-chat-ui-card__action',
+                                  className: 'xh-chat-ui-record-card__action',
                                   text: action.label,
                                   // The label may differ from what the click does, so the
                                   // tooltip always says it - never the label alone.
@@ -226,10 +227,11 @@ export const [ChatUiCard, chatUiCard] = hoistCmp.withFactory<ChatUiCardProps>({
 //------------------
 const SKELETON_HEIGHT = 48;
 
-const DESCRIPTION =
-    'A detail card for one record - a client, an order, a counterparty - with its key fields ' +
-    'as labeled values, and up to a few follow-up actions, shown as buttons, for the obvious ' +
-    'next steps.';
+const NAME = 'recordCard',
+    DESCRIPTION =
+        'A detail card for one record - a client, an order, a counterparty - with its key fields ' +
+        'as labeled values, and up to a few follow-up actions, shown as buttons, for the obvious ' +
+        'next steps.';
 
 // The title of the card, with the subtitle after it in a muted tone. Hoist's `Card` takes one
 // title, and lays out the parts of a title node in a row.
@@ -239,10 +241,14 @@ function cardTitle(title: string, subtitle: string): ReactNode {
     if (!hasTitle && !hasSubtitle) return null;
     return [
         hasTitle
-            ? span({key: 'title', className: 'xh-chat-ui-card__title', children: title})
+            ? span({key: 'title', className: 'xh-chat-ui-record-card__title', children: title})
             : null,
         hasSubtitle
-            ? span({key: 'subtitle', className: 'xh-chat-ui-card__subtitle', children: subtitle})
+            ? span({
+                  key: 'subtitle',
+                  className: 'xh-chat-ui-record-card__subtitle',
+                  children: subtitle
+              })
             : null
     ];
 }

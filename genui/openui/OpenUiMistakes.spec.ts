@@ -6,7 +6,7 @@ import {renderToStaticMarkup} from 'react-dom/server';
 import {beforeAll, describe, expect, it, onTestFinished, vi} from 'vitest';
 import {
     chatUiButtonSpec,
-    chatUiCardSpec,
+    chatUiRecordCardSpec,
     chatUiSeparatorSpec,
     chatUiInputSpecs,
     chatUiStatCardsSpec,
@@ -70,7 +70,7 @@ describe('OpenUI Lang mistakes', () => {
                 segment = parse(
                     catalog,
                     'root = Stack([acme])\n' +
-                        'acme = Card("Acme", null, [{label: "Rating", value: "A+"}], @ToAssistant("More"))'
+                        'acme = RecordCard("Acme", null, [{label: "Rating", value: "A+"}], @ToAssistant("More"))'
                 );
 
             expect(segment.document.elements.acme.props.actions).toEqual([
@@ -84,7 +84,7 @@ describe('OpenUI Lang mistakes', () => {
                 segment = parse(
                     catalog,
                     'root = Stack([acme])\n' +
-                        'acme = Card("Acme", null, [{label: "Rating", value: "A+"}], @ToAssistant("More"))'
+                        'acme = RecordCard("Acme", null, [{label: "Rating", value: "A+"}], @ToAssistant("More"))'
                 ),
                 resolved = segment.document.state.resolve(
                     segment.document.state.create({...CONTEXT, isPartial: false}),
@@ -137,7 +137,7 @@ describe('OpenUI Lang mistakes', () => {
 
         it('offers each action prop only the steps that its schema accepts', () => {
             const text = prompt(
-                {components: [chatUiStackSpec(), chatUiCardSpec(), chatUiButtonSpec()]},
+                {components: [chatUiStackSpec(), chatUiRecordCardSpec(), chatUiButtonSpec()]},
                 {bindings: true}
             );
 
@@ -159,7 +159,7 @@ describe('OpenUI Lang mistakes', () => {
             const text = prompt({
                 components: [
                     chatUiStackSpec(),
-                    chatUiCardSpec({actionTypes: ['send', 'openUrl']}),
+                    chatUiRecordCardSpec({actionTypes: ['send', 'openUrl']}),
                     chatUiButtonSpec()
                 ]
             });
@@ -186,7 +186,7 @@ describe('OpenUI Lang mistakes', () => {
                 send =
                     ' To change something, send a message with @ToAssistant that asks the ' +
                     'assistant to do it.',
-                buttons = [chatUiStackSpec(), chatUiCardSpec(), chatUiButtonSpec()],
+                buttons = [chatUiStackSpec(), chatUiRecordCardSpec(), chatUiButtonSpec()],
                 noActions = prompt({components: [chatUiStackSpec(), chatUiMarkdownSpec()]}),
                 noState = prompt({components: buttons}),
                 withState = prompt({components: buttons}, {bindings: true}),
@@ -209,7 +209,7 @@ describe('OpenUI Lang mistakes', () => {
 
         it('shows no button that the catalog lacks, and says when it has no inputs', () => {
             const text = prompt({
-                components: [chatUiStackSpec(), chatUiMarkdownSpec(), chatUiCardSpec()]
+                components: [chatUiStackSpec(), chatUiMarkdownSpec(), chatUiRecordCardSpec()]
             });
 
             expect(text).not.toContain('Button(');
@@ -287,7 +287,7 @@ function createCatalog(opts: Partial<OpenUiLangFormatOptions> = {}): ChatUiCatal
             chatUiStackSpec(),
             chatUiMarkdownSpec(),
             chatUiStatCardsSpec(),
-            chatUiCardSpec()
+            chatUiRecordCardSpec()
         ],
         textFormats: [openUiLangFormat({root: 'stack', ...opts})],
         modes: ['openui']

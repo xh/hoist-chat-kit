@@ -18,7 +18,7 @@ follows Hoist's own conventions, so it reads and behaves like the rest of a Hois
 - **Human in the loop** - tool calls can wait for the user to approve them, with a question
   that suits each call, or for the user to answer them.
 - **Generative UI** - the model shows the app's own Hoist components inline in its reply: grids,
-  charts, KPI tiles and cards, or components the app writes. A catalog the app controls limits
+  charts, stat cards and record cards, or components the app writes. A catalog the app controls limits
   the model to known components with checked props. The kit reads OpenUI Lang as it streams, and
   adapters draw A2UI payloads, with the same components.
 - **Rich message parts** - markdown text, reasoning, tool call cards, files, sources with inline
@@ -107,7 +107,7 @@ tasks to the right doc.
 | [`/genui/`](./genui/README.md) | The generative UI catalog, component specs and protocol adapters |
 | [`/genui/openui/`](./genui/openui/README.md) | The OpenUI Lang format and adapter, over the catalog |
 | [`/desktop/cmp/chat/`](./desktop/cmp/chat/README.md) | Desktop components and theming |
-| [`/desktop/cmp/genui/`](./desktop/cmp/genui/README.md) | The built-in grid, chart, KPI tile and card components |
+| [`/desktop/cmp/genui/`](./desktop/cmp/genui/README.md) | The built-in grid, chart, stat card, record card and other components |
 | [`/cmp/markdown/`](./cmp/markdown/README.md) | The streaming markdown renderer |
 | [Protocols](./docs/protocols.md) | AG-UI, Anthropic, OpenAI, A2UI, OpenUI, MCP Apps, the Vercel AI SDK |
 

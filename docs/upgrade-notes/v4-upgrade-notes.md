@@ -10,10 +10,10 @@ Blueprint's `bp6-*` ones.
 
 v4 also grows the generative UI layer: text formats such as OpenUI Lang, nested answers, forms and
 inputs, state, and more components over Hoist's own. The metrics spec becomes the stat cards spec,
-and the record card renders Hoist's `Card` and `PropertyTable`, so Hoist's variables replace the
-kit's own for both. These steps apply only to apps that write a `ChatUiAdapter`, that export a
-catalog for a server, that use the metrics component themselves, that set `state` on an
-`AgUiCodec`, or that style the record card.
+and the card spec becomes the record card spec, which renders Hoist's `Card` and `PropertyTable`.
+Hoist's variables replace the kit's own for both. These steps apply only to apps that write a
+`ChatUiAdapter`, that export a catalog for a server, that use the metrics or card components
+themselves, that set `state` on an `AgUiCodec`, or that style the record card.
 
 - **Hoist v92 (required)** - upgrade the app to Hoist v92 first - see Prerequisites.
 - **The kit version (required)** - see Step 1.
@@ -29,10 +29,8 @@ catalog for a server, that use the metrics component themselves, that set `state
   exhaustive `switch` over segments needs a case for it.
 - **Agent state (required if used)** - `AgUiCodecConfig.state` is gone, as the chat now holds the
   agent's state - see Step 7.
-- **Record card styles (required if used)** - `ChatUiCard` is now a Hoist `Card` that holds a
-  `PropertyTable`. Move an override of `--xh-chat-card-section-pad` or of the
-  `xh-chat-ui-card__fields`, `__field`, `__label` and `__value` classes to Hoist's `--xh-card-*`
-  and `--xh-property-table-*` variables, under `.xh-chat-ui-card`.
+- **Record card (required if used)** - the card spec is now the record card spec, with the
+  catalog name `recordCard`. It renders a Hoist `Card` that holds a `PropertyTable` - see Step 8.
 
 ## Prerequisites
 
@@ -222,6 +220,44 @@ new ChatModel({
 ```
 
 See [Share state with an agent](../../core/README.md#share-state-with-an-agent).
+
+### 8. Rename the Card Spec
+
+`chatUiCardSpec()` is now `chatUiRecordCardSpec()`, and `ChatUiCard` is now `ChatUiRecordCard`.
+Its catalog name is now `recordCard`, its tool `show_record_card`, and its class
+`xh-chat-ui-record-card`. Its props do not change. It now renders a Hoist `Card` that holds a
+`PropertyTable`, so the kit's own field markup is gone.
+
+**Find affected code:**
+
+```bash
+grep -rnE "chatUiCard|ChatUiCard|xh-chat-ui-card|show_card|xh-chat-card-section-pad" client-app/src/
+```
+
+- Rename `chatUiCardSpec()` to `chatUiRecordCardSpec()`, and `chatUiCard()` to
+  `chatUiRecordCard()`. Rename the types `ChatUiCardField`, `ChatUiCardSpecProps`,
+  `ChatUiCardSpecOptions` and `ChatUiCardProps` to `ChatUiRecordCardField`,
+  `ChatUiRecordCardSpecProps`, `ChatUiRecordCardSpecOptions` and `ChatUiRecordCardProps`.
+- Update prompts, documents and adapters that name the `card` component or the `show_card` tool.
+  Use `recordCard` and `show_record_card`.
+- Regenerate a catalog export for a server, as the tool name changed - see Step 5.
+- Move style overrides of `.xh-chat-ui-card` and its `xh-chat-ui-card__*` classes to
+  `.xh-chat-ui-record-card` and `xh-chat-ui-record-card__*`.
+- Move an override of `--xh-chat-card-section-pad` or of the `xh-chat-ui-card__fields`, `__field`,
+  `__label` and `__value` classes, all removed, to Hoist's `--xh-card-*` and
+  `--xh-property-table-*` variables, set under `.xh-chat-ui-record-card`.
+
+**Before:**
+
+```typescript
+new ChatUiCatalog({components: [chatUiCardSpec({maxFields: 8})]});
+```
+
+**After:**
+
+```typescript
+new ChatUiCatalog({components: [chatUiRecordCardSpec({maxFields: 8})]});
+```
 
 ## Verification Checklist
 

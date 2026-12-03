@@ -638,7 +638,7 @@
         "chatUiGridSpec",
         "chatUiChartSpec",
         "chatUiStatCardsSpec",
-        "chatUiCardSpec",
+        "chatUiRecordCardSpec",
         "chatUiStackSpec",
         "chatUiMarkdownSpec",
         "chatUiTabContainerSpec",
@@ -676,7 +676,7 @@
         "stat cards",
         "Sparkline",
         "trend",
-        "ChatUiCard",
+        "ChatUiRecordCard",
         "ChatUiStack",
         "ChatUiMarkdown",
         "nested answer",
@@ -892,7 +892,7 @@
       "title": "v4 Upgrade Notes",
       "mcpCategory": "upgrade",
       "viewerCategory": "upgrade",
-      "description": "Upgrade guide from v3.x to v4.0.0. Low difficulty. Requires @xh/hoist v92, which removes Blueprint. Covers the row menu offset in Hoist PopoverProps, renaming bp6-* classes in app CSS, protocol adapters, catalog exports with text formats, the metrics to stat cards rename, agent state and record card styles.",
+      "description": "Upgrade guide from v3.x to v4.0.0. Low difficulty. Requires @xh/hoist v92, which removes Blueprint. Covers the row menu offset in Hoist PopoverProps, renaming bp6-* classes in app CSS, protocol adapters, catalog exports with text formats, the metrics to stat cards rename, agent state and the card to record card rename.",
       "keywords": [
         "upgrade",
         "migration",
@@ -913,6 +913,7 @@
         "agent state",
         "AgUiCodec",
         "record card",
+        "recordCard",
         "PropertyTable"
       ]
     }

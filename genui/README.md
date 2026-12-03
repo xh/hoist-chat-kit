@@ -211,9 +211,9 @@ avoid most of this cost: a tag costs no call, and a reference costs a few tokens
   `urlAllowList` allows, and no URL by default. An action with `confirm` asks the user first.
 - For data the model should not see, a component takes a reference in its props and loads the
   data itself.
-- A `send` action shows exactly what it sends. The built-in card shows each action in its
-  tooltip, and a sent message as the user's own, capped at 200 characters. Structured context is
-  a flat object of at most 8 short values, such as record ids. It goes on the message's
+- A `send` action shows exactly what it sends. The built-in record card shows each action in
+  its tooltip, and a sent message as the user's own, capped at 200 characters. Structured
+  context is a flat object of at most 8 short values, such as record ids. It goes on the message's
   `metadata.context`, never inside its text, and shows under the sent message and in the tooltip.
 - `describeChatUiAction()` writes the tooltip. It shows the text of a `send`, each context value
   and the url of an `openUrl` as a JSON string, in quotes. A character the user could not see, such as a zero-width
@@ -1045,7 +1045,7 @@ in `elements.chart.props.rows[3].value`. See `impl/validateSchema.ts` for the de
   `CHAT_UI_DECIMALS_SCHEMA` give your components the same look and number formats as the
   built-in ones.
 - **The built-in components** - `chatUiGridSpec()`, `chatUiChartSpec()`, `chatUiStatCardsSpec()`,
-  `chatUiCardSpec()`, `chatUiStackSpec()`, `chatUiMarkdownSpec()`, `chatUiTabContainerSpec()`,
+  `chatUiRecordCardSpec()`, `chatUiStackSpec()`, `chatUiMarkdownSpec()`, `chatUiTabContainerSpec()`,
   `chatUiSectionSpec()`, `chatUiCalloutSpec()`, `chatUiBadgesSpec()`, `chatUiSeparatorSpec()`,
   `chatUiTreeMapSpec()`, `chatUiPropertyTableSpec()` and `chatUiProgressBarsSpec()` return specs
   with options for names, descriptions and limits. See
@@ -1155,7 +1155,7 @@ prompt on the server, and send only `catalog.version` from the browser.
 
 - [`/genui/openui/`](./openui/README.md) - the OpenUI Lang format and adapter
 - [`/desktop/cmp/genui/`](../desktop/cmp/genui/README.md) - the built-in grid, chart, stat cards,
-  card, stack and markdown components, the form, button and inputs, and the frame and number formats
+  record card, stack and markdown components, the form, button and inputs, and the frame and number formats
   for your own
 - [`/core/`](../core/README.md) - `ChatModel`, `ChatToolSpec` and data renderers
 - [`/desktop/cmp/chat/`](../desktop/cmp/chat/README.md) - the chat components that display tool

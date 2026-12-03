@@ -13,7 +13,7 @@ import {rewritePromptSections} from '../../../genui/openui/impl/promptSections';
 import {
     chatUiBadgesSpec,
     chatUiCalloutSpec,
-    chatUiCardSpec,
+    chatUiRecordCardSpec,
     chatUiChartSpec,
     chatUiSeparatorSpec,
     chatUiGridSpec,
@@ -225,7 +225,7 @@ describe('OpenUI Lang prompt for the built-in components', () => {
 
             expect(examplePrograms(prompt)).toHaveLength(2);
             expect(examples).not.toContain('Separator()');
-            ['TabContainer', 'Section', 'Card', 'Button', 'Checkbox'].forEach(it =>
+            ['TabContainer', 'Section', 'RecordCard', 'Button', 'Checkbox'].forEach(it =>
                 expect(examples).not.toContain(`${it}(`)
             );
         });
@@ -356,7 +356,16 @@ const SALES_TOOL = {
         .filter(it => it.stateProps?.length)
         .map(it => it.name),
     DISPLAY_NAMES = [
-        ...['markdown', 'statCards', 'grid', 'chart', 'card', 'tabContainer', 'section', 'callout'],
+        ...[
+            'markdown',
+            'statCards',
+            'grid',
+            'chart',
+            'recordCard',
+            'tabContainer',
+            'section',
+            'callout'
+        ],
         ...['badges', 'separator', 'treeMap', 'propertyTable', 'progressBars']
     ],
     CONTEXT = {
@@ -387,7 +396,7 @@ function createCatalog(
         // Inline, the model writes the rows. By reference, it names an artifact.
         byReference ? chatUiGridSpec({byReference}) : chatUiGridSpec(),
         byReference ? chatUiChartSpec({byReference}) : chatUiChartSpec(),
-        chatUiCardSpec(),
+        chatUiRecordCardSpec(),
         chatUiTabContainerSpec(),
         chatUiSectionSpec(),
         chatUiCalloutSpec(),

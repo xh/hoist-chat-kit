@@ -3,7 +3,7 @@ import {createStreamingParser} from '@openuidev/lang-core';
 import {cloneDeep} from 'lodash';
 import {beforeAll, describe, expect, it} from 'vitest';
 import {
-    chatUiCardSpec,
+    chatUiRecordCardSpec,
     chatUiChartSpec,
     chatUiStatCardsSpec,
     chatUiStackSpec,
@@ -95,17 +95,19 @@ describe('toOpenUiLibrary', () => {
         expect(schema.$defs.ActionExpression).toEqual(ACTION_EXPRESSION);
     });
 
-    it('maps the actions of the built-in card to an array of ActionExpression refs', () => {
-        const catalog = new ChatUiCatalog({components: [chatUiStackSpec(), chatUiCardSpec()]}),
+    it('maps the actions of the built-in record card to an array of ActionExpression refs', () => {
+        const catalog = new ChatUiCatalog({
+                components: [chatUiStackSpec(), chatUiRecordCardSpec()]
+            }),
             {schema, components} = toOpenUiLibrary(catalog, {root: 'stack'});
 
-        expect(schema.$defs.Card.properties.actions).toEqual({
+        expect(schema.$defs.RecordCard.properties.actions).toEqual({
             type: 'array',
             items: {$ref: '#/$defs/ActionExpression'}
         });
         expect(schema.$defs.ActionExpression).toEqual(ACTION_EXPRESSION);
-        // The card takes only `send` actions, so its prop lists the one step that makes one.
-        expect(components.Card.signature).toContain('actions?: @ToAssistant[]');
+        // The record card takes only `send` actions, so its prop lists the one step that makes one.
+        expect(components.RecordCard.signature).toContain('actions?: @ToAssistant[]');
     });
 
     it('does not recognize a clone of an action schema, which must be placed as is', () => {
@@ -173,7 +175,7 @@ describe('toOpenUiLibrary', () => {
                     chatUiStackSpec(),
                     chatUiStatCardsSpec(),
                     chatUiChartSpec(),
-                    chatUiCardSpec()
+                    chatUiRecordCardSpec()
                 ]
             }),
             {components} = toOpenUiLibrary(catalog, {root: 'stack'}),
@@ -190,7 +192,7 @@ describe('toOpenUiLibrary', () => {
         expect(components.Chart.signature).toContain(
             'series: {name: string; data: (number | (number | string)[])[]}[]'
         );
-        expect(components.Card.signature).toContain(
+        expect(components.RecordCard.signature).toContain(
             `fields: {label: string; value: number | string; format?: ${formats}; ` +
                 'decimals?: number}[]'
         );
@@ -289,14 +291,14 @@ describe('toOpenUiLibrary', () => {
 
     it("maps the kit's lowercase built-in names to uppercase OpenUI names by default", () => {
         const catalog = new ChatUiCatalog({
-                components: [chatUiStackSpec(), chatUiCardSpec(), chatUiMarkdownSpec()]
+                components: [chatUiStackSpec(), chatUiRecordCardSpec(), chatUiMarkdownSpec()]
             }),
             library = toOpenUiLibrary(catalog, {root: 'stack'});
 
         expect(library.root).toBe('Stack');
-        expect(Object.keys(library.components)).toEqual(['Stack', 'Card', 'Markdown']);
-        expect(library.toCatalogName('Card')).toBe('card');
-        expect(library.toCatalogName('card')).toBeNull();
+        expect(Object.keys(library.components)).toEqual(['Stack', 'RecordCard', 'Markdown']);
+        expect(library.toCatalogName('RecordCard')).toBe('recordCard');
+        expect(library.toCatalogName('recordCard')).toBeNull();
     });
 
     it('throws when a component name is not a valid OpenUI component name', () => {
