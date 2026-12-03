@@ -2,8 +2,9 @@
 export interface ChatUiSpecOptions {
     /**
      * Name of the component in its catalog, and in documents and programs. A standalone
-     * component also has the tool `show_<name>`. Defaults to the component's own name, such as
-     * `grid`, `chart` or `tabContainer`.
+     * component also has a tool: `show_<name>` for a name you give, and a default tool for the
+     * default name, such as `show_grid` or `show_stat_card_strip`. Defaults to the component's own
+     * name, such as `grid`, `chart` or `tabContainer`.
      */
     name?: string;
 
