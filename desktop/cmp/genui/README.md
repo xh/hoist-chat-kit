@@ -84,10 +84,13 @@ chatUiProgressBarSpec(opts)   → ChatUiComponentSpec<ChatUiProgressBarSpecProps
 ```
 
 Each factory returns a spec for a `ChatUiCatalog`. The catalog turns the spec into a tool named
-for it, in snake case: `show_grid`, `show_chart`, `show_stat_card_strip`, `show_record_card`,
-`show_callout` and `show_tree_map` by default. With a `name`, the tool is `show_<name>`. When the
-model calls the tool, the catalog checks the props against the spec's schema and its `validate`
-function. It then calls the spec's `render`, which returns the matching component.
+`show_<name>`, or the spec's own `toolName`. The default tools are `show_grid`, `show_chart`,
+`show_stat_card_strip`, `show_record_card`, `show_callout` and `show_tree_map`. The stat card strip,
+record card and tree map specs set a `toolName` in snake case for their default name only. With a
+`name` of your own, the tool is `show_<name>`.
+
+When the model calls the tool, the catalog checks the props against the spec's schema and its
+`validate` function. It then calls the spec's `render`, which returns the matching component.
 
 The stack, markdown, tab container, card, badge, separator, property table and progress bar
 components set `standalone: false`, so they have no tool or tag of their own. They show only inside
