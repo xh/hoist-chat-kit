@@ -156,6 +156,8 @@ grep -rnE "chatUiMetrics|ChatUiMetric|xh-chat-ui-metrics|show_metrics|xh-chat-ti
 - Move an override of `--xh-chat-tile-min-width` or `--xh-chat-tile-value-font-size`, both
   removed, to `--xh-stat-card-min-content-width` or `--xh-stat-card-value-font-size`, set under
   `.xh-chat-ui-stat-card-strip`.
+- Add a migration for stored replies that name `metrics`, or they show as a fallback - see
+  [Render stored v3 replies](#render-stored-v3-replies).
 
 **Before:**
 
@@ -229,6 +231,12 @@ Its catalog name is now `recordCard`, its tool `show_record_card`, and its class
 `xh-chat-ui-record-card`. Its props do not change. It now renders a Hoist `Card` that holds a
 `PropertyTable`, so the kit's own field markup is gone.
 
+`chatUiCardSpec()`, `ChatUiCardSpecProps`, the catalog name `card` and the class
+`xh-chat-ui-card` still exist, with a new meaning. They are a container over Hoist's `Card`, which
+groups other components under a title. Code that still calls `chatUiCardSpec()` compiles, but it
+builds that container, and the catalog loses its `show_card` tool with no error. `tsc` does not
+report these uses, so find each one with the search below.
+
 **Find affected code:**
 
 ```bash
@@ -240,8 +248,7 @@ grep -rnE "chatUiCard|ChatUiCard|xh-chat-ui-card|show_card|xh-chat-card-section-
   `ChatUiCardSpecOptions` and `ChatUiCardProps` to `ChatUiRecordCardField`,
   `ChatUiRecordCardSpecProps`, `ChatUiRecordCardSpecOptions` and `ChatUiRecordCardProps`.
 - Update prompts, documents and adapters that name the `card` component or the `show_card` tool.
-  Use `recordCard` and `show_record_card`. The name `card` now belongs to a container over Hoist's
-  `Card`, which groups other components under a title. It refuses the props of a record.
+  Use `recordCard` and `show_record_card`. The new `card` refuses the props of a record.
 - Regenerate a catalog export for a server, as the tool name changed - see Step 5.
 - Move style overrides of `.xh-chat-ui-card` and its `xh-chat-ui-card__*` classes to
   `.xh-chat-ui-record-card` and `xh-chat-ui-record-card__*`.
@@ -261,6 +268,43 @@ new ChatUiCatalog({components: [chatUiCardSpec({maxFields: 8})]});
 new ChatUiCatalog({components: [chatUiRecordCardSpec({maxFields: 8})]});
 ```
 
+#### Render stored v3 replies
+
+A reply stored under v3 still names `card` or `metrics`. The new `card` refuses its props, and no
+component is named `metrics`, so each shows as a fallback. The catalog's `migrations` option
+upgrades a stored document from the `catalogVersion` its reply records in
+`metadata.catalogVersion`. Add an entry keyed by the `catalog.version` of the app's v3 catalog. If
+that catalog changed while on v3, add an entry for each version.
+
+```typescript
+import {mapValues} from 'lodash';
+
+// The `catalog.version` of the app's v3 catalog, as its stored replies record it.
+const V3_VERSION = 'd41c7e2a';
+
+new ChatUiCatalog({
+    components,
+    migrations: {
+        [V3_VERSION]: doc => ({
+            ...doc,
+            catalogVersion: null,
+            elements: mapValues(doc.elements, el => {
+                if (el.component === 'card') return {...el, component: 'recordCard'};
+                if (el.component !== 'metrics') return el;
+                const {metrics, ...rest} = el.props;
+                return {...el, component: 'statCardStrip', props: {...rest, cards: metrics}};
+            })
+        })
+    }
+});
+```
+
+A `null` version ends the chain of migrations. The entry upgrades `card` and `metrics` elements in
+a `show_ui` document or an `xh.chat.ui` data part, and `<ui-card/>` and `<ui-metrics/>` tags in the
+text of a reply. It does not reach a stored call to the `show_card` or `show_metrics` tool. The v4
+catalog has no such tool. The chat shows that call as it shows any tool with no spec: a quiet row
+that opens to its input and output.
+
 ## Verification Checklist
 
 - [ ] The chat shows its usual spacing, frames and colors in light and dark themes.
@@ -268,6 +312,8 @@ new ChatUiCatalog({components: [chatUiRecordCardSpec({maxFields: 8})]});
 - [ ] Tooltips show on hover and on keyboard focus.
 - [ ] The expanded table and chart dialog opens and closes.
 - [ ] `tsc` passes, and each `ChatUiAdapter` takes the context object.
+- [ ] A search finds no `chatUiCardSpec`, `ChatUiCardSpecProps`, `card` component or
+      `xh-chat-ui-card` class left from v3. `tsc` does not report them.
 - [ ] A reply that shows a stat card strip draws a row of Hoist `StatCard`s, with deltas in color.
 - [ ] A reply that shows a record card draws a Hoist `Card` with its fields in a `PropertyTable`.
 - [ ] If the catalog configures text formats, a server that loads its export reports no version

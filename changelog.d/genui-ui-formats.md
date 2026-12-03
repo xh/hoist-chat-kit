@@ -17,7 +17,10 @@
   The record card now renders a Hoist `Card` that holds a `PropertyTable`. Removed the
   `xh-chat-ui-card__fields`, `__field`, `__label` and `__value` classes and the
   `--xh-chat-card-section-pad` variable. Set Hoist's `--xh-card-*` and `--xh-property-table-*`
-  variables under `.xh-chat-ui-record-card` instead. See
+  variables under `.xh-chat-ui-record-card` instead. `chatUiCardSpec()`, `ChatUiCardSpecProps` and
+  the catalog name `card` now belong to a container over Hoist's `Card`. Code that still calls
+  `chatUiCardSpec()` compiles but loses the `show_card` tool, so search for each use. Stored
+  replies that name `card` or `metrics` need a catalog migration. See
   [Rename the Card Spec](docs/upgrade-notes/v4-upgrade-notes.md#8-rename-the-card-spec).
 * Removed `AgUiCodecConfig.state`. The chat now holds the agent's state, and `AgUiCodec` sends it
   with each run. Move a codec `state` to `ChatModelConfig.prepareAgentState`. A backend that
@@ -63,7 +66,7 @@
   optional target. It formats the figure over the bar. The model puts several in a stack. Hoist's
   `ProgressBar` has no compact size, so a bar looks the same in a compact chat. It is not
   standalone.
-* Added `trend` to a card of `chatUiStatCardsSpec()`, the past values of that figure, which its
+* Added `trend` to a card of `chatUiStatCardStripSpec()`, the past values of that figure, which its
   `StatCard` draws as a Hoist `Sparkline` under the value. The `maxTrendPoints` option bounds it.
 * Added `chatUiRadioInputSpec()`, a list of choices with one selected over Hoist's `RadioInput`.
   It keeps the type of each value, number or text. `chatUiInputSpecs()` returns it.

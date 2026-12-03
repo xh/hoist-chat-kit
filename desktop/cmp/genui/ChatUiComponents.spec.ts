@@ -7,13 +7,21 @@ import {runInAction} from '@xh/hoist/mobx';
 import {initTestAppAsync} from '@xh/hoist/test-support';
 import {beforeAll, beforeEach, describe, expect, it, onTestFinished, vi} from 'vitest';
 import {ChatModel} from '../../../core';
-import {type ChatUiAction, ChatUiCatalog, type ChatUiRenderContext} from '../../../genui';
+import {mapValues} from 'lodash';
+import {
+    type ChatUiAction,
+    ChatUiCatalog,
+    type ChatUiDocument,
+    type ChatUiDocumentContext,
+    type ChatUiRenderContext
+} from '../../../genui';
 import {ScriptedChatTransport} from '../../../transport';
 import {chatUiRecordCard, chatUiRecordCardSpec} from './ChatUiRecordCard';
 import {chatUiChart, type ChatUiChartProps} from './ChatUiChart';
 import {chatUiStatCardStripSpec, type ChatUiStatCardStripSpecProps} from './ChatUiStatCardStrip';
 import {chatUiStackSpec} from './ChatUiStack';
 import {chatUiMarkdownSpec} from './ChatUiMarkdown';
+import {chatUiCardSpec} from './ChatUiCard';
 
 /**
  * The built-in generative UI components render props as the model writes them. Apps rely on each
@@ -498,6 +506,89 @@ describe('generative UI components', () => {
                 openButton = screen.getByRole('button', {name: 'Open report'}) as HTMLButtonElement;
             expect(sendButton.disabled).toBe(true);
             expect(openButton.disabled).toBe(false);
+        });
+    });
+
+    describe('a stored v3.1 reply', () => {
+        // The entry that the v4 upgrade notes give, for a reply stored as `card` or `metrics`.
+        const V3_VERSION = 'v3-catalog-version',
+            migrateV3 = (doc: ChatUiDocument): ChatUiDocument => ({
+                ...doc,
+                catalogVersion: null,
+                elements: mapValues(doc.elements, el => {
+                    if (el.component === 'card') return {...el, component: 'recordCard'};
+                    if (el.component !== 'metrics') return el;
+                    const {metrics, ...rest} = el.props;
+                    return {...el, component: 'statCardStrip', props: {...rest, cards: metrics}};
+                })
+            }),
+            catalog = new ChatUiCatalog({
+                components: [
+                    chatUiStackSpec(),
+                    chatUiRecordCardSpec(),
+                    chatUiStatCardStripSpec(),
+                    chatUiCardSpec()
+                ],
+                modes: ['tools', 'tags', 'document'],
+                migrations: {[V3_VERSION]: migrateV3}
+            }),
+            context: ChatUiDocumentContext = {
+                chatModel: {
+                    getMessage: () => ({metadata: {catalogVersion: V3_VERSION}})
+                } as unknown as ChatModel,
+                messageId: 'm1',
+                part: {type: 'text', id: 'p1', text: '', state: 'done'},
+                isPartial: false
+            };
+
+        it('renders a card element as a record card, and metrics as a stat card strip', () => {
+            const {container} = render(
+                fragment({
+                    children: catalog.renderDocument(
+                        {
+                            root: 'top',
+                            elements: {
+                                top: {component: 'stack', props: {}, children: ['acme', 'kpis']},
+                                acme: {
+                                    component: 'card',
+                                    props: {title: 'Acme', fields: [{label: 'Rating', value: 'A+'}]}
+                                },
+                                kpis: {
+                                    component: 'metrics',
+                                    props: {metrics: [{label: 'Revenue', value: 1250000}]}
+                                }
+                            }
+                        },
+                        context
+                    )
+                })
+            );
+
+            expect(container.querySelector('.xh-chat-ui-fallback')).toBeNull();
+            expect(container.querySelector('.xh-chat-ui-record-card legend').textContent).toBe(
+                'Acme'
+            );
+            expect(texts(container, '.xh-chat-ui-stat-card-strip .xh-stat-card__title')).toEqual([
+                'Revenue'
+            ]);
+        });
+
+        it('renders card and metrics tags in its text the same way', () => {
+            const segments = catalog.parseText(
+                    'Acme:\n\n<ui-card title="Acme" fields=\'[{"label": "Rating", "value": "A+"}]\'/>' +
+                        '\n\n<ui-metrics metrics=\'[{"label": "Revenue", "value": 1250000}]\'/>'
+                ),
+                {container} = render(
+                    fragment({
+                        children: segments.map((it, idx) =>
+                            fragment({key: idx, children: catalog.renderSegment(it, context)})
+                        )
+                    })
+                );
+
+            expect(container.querySelector('.xh-chat-ui-fallback')).toBeNull();
+            expect(container.querySelector('.xh-chat-ui-record-card')).toBeTruthy();
+            expect(container.querySelector('.xh-chat-ui-stat-card-strip')).toBeTruthy();
         });
     });
 });
