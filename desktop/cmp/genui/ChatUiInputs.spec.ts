@@ -19,7 +19,7 @@ import {ScriptedChatTransport, textEvents} from '../../../transport';
 import {chatMessageList} from '../chat/ChatMessageList';
 import {chatUiInputSpecs} from './ChatUiInput';
 import {chatUiStackSpec} from './ChatUiStack';
-import {chatUiTextSpec} from './ChatUiText';
+import {chatUiMarkdownSpec} from './ChatUiMarkdown';
 
 /**
  * The built-in form components put Hoist's inputs, `FormField` and `Button` to work in generative
@@ -51,7 +51,7 @@ describe('built-in form components', () => {
                 'select',
                 'dateInput',
                 'checkbox',
-                'switch',
+                'switchInput',
                 'segmentedControl',
                 'radioInput',
                 'slider'
@@ -139,7 +139,7 @@ describe('built-in form components', () => {
                 top: {component: 'stack', props: {}, children: ['qty', 'ok', 'live', 'start']},
                 qty: {component: 'numberInput', props: {name: 'qty'}},
                 ok: {component: 'checkbox', props: {name: 'ok', label: 'OK'}},
-                live: {component: 'switch', props: {name: 'live', label: 'Live'}},
+                live: {component: 'switchInput', props: {name: 'live', label: 'Live'}},
                 start: {component: 'dateInput', props: {name: 'start'}}
             });
 
@@ -887,7 +887,7 @@ describe('built-in form components', () => {
             'root = Stack([region, note, form])\n' +
             '$region = "emea"\n' +
             'region = Select("region", [{value: "emea", label: "EMEA"}, {value: "apac", label: "APAC"}], "Region", null, null, null, $region)\n' +
-            'note = Text("Showing " + ($region == "apac" ? "Asia Pacific" : "Europe"))\n' +
+            'note = Markdown("Showing " + ($region == "apac" ? "Asia Pacific" : "Europe"))\n' +
             'form = Form([name, submit], "Details")\n' +
             'name = TextInput("name", "Name", null, {required: true}, $name)\n' +
             'submit = Button("Submit", @ToAssistant("Use these details", {name: $name, region: $region}), "primary")';
@@ -912,7 +912,7 @@ describe('built-in form components', () => {
                     'root = Stack([name, note])\n' +
                         '$a = "x"\n' +
                         'name = TextInput("name", "Name", null, null, $a = "x" + $value)\n' +
-                        'note = Text("Value " + $a)'
+                        'note = Markdown("Value " + $a)'
                 ),
                 {container} = render(chatMessageList({model: chatModel}));
             await act(async () => {
@@ -960,7 +960,7 @@ describe('built-in form components', () => {
                 'level = Slider("level", 0, 10, "Level", 1, null, null, $level)\n' +
                 'go = Button("Go", @ToAssistant("Level " + $level))\n' +
                 'reset = Button("Reset", @Reset($level))\n' +
-                'now = Text("Now " + $level)';
+                'now = Markdown("Now " + $level)';
 
             const renderSlider = async () => {
                 const chatModel = createOpenUiChat(SLIDER_PROGRAM),
@@ -1038,7 +1038,7 @@ const chatHost = hoistCmp.factory<HoistProps<ChatModel>>({
 
 function createCatalog(): ChatUiCatalog {
     return new ChatUiCatalog({
-        components: [chatUiStackSpec(), chatUiTextSpec(), ...chatUiInputSpecs()],
+        components: [chatUiStackSpec(), chatUiMarkdownSpec(), ...chatUiInputSpecs()],
         modes: ['document']
     });
 }
@@ -1124,7 +1124,7 @@ function createChatModel(): ChatModel {
 // A chat whose first reply is an OpenUI Lang program, and whose later replies are text.
 function createOpenUiChat(program: string): ChatModel {
     const catalog = new ChatUiCatalog({
-            components: [chatUiStackSpec(), chatUiTextSpec(), ...chatUiInputSpecs()],
+            components: [chatUiStackSpec(), chatUiMarkdownSpec(), ...chatUiInputSpecs()],
             textFormats: [openUiLangFormat({root: 'stack', bindings: true})],
             modes: ['openui']
         }),

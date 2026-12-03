@@ -49,7 +49,7 @@ export interface ChatUiPropertyTableSpecOptions extends ChatUiSpecOptions {
  * fields of a record. It renders Hoist's `PropertyTable`, and formats each number. A value that is
  * missing or blank shows as `-`. While the props stream, only complete values show.
  *
- * It has no frame, title or actions. Use the card spec for a record with those.
+ * It has no frame, title or actions. Use the record card spec for a record with those.
  *
  * It has no tool or tag of its own. The model nests it in a document.
  */
@@ -136,4 +136,4 @@ const MAX_COLUMNS = 4;
 
 const DESCRIPTION =
     'A list of labeled values, such as the fields of a record. Use it for facts about one ' +
-    'thing. Use stat cards for headline figures, and a grid for many records.';
+    'thing. Use a stat card strip for headline figures, and a grid for many records.';

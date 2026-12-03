@@ -3,11 +3,11 @@ import {createStreamingParser} from '@openuidev/lang-core';
 import {cloneDeep} from 'lodash';
 import {beforeAll, describe, expect, it} from 'vitest';
 import {
-    chatUiCardSpec,
+    chatUiRecordCardSpec,
     chatUiChartSpec,
-    chatUiStatCardsSpec,
+    chatUiStatCardStripSpec,
     chatUiStackSpec,
-    chatUiTextSpec
+    chatUiMarkdownSpec
 } from '../../desktop/cmp/genui';
 import {chatUiActionSchema} from '../ChatUiAction';
 import {ChatUiCatalog} from '../ChatUiCatalog';
@@ -95,17 +95,19 @@ describe('toOpenUiLibrary', () => {
         expect(schema.$defs.ActionExpression).toEqual(ACTION_EXPRESSION);
     });
 
-    it('maps the actions of the built-in card to an array of ActionExpression refs', () => {
-        const catalog = new ChatUiCatalog({components: [chatUiStackSpec(), chatUiCardSpec()]}),
+    it('maps the actions of the built-in record card to an array of ActionExpression refs', () => {
+        const catalog = new ChatUiCatalog({
+                components: [chatUiStackSpec(), chatUiRecordCardSpec()]
+            }),
             {schema, components} = toOpenUiLibrary(catalog, {root: 'stack'});
 
-        expect(schema.$defs.Card.properties.actions).toEqual({
+        expect(schema.$defs.RecordCard.properties.actions).toEqual({
             type: 'array',
             items: {$ref: '#/$defs/ActionExpression'}
         });
         expect(schema.$defs.ActionExpression).toEqual(ACTION_EXPRESSION);
-        // The card takes only `send` actions, so its prop lists the one step that makes one.
-        expect(components.Card.signature).toContain('actions?: @ToAssistant[]');
+        // The record card takes only `send` actions, so its prop lists the one step that makes one.
+        expect(components.RecordCard.signature).toContain('actions?: @ToAssistant[]');
     });
 
     it('does not recognize a clone of an action schema, which must be placed as is', () => {
@@ -171,37 +173,39 @@ describe('toOpenUiLibrary', () => {
         const catalog = new ChatUiCatalog({
                 components: [
                     chatUiStackSpec(),
-                    chatUiStatCardsSpec(),
+                    chatUiStatCardStripSpec(),
                     chatUiChartSpec(),
-                    chatUiCardSpec()
+                    chatUiRecordCardSpec()
                 ]
             }),
             {components} = toOpenUiLibrary(catalog, {root: 'stack'}),
             formats = '"number" | "percent" | "currency" | "none"';
 
-        expect(components.StatCards.signature).toContain(
-            `StatCards(cards: {label: string; value: number | string; format?: ${formats}; ` +
+        expect(components.StatCardStrip.signature).toContain(
+            `StatCardStrip(cards: {label: string; value: number | string; format?: ${formats}; ` +
                 'decimals?: number; delta?: number;'
         );
-        expect(components.StatCards.signature).toContain('; trend?: number[]}[])');
+        expect(components.StatCardStrip.signature).toContain('; trend?: number[]}[])');
         expect(components.Chart.signature).toContain(
             'xAxis?: {type?: "category" | "datetime"; categories?: string[]; title?: string}'
         );
         expect(components.Chart.signature).toContain(
             'series: {name: string; data: (number | (number | string)[])[]}[]'
         );
-        expect(components.Card.signature).toContain(
+        expect(components.RecordCard.signature).toContain(
             `fields: {label: string; value: number | string; format?: ${formats}; ` +
                 'decimals?: number}[]'
         );
     });
 
     it('adds a Props line to the description, with the first line of each prop description', () => {
-        const catalog = new ChatUiCatalog({components: [chatUiStackSpec(), chatUiStatCardsSpec()]}),
+        const catalog = new ChatUiCatalog({
+                components: [chatUiStackSpec(), chatUiStatCardStripSpec()]
+            }),
             {components} = toOpenUiLibrary(catalog, {root: 'stack'}),
-            [description, props] = components.StatCards.description.split('\n');
+            [description, props] = components.StatCardStrip.description.split('\n');
 
-        expect(description).toBe(chatUiStatCardsSpec().description);
+        expect(description).toBe(chatUiStatCardStripSpec().description);
         expect(props).toMatch(/^Props: /);
         expect(props).toContain(
             'cards[].value: A number, or short text shown as is. Send the full number - a ' +
@@ -289,14 +293,14 @@ describe('toOpenUiLibrary', () => {
 
     it("maps the kit's lowercase built-in names to uppercase OpenUI names by default", () => {
         const catalog = new ChatUiCatalog({
-                components: [chatUiStackSpec(), chatUiCardSpec(), chatUiTextSpec()]
+                components: [chatUiStackSpec(), chatUiRecordCardSpec(), chatUiMarkdownSpec()]
             }),
             library = toOpenUiLibrary(catalog, {root: 'stack'});
 
         expect(library.root).toBe('Stack');
-        expect(Object.keys(library.components)).toEqual(['Stack', 'Card', 'Text']);
-        expect(library.toCatalogName('Card')).toBe('card');
-        expect(library.toCatalogName('card')).toBeNull();
+        expect(Object.keys(library.components)).toEqual(['Stack', 'RecordCard', 'Markdown']);
+        expect(library.toCatalogName('RecordCard')).toBe('recordCard');
+        expect(library.toCatalogName('recordCard')).toBeNull();
     });
 
     it('throws when a component name is not a valid OpenUI component name', () => {

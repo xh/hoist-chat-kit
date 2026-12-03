@@ -13,9 +13,9 @@ import {
 import {chatUiSkeleton} from './ChatUiFrame';
 import type {ChatUiSpecOptions, ChatUiIntent, ChatUiNumberFormat} from './Types';
 import '../../../styles/vars.scss';
-import './ChatUiStatCards.scss';
+import './ChatUiStatCardStrip.scss';
 
-/** One figure of a stat cards component, as written by the model. Each shows as a Hoist `StatCard`. */
+/** One figure of a stat card strip, as written by the model. Each shows as a Hoist `StatCard`. */
 export interface ChatUiStatCard {
     /** What the value measures, such as `Revenue`. */
     label: string;
@@ -61,14 +61,14 @@ export interface ChatUiStatCard {
     trend?: number[];
 }
 
-/** Props of a stat cards component, as written by the model. */
-export interface ChatUiStatCardsSpecProps {
+/** Props of a stat card strip component, as written by the model. */
+export interface ChatUiStatCardStripSpecProps {
     /** The figures, in display order. */
     cards: ChatUiStatCard[];
 }
 
-/** Options for {@link chatUiStatCardsSpec}. */
-export interface ChatUiStatCardsSpecOptions extends ChatUiSpecOptions {
+/** Options for {@link chatUiStatCardStripSpec}. */
+export interface ChatUiStatCardStripSpecOptions extends ChatUiSpecOptions {
     /** Most figures the model may send. Default 4 - more figures read better as a table. */
     maxItems?: number;
 
@@ -77,26 +77,26 @@ export interface ChatUiStatCardsSpecOptions extends ChatUiSpecOptions {
 }
 
 /**
- * A stat cards component for a {@link ChatUiCatalog}: a row of key figures, each with a label, a
- * headline value and an optional change. It renders Hoist's `StatCardStrip`, with a `StatCard`
- * per figure. The spec formats each number, and the strip wraps cards to fit the width of the
- * chat. A figure with a `trend` draws it as a Hoist `Sparkline` under the value. While the props
- * stream, only complete figures show.
+ * A stat card strip component for a {@link ChatUiCatalog}: a row of key figures, each with a label,
+ * a headline value and an optional change. It renders Hoist's `StatCardStrip`, with a `StatCard`
+ * per figure. The spec formats each number, and the strip wraps cards to fit the width of the chat.
+ * A figure with a `trend` draws it as a Hoist `Sparkline` under the value. While the props stream,
+ * only complete figures show.
  *
  * Only the delta has color, always with an arrow, so that color is never the only signal. Style
- * the cards through Hoist's `--xh-stat-card-*` CSS variables, under `.xh-chat-ui-stat-cards`.
+ * the cards through Hoist's `--xh-stat-card-*` CSS variables, under `.xh-chat-ui-stat-card-strip`.
  *
- * The model's tool is `show_stat_cards`. With a `name`, it is `show_<name>`.
+ * The model's tool is `show_stat_card_strip`. With a `name`, it is `show_<name>`.
  */
-export function chatUiStatCardsSpec(
-    opts: ChatUiStatCardsSpecOptions = {}
-): ChatUiComponentSpec<ChatUiStatCardsSpecProps> {
+export function chatUiStatCardStripSpec(
+    opts: ChatUiStatCardStripSpecOptions = {}
+): ChatUiComponentSpec<ChatUiStatCardStripSpecProps> {
     const {name = NAME, description = DESCRIPTION, maxItems = 4, maxTrendPoints = 60} = opts;
 
     return {
         name,
-        kitComponent: 'statCards',
-        toolName: name === NAME ? 'show_stat_cards' : null,
+        kitComponent: 'statCardStrip',
+        toolName: name === NAME ? 'show_stat_card_strip' : null,
         description,
         props: {
             type: 'object',
@@ -166,7 +166,7 @@ export function chatUiStatCardsSpec(
             const complete = (isPartial ? dropRight(cards) : (cards ?? [])).filter(isPlainObject);
             if (isEmpty(complete)) return isPartial ? chatUiSkeleton(SKELETON_HEIGHT) : null;
             return statCardStrip({
-                className: 'xh-chat-ui-stat-cards',
+                className: 'xh-chat-ui-stat-card-strip',
                 children: complete.map(toStatCard)
             });
         },
@@ -183,9 +183,9 @@ export function chatUiStatCardsSpec(
 //------------------
 // Implementation
 //------------------
-const NAME = 'statCards',
+const NAME = 'statCardStrip',
     DESCRIPTION =
-        'A row of stat cards: key figures, each a label, a headline value and an optional ' +
+        'A strip of stat cards: key figures, each a label, a headline value and an optional ' +
         'change. Use it for a few headline figures - a summary ahead of the detail, or a ' +
         'dashboard at a glance.';
 
@@ -230,7 +230,7 @@ function toDetail({label, deltaLabel, trend, format, decimals}: ChatUiStatCard):
         name = `${label} trend: ${data.length} values, from ${fmt(first(data))} to ${fmt(last(data))}`;
 
     return span({
-        className: 'xh-chat-ui-stat-cards__trend',
+        className: 'xh-chat-ui-stat-card-strip__trend',
         children: [
             span({omit: !deltaLabel, children: deltaLabel}),
             sparkline({

@@ -5,7 +5,7 @@ import type {ReactNode} from 'react';
 import {renderToStaticMarkup} from 'react-dom/server';
 import {beforeAll, describe, expect, it, onTestFinished, vi} from 'vitest';
 import {ChatModel} from '../../core';
-import {chatUiCardSpec, chatUiStackSpec} from '../../desktop/cmp/genui';
+import {chatUiRecordCardSpec, chatUiStackSpec} from '../../desktop/cmp/genui';
 import {ScriptedChatTransport} from '../../transport';
 import {chatUiActionSchema, type ChatUiAction} from '../ChatUiAction';
 import {ChatUiCatalog} from '../ChatUiCatalog';
@@ -314,12 +314,15 @@ describe('openUiToDocument', () => {
 
     it('labels the actions of a component that requires labels, such as the built-in card', () => {
         const catalog = new ChatUiCatalog({
-                components: [chatUiStackSpec(), chatUiCardSpec({actionTypes: ['send', 'openUrl']})]
+                components: [
+                    chatUiStackSpec(),
+                    chatUiRecordCardSpec({actionTypes: ['send', 'openUrl']})
+                ]
             }),
             library = toOpenUiLibrary(catalog, {root: 'stack'}),
             text =
                 'root = Stack([card], "column", "medium")\n' +
-                'card = Card("Acme", "Tier 1", [{label: "Exposure", value: 4}], ' +
+                'card = RecordCard("Acme", "Tier 1", [{label: "Exposure", value: 4}], ' +
                 '[@ToAssistant("Show details"), @OpenUrl("https://xh.io/report")])',
             result = createStreamingParser(library.schema, library.root).set(text, true),
             {document, isPartial, elementErrors} = openUiToDocument(result, library, {
@@ -360,12 +363,12 @@ describe('openUiToDocument', () => {
 
         const translateCard = (actionTypes: ChatUiAction['type'][], actions: string) => {
             const catalog = new ChatUiCatalog({
-                    components: [chatUiStackSpec(), chatUiCardSpec({actionTypes})]
+                    components: [chatUiStackSpec(), chatUiRecordCardSpec({actionTypes})]
                 }),
                 library = toOpenUiLibrary(catalog, {root: 'stack'}),
                 text =
                     'root = Stack([card])\n' +
-                    `card = Card("Acme", "Tier 1", [{label: "Exposure", value: 4}], ${actions})`,
+                    `card = RecordCard("Acme", "Tier 1", [{label: "Exposure", value: 4}], ${actions})`,
                 result = createStreamingParser(library.schema, library.root).set(text, true),
                 translation = openUiToDocument(result, library, {complete: true, catalog});
             return {catalog, translation, card: translation.document.elements.card};

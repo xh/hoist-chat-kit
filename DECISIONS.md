@@ -151,7 +151,7 @@ still in force, with their amendments. Do not read the whole file.
 | [D127](#d127-openui-lang-state-and-queries-run-on-lang-cores-runtime-and-a-program-cannot-change-data) | OpenUI Lang state and queries run on lang-core's runtime, and a program cannot change data | Accepted |
 | [D128](#d128-a-spec-gives-a-hoist-component-plain-data-safe-text-and-one-model) | A spec gives a Hoist component plain data, safe text and one model | Amended by D132 |
 | [D129](#d129-each-built-in-input-owns-one-hoist-field-and-a-form-sends-within-the-caps-of-a-send) | Each built-in input owns one Hoist field, and a form sends within the caps of a send | Accepted |
-| [D132](#d132-a-spec-takes-the-name-of-the-hoist-component-it-renders) | A spec takes the name of the Hoist component it renders | Accepted |
+| [D132](#d132-a-spec-takes-the-name-of-the-hoist-component-it-renders) | A spec takes the name of the Hoist component it renders | Amended by D140 |
 | [D133](#d133-a-tool-opts-in-to-being-allowed-for-the-conversation) | A tool opts in to being allowed for the conversation | Accepted |
 | [D134](#d134-the-chat-panel-is-the-drop-zone-for-files) | The chat panel is the drop zone for files | Accepted |
 | [D135](#d135-framed-chips-share-one-set-of-variables) | Framed chips share one set of variables | Accepted |
@@ -159,6 +159,7 @@ still in force, with their amendments. Do not read the whole file.
 | [D137](#d137-an-allow-list-entry-matches-by-origin-and-path-prefix) | An allow list entry matches by origin and path prefix | Accepted |
 | [D138](#d138-a-tool-can-refuse-calls-from-ui-actions) | A tool can refuse calls from UI actions | Accepted |
 | [D139](#d139-an-answer-renderer-lays-out-a-catalogs-documents) | An answer renderer lays out a catalog's documents | Accepted |
+| [D140](#d140-every-built-in-spec-has-the-name-of-its-hoist-component) | Every built-in spec has the name of its Hoist component | Accepted |
 
 ## D1. A standalone package that follows Hoist's own conventions
 
@@ -2974,7 +2975,7 @@ to tell typed text from a default.
 
 ## D132. A spec takes the name of the Hoist component it renders
 
-**Status.** Accepted. Amends D124 and D128.
+**Status.** Accepted. Amends D124 and D128. Amended by D140.
 
 **Decision.** Each built-in spec takes the name of the hoist-react component it renders. Its
 factory, catalog name, tool, props and classes use that name, and the kit keeps no term of its own
@@ -3158,3 +3159,37 @@ imports no `impl` file.
 an app could not combine it with a subclass of its own. Register the renderer as a
 `ChatUiAdapter`. An adapter translates a data part into a document. It cannot replace the document
 tool, or the layout of a document the model wrote.
+## D140. Every built-in spec has the name of its Hoist component
+
+**Status.** Accepted. Amends D132.
+
+**Decision.** Every built-in spec now takes the name of the Hoist component it renders, as D132
+has it. Nine catalog names changed:
+
+| Was | Now |
+|---|---|
+| `text` | `markdown` |
+| `switch` | `switchInput` |
+| `treemap` | `treeMap` |
+| `tabs` | `tabContainer` |
+| `card` | `recordCard` |
+| `section` | `card` |
+| `progressBars` | `progressBar` |
+| `badges` | `badge` |
+| `statCards` | `statCardStrip` |
+
+Factories, types, tools, OpenUI names and classes follow, such as `chatUiRecordCardSpec()`,
+`show_record_card` and `xh-chat-ui-record-card`. The record card took `recordCard` so that `card`
+could go to the spec over Hoist's `Card`. `badge` and `progressBar` show one item each, with the
+props of that item, and the model lays several out in a `stack`. `statCardStrip` keeps its list,
+as Hoist's `StatCardStrip` takes the cards. `form` and `stack` keep their names. `form` has the
+role of Hoist's `Form`: the scope that validates and submits its fields. `stack` is not one Hoist
+component: it picks `hbox` or `vbox`, and wraps. No old name stays as an alias.
+
+**Why.** A developer or an agent finds each component in Hoist's docs under its catalog name.
+Layout is the container's job. A spec that holds a list repeats what `stack` does, with a gap,
+a wrap and a cap of its own.
+
+**Alternatives.** Keep `badges` and `progressBars` as lists. Their names would not match Hoist,
+and each list needs its own cap and count of items not shown. Keep the old names as aliases.
+D132 rejected that: two names for one spec double the docs and the prompt.

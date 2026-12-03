@@ -21,7 +21,7 @@ import type {ChatUiDocument} from './ChatUiDocument';
  *         root: 'root',
  *         elements: {
  *             root: {component: 'stack', props: {}, children: ['count', 'step']},
- *             count: {component: 'text', props: {text: `Count: ${counter.count}`}},
+ *             count: {component: 'markdown', props: {text: `Count: ${counter.count}`}},
  *             step: {
  *                 component: 'numberInput',
  *                 props: {name: 'step', value: counter.step},

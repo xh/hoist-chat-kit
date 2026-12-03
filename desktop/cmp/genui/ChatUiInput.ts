@@ -8,7 +8,7 @@ import {chatUiRadioInputSpec} from './ChatUiRadioInput';
 import {chatUiSegmentedControlSpec} from './ChatUiSegmentedControl';
 import {chatUiSelectSpec} from './ChatUiSelect';
 import {chatUiSliderSpec} from './ChatUiSlider';
-import {chatUiSwitchSpec} from './ChatUiSwitch';
+import {chatUiSwitchInputSpec} from './ChatUiSwitchInput';
 import {chatUiTextAreaSpec} from './ChatUiTextArea';
 import {chatUiTextInputSpec} from './ChatUiTextInput';
 
@@ -72,7 +72,7 @@ export interface ChatUiOption {
  *
  * ```ts
  * const catalog = new ChatUiCatalog({
- *     components: [chatUiStackSpec(), chatUiTextSpec(), ...chatUiInputSpecs()],
+ *     components: [chatUiStackSpec(), chatUiMarkdownSpec(), ...chatUiInputSpecs()],
  *     modes: ['document']
  * });
  * ```
@@ -87,7 +87,7 @@ export function chatUiInputSpecs(): ChatUiComponentSpec<any>[] {
         chatUiSelectSpec(),
         chatUiDateInputSpec(),
         chatUiCheckboxSpec(),
-        chatUiSwitchSpec(),
+        chatUiSwitchInputSpec(),
         chatUiSegmentedControlSpec(),
         chatUiRadioInputSpec(),
         chatUiSliderSpec()

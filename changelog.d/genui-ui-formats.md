@@ -3,17 +3,22 @@
 * `ChatUiAdapter.translate()` now takes `{catalog, isPartial}` as its second argument, in place of
   the catalog. See
   [Update Protocol Adapters](docs/upgrade-notes/v4-upgrade-notes.md#4-update-protocol-adapters).
-* Renamed `chatUiMetricsSpec()` to `chatUiStatCardsSpec()`, which renders Hoist's `StatCardStrip`
-  with a `StatCard` per figure. Its catalog name is now `statCards`, its tool `show_stat_cards` and
-  its `metrics` prop `cards`. Renamed `ChatUiMetric` and the spec's props and options types to
-  match. Removed the `ChatUiMetrics` component, `chatUiMetrics()`, `ChatUiMetricsProps` and the
-  `xh-chat-ui-metrics__*` classes, and the `--xh-chat-tile-min-width` and
-  `--xh-chat-tile-value-font-size` variables. Set Hoist's `--xh-stat-card-*` variables instead. See
-  [Move Metrics to the Stat Cards Spec](docs/upgrade-notes/v4-upgrade-notes.md#6-move-metrics-to-the-stat-cards-spec).
-* `ChatUiCard` now renders a Hoist `Card` that holds a `PropertyTable`. Removed the
+* Renamed `chatUiMetricsSpec()` to `chatUiStatCardStripSpec()`, which renders Hoist's
+  `StatCardStrip` with a `StatCard` per figure. Its catalog name is now `statCardStrip`, its tool
+  `show_stat_card_strip` and its `metrics` prop `cards`. Renamed `ChatUiMetric` to `ChatUiStatCard`,
+  and the spec's props and options types to match. Removed the `ChatUiMetrics` component,
+  `chatUiMetrics()`, `ChatUiMetricsProps` and the `xh-chat-ui-metrics__*` classes, and the
+  `--xh-chat-tile-min-width` and `--xh-chat-tile-value-font-size` variables. Set Hoist's
+  `--xh-stat-card-*` variables instead. See
+  [Move Metrics to the Stat Card Strip Spec](docs/upgrade-notes/v4-upgrade-notes.md#6-move-metrics-to-the-stat-card-strip-spec).
+* Renamed `chatUiCardSpec()` to `chatUiRecordCardSpec()` and `ChatUiCard` to `ChatUiRecordCard`.
+  Its catalog name is now `recordCard`, its tool `show_record_card` and its class
+  `xh-chat-ui-record-card`. Renamed `ChatUiCardField` and the props and options types to match.
+  The record card now renders a Hoist `Card` that holds a `PropertyTable`. Removed the
   `xh-chat-ui-card__fields`, `__field`, `__label` and `__value` classes and the
   `--xh-chat-card-section-pad` variable. Set Hoist's `--xh-card-*` and `--xh-property-table-*`
-  variables under `.xh-chat-ui-card` instead.
+  variables under `.xh-chat-ui-record-card` instead. See
+  [Rename the Card Spec](docs/upgrade-notes/v4-upgrade-notes.md#8-rename-the-card-spec).
 * Removed `AgUiCodecConfig.state`. The chat now holds the agent's state, and `AgUiCodec` sends it
   with each run. Move a codec `state` to `ChatModelConfig.prepareAgentState`. A backend that
   emits `STATE_SNAPSHOT` now gets its state back with every run. See
@@ -35,26 +40,29 @@
   come. An adapter sets it from the `isPartial` of its context.
 * Added `ChatUiComponentSpec.standalone`. A component that sets it to `false` shows only inside a
   nested answer, with no tool or tag of its own.
-* Added `chatUiStackSpec()`, a column or row container for nested answers, and `chatUiTextSpec()`,
-  a markdown text component for the prose between their components. Neither is standalone.
-* Added `chatUiTabsSpec()` and `chatUiSectionSpec()`, containers for nested answers over Hoist's
-  `TabContainer` and `Card`. Tabs show one child at a time, named by `titles`. A section groups
-  its children under a title, and the user can collapse it. Neither is standalone.
+* Added `chatUiStackSpec()`, a column or row container for nested answers, and
+  `chatUiMarkdownSpec()`, markdown text for the prose between their components. Neither is
+  standalone.
+* Added `chatUiTabContainerSpec()` and `chatUiCardSpec()`, containers for nested answers over
+  Hoist's `TabContainer` and `Card`. A tab container shows one child at a time, named by
+  `titles`. A card groups its children under a title, and the user can collapse it. Neither is
+  standalone.
 * Added `chatUiCalloutSpec()`, a note, success, warning or error message over Hoist's `Callout`,
   with the `show_callout` tool. Its text renders as chat markdown, which loads no image. In a
   `.xh-chat--compact` chat, it takes the callout's compact size.
-* Added `chatUiBadgesSpec()`, a row of Hoist `Badge` labels, and `chatUiSeparatorSpec()`, a Hoist
-  `Separator` between the parts of a nested answer, with an optional label. Neither is standalone.
+* Added `chatUiBadgeSpec()`, a Hoist `Badge` with a short label, and `chatUiSeparatorSpec()`, a
+  Hoist `Separator` between the parts of a nested answer, with an optional label. The model puts
+  several badges in a row stack. Neither is standalone.
 * Added `chatUiTreeMapSpec()`, boxes sized by one number and colored by another over Hoist's
-  `TreeMap`, with the `show_treemap` tool. The app imports two Highcharts modules in its
+  `TreeMap`, with the `show_tree_map` tool. The app imports two Highcharts modules in its
   `Bootstrap.ts`: `highcharts/modules/heatmap`, then `highcharts/modules/treemap`.
 * Added `chatUiPropertyTableSpec()`, a list of labeled values over Hoist's `PropertyTable`. It
   formats each number, and shows its first `maxItems` entries with a count of the rest. A compact
   chat gives it Hoist's compact size. It is not standalone.
-* Added `chatUiProgressBarsSpec()`, a column of Hoist `ProgressBar`s, each a value against a
-  maximum with an optional target. It formats the figure over each bar, and shows its first
-  `maxItems` bars with a count of the rest. Hoist's `ProgressBar` has no compact size, so the bars
-  look the same in a compact chat. It is not standalone.
+* Added `chatUiProgressBarSpec()`, a Hoist `ProgressBar` with a value against a maximum and an
+  optional target. It formats the figure over the bar. The model puts several in a stack. Hoist's
+  `ProgressBar` has no compact size, so a bar looks the same in a compact chat. It is not
+  standalone.
 * Added `trend` to a card of `chatUiStatCardsSpec()`, the past values of that figure, which its
   `StatCard` draws as a Hoist `Sparkline` under the value. The `maxTrendPoints` option bounds it.
 * Added `chatUiRadioInputSpec()`, a list of choices with one selected over Hoist's `RadioInput`.
@@ -167,8 +175,8 @@
 
 * Added the `xh-chat-ui-form`, `xh-chat-ui-field` and `xh-chat-ui-button` classes, on the form
   components. They take their look from Hoist's `FormFieldSet`, `FormField` and `Button`.
-* `ChatUiCard` shows its subtitle beside the title in the card's header, and its actions in a row
-  at the foot of the card. A compact chat gives its table Hoist's compact size.
+* `ChatUiRecordCard` shows its subtitle beside the title in the card's header, and its actions in
+  a row at the foot of the card. A compact chat gives its table Hoist's compact size.
 * Added the `xh-chat-ui-stack--framed` class to a titled stack, which insets its children from
   the border of its frame.
 

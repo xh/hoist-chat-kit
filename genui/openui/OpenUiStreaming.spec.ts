@@ -4,11 +4,11 @@ import {creates, hoistCmp, HoistModel} from '@xh/hoist/core';
 import {initTestAppAsync} from '@xh/hoist/test-support';
 import {beforeAll, beforeEach, describe, expect, it, vi} from 'vitest';
 import {
-    chatUiCardSpec,
+    chatUiRecordCardSpec,
     chatUiChartSpec,
-    chatUiStatCardsSpec,
+    chatUiStatCardStripSpec,
     chatUiStackSpec,
-    chatUiTextSpec
+    chatUiMarkdownSpec
 } from '../../desktop/cmp/genui';
 import {ChatUiCatalog} from '../ChatUiCatalog';
 import type {ChatUiDocumentContext, ChatUiFallbackSpec} from '../ChatUiComponentSpec';
@@ -29,10 +29,10 @@ describe('OpenUI Lang streaming', () => {
 
     const PROGRAM =
         'root = Stack([lead, kpis, acme, trend], "column")\n' +
-        'lead = Text("Q3 at a glance.")\n' +
-        'kpis = StatCards([{label: "P&L", value: -12656923, format: "currency"}, ' +
+        'lead = Markdown("Q3 at a glance.")\n' +
+        'kpis = StatCardStrip([{label: "P&L", value: -12656923, format: "currency"}, ' +
         '{label: "Margin", value: 0.184, format: "percent", delta: -0.012}])\n' +
-        'acme = Card("Acme Corp", "Tier 1", [{label: "Exposure", value: 4200000, ' +
+        'acme = RecordCard("Acme Corp", "Tier 1", [{label: "Exposure", value: 4200000, ' +
         'format: "currency", decimals: 0}, {label: "Rating", value: "A+"}], ' +
         '[@ToAssistant("Show my open trades with Acme Corp.")])\n' +
         'trend = Chart("Monthly revenue", "column", {categories: ["Jan", "Feb", "Mar"]}, ' +
@@ -107,9 +107,9 @@ function createCatalog(
     return new ChatUiCatalog({
         components: [
             chatUiStackSpec(),
-            chatUiTextSpec(),
-            chatUiStatCardsSpec(),
-            chatUiCardSpec(),
+            chatUiMarkdownSpec(),
+            chatUiStatCardStripSpec(),
+            chatUiRecordCardSpec(),
             chatUiChartSpec()
         ],
         textFormats: [openUiLangFormat({root: 'stack', ...opts})],

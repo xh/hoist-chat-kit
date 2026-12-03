@@ -1,5 +1,5 @@
 import {describe, expect, it} from 'vitest';
-import {chatUiTextSpec} from '../desktop/cmp/genui';
+import {chatUiMarkdownSpec} from '../desktop/cmp/genui';
 import {ChatUiCatalog} from '../genui';
 import {isAllowedUrl} from './UrlUtils';
 
@@ -34,9 +34,10 @@ describe('isAllowedUrl', () => {
     it.each(cases)('decides %s, as a catalog does', (_, list, url, ok) => {
         expect(isAllowedUrl(url, list)).toBe(ok);
         expect(
-            new ChatUiCatalog({components: [chatUiTextSpec()], urlAllowList: list}).isUrlAllowed(
-                url
-            )
+            new ChatUiCatalog({
+                components: [chatUiMarkdownSpec()],
+                urlAllowList: list
+            }).isUrlAllowed(url)
         ).toBe(ok);
     });
 });

@@ -1,0 +1,125 @@
+import {progressBar} from '@xh/hoist/cmp/progressbar';
+import {isEmpty, isFinite, isPlainObject, isString} from 'lodash';
+import type {ReactNode} from 'react';
+import type {ChatUiComponentSpec} from '../../../genui';
+import {CHAT_UI_NUMBER_FORMAT_SCHEMA, fmtChatUiNumber} from './ChatUiFormat';
+import {CHAT_UI_INTENTS, toHoistIntent} from './impl/ChatUiIntents';
+import type {ChatUiIntent, ChatUiNumberFormat, ChatUiSpecOptions} from './Types';
+
+/** Props of a progress bar component, as written by the model. It shows as a `ProgressBar`. */
+export interface ChatUiProgressBarSpecProps {
+    /** What the bar measures, shown over it. */
+    label: string;
+
+    /** The value, from 0 to `max`. A value outside that range shows an empty or a full bar. */
+    value: number;
+
+    /** Value of a full bar. Default 100, or 1 with the `percent` format. */
+    max?: number;
+
+    /**
+     * How the figure over the bar shows the value and `max`, such as `$7,200 of $10,000`. With
+     * `percent`, the figure is the share of `max`, such as `24.9%`. With none, it is the whole
+     * percent of `max`.
+     */
+    format?: ChatUiNumberFormat;
+
+    /** Color of the fill - for example `danger` for a limit that is close. Default `primary`. */
+    intent?: ChatUiIntent;
+
+    /** Value to mark on the bar with a line, for a goal or a threshold. */
+    target?: number;
+}
+
+/**
+ * A progress bar component for a {@link ChatUiCatalog}: a value against a maximum, such as usage
+ * against a limit or the progress of a task. It renders a Hoist `ProgressBar`, and formats the
+ * figure over it. It shows once its props are complete. The model puts several in a stack.
+ *
+ * It has no tool or tag of its own. The model nests it in a document.
+ */
+export function chatUiProgressBarSpec(
+    opts: ChatUiSpecOptions = {}
+): ChatUiComponentSpec<ChatUiProgressBarSpecProps> {
+    const {name = 'progressBar', description = DESCRIPTION} = opts;
+
+    return {
+        name,
+        kitComponent: 'progressBar',
+        description,
+        props: {
+            type: 'object',
+            required: ['label', 'value'],
+            additionalProperties: false,
+            properties: {
+                label: {type: 'string', minLength: 1, maxLength: 60},
+                value: {type: 'number', description: 'The value, from 0 to max.'},
+                max: {
+                    type: 'number',
+                    description: 'Value of a full bar. Default 100, or 1 with "percent".'
+                },
+                format: {
+                    ...CHAT_UI_NUMBER_FORMAT_SCHEMA,
+                    description:
+                        'Shows the value and max in this format, as "$7,200 of $10,000". ' +
+                        '"percent" shows the share of max. Default the whole percent of max.'
+                },
+                intent: {
+                    enum: CHAT_UI_INTENTS,
+                    description: 'Color of the fill. Default "primary".'
+                },
+                target: {
+                    type: 'number',
+                    description: 'Value to mark with a line, for a goal.'
+                }
+            }
+        },
+        standalone: false,
+        render: (bar, {isPartial}) => {
+            // While streaming, the value may be cut short.
+            if (isPartial || !isBar(bar)) return null;
+            const max = toMax(bar);
+            return progressBar({
+                className: 'xh-chat-ui-progress-bar',
+                label: bar.label,
+                value: bar.value,
+                max,
+                valueRenderer: toValueRenderer(bar.format, max),
+                intent: toHoistIntent(bar.intent),
+                target: isFinite(bar.target) ? bar.target : null
+            });
+        },
+        result: ({label}) => label,
+        example: {label: 'Budget', value: 7200, max: 10000, format: 'currency', intent: 'warning'}
+    };
+}
+
+//------------------
+// Implementation
+//------------------
+const DESCRIPTION =
+    'A progress bar: a label and a value against a maximum. Use it for usage against a limit, ' +
+    'or for the progress of a task or a goal. Put several in a stack.';
+
+const FORMATS: ChatUiNumberFormat[] = ['number', 'percent', 'currency', 'none'];
+
+// A bar with no number has no place on its track, and Hoist would draw it empty.
+function isBar(bar: unknown): bar is ChatUiProgressBarSpecProps {
+    if (!isPlainObject(bar)) return false;
+    const {label, value} = bar as ChatUiProgressBarSpecProps;
+    return isString(label) && !isEmpty(label) && isFinite(value);
+}
+
+// A full bar is above zero. A fraction, as the percent format takes it, is full at 1.
+function toMax({max, format}: ChatUiProgressBarSpecProps): number {
+    return isFinite(max) && max > 0 ? max : format === 'percent' ? 1 : 100;
+}
+
+// The figure over the bar. With no format, null leaves Hoist's default: the value as a whole
+// percent of `max`. With `percent`, one figure: the share of `max`. A model may write a fraction
+// with no `max`, or a raw value with its `max`, and both read the same.
+function toValueRenderer(format: ChatUiNumberFormat, max: number): (value: number) => ReactNode {
+    if (!FORMATS.includes(format)) return null;
+    const fmt = (it: number) => fmtChatUiNumber(it, format, null, {compact: true, zeroPad: false});
+    return value => (format === 'percent' ? `${fmt(value / max)}` : `${fmt(value)} of ${fmt(max)}`);
+}

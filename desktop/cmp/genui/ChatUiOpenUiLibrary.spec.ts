@@ -5,15 +5,15 @@ import {beforeAll, describe, expect, it, onTestFinished, vi} from 'vitest';
 import type {ChatModel} from '../../../core';
 import {ChatUiCatalog} from '../../../genui';
 import {openUiLangFormat, toOpenUiLibrary} from '../../../genui/openui';
-import {chatUiBadgesSpec} from './ChatUiBadges';
+import {chatUiBadgeSpec} from './ChatUiBadge';
 import {chatUiCalloutSpec} from './ChatUiCallout';
-import {chatUiProgressBarsSpec} from './ChatUiProgressBars';
+import {chatUiProgressBarSpec} from './ChatUiProgressBar';
 import {chatUiPropertyTableSpec} from './ChatUiPropertyTable';
 import {chatUiSeparatorSpec} from './ChatUiSeparator';
-import {chatUiSectionSpec} from './ChatUiSection';
+import {chatUiCardSpec} from './ChatUiCard';
 import {chatUiStackSpec} from './ChatUiStack';
-import {chatUiTabsSpec} from './ChatUiTabs';
-import {chatUiTextSpec} from './ChatUiText';
+import {chatUiTabContainerSpec} from './ChatUiTabContainer';
+import {chatUiMarkdownSpec} from './ChatUiMarkdown';
 import {chatUiTreeMapSpec} from './ChatUiTreeMap';
 
 /**
@@ -27,26 +27,26 @@ describe('built-in specs as an OpenUI library', () => {
     const INTENT = '"none" | "primary" | "success" | "warning" | "danger"',
         FORMAT = '"number" | "percent" | "currency" | "none"',
         CHILDREN =
-            '(Stack | Text | Tabs | Section | Callout | Badges | Separator | Treemap | ' +
-            'PropertyTable | ProgressBars)[]';
+            '(Stack | Markdown | TabContainer | Card | Callout | Badge | Separator | TreeMap | ' +
+            'PropertyTable | ProgressBar)[]';
 
     it('writes a signature per component, with a container taking its children first', () => {
         const {components} = toOpenUiLibrary(createCatalog(), {root: 'stack'});
 
-        expect(components.Tabs.signature).toBe(`Tabs(children?: ${CHILDREN}, titles: string[])`);
-        expect(components.Section.signature).toBe(
-            `Section(children?: ${CHILDREN}, title?: string, intent?: ${INTENT}, ` +
+        expect(components.TabContainer.signature).toBe(
+            `TabContainer(children?: ${CHILDREN}, titles: string[])`
+        );
+        expect(components.Card.signature).toBe(
+            `Card(children?: ${CHILDREN}, title?: string, intent?: ${INTENT}, ` +
                 'collapsible?: boolean, collapsed?: boolean)'
         );
         expect(components.Callout.signature).toBe(
             `Callout(intent?: ${INTENT}, title?: string, text: string)`
         );
-        expect(components.Badges.signature).toBe(
-            `Badges(badges: {label: string; intent?: ${INTENT}}[])`
-        );
+        expect(components.Badge.signature).toBe(`Badge(label: string, intent?: ${INTENT})`);
         expect(components.Separator.signature).toBe('Separator(label?: string)');
-        expect(components.Treemap.signature).toBe(
-            'Treemap(title?: string, nodes: {label: string; value: number; heat?: number}[], ' +
+        expect(components.TreeMap.signature).toBe(
+            'TreeMap(title?: string, nodes: {label: string; value: number; heat?: number}[], ' +
                 `format?: ${FORMAT}, decimals?: number, heatLabel?: string, ` +
                 `heatFormat?: ${FORMAT})`
         );
@@ -54,18 +54,20 @@ describe('built-in specs as an OpenUI library', () => {
             'PropertyTable(entries: {label: string; value?: number | string | boolean; ' +
                 `format?: ${FORMAT}; decimals?: number; intent?: ${INTENT}}[], columns?: number)`
         );
-        expect(components.ProgressBars.signature).toBe(
-            'ProgressBars(bars: {label: string; value: number; max?: number; ' +
-                `format?: ${FORMAT}; intent?: ${INTENT}; target?: number}[])`
+        expect(components.ProgressBar.signature).toBe(
+            'ProgressBar(label: string, value: number, max?: number, ' +
+                `format?: ${FORMAT}, intent?: ${INTENT}, target?: number)`
         );
     });
 
     it('tells the model how to write each prop, in the description of its component', () => {
         const {components} = toOpenUiLibrary(createCatalog(), {root: 'stack'});
 
-        expect(components.Tabs.description).toContain('titles: Title of each tab, in the order');
+        expect(components.TabContainer.description).toContain(
+            'titles: Title of each tab, in the order'
+        );
         expect(components.Callout.description).toContain('intent: "primary" for a note');
-        expect(components.Treemap.description).toContain('nodes[].heat: Color of the box');
+        expect(components.TreeMap.description).toContain('nodes[].heat: Color of the box');
     });
 
     it('renders a program of them with the Hoist components behind each', () => {
@@ -87,31 +89,31 @@ describe('built-in specs as an OpenUI library', () => {
                 component: 'callout',
                 props: {text: 'VaR is over its limit.', intent: 'warning', title: 'Limit breach'}
             },
-            tags: {component: 'badges', props: {badges: [{label: 'Rates', intent: 'danger'}]}},
+            tags: {component: 'badge', props: {label: 'Rates', intent: 'danger'}},
             facts: {
                 component: 'propertyTable',
                 props: {entries: [{label: 'Desk', value: 'Rates'}], columns: 2}
             },
             usage: {
-                component: 'progressBars',
-                props: {bars: [{label: 'VaR', value: 8.1, max: 10, target: 7.5}]}
+                component: 'progressBar',
+                props: {label: 'VaR', value: 8.1, max: 10, target: 7.5}
             },
             rule: {component: 'separator', props: {}},
             views: {
-                component: 'tabs',
+                component: 'tabContainer',
                 props: {titles: ['Exposure', 'Detail']},
                 children: ['map', 'detail']
             },
             map: {
-                component: 'treemap',
+                component: 'treeMap',
                 props: {title: 'Exposure', nodes: [{label: 'Rates', value: 42}]}
             },
             detail: {
-                component: 'section',
+                component: 'card',
                 props: {title: 'By desk', collapsible: true},
                 children: ['body']
             },
-            body: {component: 'text', props: {text: 'Rates leads.'}}
+            body: {component: 'markdown', props: {text: 'Rates leads.'}}
         });
         expect(catalog.validateDocument(segment.document)).toEqual([]);
 
@@ -133,18 +135,18 @@ describe('built-in specs as an OpenUI library', () => {
             container.querySelector('.xh-property-table.xh-chat-ui-property-table').textContent
         ).toBe('DeskRates');
         expect(
-            container.querySelector('.xh-chat-ui-progress-bars [role="progressbar"]').textContent
+            container.querySelector('.xh-chat-ui-progress-bar[role="progressbar"]').textContent
         ).toBe('VaR81%');
         expect(container.querySelectorAll('.xh-tab-container [role="tab"]')).toHaveLength(2);
-        expect(container.querySelector('.xh-chat-ui-treemap')).toBeTruthy();
+        expect(container.querySelector('.xh-chat-ui-tree-map')).toBeTruthy();
     });
 
-    it('never shows a section open that the program then collapses', () => {
+    it('never shows a card open that the program then collapses', () => {
         const catalog = createCatalog(),
             head = [
                 'root = Stack([sec])',
-                'inner = Badges([{label: "Inside"}, {label: "More"}])',
-                'sec = Section([inner], "Detail", "primary", true'
+                'inner = Badge("Inside")',
+                'sec = Card([inner], "Detail", "primary", true'
             ].join('\n'),
             renderProgram = (text: string, isStreaming: boolean) => {
                 const [segment] = catalog.parseText(text, {
@@ -181,29 +183,29 @@ describe('built-in specs as an OpenUI library', () => {
 const PROGRAM = [
     'root = Stack([note, tags, facts, usage, rule, views])',
     'note = Callout("warning", "Limit breach", "VaR is over its limit.")',
-    'tags = Badges([{label: "Rates", intent: "danger"}])',
+    'tags = Badge("Rates", "danger")',
     'facts = PropertyTable([{label: "Desk", value: "Rates"}], 2)',
-    'usage = ProgressBars([{label: "VaR", value: 8.1, max: 10, target: 7.5}])',
+    'usage = ProgressBar("VaR", 8.1, 10, null, null, 7.5)',
     'rule = Separator()',
-    'views = Tabs([map, detail], ["Exposure", "Detail"])',
-    'map = Treemap("Exposure", [{label: "Rates", value: 42}])',
-    'detail = Section([body], "By desk", null, true)',
-    'body = Text("Rates leads.")'
+    'views = TabContainer([map, detail], ["Exposure", "Detail"])',
+    'map = TreeMap("Exposure", [{label: "Rates", value: 42}])',
+    'detail = Card([body], "By desk", null, true)',
+    'body = Markdown("Rates leads.")'
 ].join('\n');
 
 function createCatalog(): ChatUiCatalog {
     return new ChatUiCatalog({
         components: [
             chatUiStackSpec(),
-            chatUiTextSpec(),
-            chatUiTabsSpec(),
-            chatUiSectionSpec(),
+            chatUiMarkdownSpec(),
+            chatUiTabContainerSpec(),
+            chatUiCardSpec(),
             chatUiCalloutSpec(),
-            chatUiBadgesSpec(),
+            chatUiBadgeSpec(),
             chatUiSeparatorSpec(),
             chatUiTreeMapSpec(),
             chatUiPropertyTableSpec(),
-            chatUiProgressBarsSpec()
+            chatUiProgressBarSpec()
         ],
         textFormats: [openUiLangFormat({root: 'stack'})],
         modes: ['openui']

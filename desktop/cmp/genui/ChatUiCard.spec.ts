@@ -4,23 +4,24 @@ import {initTestAppAsync} from '@xh/hoist/test-support';
 import {beforeAll, describe, expect, it} from 'vitest';
 import type {ChatModel} from '../../../core';
 import {ChatUiCatalog} from '../../../genui';
-import {chatUiBadgesSpec} from './ChatUiBadges';
-import {chatUiSectionSpec} from './ChatUiSection';
+import {chatUiBadgeSpec} from './ChatUiBadge';
+import {chatUiCardSpec} from './ChatUiCard';
 
 /**
- * The section spec groups the children of a nested answer in Hoist's Card. Apps rely on the
- * card's title and intent, on a section the user can collapse, and on a collapsed section that
+ * The card spec groups the children of a nested answer in Hoist's Card. Apps rely on the
+ * card's title and intent, on a card the user can collapse, and on a collapsed card that
  * builds its children only when first opened.
  */
-describe('chatUiSectionSpec', () => {
+describe('chatUiCardSpec', () => {
     beforeAll(() => initTestAppAsync());
 
-    const catalog = new ChatUiCatalog({components: [chatUiSectionSpec(), chatUiBadgesSpec()]}),
+    const catalog = new ChatUiCatalog({components: [chatUiCardSpec(), chatUiBadgeSpec()]}),
         doc = (props: object) => ({
             root: 'top',
             elements: {
-                top: {component: 'section', props, children: ['a']},
-                a: {component: 'badges', props: {badges: [{label: 'Inside'}, {label: 'More'}]}}
+                top: {component: 'card', props, children: ['a']},
+                // Complete, so it shows while the card's own props stream.
+                a: {component: 'badge', props: {label: 'Inside'}, isPartial: false}
             }
         }),
         renderDoc = (props: object, isPartial = false) =>
@@ -37,12 +38,12 @@ describe('chatUiSectionSpec', () => {
 
     it('renders its children in a Hoist Card, with its title and the color of its intent', () => {
         const {container} = renderDoc({title: 'By desk', intent: 'warning'}),
-            card = container.querySelector('.xh-card.xh-chat-ui-section');
+            card = container.querySelector('.xh-card.xh-chat-ui-card');
 
         expect(card.className).toContain('xh-card--intent-warning');
         expect(card.querySelector('legend').textContent).toBe('By desk');
         expect(card.querySelector('.xh-card__content .xh-badge').textContent).toBe('Inside');
-        // A section that cannot collapse has a plain header, not a button.
+        // A card that cannot collapse has a plain header, not a button.
         expect(screen.queryByRole('button')).toBeNull();
     });
 
@@ -64,7 +65,7 @@ describe('chatUiSectionSpec', () => {
         expect(card.className).toContain('xh-card--expanded');
     });
 
-    it('builds the children of a collapsed section on first expand, and keeps them after', () => {
+    it('builds the children of a collapsed card on first expand, and keeps them after', () => {
         const {container} = renderDoc({title: 'Detail', collapsed: true});
         expect(container.querySelector('.xh-card').className).toContain('xh-card--collapsed');
         expect(container.querySelector('.xh-badge')).toBeNull();
@@ -113,14 +114,14 @@ describe('chatUiSectionSpec', () => {
                             root: 'top',
                             elements: {
                                 top: {
-                                    component: 'section',
+                                    component: 'card',
                                     props,
                                     children: ['a'],
                                     isPartial: isElementPartial
                                 },
                                 a: {
-                                    component: 'badges',
-                                    props: {badges: [{label: 'Inside'}]},
+                                    component: 'badge',
+                                    props: {label: 'Inside'},
                                     isPartial: false
                                 }
                             }
@@ -143,7 +144,7 @@ describe('chatUiSectionSpec', () => {
         rerender(render1({title: 'Detail', intent: 'primary', collapsible: true}, true));
         expect(container.querySelector('.xh-badge')).toBeNull();
 
-        // The section's statement is complete, while the rest of the program still streams.
+        // The card's statement is complete, while the rest of the program still streams.
         rerender(
             render1({title: 'Detail', intent: 'primary', collapsible: true, collapsed: true}, false)
         );
@@ -156,17 +157,17 @@ describe('chatUiSectionSpec', () => {
     });
 
     it('is a container that shows only inside a document, and reads as its title when copied', () => {
-        const spec = chatUiSectionSpec();
+        const spec = chatUiCardSpec();
 
         expect(spec.slots).toEqual(['default']);
         expect(spec.standalone).toBe(false);
-        expect(catalog.validate('section', {title: 'By desk', intent: 'loud'})).not.toEqual([]);
+        expect(catalog.validate('card', {title: 'By desk', intent: 'loud'})).not.toEqual([]);
         expect(spec.result({title: 'By desk'})).toBe('By desk');
         expect(spec.result({})).toBe('');
         expect(
             catalog.toCopyText([
                 {type: 'document', document: doc({title: 'By desk'}), isPartial: false, source: ''}
             ])
-        ).toBe('By desk\nInside, More');
+        ).toBe('By desk\nInside');
     });
 });
