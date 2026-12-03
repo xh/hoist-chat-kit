@@ -4,6 +4,7 @@ import {
     CATEGORY_CHART_TYPES,
     CATEGORY_SERIES_TYPES,
     categoryChart,
+    type CategoryChartConfig,
     CategoryChartModel,
     type CategoryChartType,
     type CategorySeriesType,
@@ -365,7 +366,8 @@ class ChatUiCategoryChartLocalModel extends ChatUiChartCardModel<CategoryChartMo
     }
 
     protected override createChartModel(config: PlainObject): CategoryChartModel {
-        return new CategoryChartModel(config as CategoryChartSpec & {store: PlainObject});
+        // The config gives its formats as refs, which the model resolves as setSpec() does.
+        return new CategoryChartModel(config as CategoryChartConfig);
     }
 
     // The type and stacking the user picked in the expanded chart: drawn here, and written back

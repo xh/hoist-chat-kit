@@ -16,7 +16,11 @@ import {
     without
 } from 'lodash';
 import type {PlainObject} from '@xh/hoist/core';
-import type {ChartFormatArgs, ChartFormatId, ChartFormatRef} from '@xh/hoist/cmp/chart';
+import type {
+    ChartFormatArgs,
+    ChartFormatId,
+    ChartFormatRef
+} from '@xh/hoist/cmp/chart/impl/ChartFormats';
 import type {StoreConfig} from '@xh/hoist/data';
 import {LocalDate} from '@xh/hoist/utils/datetime';
 import {

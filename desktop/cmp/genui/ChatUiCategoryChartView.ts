@@ -1,5 +1,10 @@
 import type {ReactNode} from 'react';
-import {categoryChart, CategoryChartModel, type CategoryChartType} from '@xh/hoist/cmp/chart';
+import {
+    categoryChart,
+    type CategoryChartConfig,
+    CategoryChartModel,
+    type CategoryChartType
+} from '@xh/hoist/cmp/chart';
 import {creates, hoistCmp, type HoistProps} from '@xh/hoist/core';
 import {segmentedControl} from '@xh/hoist/desktop/cmp/input';
 import type {PanelProps} from '@xh/hoist/desktop/cmp/panel';
@@ -171,12 +176,13 @@ class ChatUiCategoryChartViewLocalModel extends ChatUiChartViewModel<
 
     protected override createChartModel(rows: ChatDataFrame): CategoryChartModel {
         const {props} = this;
+        // The config gives its formats as refs, which the model resolves as setSpec() does.
         return new CategoryChartModel({
             ...toCategoryChartSpec(props),
             store: toChartStoreConfig(
                 rows,
                 getCategoryStoreTypes(rows.columns, props.categoryField)
             )
-        });
+        } as CategoryChartConfig);
     }
 }

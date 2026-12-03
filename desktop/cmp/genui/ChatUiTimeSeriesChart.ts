@@ -6,6 +6,7 @@ import {
     TIME_SERIES_TYPES,
     type TimeBandSpec,
     timeSeriesChart,
+    type TimeSeriesChartConfig,
     TimeSeriesChartModel,
     type TimeMarkerSpec,
     type TimeSeriesPaneSpec,
@@ -13,7 +14,6 @@ import {
     type TimeSeriesType,
     type ValueLineSpec
 } from '@xh/hoist/cmp/chart';
-import type {TimeSeriesChartSpec} from '@xh/hoist/cmp/chart/impl/TimeSeriesChartSpec';
 import {div} from '@xh/hoist/cmp/layout';
 import {hoistCmp, type PlainObject, useLocalModel, uses} from '@xh/hoist/core';
 import {Icon} from '@xh/hoist/icon';
@@ -457,7 +457,8 @@ class ChatUiTimeSeriesChartLocalModel extends ChatUiChartCardModel<TimeSeriesCha
     }
 
     protected override createChartModel(config: PlainObject): TimeSeriesChartModel {
-        return new TimeSeriesChartModel(config as TimeSeriesChartSpec & {store: PlainObject});
+        // The config gives its formats as refs, which the model resolves as setSpec() does.
+        return new TimeSeriesChartModel(config as TimeSeriesChartConfig);
     }
 
     @action
