@@ -12,12 +12,14 @@ import {
 import type {PlainObject} from '@xh/hoist/core';
 import {
     CATEGORY_CHART_TYPES,
-    type CategoryChartSpec,
     type CategoryChartType,
     type CategorySeriesSpec,
-    validateCategoryChartSpec,
     type ValueAxisSpec
 } from '@xh/hoist/cmp/chart';
+import {
+    type CategoryChartSpec,
+    validateCategoryChartSpec
+} from '@xh/hoist/cmp/chart/impl/CategoryChartSpec';
 import type {ChatDataColumn, ChatDataFrame} from '../../../../genui';
 import type {ChatUiCategoryChartSpecProps, ChatUiCategorySeries} from '../ChatUiCategoryChart';
 import {

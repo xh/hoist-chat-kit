@@ -7,13 +7,13 @@ import {
     type TimeBandSpec,
     timeSeriesChart,
     TimeSeriesChartModel,
-    type TimeSeriesChartSpec,
     type TimeMarkerSpec,
     type TimeSeriesPaneSpec,
     type TimeSeriesRebase,
     type TimeSeriesType,
     type ValueLineSpec
 } from '@xh/hoist/cmp/chart';
+import type {TimeSeriesChartSpec} from '@xh/hoist/cmp/chart/impl/TimeSeriesChartSpec';
 import {div} from '@xh/hoist/cmp/layout';
 import {hoistCmp, type PlainObject, useLocalModel, uses} from '@xh/hoist/core';
 import {Icon} from '@xh/hoist/icon';

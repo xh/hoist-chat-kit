@@ -5,12 +5,12 @@ import {
     CATEGORY_SERIES_TYPES,
     categoryChart,
     CategoryChartModel,
-    type CategoryChartSpec,
     type CategoryChartType,
     type CategorySeriesType,
     type ChartColor,
     type ValueLineSpec
 } from '@xh/hoist/cmp/chart';
+import type {CategoryChartSpec} from '@xh/hoist/cmp/chart/impl/CategoryChartSpec';
 import {div} from '@xh/hoist/cmp/layout';
 import {hoistCmp, type PlainObject, useLocalModel, uses} from '@xh/hoist/core';
 import {Icon} from '@xh/hoist/icon';

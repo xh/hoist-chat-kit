@@ -315,7 +315,7 @@ Stock. Its props, in the order a model writes them in OpenUI Lang:
 | `title` | Title in the header strip. |
 | `range` | A token - `1m`, `3m`, `6m`, `mtd`, `qtd`, `ytd`, `1y`, `2y`, `3y`, `5y`, `10y`, `all` - or `{start, end}`. A state prop. |
 | `rebase` | `percent` or `index100`. A state prop. |
-| `panes`, `axes`, `valueLines`, `timeBands`, `timeMarkers` | As in Hoist's `TimeSeriesChartSpec`. An axis takes a `format` - `number`, `percent` or `currency` - `decimals`, and `units` of its own. A value line takes a value color. Bands and markers take the neutral color. |
+| `panes`, `axes`, `valueLines`, `timeBands`, `timeMarkers` | As in Hoist's `TimeSeriesChartConfig`. An axis takes a `format` - `number`, `percent` or `currency` - `decimals`, and `units` of its own. A value line takes a value color. Bands and markers take the neutral color. |
 | `filter` | Conditions a row must meet, as in a `ChatDataView`. |
 | `units` | `none`, `thousands`, `millions` or `billions`, for every value axis that is not `percent` and sets no `units` of its own. |
 

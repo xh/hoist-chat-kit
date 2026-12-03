@@ -14,14 +14,16 @@ import {
     omitBy
 } from 'lodash';
 import type {PlainObject} from '@xh/hoist/core';
-import {
-    type TimeSeriesAxisSpec,
-    type TimeSeriesChartSpec,
-    type TimeSeriesRange,
-    type TimeSeriesRebase,
-    type TimeSeriesSpec,
-    validateTimeSeriesChartSpec
+import type {
+    TimeSeriesAxisSpec,
+    TimeSeriesRange,
+    TimeSeriesRebase,
+    TimeSeriesSpec
 } from '@xh/hoist/cmp/chart';
+import {
+    type TimeSeriesChartSpec,
+    validateTimeSeriesChartSpec
+} from '@xh/hoist/cmp/chart/impl/TimeSeriesChartSpec';
 import type {ChatDataColumn, ChatDataFrame} from '../../../../genui';
 import type {ChatUiTimeSeriesChartSpecProps, ChatUiTimeSeriesRange} from '../ChatUiTimeSeriesChart';
 import {toTimestamp} from './ChatUiChartData';
