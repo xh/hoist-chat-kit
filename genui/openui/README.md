@@ -366,11 +366,13 @@ of its own:
 ```typescript
 import {ChatModel} from '@xh/hoist-chat-kit/core';
 import {
+    chatUiCategoryChartSpec,
     chatUiChartSpec,
     chatUiGridSpec,
     chatUiStatCardsSpec,
     chatUiStackSpec,
-    chatUiTextSpec
+    chatUiTextSpec,
+    chatUiTimeSeriesChartSpec
 } from '@xh/hoist-chat-kit/desktop/cmp/genui';
 import {ChatUiCatalog} from '@xh/hoist-chat-kit/genui';
 import {openUiLangFormat} from '@xh/hoist-chat-kit/genui/openui';
@@ -384,7 +386,9 @@ export class AnalystModel extends HoistModel {
             chatUiTextSpec(),
             chatUiStatCardsSpec(),
             chatUiGridSpec({maxRows: 50}),
-            chatUiChartSpec()
+            chatUiChartSpec(),
+            chatUiTimeSeriesChartSpec(),
+            chatUiCategoryChartSpec()
         ],
         textFormats: [openUiLangFormat({root: 'stack'})],
         modes: ['openui'],
@@ -642,6 +646,22 @@ called from a program.
 A query result is data only. The kit drops the artifacts that a tool returns with
 `chatToolResult(output, {artifacts})`, so a component that takes data by reference cannot show
 the result of a `Query()`. For a table by reference, have the assistant call the tool.
+
+A data prop that also takes rows - one typed as an `anyOf` with a string branch - takes a query
+result as it is. The built-in `timeSeriesChart` and `categoryChart` have one:
+
+```
+prices = Query("get_prices", {symbol: "AAPL"}, {rows: []})
+chart = TimeSeriesChart(prices.rows, "date", ["close"], "AAPL", "1y")
+```
+
+Until the query has a result, the element's props hold its defaults, and the kit marks the
+element `isLoading`. A component reads it as `context.isLoading`, and can show that its data is
+loading rather than empty.
+
+The rows count toward the gate's cap on values, at each place that reads them. See
+[Show a time series chart](../../desktop/cmp/genui/README.md#show-a-time-series-chart) for the
+sizes that fit.
 
 **Avoid:** listing a tool that changes data in `queryTools`. A query runs with no click, as often
 as its arguments change.
