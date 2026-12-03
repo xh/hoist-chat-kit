@@ -687,6 +687,31 @@ describe('ChatUiCatalog documents', () => {
             ).toBe('[(Head)(a)(b)]');
         });
 
+        it('ignores isLoading that the model wrote on an element', () => {
+            const catalog = createCatalog({components: [STACK, LOADING]}),
+                input = doc({top: {component: 'loading', props: {}, isLoading: true}}),
+                dataPart: ChatDataPart = {
+                    type: 'data',
+                    id: 'd1',
+                    dataType: 'xh.chat.ui',
+                    data: {...input, elements: [{id: 'top', ...input.elements.top}]}
+                };
+
+            expect(
+                markup(
+                    catalog.documentTool.renderer(
+                        callPart('input-available', input),
+                        renderContext()
+                    )
+                )
+            ).toBe('(loading=false)');
+            expect(
+                markup(catalog.createDataRenderers()['xh.chat.ui'](dataPart, renderContext()))
+            ).toBe('(loading=false)');
+            // Code that runs queries sets it on the documents it builds.
+            expect(markup(catalog.renderDocument(input, documentContext()))).toBe('(loading=true)');
+        });
+
         it('offers display-only tools for a server-run loop', () => {
             const {displayTools} = createCatalog();
 
@@ -1017,6 +1042,13 @@ const STACK: ChatUiComponentSpec = {
         description: 'A list.',
         props: {type: 'object', properties: {items: {type: 'array', items: {type: 'string'}}}},
         render: () => null
+    },
+    // Shows whether its data is loading.
+    LOADING: ChatUiComponentSpec = {
+        name: 'loading',
+        description: 'Shows its loading state.',
+        props: {type: 'object', properties: {}},
+        render: (_, {isLoading}) => `(loading=${isLoading})`
     },
     COLUMNS = [{name: 'r', type: 'string' as const}];
 

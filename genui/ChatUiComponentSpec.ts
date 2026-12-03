@@ -106,9 +106,11 @@ export interface ChatUiComponentSpec<P = PlainObject> {
 
     /**
      * Array props with a cap of their own on the items they hold inline, in place of the
-     * catalog's `limits.maxInlineRows`. Set one higher for a prop that takes many rows, such as
-     * the points of a time series, or lower to keep a prop small. The catalog checks the cap, and
-     * the OpenUI Lang prompt states it. Default none.
+     * catalog's `limits.maxInlineRows`. Set one higher for a prop that takes many rows from a data
+     * query at run time, such as the points of a time series from an OpenUI `Query()`, or lower to
+     * keep a prop small. A higher cap applies only where rows may come from a query: rows the
+     * model writes out, in a tool call or a document, stop at `limits.maxInlineRows`. The catalog
+     * checks the cap, and the OpenUI Lang prompt states it. Default none.
      */
     rowProps?: ChatUiRowPropSpec[];
 
@@ -174,6 +176,14 @@ export interface ChatUiRenderContext extends ChatUiDocumentContext {
 
     /** The data behind each reference prop that has a value, by prop name - see `dataProps`. */
     data: Record<string, ChatDataHandle>;
+
+    /**
+     * True while data that the props read is still loading, so that they hold placeholders, such
+     * as the defaults of an OpenUI `Query()` that has no result yet. A component that shows data
+     * can show that it is loading, rather than an empty result. See
+     * {@link ChatUiElement.isLoading}.
+     */
+    isLoading: boolean;
 
     /**
      * The registry that holds the artifacts of the chat - the one `data` reads. A component that

@@ -255,13 +255,37 @@ describe('ChatUiCatalog', () => {
             ]);
         });
 
-        it('takes the cap a component sets for one prop, and the catalog cap for the others', () => {
+        it('caps rows the model writes at the lesser of the prop cap and the catalog cap', () => {
+            const catalog = new ChatUiCatalog({
+                components: [
+                    {
+                        ...POINTS,
+                        rowProps: [
+                            {name: 'rows', maxInlineRows: 5000},
+                            {name: 'tags', maxInlineRows: 3}
+                        ]
+                    }
+                ]
+            });
+
+            expect(catalog.validate('points', {rows: rows(500), tags: tags(3)})).toEqual([]);
+            expect(catalog.validate('points', {rows: rows(501), tags: tags(4)})).toEqual([
+                'rows: expected at most 500 items inline, got 501 - pass large data by reference',
+                'tags: expected at most 3 items inline, got 4 - pass large data by reference'
+            ]);
+        });
+
+        it('takes the cap a prop sets in full for rows that a query may give at run time', () => {
             const catalog = new ChatUiCatalog({
                 components: [{...POINTS, rowProps: [{name: 'rows', maxInlineRows: 5000}]}]
             });
 
-            expect(catalog.validate('points', {rows: rows(5000), tags: tags(500)})).toEqual([]);
-            expect(catalog.validate('points', {rows: rows(5000), tags: tags(501)})).toEqual([
+            expect(
+                catalog.validate('points', {rows: rows(5000), tags: tags(500)}, {queryRows: true})
+            ).toEqual([]);
+            expect(
+                catalog.validate('points', {rows: rows(5000), tags: tags(501)}, {queryRows: true})
+            ).toEqual([
                 'tags: expected at most 500 items inline, got 501 - pass large data by reference'
             ]);
         });
@@ -283,22 +307,53 @@ describe('ChatUiCatalog', () => {
                     elements: {p: {component: 'points', props: {rows: rows(5001), tags: tags(4)}}}
                 };
 
-            expect(catalog.validateDocument(doc)).toEqual([
+            expect(catalog.validateDocument(doc, {queryRows: true})).toEqual([
                 'elements.p.props.rows: expected at most 5000 items inline, got 5001 - pass ' +
                     'large data by reference',
                 'elements.p.props.tags: expected at most 3 items inline, got 4 - pass large ' +
                     'data by reference'
             ]);
+            expect(catalog.validateDocument(doc)[0]).toBe(
+                'elements.p.props.rows: expected at most 500 items inline, got 5001 - pass ' +
+                    'large data by reference'
+            );
         });
 
-        it("sends the prop's own cap back to the model in the error of a tool call", async () => {
+        it('sends the cap on written rows back to the model in the error of a tool call', async () => {
             const tool = new ChatUiCatalog({
                 components: [{...POINTS, rowProps: [{name: 'rows', maxInlineRows: 5000}]}]
             }).tools[0];
 
-            await expect(execute(tool, {rows: rows(5001)})).rejects.toThrow(
-                '- rows: expected at most 5000 items inline, got 5001'
+            await expect(execute(tool, {rows: rows(501)})).rejects.toThrow(
+                '- rows: expected at most 500 items inline, got 501'
             );
+        });
+
+        it('renders rows past the catalog cap up to the prop cap, as a query may give them', () => {
+            const catalog = new ChatUiCatalog({
+                    components: [
+                        {
+                            ...POINTS,
+                            rowProps: [{name: 'rows', maxInlineRows: 5000}],
+                            render: ({rows: points}) => `${points.length} points`
+                        }
+                    ]
+                }),
+                render = (count: number) =>
+                    markup(
+                        catalog.renderDocument(
+                            {
+                                root: 'p',
+                                elements: {p: {component: 'points', props: {rows: rows(count)}}}
+                            },
+                            {...textContext(), isPartial: false}
+                        )
+                    );
+            const warn = vi.spyOn(console, 'warn').mockImplementation(() => {});
+            onTestFinished(() => warn.mockRestore());
+
+            expect(render(2000)).toBe('2000 points');
+            expect(render(5001)).toContain('could not be displayed');
         });
 
         it('refuses a row prop that its schema does not declare, or with no cap of 1 or more', () => {

@@ -1,5 +1,5 @@
 import type {PlainObject} from '@xh/hoist/core';
-import {isArray, isPlainObject, isString, last, pick, uniq} from 'lodash';
+import {isArray, isPlainObject, isString, last, mapValues, omit, pick, uniq} from 'lodash';
 import type {ChatUiDocument, ChatUiElement} from '../ChatUiDocument';
 import type {ChatUiComponentSpec} from '../ChatUiComponentSpec';
 import {isChatUiBindings} from '../ChatUiState';
@@ -193,11 +193,46 @@ export function repairDocument(
     return ret as ChatUiDocument;
 }
 
+/**
+ * A document read from JSON that the model wrote, with no element marked `isLoading`. Only code
+ * that runs queries, such as an OpenUI program, knows that data is still loading. A model that
+ * set the flag would leave a card waiting for rows that never come. Takes `elements` as a map or
+ * a list. Returns the input itself if no element holds the flag.
+ * @internal
+ */
+export function withoutLoadingFlags(doc: unknown): ChatUiDocument {
+    const elements = isPlainObject(doc) ? (doc as PlainObject).elements : null,
+        hasFlag = (it: unknown) => isPlainObject(it) && Object.hasOwn(it as object, 'isLoading'),
+        strip = (it: unknown) => (hasFlag(it) ? omit(it as PlainObject, 'isLoading') : it);
+
+    if (isArray(elements) && elements.some(hasFlag)) {
+        return {
+            ...(doc as PlainObject),
+            elements: elements.map(strip)
+        } as unknown as ChatUiDocument;
+    }
+    if (isPlainObject(elements) && Object.values(elements).some(hasFlag)) {
+        return {
+            ...(doc as PlainObject),
+            elements: mapValues(elements, strip)
+        } as unknown as ChatUiDocument;
+    }
+    return doc as ChatUiDocument;
+}
+
 //------------------
 // Implementation
 //------------------
 const DOCUMENT_KEYS = ['root', 'elements', 'catalogVersion', 'isPartial'],
-    ELEMENT_KEYS = ['component', 'props', 'children', 'slots', 'isPartial', 'bindings'];
+    ELEMENT_KEYS = [
+        'component',
+        'props',
+        'children',
+        'slots',
+        'isPartial',
+        'isLoading',
+        'bindings'
+    ];
 
 function repairElement(
     element: unknown,

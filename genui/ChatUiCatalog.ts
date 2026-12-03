@@ -86,7 +86,8 @@ import {
     elementPath,
     findDanglingRefs,
     findStructureProblems,
-    repairDocument
+    repairDocument,
+    withoutLoadingFlags
 } from './impl/documentStructure';
 import {getOwn} from '../impl/LangUtils';
 import type {ChatUiCallBudget} from './ChatUiCallBudget';
@@ -437,18 +438,26 @@ export class ChatUiCatalog {
      * the genui README. The constructor refuses a schema that uses a keyword outside it which
      * affects validity.
      *
+     * The row cap is for rows the model writes out: a prop's own `rowProps` cap, but never more
+     * than `limits.maxInlineRows`. Set `queryRows` for props whose rows may come from a data query
+     * at run time, as in an OpenUI program, to apply the prop's own cap in full.
+     *
      * @param name - name of the component.
      * @param props - the props to check.
      * @param opts - set `isPartial` for props that are still streaming. Checks that complete props
      *      could still pass are skipped - required properties, minimum sizes, string patterns - as
-     *      is `validate`.
+     *      is `validate`. Set `queryRows` as above.
      * @returns a message for each problem, prefixed with the path of the prop at fault - for
      *      example `rows[3].value: expected number, got string`. Empty if the props are valid.
      */
-    validate(name: string, props: PlainObject, opts: {isPartial?: boolean} = {}): string[] {
+    validate(
+        name: string,
+        props: PlainObject,
+        opts: {isPartial?: boolean; queryRows?: boolean} = {}
+    ): string[] {
         const component = this.getComponent(name);
         if (!component) return [`Unknown component '${name}'.`];
-        return this.validateProps(component, props, !!opts.isPartial, '');
+        return this.validateProps(component, props, !!opts.isPartial, '', [], !!opts.queryRows);
     }
 
     /**
@@ -458,12 +467,16 @@ export class ChatUiCatalog {
      *
      * @param doc - the document to check.
      * @param opts - set `isPartial` for a document still streaming. A missing root, ids that name
-     *      no element yet, and incomplete elements are then not problems.
+     *      no element yet, and incomplete elements are then not problems. Set `queryRows` for a
+     *      document whose rows may come from a data query - see {@link validate}.
      * @returns a message for each problem, prefixed with its path - for example
      *      `elements.chart.props.type: expected one of "line", "bar"`. Empty if the document is
      *      valid.
      */
-    validateDocument(doc: ChatUiDocument, opts: {isPartial?: boolean} = {}): string[] {
+    validateDocument(
+        doc: ChatUiDocument,
+        opts: {isPartial?: boolean; queryRows?: boolean} = {}
+    ): string[] {
         const isPartial = !!opts.isPartial,
             problems = findStructureProblems(doc, {isPartial, ...this.limits});
         if (!isEmpty(problems) || !isPlainObject(doc?.elements)) return problems;
@@ -471,7 +484,7 @@ export class ChatUiCatalog {
         return [
             ...(isPartial ? [] : findDanglingRefs(doc)),
             ...Object.entries(doc.elements).flatMap(([id, it]) =>
-                this.elementProblems(id, it, isPartial)
+                this.findElementProblems(id, it, isPartial, !!opts.queryRows)
             )
         ];
     }
@@ -727,7 +740,7 @@ export class ChatUiCatalog {
     createDataRenderers(adapters: ChatUiAdapter[] = []): Record<string, ChatDataRenderer> {
         return {
             [CHAT_UI_DOCUMENT_DATA_TYPE]: (part, context) =>
-                this.renderDocument(part.data, {
+                this.renderDocument(withoutLoadingFlags(part.data), {
                     ...context,
                     part,
                     isPartial: part.data?.isPartial === true
@@ -836,7 +849,7 @@ export class ChatUiCatalog {
             name = element ? (this.getComponent(element.component)?.name ?? null) : null,
             ownErrors = element
                 ? [
-                      ...this.elementProblems(id, element),
+                      ...this.findElementProblems(id, element, false, true),
                       ...(getOwn(context.elementErrors, id) ?? [])
                   ]
                 : input == null && id
@@ -876,68 +889,7 @@ export class ChatUiCatalog {
      * one, and props still arriving, are not problems.
      */
     elementProblems(id: string, element: ChatUiElement, isPartial = false): string[] {
-        const path = elementPath(id);
-        if (!isPlainObject(element)) {
-            return [formatError(path, `expected object, got ${typeOf(element)}`)];
-        }
-
-        const {component: name, props = {}, children, slots} = element,
-            component = this.getComponent(name);
-        if (name == null) return isPartial ? [] : [formatError(`${path}.component`, 'required')];
-        if (!isString(name)) {
-            return [formatError(`${path}.component`, `expected string, got ${typeOf(name)}`)];
-        }
-        if (!component) {
-            const couldStillMatch =
-                isPartial && this.components.some(it => it.name.startsWith(name));
-            return couldStillMatch
-                ? []
-                : [formatError(`${path}.component`, `unknown component '${name}'`)];
-        }
-
-        const ret: string[] = [],
-            takes = component.slots ?? [];
-        const checkIdList = (list: unknown, listPath: string) => {
-            if (!isArray(list)) {
-                ret.push(formatError(listPath, `expected array, got ${typeOf(list)}`));
-            } else {
-                list.forEach((it, idx) => {
-                    if (!isString(it)) {
-                        ret.push(
-                            formatError(`${listPath}[${idx}]`, `expected string, got ${typeOf(it)}`)
-                        );
-                    }
-                });
-            }
-        };
-
-        if (children != null) {
-            if (!takes.includes('default') && !isEmpty(children)) {
-                ret.push(formatError(`${path}.children`, `component '${name}' takes no children`));
-            } else {
-                checkIdList(children, `${path}.children`);
-            }
-        }
-        if (slots != null) {
-            if (!isPlainObject(slots)) {
-                ret.push(formatError(`${path}.slots`, `expected object, got ${typeOf(slots)}`));
-            } else {
-                Object.entries(slots).forEach(([slot, list]) => {
-                    const slotPath = propPath(`${path}.slots`, slot);
-                    if (slot === 'default' || !takes.includes(slot)) {
-                        ret.push(
-                            formatError(slotPath, `component '${name}' has no slot '${slot}'`)
-                        );
-                    } else {
-                        checkIdList(list, slotPath);
-                    }
-                });
-            }
-        }
-        const bound = isChatUiBindings(element.bindings)
-            ? Object.keys(element.bindings).filter(it => component.stateProps?.includes(it))
-            : [];
-        return [...ret, ...this.validateProps(component, props, isPartial, `${path}.props`, bound)];
+        return this.findElementProblems(id, element, isPartial, false);
     }
 
     /** The artifact registry of a chat, as the catalog's components resolve data references in. */
@@ -1214,12 +1166,88 @@ export class ChatUiCatalog {
         throwIf(!modes.every(it => acceptedModes.includes(it)), modesError(acceptedModes));
     }
 
+    // The problems of one element, with the row caps for rows that a query may give at run time
+    // where `queryRows` is set - see `validate()`.
+    private findElementProblems(
+        id: string,
+        element: ChatUiElement,
+        isPartial: boolean,
+        queryRows: boolean
+    ): string[] {
+        const path = elementPath(id);
+        if (!isPlainObject(element)) {
+            return [formatError(path, `expected object, got ${typeOf(element)}`)];
+        }
+
+        const {component: name, props = {}, children, slots} = element,
+            component = this.getComponent(name);
+        if (name == null) return isPartial ? [] : [formatError(`${path}.component`, 'required')];
+        if (!isString(name)) {
+            return [formatError(`${path}.component`, `expected string, got ${typeOf(name)}`)];
+        }
+        if (!component) {
+            const couldStillMatch =
+                isPartial && this.components.some(it => it.name.startsWith(name));
+            return couldStillMatch
+                ? []
+                : [formatError(`${path}.component`, `unknown component '${name}'`)];
+        }
+
+        const ret: string[] = [],
+            takes = component.slots ?? [];
+        const checkIdList = (list: unknown, listPath: string) => {
+            if (!isArray(list)) {
+                ret.push(formatError(listPath, `expected array, got ${typeOf(list)}`));
+            } else {
+                list.forEach((it, idx) => {
+                    if (!isString(it)) {
+                        ret.push(
+                            formatError(`${listPath}[${idx}]`, `expected string, got ${typeOf(it)}`)
+                        );
+                    }
+                });
+            }
+        };
+
+        if (children != null) {
+            if (!takes.includes('default') && !isEmpty(children)) {
+                ret.push(formatError(`${path}.children`, `component '${name}' takes no children`));
+            } else {
+                checkIdList(children, `${path}.children`);
+            }
+        }
+        if (slots != null) {
+            if (!isPlainObject(slots)) {
+                ret.push(formatError(`${path}.slots`, `expected object, got ${typeOf(slots)}`));
+            } else {
+                Object.entries(slots).forEach(([slot, list]) => {
+                    const slotPath = propPath(`${path}.slots`, slot);
+                    if (slot === 'default' || !takes.includes(slot)) {
+                        ret.push(
+                            formatError(slotPath, `component '${name}' has no slot '${slot}'`)
+                        );
+                    } else {
+                        checkIdList(list, slotPath);
+                    }
+                });
+            }
+        }
+        const bound = isChatUiBindings(element.bindings)
+            ? Object.keys(element.bindings).filter(it => component.stateProps?.includes(it))
+            : [];
+        return [
+            ...ret,
+            ...this.validateProps(component, props, isPartial, `${path}.props`, bound, queryRows)
+        ];
+    }
+
     private validateProps(
         component: ChatUiComponentSpec,
         props: PlainObject,
         isPartial: boolean,
         path: string,
-        bound: string[] = []
+        bound: string[] = [],
+        queryRows: boolean = false
     ): string[] {
         // The user writes the value of a bound prop, so the schema does not apply to it.
         const hasBound = !isEmpty(bound) && isPlainObject(props),
@@ -1229,25 +1257,16 @@ export class ChatUiCatalog {
                 path
             });
 
-        if (isPlainObject(props)) {
-            Object.entries(props).forEach(([key, value]) => {
-                const schemaMax = component.props.properties?.[key]?.maxItems,
-                    maxInlineRows = getMaxInlineRows(component, key, this.limits);
-                if (
-                    isArray(value) &&
-                    value.length > maxInlineRows &&
-                    !(schemaMax <= maxInlineRows)
-                ) {
-                    errors.push(
-                        formatError(
-                            propPath(path, key),
-                            `expected at most ${maxInlineRows} items inline, got ` +
-                                `${value.length} - pass large data by reference`
-                        )
-                    );
-                }
-            });
-        }
+        findRowCapOverflows(component, props, this.limits, queryRows).forEach(
+            ({prop, count, max}) =>
+                errors.push(
+                    formatError(
+                        propPath(path, prop),
+                        `expected at most ${max} items inline, got ${count} - pass large data by ` +
+                            'reference'
+                    )
+                )
+        );
         if (isEmpty(errors) && !isPartial && component.validate) {
             errors.push(...component.validate(props).map(it => (path ? `${path}.${it}` : it)));
         }
@@ -1280,15 +1299,17 @@ export class ChatUiCatalog {
         // An element may say it is complete inside a partial document, never the reverse.
         const elementPartial = isPartial ? (element.isPartial ?? true) : false,
             component = this.getComponent(element.component),
+            // Rows may come from a query at run time, as in an OpenUI program, so each prop's own
+            // cap applies in full. The checks that answer the model cap rows it writes out.
             errors = [
-                ...this.elementProblems(id, element, elementPartial),
+                ...this.findElementProblems(id, element, elementPartial, true),
                 ...(getOwn(context.elementErrors, id) ?? [])
             ];
         if (!isEmpty(errors)) {
             return this.renderFallback(
                 {
                     component: component?.name ?? null,
-                    caption: this.getCaption(component?.name),
+                    caption: this.getCaption(component?.name, element.props),
                     errors,
                     input: element
                 },
@@ -1402,7 +1423,7 @@ export class ChatUiCatalog {
                 props = element.props ?? {};
             if (component) {
                 const {name, result} = component,
-                    isValid = result && isEmpty(this.validate(name, props)),
+                    isValid = result && isEmpty(this.validate(name, props, {queryRows: true})),
                     line = isValid ? result(props) : `Showed ${name}.`;
                 if (line?.trim()) ret.push(line);
             }
@@ -1415,10 +1436,19 @@ export class ChatUiCatalog {
         return ret.join('\n');
     }
 
-    private getCaption(name: string): string {
-        return name
-            ? `This ${genDisplayName(name).toLowerCase()} could not be displayed.`
-            : CAPTION;
+    // The line for the user under an element that cannot render. Data past the cap on inline
+    // rows, which the user cannot see in the input the model wrote, is named with its size.
+    private getCaption(name: string, props: PlainObject = null): string {
+        if (!name) return CAPTION;
+        const caption = `This ${genDisplayName(name).toLowerCase()} could not be displayed`,
+            component = this.getComponent(name),
+            overflow = component
+                ? findRowCapOverflows(component, props, this.limits, true)[0]
+                : null;
+        return overflow
+            ? `${caption}: its ${overflow.prop} holds ${overflow.count} rows, and it takes at ` +
+                  `most ${overflow.max}. Ask for fewer rows, or for a summary.`
+            : `${caption}.`;
     }
 
     /** True for a complete document that a migration of the catalog would change. */
@@ -1492,7 +1522,7 @@ export class ChatUiCatalog {
             },
             renderer: (part, context) => {
                 const isPartial = part.state === 'input-streaming',
-                    doc = part.input as ChatUiDocument,
+                    doc = withoutLoadingFlags(part.input),
                     renderContext = {...context, part, isPartial};
 
                 // As for a component tool, a complete document that fails renders nothing, unless
@@ -1569,6 +1599,7 @@ const chatUiComponent = hoistCmp.factory<ChatUiComponentProps>({
             children: childNodes,
             slots,
             data: handles,
+            isLoading: node.isLoading === true,
             artifacts: registry,
             runActionAsync: action => catalog.runActionAsync(action, context),
             setProp: (name, value) => {
@@ -1618,13 +1649,41 @@ function getDataProps(component: ChatUiComponentSpec): ChatUiDataPropSpec[] {
     return (component.dataProps ?? []).map(it => (isString(it) ? {name: it} : it));
 }
 
-/** Most items a prop of a component may hold inline - its own cap, else the catalog's. */
+/**
+ * The array props of a component that hold more items inline than its cap allows, with the count
+ * and the cap. A prop whose schema caps it lower is left to the schema. See `getMaxInlineRows()`
+ * for `queryRows`.
+ */
+function findRowCapOverflows(
+    component: ChatUiComponentSpec,
+    props: PlainObject,
+    limits: Required<ChatUiLimits>,
+    queryRows: boolean
+): {prop: string; count: number; max: number}[] {
+    if (!isPlainObject(props)) return [];
+    return Object.entries(props).flatMap(([prop, value]) => {
+        const schemaMax = component.props.properties?.[prop]?.maxItems,
+            max = getMaxInlineRows(component, prop, limits, queryRows);
+        return isArray(value) && value.length > max && !(schemaMax <= max)
+            ? [{prop, count: value.length, max}]
+            : [];
+    });
+}
+
+/**
+ * Most items a prop of a component may hold inline. Rows that may come from a query at run time,
+ * with `queryRows`, take the prop's own cap, else the catalog's. Rows the model writes out take
+ * the lesser of the two, as a cap set for query results must not invite thousands of written rows.
+ */
 function getMaxInlineRows(
     component: ChatUiComponentSpec,
     prop: string,
-    limits: Required<ChatUiLimits>
+    limits: Required<ChatUiLimits>,
+    queryRows: boolean
 ): number {
-    return find(component.rowProps, {name: prop})?.maxInlineRows ?? limits.maxInlineRows;
+    const own = find(component.rowProps, {name: prop})?.maxInlineRows;
+    if (own == null) return limits.maxInlineRows;
+    return queryRows ? own : Math.min(own, limits.maxInlineRows);
 }
 
 /** Throw if a component spec is incomplete, or relies on what the catalog cannot check. */

@@ -84,6 +84,14 @@ export interface ChatUiElement {
     isPartial?: boolean;
 
     /**
+     * True while data that the props read is still loading, so that they hold placeholders, as
+     * an OpenUI `Query()` holds its defaults until its first result. Set by a format that runs
+     * queries. Reaches the component as `context.isLoading`. The catalog drops it from a document
+     * that the model writes. Default false.
+     */
+    isLoading?: boolean;
+
+    /**
      * The props tied to the state of the document, by prop name, for the props the component
      * lists in its `stateProps`. `props` holds the current value of each, and the component
      * writes a new one with `context.setProp()`. The catalog does not check a bound prop against
