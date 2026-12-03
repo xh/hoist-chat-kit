@@ -12,7 +12,7 @@ import {chatUiPropertyTableSpec} from './ChatUiPropertyTable';
 import {chatUiSeparatorSpec} from './ChatUiSeparator';
 import {chatUiSectionSpec} from './ChatUiSection';
 import {chatUiStackSpec} from './ChatUiStack';
-import {chatUiTabsSpec} from './ChatUiTabs';
+import {chatUiTabContainerSpec} from './ChatUiTabContainer';
 import {chatUiMarkdownSpec} from './ChatUiMarkdown';
 import {chatUiTreeMapSpec} from './ChatUiTreeMap';
 
@@ -27,13 +27,15 @@ describe('built-in specs as an OpenUI library', () => {
     const INTENT = '"none" | "primary" | "success" | "warning" | "danger"',
         FORMAT = '"number" | "percent" | "currency" | "none"',
         CHILDREN =
-            '(Stack | Markdown | Tabs | Section | Callout | Badges | Separator | TreeMap | ' +
+            '(Stack | Markdown | TabContainer | Section | Callout | Badges | Separator | TreeMap | ' +
             'PropertyTable | ProgressBars)[]';
 
     it('writes a signature per component, with a container taking its children first', () => {
         const {components} = toOpenUiLibrary(createCatalog(), {root: 'stack'});
 
-        expect(components.Tabs.signature).toBe(`Tabs(children?: ${CHILDREN}, titles: string[])`);
+        expect(components.TabContainer.signature).toBe(
+            `TabContainer(children?: ${CHILDREN}, titles: string[])`
+        );
         expect(components.Section.signature).toBe(
             `Section(children?: ${CHILDREN}, title?: string, intent?: ${INTENT}, ` +
                 'collapsible?: boolean, collapsed?: boolean)'
@@ -63,7 +65,9 @@ describe('built-in specs as an OpenUI library', () => {
     it('tells the model how to write each prop, in the description of its component', () => {
         const {components} = toOpenUiLibrary(createCatalog(), {root: 'stack'});
 
-        expect(components.Tabs.description).toContain('titles: Title of each tab, in the order');
+        expect(components.TabContainer.description).toContain(
+            'titles: Title of each tab, in the order'
+        );
         expect(components.Callout.description).toContain('intent: "primary" for a note');
         expect(components.TreeMap.description).toContain('nodes[].heat: Color of the box');
     });
@@ -98,7 +102,7 @@ describe('built-in specs as an OpenUI library', () => {
             },
             rule: {component: 'separator', props: {}},
             views: {
-                component: 'tabs',
+                component: 'tabContainer',
                 props: {titles: ['Exposure', 'Detail']},
                 children: ['map', 'detail']
             },
@@ -185,7 +189,7 @@ const PROGRAM = [
     'facts = PropertyTable([{label: "Desk", value: "Rates"}], 2)',
     'usage = ProgressBars([{label: "VaR", value: 8.1, max: 10, target: 7.5}])',
     'rule = Separator()',
-    'views = Tabs([map, detail], ["Exposure", "Detail"])',
+    'views = TabContainer([map, detail], ["Exposure", "Detail"])',
     'map = TreeMap("Exposure", [{label: "Rates", value: 42}])',
     'detail = Section([body], "By desk", null, true)',
     'body = Markdown("Rates leads.")'
@@ -196,7 +200,7 @@ function createCatalog(): ChatUiCatalog {
         components: [
             chatUiStackSpec(),
             chatUiMarkdownSpec(),
-            chatUiTabsSpec(),
+            chatUiTabContainerSpec(),
             chatUiSectionSpec(),
             chatUiCalloutSpec(),
             chatUiBadgesSpec(),

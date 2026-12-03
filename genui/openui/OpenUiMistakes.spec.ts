@@ -12,7 +12,7 @@ import {
     chatUiStatCardsSpec,
     chatUiSectionSpec,
     chatUiStackSpec,
-    chatUiTabsSpec,
+    chatUiTabContainerSpec,
     chatUiMarkdownSpec
 } from '../../desktop/cmp/genui';
 import {ChatUiCatalog, type ChatUiCatalogConfig} from '../ChatUiCatalog';
@@ -225,7 +225,7 @@ describe('OpenUI Lang mistakes', () => {
                 components: [
                     chatUiStackSpec(),
                     chatUiSeparatorSpec(),
-                    chatUiTabsSpec(),
+                    chatUiTabContainerSpec(),
                     chatUiSectionSpec(),
                     chatUiMarkdownSpec(),
                     chatUiStatCardsSpec(),
@@ -237,7 +237,9 @@ describe('OpenUI Lang mistakes', () => {
             expect(text.match(/^root = .*$/gm)).toEqual([
                 'root = Stack([markdown, statCards], "column", "medium")'
             ]);
-            expect(text).not.toMatch(/^\w+ = (Separator|Tabs|Section|Form|Button|TextInput)\(/m);
+            expect(text).not.toMatch(
+                /^\w+ = (Separator|TabContainer|Section|Form|Button|TextInput)\(/m
+            );
         });
 
         it("puts the kit's rules with lang-core's rules, ahead of its final checks", () => {

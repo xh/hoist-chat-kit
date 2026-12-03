@@ -154,7 +154,7 @@ server that sends a complete document mid-reply sees it render complete at once.
 
 A component with `standalone: false` shows only inside a nested answer: a document, or the
 program of a text format. The catalog gives it no tool and no tag of its own, but the document
-tool and the `document` prompt section keep it. The built-in stack, markdown, tabs, section, badges,
+tool and the `document` prompt section keep it. The built-in stack, markdown, tab container, section, badges,
 separator, property table and progress bars components are not standalone.
 
 ### How a call becomes a component
@@ -402,9 +402,9 @@ prop that is not in `stateProps`. The built-in inputs are specs of this kind. Se
 ### Write a container
 
 The built-in `chatUiStackSpec()` lays its children out in a column or a row,
-`chatUiTabsSpec()` shows one at a time, and `chatUiSectionSpec()` groups them under a title. See
-[`/desktop/cmp/genui/`](../desktop/cmp/genui/README.md#lay-out-a-nested-answer). Write a
-container of your own for any other layout. A container lists its child lists in `slots`:
+`chatUiTabContainerSpec()` shows one at a time, and `chatUiSectionSpec()` groups them under a
+title. See [`/desktop/cmp/genui/`](../desktop/cmp/genui/README.md#lay-out-a-nested-answer). Write
+a container of your own for any other layout. A container lists its child lists in `slots`:
 `default` for its `children`, and other names for named slots. It renders the children it
 receives:
 
@@ -1045,7 +1045,7 @@ in `elements.chart.props.rows[3].value`. See `impl/validateSchema.ts` for the de
   `CHAT_UI_DECIMALS_SCHEMA` give your components the same look and number formats as the
   built-in ones.
 - **The built-in components** - `chatUiGridSpec()`, `chatUiChartSpec()`, `chatUiStatCardsSpec()`,
-  `chatUiCardSpec()`, `chatUiStackSpec()`, `chatUiMarkdownSpec()`, `chatUiTabsSpec()`,
+  `chatUiCardSpec()`, `chatUiStackSpec()`, `chatUiMarkdownSpec()`, `chatUiTabContainerSpec()`,
   `chatUiSectionSpec()`, `chatUiCalloutSpec()`, `chatUiBadgesSpec()`, `chatUiSeparatorSpec()`,
   `chatUiTreeMapSpec()`, `chatUiPropertyTableSpec()` and `chatUiProgressBarsSpec()` return specs
   with options for names, descriptions and limits. See
@@ -1141,7 +1141,7 @@ check user input.
 
 ### Expecting a tool or tag for a component that is not standalone
 
-A component with `standalone: false`, such as the built-in stack, markdown, tabs and section, has no
+A component with `standalone: false`, such as the built-in stack, markdown, tab container and section, has no
 tool and no tag. A tag that names one renders as a fallback, with the error `'<name>' shows only inside a
 document`. Add the `document` mode, or a text format whose program nests components, so the model
 can show it.

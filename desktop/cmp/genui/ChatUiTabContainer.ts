@@ -8,22 +8,22 @@ import {chatUiSkeleton} from './ChatUiFrame';
 import {inColumn} from './impl/ChatUiStackDirection';
 import type {ChatUiSpecOptions} from './Types';
 import '../../../styles/vars.scss';
-import './ChatUiTabs.scss';
+import './ChatUiTabContainer.scss';
 
-/** Props of a {@link ChatUiTabs}, as written by the model. */
-export interface ChatUiTabsSpecProps {
+/** Props of a {@link ChatUiTabContainer}, as written by the model. */
+export interface ChatUiTabContainerSpecProps {
     /** Title of each tab, in the order of the children: the first title names the first child. */
     titles: string[];
 }
 
-/** Options for {@link chatUiTabsSpec}. */
-export interface ChatUiTabsSpecOptions extends ChatUiSpecOptions {
+/** Options for {@link chatUiTabContainerSpec}. */
+export interface ChatUiTabContainerSpecOptions extends ChatUiSpecOptions {
     /** Most tabs the model may send. Default 6. */
     maxTabs?: number;
 }
 
 /**
- * A tabs container for a {@link ChatUiCatalog}: shows one child at a time, with a tab per child
+ * A tab container for a {@link ChatUiCatalog}: shows one child at a time, with a tab per child
  * to switch between them. It renders Hoist's `TabContainer`, over a `TabContainerModel` that it
  * creates once and updates as the children stream in.
  *
@@ -35,10 +35,10 @@ export interface ChatUiTabsSpecOptions extends ChatUiSpecOptions {
  *
  * It has no tool or tag of its own. The model nests it in a document.
  */
-export function chatUiTabsSpec(
-    opts: ChatUiTabsSpecOptions = {}
-): ChatUiComponentSpec<ChatUiTabsSpecProps> {
-    const {name = 'tabs', description = DESCRIPTION, maxTabs = 6} = opts;
+export function chatUiTabContainerSpec(
+    opts: ChatUiTabContainerSpecOptions = {}
+): ChatUiComponentSpec<ChatUiTabContainerSpecProps> {
+    const {name = 'tabContainer', description = DESCRIPTION, maxTabs = 6} = opts;
 
     return {
         name,
@@ -61,14 +61,14 @@ export function chatUiTabsSpec(
         slots: ['default'],
         standalone: false,
         render: ({titles}, {children, isPartial}) =>
-            inColumn(chatUiTabs({titles, isPartial, children})),
+            inColumn(chatUiTabContainer({titles, isPartial, children})),
         result: ({titles}) => titles.join(' | '),
         example: {titles: ['Chart', 'Data']}
     };
 }
 
-/** Props for {@link ChatUiTabs}. */
-export interface ChatUiTabsProps extends HoistProps, Partial<ChatUiTabsSpecProps> {
+/** Props for {@link ChatUiTabContainer}. */
+export interface ChatUiTabContainerProps extends HoistProps, Partial<ChatUiTabContainerSpecProps> {
     /**
      * True while the props stream. A child shows its tab once its title arrives, and a placeholder
      * shows until the first one does.
@@ -77,32 +77,33 @@ export interface ChatUiTabsProps extends HoistProps, Partial<ChatUiTabsSpecProps
 }
 
 /**
- * Children shown one at a time under a row of tabs - the component that {@link chatUiTabsSpec}
+ * Children shown one at a time under a row of tabs - the component that {@link chatUiTabContainerSpec}
  * renders. It owns one Hoist `TabContainerModel` for its life, and adds, renames and removes
  * tabs as its children and titles change.
  */
-export const [ChatUiTabs, chatUiTabs] = hoistCmp.withFactory<ChatUiTabsProps>({
-    displayName: 'ChatUiTabs',
-    className: 'xh-chat-ui-tabs',
-    // Its own model, kept out of context, so that it needs no model above it.
-    model: creates(() => new ChatUiTabsLocalModel(), {publishMode: 'none'}),
+export const [ChatUiTabContainer, chatUiTabContainer] =
+    hoistCmp.withFactory<ChatUiTabContainerProps>({
+        displayName: 'ChatUiTabContainer',
+        className: 'xh-chat-ui-tab-container',
+        // Its own model, kept out of context, so that it needs no model above it.
+        model: creates(() => new ChatUiTabContainerLocalModel(), {publishMode: 'none'}),
 
-    render({model, className, isPartial}) {
-        const impl = model as ChatUiTabsLocalModel;
-        if (isEmpty(impl.tabContainerModel.tabs)) {
-            return isPartial ? chatUiSkeleton(SKELETON_HEIGHT) : null;
+        render({model, className, isPartial}) {
+            const impl = model as ChatUiTabContainerLocalModel;
+            if (isEmpty(impl.tabContainerModel.tabs)) {
+                return isPartial ? chatUiSkeleton(SKELETON_HEIGHT) : null;
+            }
+            return tabContainer({
+                className,
+                model: impl.tabContainerModel,
+                // With no size of its own, a TabContainer sets an inline flex that keeps it from
+                // sharing the width of a row. A width leaves its flex to the stylesheets.
+                width: '100%',
+                // Tabs that do not fit the chat scroll, and show in a menu.
+                switcher: {enableOverflow: true}
+            });
         }
-        return tabContainer({
-            className,
-            model: impl.tabContainerModel,
-            // With no size of its own, a TabContainer sets an inline flex that keeps it from
-            // sharing the width of a row. A width leaves its flex to the stylesheets.
-            width: '100%',
-            // Tabs that do not fit the chat scroll, and show in a menu.
-            switcher: {enableOverflow: true}
-        });
-    }
-});
+    });
 
 //------------------
 // Implementation
@@ -114,13 +115,13 @@ const DESCRIPTION =
 
 const SKELETON_HEIGHT = 120;
 
-class ChatUiTabsLocalModel extends HoistModel {
+class ChatUiTabContainerLocalModel extends HoistModel {
     override xhImpl = true;
 
     @managed tabContainerModel = new TabContainerModel({tabs: [], xhImpl: true});
 
-    get props(): ChatUiTabsProps {
-        return this.componentProps as ChatUiTabsProps;
+    get props(): ChatUiTabContainerProps {
+        return this.componentProps as ChatUiTabContainerProps;
     }
 
     /** The child each tab shows, by position. */
@@ -160,7 +161,7 @@ class ChatUiTabsLocalModel extends HoistModel {
                 tabContainerModel.addTab({
                     id,
                     title,
-                    content: () => tabContent({key: id, tabsModel: this, idx})
+                    content: () => tabContent({key: id, containerModel: this, idx})
                 });
             }
         });
@@ -169,7 +170,7 @@ class ChatUiTabsLocalModel extends HoistModel {
 
 // Reads the child from the props of the tabs as it renders, so it follows a child that streams.
 interface TabContentProps extends HoistProps {
-    tabsModel: ChatUiTabsLocalModel;
+    containerModel: ChatUiTabContainerLocalModel;
     idx: number;
 }
 
@@ -177,7 +178,10 @@ const tabContent = hoistCmp.factory<TabContentProps>({
     displayName: 'ChatUiTabContent',
     model: false,
 
-    render({tabsModel, idx}) {
-        return div({className: 'xh-chat-ui-tabs__content', children: tabsModel.items[idx]});
+    render({containerModel, idx}) {
+        return div({
+            className: 'xh-chat-ui-tab-container__content',
+            children: containerModel.items[idx]
+        });
     }
 });

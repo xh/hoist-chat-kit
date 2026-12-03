@@ -34,7 +34,7 @@ Key features:
   `ChatUiComponentSpec`, with a props schema, checks, a description for the model, and an example.
 - **Nested answers** - a stack lays out components in a column or a row, and a markdown component
   holds the prose between them.
-- **Hoist components for structure** - `chatUiTabsSpec()`, `chatUiSectionSpec()`,
+- **Hoist components for structure** - `chatUiTabContainerSpec()`, `chatUiSectionSpec()`,
   `chatUiCalloutSpec()`, `chatUiBadgesSpec()`, `chatUiSeparatorSpec()` and `chatUiTreeMapSpec()` map
   plain props to Hoist's `TabContainer`, `Card`, `Callout`, `Badge`, `Separator` and `TreeMap`.
 - **Hoist components for one thing** - `chatUiPropertyTableSpec()` and `chatUiProgressBarsSpec()`
@@ -72,7 +72,7 @@ chatUiStatCardsSpec(opts) → ChatUiComponentSpec<ChatUiStatCardsSpecProps> → 
 chatUiCardSpec(opts)    → ChatUiComponentSpec<ChatUiCardSpecProps>    → ChatUiCard
 chatUiStackSpec(opts)   → ChatUiComponentSpec<ChatUiStackSpecProps>   → ChatUiStack
 chatUiMarkdownSpec(opts)    → ChatUiComponentSpec<ChatUiMarkdownSpecProps>    → ChatUiMarkdown
-chatUiTabsSpec(opts)    → ChatUiComponentSpec<ChatUiTabsSpecProps>    → ChatUiTabs → TabContainer (Hoist)
+chatUiTabContainerSpec(opts)    → ChatUiComponentSpec<ChatUiTabContainerSpecProps>    → ChatUiTabContainer → TabContainer (Hoist)
 chatUiSectionSpec(opts) → ChatUiComponentSpec<ChatUiSectionSpecProps> → Card (Hoist)
 chatUiCalloutSpec(opts) → ChatUiComponentSpec<ChatUiCalloutSpecProps> → Callout (Hoist)
 chatUiBadgesSpec(opts)  → ChatUiComponentSpec<ChatUiBadgesSpecProps>  → Badge (Hoist)
@@ -88,7 +88,7 @@ Each factory returns a spec for a `ChatUiCatalog`. The catalog turns the spec in
 model calls the tool, the catalog checks the props against the spec's schema and its `validate`
 function. It then calls the spec's `render`, which returns the matching component.
 
-The stack, markdown, tabs, section, badges, separator, property table and progress bars components
+The stack, markdown, tab container, section, badges, separator, property table and progress bars components
 set `standalone: false`, so they have no tool or tag of their own. They show only inside a nested
 answer: a `show_ui` document, an `xh.chat.ui` data part, or a text format that writes documents.
 
@@ -106,8 +106,8 @@ short. The components handle this:
 - `ChatUiStack` shows each child as it arrives. The catalog draws a placeholder for a child still
   to come.
 - `ChatUiMarkdown` renders its markdown as it streams, as a reply's own text does.
-- `ChatUiTabs` adds a tab once a child and its title arrive, and renames it as the title grows.
-  It keeps one `TabContainerModel`, so the tab the user chose stays active.
+- `ChatUiTabContainer` adds a tab once a child and its title arrive, and renames it as the title
+  grows. It keeps one `TabContainerModel`, so the tab the user chose stays active.
 - The section spec shows its title over a placeholder while a format still writes its props,
   and mounts its children once they are complete. A section that starts collapsed never shows
   open first. In a document with no state per element, it remounts its `Card` if a collapse prop
@@ -392,7 +392,7 @@ const catalog = new ChatUiCatalog({
 
 ### Group, tab and call out parts of an answer
 
-Tabs and sections are containers, as the stack is. Each takes children, and nests in a document:
+A tab container and a section are containers, as the stack is. Each takes children, and nests in a document:
 
 ```json
 {
@@ -401,13 +401,13 @@ Tabs and sections are containers, as the stack is. Each takes children, and nest
         "answer": {"component": "stack", "props": {}, "children": ["note", "tags", "views", "detail"]},
         "note": {"component": "callout", "props": {"intent": "warning", "title": "Limit breach", "text": "VaR is **12% over** its limit."}},
         "tags": {"component": "badges", "props": {"badges": [{"label": "Rates", "intent": "danger"}, {"label": "USD"}]}},
-        "views": {"component": "tabs", "props": {"titles": ["Chart", "Data"]}, "children": ["trend", "rows"]},
+        "views": {"component": "tabContainer", "props": {"titles": ["Chart", "Data"]}, "children": ["trend", "rows"]},
         "detail": {"component": "section", "props": {"title": "By desk", "collapsed": true}, "children": ["desks"]}
     }
 }
 ```
 
-- **Tabs** render Hoist's `TabContainer`. `titles` names the children by position: the first
+- **A tab container** renders Hoist's `TabContainer`. `titles` names the children by position: the first
   title is the tab of the first child. A title with no child shows no tab. A child with no title
   is named `Tab 2` once the props are complete. A tab builds its child when first shown, and
   keeps it after that. Tabs that do not fit the width scroll, and show in a menu.
@@ -650,7 +650,7 @@ chatUiCard({
     chatModel,
     runActionAsync: action => catalog.runActionAsync(action, {chatModel, messageId})
 });
-chatUiTabs({titles: ['Chart', 'Data'], children: [chart, grid]});
+chatUiTabContainer({titles: ['Chart', 'Data'], children: [chart, grid]});
 chatUiTreeMap({nodes, format: 'currency'});
 ```
 
@@ -696,7 +696,7 @@ and `description`, the text that tells the model when to use the component.
 | `chatUiSegmentedControlSpec` | `maxOptions` | `number` | Most choices. Default 6. |
 | `chatUiRadioInputSpec` | `maxOptions` | `number` | Most choices. Default 8. |
 | `chatUiFormSpec` and the other inputs | - | - | No options beyond `name` and `description`. |
-| `chatUiTabsSpec` | `maxTabs` | `number` | Most tabs. Default 6. |
+| `chatUiTabContainerSpec` | `maxTabs` | `number` | Most tabs. Default 6. |
 | `chatUiSectionSpec` | - | - | No options beyond `name` and `description`. |
 | `chatUiCalloutSpec` | `maxLength` | `number` | Most characters of text. Default 500. |
 | `chatUiBadgesSpec` | `maxItems` | `number` | Most badges. Default 12. |
@@ -735,7 +735,7 @@ ChatUiGrid.defaults.exportConfirmAbove = 50_000;
 | `ChatUiCard` | `title`, `subtitle`, `fields`, `actions` | `chatModel`, `runActionAsync`, `isPartial` |
 | `ChatUiStack` | `direction`, `gap`, `title` | `children` |
 | `ChatUiMarkdown` | `text` | `isPartial` |
-| `ChatUiTabs` | `titles` | `children`, `isPartial` |
+| `ChatUiTabContainer` | `titles` | `children`, `isPartial` |
 | `ChatUiTreeMap` | `title`, `nodes`, `format`, `decimals`, `heatLabel`, `heatFormat` | `height`, `isPartial` |
 
 The section, callout, badges, separator, property table and progress bars specs render Hoist

@@ -38,9 +38,10 @@
 * Added `chatUiStackSpec()`, a column or row container for nested answers, and
   `chatUiMarkdownSpec()`, markdown text for the prose between their components. Neither is
   standalone.
-* Added `chatUiTabsSpec()` and `chatUiSectionSpec()`, containers for nested answers over Hoist's
-  `TabContainer` and `Card`. Tabs show one child at a time, named by `titles`. A section groups
-  its children under a title, and the user can collapse it. Neither is standalone.
+* Added `chatUiTabContainerSpec()` and `chatUiSectionSpec()`, containers for nested answers over
+  Hoist's `TabContainer` and `Card`. A tab container shows one child at a time, named by
+  `titles`. A section groups its children under a title, and the user can collapse it. Neither is
+  standalone.
 * Added `chatUiCalloutSpec()`, a note, success, warning or error message over Hoist's `Callout`,
   with the `show_callout` tool. Its text renders as chat markdown, which loads no image. In a
   `.xh-chat--compact` chat, it takes the callout's compact size.

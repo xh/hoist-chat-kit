@@ -23,7 +23,7 @@ import {
     chatUiStatCardsSpec,
     chatUiSectionSpec,
     chatUiStackSpec,
-    chatUiTabsSpec,
+    chatUiTabContainerSpec,
     chatUiMarkdownSpec,
     chatUiTreeMapSpec
 } from './index';
@@ -225,7 +225,7 @@ describe('OpenUI Lang prompt for the built-in components', () => {
 
             expect(examplePrograms(prompt)).toHaveLength(2);
             expect(examples).not.toContain('Separator()');
-            ['Tabs', 'Section', 'Card', 'Button', 'Checkbox'].forEach(it =>
+            ['TabContainer', 'Section', 'Card', 'Button', 'Checkbox'].forEach(it =>
                 expect(examples).not.toContain(`${it}(`)
             );
         });
@@ -356,7 +356,7 @@ const SALES_TOOL = {
         .filter(it => it.stateProps?.length)
         .map(it => it.name),
     DISPLAY_NAMES = [
-        ...['markdown', 'statCards', 'grid', 'chart', 'card', 'tabs', 'section', 'callout'],
+        ...['markdown', 'statCards', 'grid', 'chart', 'card', 'tabContainer', 'section', 'callout'],
         ...['badges', 'separator', 'treeMap', 'propertyTable', 'progressBars']
     ],
     CONTEXT = {
@@ -388,7 +388,7 @@ function createCatalog(
         byReference ? chatUiGridSpec({byReference}) : chatUiGridSpec(),
         byReference ? chatUiChartSpec({byReference}) : chatUiChartSpec(),
         chatUiCardSpec(),
-        chatUiTabsSpec(),
+        chatUiTabContainerSpec(),
         chatUiSectionSpec(),
         chatUiCalloutSpec(),
         chatUiBadgesSpec(),
