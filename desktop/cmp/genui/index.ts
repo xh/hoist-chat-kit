@@ -23,7 +23,7 @@ export * from './ChatUiSelect';
 export * from './ChatUiSlider';
 export * from './ChatUiStack';
 export * from './ChatUiStatCards';
-export * from './ChatUiSwitch';
+export * from './ChatUiSwitchInput';
 export * from './ChatUiTableView';
 export * from './ChatUiTabs';
 export * from './ChatUiTextArea';

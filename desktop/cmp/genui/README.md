@@ -537,7 +537,7 @@ const catalog = new ChatUiCatalog({
 | `chatUiSelectSpec` | `select` | `Select` | One choice, or a list with `multi` |
 | `chatUiDateInputSpec` | `dateInput` | `DateInput` | A day, as `YYYY-MM-DD` |
 | `chatUiCheckboxSpec` | `checkbox` | `Checkbox` | True or false |
-| `chatUiSwitchSpec` | `switch` | `SwitchInput` | True or false |
+| `chatUiSwitchInputSpec` | `switchInput` | `SwitchInput` | True or false |
 | `chatUiSegmentedControlSpec` | `segmentedControl` | `SegmentedControl` | One choice |
 | `chatUiRadioInputSpec` | `radioInput` | `RadioInput` | One choice |
 | `chatUiSliderSpec` | `slider` | `Slider` | A number, or a low and a high value with `range` |
@@ -764,7 +764,7 @@ a model to bind a `$variable`.
 | `textInput`, `textArea`, `numberInput` | `name`, `label`, `placeholder`, `rules`, `value` |
 | `select` | `name`, `options`, `label`, `placeholder`, `multi`, `rules`, `value` |
 | `dateInput` | `name`, `label`, `rules`, `value` |
-| `checkbox`, `switch` | `name`, `label`, `value` |
+| `checkbox`, `switchInput` | `name`, `label`, `value` |
 | `segmentedControl`, `radioInput` | `name`, `options`, `label`, `rules`, `value` |
 | `slider` | `name`, `min`, `max`, `label`, `step`, `format`, `range`, `value` |
 

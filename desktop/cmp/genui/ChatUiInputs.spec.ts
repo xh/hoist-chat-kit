@@ -51,7 +51,7 @@ describe('built-in form components', () => {
                 'select',
                 'dateInput',
                 'checkbox',
-                'switch',
+                'switchInput',
                 'segmentedControl',
                 'radioInput',
                 'slider'
@@ -139,7 +139,7 @@ describe('built-in form components', () => {
                 top: {component: 'stack', props: {}, children: ['qty', 'ok', 'live', 'start']},
                 qty: {component: 'numberInput', props: {name: 'qty'}},
                 ok: {component: 'checkbox', props: {name: 'ok', label: 'OK'}},
-                live: {component: 'switch', props: {name: 'live', label: 'Live'}},
+                live: {component: 'switchInput', props: {name: 'live', label: 'Live'}},
                 start: {component: 'dateInput', props: {name: 'start'}}
             });
 
