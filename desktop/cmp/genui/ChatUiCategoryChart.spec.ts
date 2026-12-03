@@ -2,7 +2,8 @@ import {act, fireEvent, render, screen, waitFor} from '@testing-library/react';
 import type {ReactElement} from 'react';
 import {CategoryChartModel} from '@xh/hoist/cmp/chart';
 import {div, fragment} from '@xh/hoist/cmp/layout';
-import {hoistCmp, type HoistProps, type PlainObject, uses} from '@xh/hoist/core';
+import {hoistCmp, type HoistProps, type PlainObject, type HoistModel, uses} from '@xh/hoist/core';
+import {reaction} from '@xh/hoist/mobx';
 import {initTestAppAsync} from '@xh/hoist/test-support';
 import {afterEach, beforeAll, beforeEach, describe, expect, it, onTestFinished, vi} from 'vitest';
 import {ChatModel, type ChatCategoryChartRequest, ChatSidePanelModel} from '../../../core';
@@ -29,6 +30,8 @@ import {
     type ChatUiCategoryChartProps,
     chatUiCategoryChartSpec
 } from './ChatUiCategoryChart';
+import {ChatUiChartCardModel} from './impl/ChatUiChartCard';
+import type {ChatUiChartViewModel} from './impl/ChatUiExpandedChart';
 import {chatUiStackSpec} from './ChatUiStack';
 
 /**
@@ -398,7 +401,7 @@ describe('chatUiCategoryChartSpec', () => {
         });
 
         it('splits a series by a column, and stacks the series', () => {
-            const getSpec = spyOnSpec();
+            const models = trackChartModels();
             renderInHost(
                 chatUiCategoryChart({
                     title: 'P&L',
@@ -408,7 +411,7 @@ describe('chatUiCategoryChartSpec', () => {
                     rows: FUND_ROWS
                 })
             );
-            const model = getSpec.mock.contexts[0] as CategoryChartModel;
+            const model = models()[0];
 
             expect(model.stacking).toBe('normal');
             expect(model.resolvedSeries.map(it => it.id)).toEqual([
@@ -419,7 +422,7 @@ describe('chatUiCategoryChartSpec', () => {
         });
 
         it('draws a combo, with a line on a second axis', () => {
-            const getSpec = spyOnSpec();
+            const models = trackChartModels();
             renderInHost(
                 chatUiCategoryChart({
                     ...inlineProps(),
@@ -430,7 +433,7 @@ describe('chatUiCategoryChartSpec', () => {
                     ]
                 })
             );
-            const model = getSpec.mock.contexts[0] as CategoryChartModel;
+            const model = models()[0];
 
             expect(model.resolvedSeries.map(it => [it.id, it.type, it.axis])).toEqual([
                 ['pnl', 'column', 'main'],
@@ -482,7 +485,7 @@ describe('chatUiCategoryChartSpec', () => {
         });
 
         it('labels categories and splits with the codes the rows hold', () => {
-            const getSpec = spyOnSpec();
+            const models = trackChartModels();
             renderInHost(
                 chatUiCategoryChart({
                     title: 'P&L',
@@ -494,7 +497,7 @@ describe('chatUiCategoryChartSpec', () => {
                     ]
                 })
             );
-            const model = getSpec.mock.contexts[0] as CategoryChartModel;
+            const model = models()[0];
 
             expect(model.store.records.map(it => it.data.account)).toEqual(['00123', '0456']);
             expect(model.resolvedSeries.map(it => it.id)).toEqual(['pnl-fund|007', 'pnl-fund|1e3']);
@@ -540,7 +543,7 @@ describe('chatUiCategoryChartSpec', () => {
         });
 
         it('notes split values past the limit, which it does not draw', () => {
-            const getSpec = spyOnSpec(),
+            const models = trackChartModels(),
                 manyFunds = Array.from({length: 25}, (_, idx) => ({
                     sector: 'Technology',
                     fund: `F${idx}`,
@@ -553,7 +556,7 @@ describe('chatUiCategoryChartSpec', () => {
                     rows: manyFunds
                 })
             );
-            const model = getSpec.mock.contexts[0] as CategoryChartModel;
+            const model = models()[0];
 
             expect(model.resolvedSeries).toHaveLength(20);
             expect(screen.getByText('fund has 25 values - showing the first 20')).toBeTruthy();
@@ -583,9 +586,9 @@ describe('chatUiCategoryChartSpec', () => {
         });
 
         it('keeps its chart for new rows of the same columns, as from a Query that runs again', () => {
-            const getSpec = spyOnSpec();
+            const models = trackChartModels();
             const {rerender} = renderInHost(chatUiCategoryChart(inlineProps())),
-                model = getSpec.mock.contexts[0] as CategoryChartModel,
+                model = models()[0],
                 newRows = SECTOR_ROWS.map(it => ({...it, pnl: it.pnl * 2, extra: 1}));
 
             rerender(
@@ -612,11 +615,11 @@ describe('chatUiCategoryChartSpec', () => {
         });
 
         it('ignores a bound type or stacking that is not valid, and keeps drawing', () => {
-            const getSpec = spyOnSpec();
+            const models = trackChartModels();
             renderInHost(
                 chatUiCategoryChart({...inlineProps(), type: 'donut' as any, stacking: 3 as any})
             );
-            const model = getSpec.mock.contexts[0] as CategoryChartModel;
+            const model = models()[0];
 
             expect(model.type).toBeNull();
             expect(model.stacking).toBeNull();
@@ -638,10 +641,10 @@ describe('chatUiCategoryChartSpec', () => {
 
         it('destroys its chart and the registry of its inline rows when it unmounts', () => {
             const sidePanel = new ChatSidePanelModel(),
-                getSpec = spyOnSpec();
+                models = trackChartModels();
             onTestFinished(() => sidePanel.destroy());
             const {unmount} = renderInHost(chatUiCategoryChart(inlineProps()), {sidePanel}),
-                card = getSpec.mock.contexts[0] as CategoryChartModel;
+                card = models()[0];
             fireEvent.click(screen.getByRole('button', {name: 'Expand P&L'}));
             const {registry} = sidePanel.request as ChatCategoryChartRequest;
             sidePanel.close();
@@ -654,12 +657,12 @@ describe('chatUiCategoryChartSpec', () => {
         it("opens the full chart with its props, and writes the user's type and stacking back", () => {
             const sidePanel = new ChatSidePanelModel(),
                 onPropChange = vi.fn(),
-                getSpec = spyOnSpec();
+                models = trackChartModels();
             onTestFinished(() => sidePanel.destroy());
             renderInHost(chatUiCategoryChart({...inlineProps(), type: 'bar', onPropChange}), {
                 sidePanel
             });
-            const card = getSpec.mock.contexts[0] as CategoryChartModel;
+            const card = models()[0];
 
             fireEvent.click(screen.getByRole('button', {name: 'Expand P&L'}));
             const request = sidePanel.request as ChatCategoryChartRequest;
@@ -697,9 +700,10 @@ describe('chatUiCategoryChartSpec', () => {
         it('loads the artifact, switches type in place, and destroys its chart when it unmounts', async () => {
             const registry = sectorRegistry(),
                 onStateChange = vi.fn(),
-                getSpec = spyOnSpec();
+                {modelRef, built} = trackViewChartModels();
             const {unmount} = renderInHost(
                 chatUiCategoryChartView({
+                    modelRef,
                     request: {
                         type: 'categoryChart',
                         artifactId: 'pnl-1',
@@ -714,8 +718,8 @@ describe('chatUiCategoryChartSpec', () => {
                     }
                 })
             );
-            await waitFor(() => expect(getSpec.mock.contexts.length).toBeGreaterThan(0));
-            const model = getSpec.mock.contexts[0] as CategoryChartModel;
+            await waitFor(() => expect(built.length).toBeGreaterThan(0));
+            const [model] = built;
             expect(model.store.count).toBe(2);
             expect(screen.getAllByRole('radio').map(it => it.textContent)).toEqual([
                 'Column',
@@ -727,7 +731,7 @@ describe('chatUiCategoryChartSpec', () => {
 
             fireEvent.click(screen.getByRole('radio', {name: 'Pie'}));
             await waitFor(() => expect(model.type).toBe('pie'));
-            expect(new Set(getSpec.mock.contexts).size).toBe(1);
+            expect(built).toHaveLength(1);
             expect(onStateChange).toHaveBeenLastCalledWith({type: 'pie', stacking: null});
 
             unmount();
@@ -835,7 +839,7 @@ describe('chatUiCategoryChartSpec', () => {
 
         it('lets a bound type move off a waterfall and back', () => {
             const sidePanel = new ChatSidePanelModel(),
-                getSpec = spyOnSpec(),
+                models = trackChartModels(),
                 catalog = new ChatUiCatalog({
                     components: [chatUiStackSpec(), chatUiCategoryChartSpec()],
                     textFormats: [openUiLangFormat({root: 'stack', bindings: true})],
@@ -860,7 +864,7 @@ describe('chatUiCategoryChartSpec', () => {
                     part: {type: 'text', id: 'p1', text: program, state: 'done'},
                     isPartial: false
                 },
-                lastType = () => (getSpec.mock.contexts.at(-1) as CategoryChartModel).type;
+                lastType = () => models().at(-1).type;
             onTestFinished(() => chatModel.destroy());
             render(inHost(div({children: catalog.renderSegment(segment, context)}), sidePanel));
             expect(lastType()).toBe('waterfall');
@@ -922,10 +926,42 @@ function createCatalog(opts: {maxRows?: number} = {}): ChatUiCatalog {
     return new ChatUiCatalog({components: [chatUiCategoryChartSpec(opts)]});
 }
 
-function spyOnSpec() {
-    const ret = vi.spyOn(CategoryChartModel.prototype, 'getSpec');
-    onTestFinished(() => ret.mockRestore());
-    return ret;
+// The chart model of each chart card rendered from here on, in the order rendered. Each card's
+// own model holds its current chart model.
+function trackChartModels(): () => CategoryChartModel[] {
+    const onLinked = vi.spyOn(ChatUiChartCardModel.prototype, 'onLinked');
+    onTestFinished(() => onLinked.mockRestore());
+    return () =>
+        (onLinked.mock.contexts as ChatUiChartCardModel<CategoryChartModel>[]).map(
+            it => it.chartModel
+        );
+}
+
+// The chart models that an expanded chart builds, in the order built. Pass `modelRef` to the
+// view: its local model holds its current chart model.
+function trackViewChartModels(): {
+    modelRef: (model: HoistModel) => void;
+    built: CategoryChartModel[];
+} {
+    const built: CategoryChartModel[] = [];
+    return {
+        built,
+        modelRef: model => {
+            if (!model) return;
+            const view = model as ChatUiChartViewModel<
+                    CategoryChartModel,
+                    ChatCategoryChartRequest
+                >,
+                dispose = reaction(
+                    () => view.chartModel,
+                    it => {
+                        if (it) built.push(it);
+                    },
+                    {fireImmediately: true}
+                );
+            onTestFinished(dispose);
+        }
+    };
 }
 
 function sectorRegistry(): ChatArtifactRegistry {

@@ -1,8 +1,9 @@
 import {fireEvent, render, screen, waitFor} from '@testing-library/react';
 import type {ReactElement} from 'react';
-import {TimeSeriesChartModel} from '@xh/hoist/cmp/chart';
+import type {TimeSeriesChartModel} from '@xh/hoist/cmp/chart';
 import {div, fragment} from '@xh/hoist/cmp/layout';
-import {hoistCmp, type HoistProps, type PlainObject, uses} from '@xh/hoist/core';
+import {hoistCmp, type HoistProps, type PlainObject, type HoistModel, uses} from '@xh/hoist/core';
+import {reaction} from '@xh/hoist/mobx';
 import {initTestAppAsync} from '@xh/hoist/test-support';
 import {Formats} from '@xh/hoist/format';
 import {LocalDate} from '@xh/hoist/utils/datetime';
@@ -47,6 +48,8 @@ import {
     toTimeSeriesSpec
 } from './impl/ChatUiTimeSeriesData';
 import {fmtChatUiNumber} from './ChatUiFormat';
+import {ChatUiChartCardModel} from './impl/ChatUiChartCard';
+import type {ChatUiChartViewModel} from './impl/ChatUiExpandedChart';
 import {chatUiStackSpec} from './ChatUiStack';
 import {chatUiTimeSeriesChartView} from './ChatUiTimeSeriesChartView';
 import {
@@ -493,8 +496,7 @@ describe('chatUiTimeSeriesChartSpec', () => {
         });
 
         it('keeps split values as written, such as a code with leading zeros', () => {
-            const getSpec = vi.spyOn(TimeSeriesChartModel.prototype, 'getSpec');
-            onTestFinished(() => getSpec.mockRestore());
+            const models = trackChartModels();
             renderInHost(
                 chatUiTimeSeriesChart({
                     ...inlineProps(),
@@ -505,7 +507,7 @@ describe('chatUiTimeSeriesChartSpec', () => {
                     ]
                 })
             );
-            const model = getSpec.mock.contexts[0] as TimeSeriesChartModel;
+            const model = models()[0];
 
             expect(model.resolvedSeries.map(it => it.id)).toEqual(['nav-fund|007', 'nav-fund|1e3']);
             expect(model.store.records.map(it => it.data.nav)).toEqual([1.5, 2]);
@@ -574,12 +576,11 @@ describe('chatUiTimeSeriesChartSpec', () => {
 
         it("writes the user's range and rebase back to its props, and applies new ones", () => {
             const onPropChange = vi.fn(),
-                getSpec = vi.spyOn(TimeSeriesChartModel.prototype, 'getSpec');
-            onTestFinished(() => getSpec.mockRestore());
+                models = trackChartModels();
             const {rerender} = renderInHost(
                     chatUiTimeSeriesChart({...inlineProps(), range: '1y', onPropChange})
                 ),
-                model = getSpec.mock.contexts[0] as TimeSeriesChartModel;
+                model = models()[0];
 
             expect(model.range).toEqual({kind: 'relative', count: 1, unit: 'years'});
             expect(onPropChange).not.toHaveBeenCalled();
@@ -607,10 +608,9 @@ describe('chatUiTimeSeriesChartSpec', () => {
         });
 
         it('keeps its chart for new rows of the same columns, as from a Query that runs again', () => {
-            const getSpec = vi.spyOn(TimeSeriesChartModel.prototype, 'getSpec');
-            onTestFinished(() => getSpec.mockRestore());
+            const models = trackChartModels();
             const {rerender} = renderInHost(chatUiTimeSeriesChart({...inlineProps(), range: '1y'})),
-                model = getSpec.mock.contexts[0] as TimeSeriesChartModel,
+                model = models()[0],
                 newRows = inlineProps().rows.map(it => ({...it, nav: it.nav * 2, extra: 1}));
 
             rerender(
@@ -642,8 +642,7 @@ describe('chatUiTimeSeriesChartSpec', () => {
 
         it('ignores a bound range or rebase that is not valid, and keeps drawing', () => {
             const onPropChange = vi.fn(),
-                getSpec = vi.spyOn(TimeSeriesChartModel.prototype, 'getSpec');
-            onTestFinished(() => getSpec.mockRestore());
+                models = trackChartModels();
             const {rerender} = renderInHost(
                     chatUiTimeSeriesChart({
                         ...inlineProps(),
@@ -652,7 +651,7 @@ describe('chatUiTimeSeriesChartSpec', () => {
                         onPropChange
                     })
                 ),
-                model = getSpec.mock.contexts[0] as TimeSeriesChartModel;
+                model = models()[0];
 
             expect(model.range).toBeNull();
             expect(model.rebase).toBeNull();
@@ -707,13 +706,10 @@ describe('chatUiTimeSeriesChartSpec', () => {
 
         it('destroys its chart and the registry of its inline rows when it unmounts', () => {
             const sidePanel = new ChatSidePanelModel(),
-                getSpec = vi.spyOn(TimeSeriesChartModel.prototype, 'getSpec');
-            onTestFinished(() => {
-                sidePanel.destroy();
-                getSpec.mockRestore();
-            });
+                models = trackChartModels();
+            onTestFinished(() => sidePanel.destroy());
             const {unmount} = renderInHost(chatUiTimeSeriesChart(inlineProps()), {sidePanel}),
-                card = getSpec.mock.contexts[0] as TimeSeriesChartModel;
+                card = models()[0];
             fireEvent.click(screen.getByRole('button', {name: 'Expand NAV'}));
             const {registry} = sidePanel.request as ChatTimeSeriesChartRequest;
             sidePanel.close();
@@ -725,15 +721,12 @@ describe('chatUiTimeSeriesChartSpec', () => {
 
         it('opens the full chart with its range and rebase, and takes them back', () => {
             const sidePanel = new ChatSidePanelModel(),
-                getSpec = vi.spyOn(TimeSeriesChartModel.prototype, 'getSpec');
-            onTestFinished(() => {
-                sidePanel.destroy();
-                getSpec.mockRestore();
-            });
+                models = trackChartModels();
+            onTestFinished(() => sidePanel.destroy());
             renderInHost(chatUiTimeSeriesChart({...inlineProps(), rebase: 'percent'}), {
                 sidePanel
             });
-            const card = getSpec.mock.contexts[0] as TimeSeriesChartModel;
+            const card = models()[0];
 
             fireEvent.click(screen.getByRole('button', {name: 'Expand NAV'}));
             const request = sidePanel.request as ChatTimeSeriesChartRequest;
@@ -765,10 +758,10 @@ describe('chatUiTimeSeriesChartSpec', () => {
     describe('expanded view', () => {
         it('loads the artifact, and destroys its chart when it unmounts', async () => {
             const registry = navRegistry(),
-                getSpec = vi.spyOn(TimeSeriesChartModel.prototype, 'getSpec');
-            onTestFinished(() => getSpec.mockRestore());
+                {modelRef, built} = trackViewChartModels();
             const {unmount} = render(
                 chatUiTimeSeriesChartView({
+                    modelRef,
                     request: {
                         type: 'timeSeriesChart',
                         artifactId: 'nav-1',
@@ -782,9 +775,9 @@ describe('chatUiTimeSeriesChartSpec', () => {
                     }
                 })
             );
-            await waitFor(() => expect(getSpec.mock.contexts.length).toBeGreaterThan(0));
-            const model = getSpec.mock.contexts[0] as TimeSeriesChartModel;
-            expect(new Set(getSpec.mock.contexts).size).toBe(1);
+            await waitFor(() => expect(built.length).toBeGreaterThan(0));
+            const [model] = built;
+            expect(built).toHaveLength(1);
             expect(model.store.count).toBe(2);
             expect(model.showNavigator).toBe(true);
 
@@ -1068,4 +1061,42 @@ function renderInHost(content: ReactElement, opts: {sidePanel?: ChatSidePanelMod
     const model = hostModel;
     onTestFinished(() => model.destroy());
     return render(inHost(content, opts.sidePanel));
+}
+
+// The chart model of each chart card rendered from here on, in the order rendered. Each card's
+// own model holds its current chart model.
+function trackChartModels(): () => TimeSeriesChartModel[] {
+    const onLinked = vi.spyOn(ChatUiChartCardModel.prototype, 'onLinked');
+    onTestFinished(() => onLinked.mockRestore());
+    return () =>
+        (onLinked.mock.contexts as ChatUiChartCardModel<TimeSeriesChartModel>[]).map(
+            it => it.chartModel
+        );
+}
+
+// The chart models that an expanded chart builds, in the order built. Pass `modelRef` to the
+// view: its local model holds its current chart model.
+function trackViewChartModels(): {
+    modelRef: (model: HoistModel) => void;
+    built: TimeSeriesChartModel[];
+} {
+    const built: TimeSeriesChartModel[] = [];
+    return {
+        built,
+        modelRef: model => {
+            if (!model) return;
+            const view = model as ChatUiChartViewModel<
+                    TimeSeriesChartModel,
+                    ChatTimeSeriesChartRequest
+                >,
+                dispose = reaction(
+                    () => view.chartModel,
+                    it => {
+                        if (it) built.push(it);
+                    },
+                    {fireImmediately: true}
+                );
+            onTestFinished(dispose);
+        }
+    };
 }
