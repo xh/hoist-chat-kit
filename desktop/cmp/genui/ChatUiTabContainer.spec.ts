@@ -5,7 +5,7 @@ import {initTestAppAsync} from '@xh/hoist/test-support';
 import {beforeAll, describe, expect, it, onTestFinished, vi} from 'vitest';
 import type {ChatModel} from '../../../core';
 import {ChatUiCatalog} from '../../../genui';
-import {chatUiBadgesSpec} from './ChatUiBadges';
+import {chatUiBadgeSpec} from './ChatUiBadge';
 import {chatUiStackSpec} from './ChatUiStack';
 import {chatUiTabContainer, chatUiTabContainerSpec} from './ChatUiTabContainer';
 
@@ -123,11 +123,12 @@ describe('chatUiTabContainerSpec', () => {
 
     it('fills its tabs as a document streams, with a placeholder for a child still to come', () => {
         const catalog = new ChatUiCatalog({
-                components: [chatUiTabContainerSpec(), chatUiBadgesSpec()]
+                components: [chatUiTabContainerSpec(), chatUiBadgeSpec()]
             }),
-            badges = (label: string) => ({
-                component: 'badges',
-                props: {badges: [{label}, {label: 'More'}]}
+            badge = (label: string) => ({
+                component: 'badge',
+                props: {label},
+                isPartial: false
             }),
             renderDoc = (elements: object, isPartial: boolean) =>
                 fragment({
@@ -151,20 +152,18 @@ describe('chatUiTabContainerSpec', () => {
                         }
                     )
                 }),
-            {container, rerender} = render(renderDoc({a: badges('In A')}, true));
+            {container, rerender} = render(renderDoc({a: badge('In A')}, true));
 
         expect(tabNames()).toEqual(['Chart', 'Data']);
         expect(container.querySelector('.xh-badge').textContent).toBe('In A');
         fireEvent.click(screen.getByRole('tab', {name: 'Data'}));
         expect(container.querySelector('.xh-chat-ui-fallback')).toBeNull();
 
-        rerender(renderDoc({a: badges('In A'), b: badges('In B')}, false));
+        rerender(renderDoc({a: badge('In A'), b: badge('In B')}, false));
         expect(screen.getByRole('tab', {name: 'Data'}).getAttribute('aria-selected')).toBe('true');
         expect([...container.querySelectorAll('.xh-badge')].map(it => it.textContent)).toEqual([
             'In A',
-            'More',
-            'In B',
-            'More'
+            'In B'
         ]);
     });
 

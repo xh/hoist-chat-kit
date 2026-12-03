@@ -35,7 +35,7 @@ Key features:
 - **Nested answers** - a stack lays out components in a column or a row, and a markdown component
   holds the prose between them.
 - **Hoist components for structure** - `chatUiTabContainerSpec()`, `chatUiCardSpec()`,
-  `chatUiCalloutSpec()`, `chatUiBadgesSpec()`, `chatUiSeparatorSpec()` and `chatUiTreeMapSpec()` map
+  `chatUiCalloutSpec()`, `chatUiBadgeSpec()`, `chatUiSeparatorSpec()` and `chatUiTreeMapSpec()` map
   plain props to Hoist's `TabContainer`, `Card`, `Callout`, `Badge`, `Separator` and `TreeMap`.
 - **Hoist components for one thing** - `chatUiPropertyTableSpec()` and `chatUiProgressBarSpec()`
   map plain props to Hoist's `PropertyTable` and `ProgressBar`.
@@ -75,7 +75,7 @@ chatUiMarkdownSpec(opts)    → ChatUiComponentSpec<ChatUiMarkdownSpecProps>    
 chatUiTabContainerSpec(opts)    → ChatUiComponentSpec<ChatUiTabContainerSpecProps>    → ChatUiTabContainer → TabContainer (Hoist)
 chatUiCardSpec(opts) → ChatUiComponentSpec<ChatUiCardSpecProps> → Card (Hoist)
 chatUiCalloutSpec(opts) → ChatUiComponentSpec<ChatUiCalloutSpecProps> → Callout (Hoist)
-chatUiBadgesSpec(opts)  → ChatUiComponentSpec<ChatUiBadgesSpecProps>  → Badge (Hoist)
+chatUiBadgeSpec(opts)  → ChatUiComponentSpec<ChatUiBadgeSpecProps>  → Badge (Hoist)
 chatUiSeparatorSpec(opts) → ChatUiComponentSpec<ChatUiSeparatorSpecProps> → Separator (Hoist)
 chatUiTreeMapSpec(opts) → ChatUiComponentSpec<ChatUiTreeMapSpecProps> → ChatUiTreeMap → TreeMap (Hoist)
 chatUiPropertyTableSpec(opts) → ChatUiComponentSpec<ChatUiPropertyTableSpecProps> → PropertyTable (Hoist)
@@ -88,7 +88,7 @@ Each factory returns a spec for a `ChatUiCatalog`. The catalog turns the spec in
 model calls the tool, the catalog checks the props against the spec's schema and its `validate`
 function. It then calls the spec's `render`, which returns the matching component.
 
-The stack, markdown, tab container, card, badges, separator, property table and progress bar
+The stack, markdown, tab container, card, badge, separator, property table and progress bar
 components set `standalone: false`, so they have no tool or tag of their own. They show only inside
 a nested answer: a `show_ui` document, an `xh.chat.ui` data part, or a text format that writes
 documents.
@@ -114,7 +114,7 @@ short. The components handle this:
   first. In a document with no state per element, it remounts its `Card` if a collapse prop
   arrives after the title, as a `CardModel` reads its config once.
 - The callout spec takes its intent and title before its text, so a warning shows as one from its
-  first word. The badges spec shows complete badges only.
+  first word. The badge spec shows its badge once its props are complete.
 - The property table spec shows each labeled value once it is complete. The progress bar spec
   shows its bar once its props are complete.
 - `ChatUiTreeMap` loads its `Store` with each complete box. Hoist updates the boxes in place.
@@ -402,7 +402,9 @@ document:
     "elements": {
         "answer": {"component": "stack", "props": {}, "children": ["note", "tags", "views", "detail"]},
         "note": {"component": "callout", "props": {"intent": "warning", "title": "Limit breach", "text": "VaR is **12% over** its limit."}},
-        "tags": {"component": "badges", "props": {"badges": [{"label": "Rates", "intent": "danger"}, {"label": "USD"}]}},
+        "tags": {"component": "stack", "props": {"direction": "row", "gap": "small"}, "children": ["rates", "usd"]},
+        "rates": {"component": "badge", "props": {"label": "Rates", "intent": "danger"}},
+        "usd": {"component": "badge", "props": {"label": "USD"}},
         "views": {"component": "tabContainer", "props": {"titles": ["Chart", "Data"]}, "children": ["trend", "rows"]},
         "detail": {"component": "card", "props": {"title": "By desk", "collapsed": true}, "children": ["desks"]}
     }
@@ -422,13 +424,14 @@ document:
   a note, `success`, `warning` or `danger`, and `none` for a neutral message with no icon. Its
   `text` takes markdown, lists and paragraphs included. It has a tool of its own, `show_callout`.
   In a `.xh-chat--compact` chat, it takes the callout's compact size.
-- **Badges** render a Hoist `Badge` per label, each in the color of its `intent`, in a row that
-  wraps.
+- **A badge** renders a Hoist `Badge`: a short `label` in the color of its `intent`. It keeps
+  the width of its label. The model puts several in a row stack with a small gap, which wraps
+  them to fit.
 - **A separator** renders Hoist's `Separator`: a rule, with an optional `label` within it. In a row
   stack it stands as a vertical rule of its own width, with no label.
 
 Style them through Hoist's own variables, such as `--xh-card-*` under `.xh-chat-ui-card` and
-`--xh-badge-*` under `.xh-chat-ui-badges`.
+`--xh-badge-*` under `.xh-chat-ui-badge`.
 
 ### Show a treemap
 
@@ -653,7 +656,7 @@ chatUiTabContainer({titles: ['Chart', 'Data'], children: [chart, grid]});
 chatUiTreeMap({nodes, format: 'currency'});
 ```
 
-For a card, a callout or badges, render Hoist's `card()`, `callout()` and `badge()`.
+For a card, a callout or a badge, render Hoist's `card()`, `callout()` and `badge()`.
 
 ## Properties/API Reference
 
@@ -698,7 +701,7 @@ and `description`, the text that tells the model when to use the component.
 | `chatUiTabContainerSpec` | `maxTabs` | `number` | Most tabs. Default 6. |
 | `chatUiCardSpec` | - | - | No options beyond `name` and `description`. |
 | `chatUiCalloutSpec` | `maxLength` | `number` | Most characters of text. Default 500. |
-| `chatUiBadgesSpec` | `maxItems` | `number` | Most badges. Default 12. |
+| `chatUiBadgeSpec` | - | - | No options beyond `name` and `description`. |
 | `chatUiSeparatorSpec` | - | - | No options beyond `name` and `description`. |
 | `chatUiPropertyTableSpec` | `maxItems` | `number` | Most labeled values shown. Default 24. |
 | `chatUiProgressBarSpec` | - | - | No options beyond `name` and `description`. |
@@ -737,14 +740,14 @@ ChatUiGrid.defaults.exportConfirmAbove = 50_000;
 | `ChatUiTabContainer` | `titles` | `children`, `isPartial` |
 | `ChatUiTreeMap` | `title`, `nodes`, `format`, `decimals`, `heatLabel`, `heatFormat` | `height`, `isPartial` |
 
-The card, callout, badges, separator, property table and progress bar specs render Hoist
+The card, callout, badge, separator, property table and progress bar specs render Hoist
 components, and have no component of their own. Their props from the model:
 
 | Spec | Props from the model |
 |------|----------------------|
 | `chatUiCardSpec` | `title`, `intent`, `collapsible`, `collapsed` |
 | `chatUiCalloutSpec` | `intent`, `title`, `text` |
-| `chatUiBadgesSpec` | `badges`, each a `label` and an optional `intent` |
+| `chatUiBadgeSpec` | `label`, then an optional `intent` |
 | `chatUiSeparatorSpec` | `label` |
 | `chatUiPropertyTableSpec` | `entries`, each a `label` and an optional `value`, `format`, `decimals` and `intent`, then `columns` |
 | `chatUiProgressBarSpec` | `label` and `value`, then an optional `max`, `format`, `intent` and `target` |

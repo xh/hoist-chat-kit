@@ -49,8 +49,9 @@
 * Added `chatUiCalloutSpec()`, a note, success, warning or error message over Hoist's `Callout`,
   with the `show_callout` tool. Its text renders as chat markdown, which loads no image. In a
   `.xh-chat--compact` chat, it takes the callout's compact size.
-* Added `chatUiBadgesSpec()`, a row of Hoist `Badge` labels, and `chatUiSeparatorSpec()`, a Hoist
-  `Separator` between the parts of a nested answer, with an optional label. Neither is standalone.
+* Added `chatUiBadgeSpec()`, a Hoist `Badge` with a short label, and `chatUiSeparatorSpec()`, a
+  Hoist `Separator` between the parts of a nested answer, with an optional label. The model puts
+  several badges in a row stack. Neither is standalone.
 * Added `chatUiTreeMapSpec()`, boxes sized by one number and colored by another over Hoist's
   `TreeMap`, with the `show_tree_map` tool. The app imports two Highcharts modules in its
   `Bootstrap.ts`: `highcharts/modules/heatmap`, then `highcharts/modules/treemap`.

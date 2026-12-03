@@ -1,4 +1,4 @@
-export * from './ChatUiBadges';
+export * from './ChatUiBadge';
 export * from './ChatUiButton';
 export * from './ChatUiCallout';
 export * from './ChatUiCard';

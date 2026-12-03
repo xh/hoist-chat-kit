@@ -5,7 +5,7 @@ import {beforeAll, describe, expect, it, onTestFinished, vi} from 'vitest';
 import type {ChatModel} from '../../../core';
 import {ChatUiCatalog} from '../../../genui';
 import {openUiLangFormat, toOpenUiLibrary} from '../../../genui/openui';
-import {chatUiBadgesSpec} from './ChatUiBadges';
+import {chatUiBadgeSpec} from './ChatUiBadge';
 import {chatUiCalloutSpec} from './ChatUiCallout';
 import {chatUiProgressBarSpec} from './ChatUiProgressBar';
 import {chatUiPropertyTableSpec} from './ChatUiPropertyTable';
@@ -27,7 +27,7 @@ describe('built-in specs as an OpenUI library', () => {
     const INTENT = '"none" | "primary" | "success" | "warning" | "danger"',
         FORMAT = '"number" | "percent" | "currency" | "none"',
         CHILDREN =
-            '(Stack | Markdown | TabContainer | Card | Callout | Badges | Separator | TreeMap | ' +
+            '(Stack | Markdown | TabContainer | Card | Callout | Badge | Separator | TreeMap | ' +
             'PropertyTable | ProgressBar)[]';
 
     it('writes a signature per component, with a container taking its children first', () => {
@@ -43,9 +43,7 @@ describe('built-in specs as an OpenUI library', () => {
         expect(components.Callout.signature).toBe(
             `Callout(intent?: ${INTENT}, title?: string, text: string)`
         );
-        expect(components.Badges.signature).toBe(
-            `Badges(badges: {label: string; intent?: ${INTENT}}[])`
-        );
+        expect(components.Badge.signature).toBe(`Badge(label: string, intent?: ${INTENT})`);
         expect(components.Separator.signature).toBe('Separator(label?: string)');
         expect(components.TreeMap.signature).toBe(
             'TreeMap(title?: string, nodes: {label: string; value: number; heat?: number}[], ' +
@@ -91,7 +89,7 @@ describe('built-in specs as an OpenUI library', () => {
                 component: 'callout',
                 props: {text: 'VaR is over its limit.', intent: 'warning', title: 'Limit breach'}
             },
-            tags: {component: 'badges', props: {badges: [{label: 'Rates', intent: 'danger'}]}},
+            tags: {component: 'badge', props: {label: 'Rates', intent: 'danger'}},
             facts: {
                 component: 'propertyTable',
                 props: {entries: [{label: 'Desk', value: 'Rates'}], columns: 2}
@@ -147,7 +145,7 @@ describe('built-in specs as an OpenUI library', () => {
         const catalog = createCatalog(),
             head = [
                 'root = Stack([sec])',
-                'inner = Badges([{label: "Inside"}, {label: "More"}])',
+                'inner = Badge("Inside")',
                 'sec = Card([inner], "Detail", "primary", true'
             ].join('\n'),
             renderProgram = (text: string, isStreaming: boolean) => {
@@ -185,7 +183,7 @@ describe('built-in specs as an OpenUI library', () => {
 const PROGRAM = [
     'root = Stack([note, tags, facts, usage, rule, views])',
     'note = Callout("warning", "Limit breach", "VaR is over its limit.")',
-    'tags = Badges([{label: "Rates", intent: "danger"}])',
+    'tags = Badge("Rates", "danger")',
     'facts = PropertyTable([{label: "Desk", value: "Rates"}], 2)',
     'usage = ProgressBar("VaR", 8.1, 10, null, null, 7.5)',
     'rule = Separator()',
@@ -203,7 +201,7 @@ function createCatalog(): ChatUiCatalog {
             chatUiTabContainerSpec(),
             chatUiCardSpec(),
             chatUiCalloutSpec(),
-            chatUiBadgesSpec(),
+            chatUiBadgeSpec(),
             chatUiSeparatorSpec(),
             chatUiTreeMapSpec(),
             chatUiPropertyTableSpec(),

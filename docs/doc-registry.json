@@ -644,7 +644,7 @@
         "chatUiTabContainerSpec",
         "chatUiCardSpec",
         "chatUiCalloutSpec",
-        "chatUiBadgesSpec",
+        "chatUiBadgeSpec",
         "chatUiSeparatorSpec",
         "chatUiTreeMapSpec",
         "chatUiPropertyTableSpec",

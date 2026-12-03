@@ -4,7 +4,7 @@ import {initTestAppAsync} from '@xh/hoist/test-support';
 import {beforeAll, describe, expect, it} from 'vitest';
 import type {ChatModel} from '../../../core';
 import {ChatUiCatalog} from '../../../genui';
-import {chatUiBadgesSpec} from './ChatUiBadges';
+import {chatUiBadgeSpec} from './ChatUiBadge';
 import {chatUiCardSpec} from './ChatUiCard';
 
 /**
@@ -15,12 +15,13 @@ import {chatUiCardSpec} from './ChatUiCard';
 describe('chatUiCardSpec', () => {
     beforeAll(() => initTestAppAsync());
 
-    const catalog = new ChatUiCatalog({components: [chatUiCardSpec(), chatUiBadgesSpec()]}),
+    const catalog = new ChatUiCatalog({components: [chatUiCardSpec(), chatUiBadgeSpec()]}),
         doc = (props: object) => ({
             root: 'top',
             elements: {
                 top: {component: 'card', props, children: ['a']},
-                a: {component: 'badges', props: {badges: [{label: 'Inside'}, {label: 'More'}]}}
+                // Complete, so it shows while the card's own props stream.
+                a: {component: 'badge', props: {label: 'Inside'}, isPartial: false}
             }
         }),
         renderDoc = (props: object, isPartial = false) =>
@@ -119,8 +120,8 @@ describe('chatUiCardSpec', () => {
                                     isPartial: isElementPartial
                                 },
                                 a: {
-                                    component: 'badges',
-                                    props: {badges: [{label: 'Inside'}]},
+                                    component: 'badge',
+                                    props: {label: 'Inside'},
                                     isPartial: false
                                 }
                             }
@@ -167,6 +168,6 @@ describe('chatUiCardSpec', () => {
             catalog.toCopyText([
                 {type: 'document', document: doc({title: 'By desk'}), isPartial: false, source: ''}
             ])
-        ).toBe('By desk\nInside, More');
+        ).toBe('By desk\nInside');
     });
 });

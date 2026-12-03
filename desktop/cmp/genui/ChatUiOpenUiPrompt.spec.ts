@@ -11,7 +11,7 @@ import {
 } from '../../../genui/openui';
 import {rewritePromptSections} from '../../../genui/openui/impl/promptSections';
 import {
-    chatUiBadgesSpec,
+    chatUiBadgeSpec,
     chatUiCalloutSpec,
     chatUiRecordCardSpec,
     chatUiChartSpec,
@@ -111,7 +111,7 @@ describe('OpenUI Lang prompt for the built-in components', () => {
 
         it('shows an @Each template and a query result with no made-up name', () => {
             const prompt = createPrompt(FORMATS.tool),
-                noText = createPrompt(FORMATS.tool, ['markdown', 'callout']);
+                noText = createPrompt(FORMATS.tool, ['markdown', 'callout', 'badge']);
 
             expect(section(prompt, 'Built-in Functions')).toContain(
                 '`@Each(data.rows, "item", Markdown(item.field))`'
@@ -366,7 +366,7 @@ const SALES_TOOL = {
             'card',
             'callout'
         ],
-        ...['badges', 'separator', 'treeMap', 'propertyTable', 'progressBar']
+        ...['badge', 'separator', 'treeMap', 'propertyTable', 'progressBar']
     ],
     CONTEXT = {
         chatModel: null as null,
@@ -400,7 +400,7 @@ function createCatalog(
         chatUiTabContainerSpec(),
         chatUiCardSpec(),
         chatUiCalloutSpec(),
-        chatUiBadgesSpec(),
+        chatUiBadgeSpec(),
         chatUiSeparatorSpec(),
         chatUiTreeMapSpec(),
         chatUiPropertyTableSpec(),
