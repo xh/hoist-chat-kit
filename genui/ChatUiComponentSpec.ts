@@ -104,6 +104,14 @@ export interface ChatUiComponentSpec<P = PlainObject> {
     dataProps?: (string | ChatUiDataPropSpec)[];
 
     /**
+     * Array props with a cap of their own on the items they hold inline, in place of the
+     * catalog's `limits.maxInlineRows`. Set one higher for a prop that takes many rows, such as
+     * the points of a time series, or lower to keep a prop small. The catalog checks the cap, and
+     * the OpenUI Lang prompt states it. Default none.
+     */
+    rowProps?: ChatUiRowPropSpec[];
+
+    /**
      * Props that hold a value the user changes, such as the `value` of an input. `props` holds
      * the current value of each, and `context.setProp()` writes a new one. Where the document
      * ties the prop to its state, the write goes there - see {@link ChatUiElement.bindings}.
@@ -134,6 +142,15 @@ export interface ChatUiDataPropSpec {
 
     /** Most rows the component can show. A larger artifact is `tooLarge`. Default no limit. */
     maxRows?: number;
+}
+
+/** An array prop of a component, with the most items it may hold inline. */
+export interface ChatUiRowPropSpec {
+    /** Name of the prop. */
+    name: string;
+
+    /** Most items the prop may hold inline, in place of the catalog's `maxInlineRows`. */
+    maxInlineRows: number;
 }
 
 /**

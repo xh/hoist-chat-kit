@@ -476,7 +476,8 @@ The kit adds these rules, before your own:
 - Keep a `@ToAssistant` message to 200 characters, and its context to a flat object of at most 8
   short values. This rule shows only when a component takes actions.
 - Ask for input in words, where the catalog has no component with `stateProps`.
-- Stay within the catalog's `limits` on components, depth and list items.
+- Stay within the catalog's `limits` on components, depth and list items. A rule follows for
+  each prop that a component lists in `rowProps`, with the prop's own cap on items.
 
 The kit places these rules, and yours, at the end of lang-core's own list of rules, ahead of its
 final checks.

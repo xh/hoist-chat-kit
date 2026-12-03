@@ -354,6 +354,30 @@ describe('openUiLangFormat', () => {
         });
     });
 
+    it('states the cap of each prop that has one of its own, after the cap on any list', () => {
+        const points: ChatUiComponentSpec = {
+                name: 'points',
+                description: 'Points over time.',
+                props: {
+                    type: 'object',
+                    properties: {rows: {type: 'array', items: {type: 'object'}}}
+                },
+                rowProps: [{name: 'rows', maxInlineRows: 5000}],
+                render: () => null
+            },
+            prompt = new ChatUiCatalog({
+                components: [chatUiStackSpec(), chatUiTextSpec(), points],
+                textFormats: [openUiLangFormat({root: 'stack'})],
+                modes: ['openui']
+            }).toPrompt();
+
+        expect(prompt).toContain(
+            '- A program holds at most 50 components, nested at most 8 deep, with at most 500 ' +
+                'items in any list.\n- The rows argument of Points holds at most 5000 items.'
+        );
+        expect(createCatalog().toPrompt()).not.toContain('argument of');
+    });
+
     it('writes a document as a program that parses back to the same document', () => {
         const catalog = createCatalog(),
             library = toOpenUiLibrary(catalog, {root: 'stack'}),

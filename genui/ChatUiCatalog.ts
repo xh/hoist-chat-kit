@@ -13,6 +13,7 @@ import {logError, logWarn, throwIf} from '@xh/hoist/utils/js';
 import {
     castArray,
     compact,
+    find,
     isArray,
     isEmpty,
     isEqual,
@@ -408,6 +409,7 @@ export class ChatUiCatalog {
                 example: it.example,
                 slots: it.slots,
                 dataProps: it.dataProps,
+                rowProps: it.rowProps,
                 stateProps: it.stateProps,
                 standalone: it.standalone
             })),
@@ -1224,12 +1226,12 @@ export class ChatUiCatalog {
             errors = validateSchema(hasBound ? omit(props, bound) : props, schema, {
                 isPartial,
                 path
-            }),
-            {maxInlineRows} = this.limits;
+            });
 
         if (isPlainObject(props)) {
             Object.entries(props).forEach(([key, value]) => {
-                const schemaMax = component.props.properties?.[key]?.maxItems;
+                const schemaMax = component.props.properties?.[key]?.maxItems,
+                    maxInlineRows = getMaxInlineRows(component, key, this.limits);
                 if (
                     isArray(value) &&
                     value.length > maxInlineRows &&
@@ -1615,9 +1617,18 @@ function getDataProps(component: ChatUiComponentSpec): ChatUiDataPropSpec[] {
     return (component.dataProps ?? []).map(it => (isString(it) ? {name: it} : it));
 }
 
+/** Most items a prop of a component may hold inline - its own cap, else the catalog's. */
+function getMaxInlineRows(
+    component: ChatUiComponentSpec,
+    prop: string,
+    limits: Required<ChatUiLimits>
+): number {
+    return find(component.rowProps, {name: prop})?.maxInlineRows ?? limits.maxInlineRows;
+}
+
 /** Throw if a component spec is incomplete, or relies on what the catalog cannot check. */
 function checkComponent(component: ChatUiComponentSpec) {
-    const {name, props, render, slots, dataProps, stateProps} = component;
+    const {name, props, render, slots, dataProps, rowProps, stateProps} = component;
     throwIf(
         !name || !props || !render,
         `ChatUiCatalog component '${name}' requires a name, props and render.`
@@ -1644,6 +1655,18 @@ function checkComponent(component: ChatUiComponentSpec) {
             (!isArray(stateProps) || !stateProps.every(it => Object.hasOwn(props.properties, it))),
         `ChatUiCatalog component '${name}' must list its stateProps as names of props that its ` +
             'schema declares.'
+    );
+    throwIf(
+        rowProps != null &&
+            (!isArray(rowProps) ||
+                !rowProps.every(
+                    it =>
+                        Object.hasOwn(props.properties ?? {}, it?.name) &&
+                        Number.isInteger(it.maxInlineRows) &&
+                        it.maxInlineRows > 0
+                )),
+        `ChatUiCatalog component '${name}' must list its rowProps as props that its schema ` +
+            'declares, each with a maxInlineRows of 1 or more.'
     );
     getDataProps({...component, dataProps}).forEach(it => {
         const type = castArray(props.properties?.[it.name]?.type ?? []);

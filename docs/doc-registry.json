@@ -489,6 +489,8 @@
         "ChatUiBinding",
         "ChatUiStateAction",
         "stateProps",
+        "rowProps",
+        "maxInlineRows",
         "setProp",
         "bindings",
         "document state",

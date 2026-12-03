@@ -653,7 +653,17 @@ a loaded range is cached for the life of the registry. Each row gets a synthetic
 with duplicate values in its own `id` column cannot break the store.
 
 Inline data stays fine for small components, such as stat cards and cards, under schema
-`maxItems`.
+`maxItems`. The catalog caps every array prop at `limits.maxInlineRows`, 500 by default. A prop
+that must take more rows inline, such as the points of a time series from an OpenUI `Query()`,
+sets a cap of its own in `rowProps`:
+
+```typescript
+rowProps: [{name: 'rows', maxInlineRows: 5000}]
+```
+
+The cap may be higher or lower than the catalog's. A call over the cap fails with the prop's
+path and its own cap, as in `rows: expected at most 5000 items inline, got 5200`. The OpenUI
+Lang prompt states each such cap.
 
 ### Slice data with a view
 
@@ -946,6 +956,7 @@ An app can give a component another name, so read `kitComponent` to know a kit c
 | `example` | `P` | Example props, shown to the model in the prompt. |
 | `slots` | `string[]` | Child lists of a container: `default` for `children`, other names for named slots. Default none. |
 | `dataProps` | `(string \| ChatUiDataPropSpec)[]` | Props that name an artifact, typed as strings. Each takes a `pageSize`, default 100, and a `maxRows`. |
+| `rowProps` | `ChatUiRowPropSpec[]` | Array props with a cap of their own on inline items: each a `name` and a `maxInlineRows`, in place of the catalog's. Default none. |
 | `stateProps` | `string[]` | Props that hold a value the user changes. `props` holds the current value, and `context.setProp()` writes one. Default none. |
 | `standalone` | `boolean` | False for a component that shows only inside a nested answer, with no tool or tag of its own. Default true. |
 
@@ -1034,7 +1045,7 @@ first. A parser that keeps state per part keys it by all three.
 |----------|------|-------------|
 | `maxElements` | `number` | Most elements in one document. Default 50. |
 | `maxDepth` | `number` | Most levels of nesting, counting the root. Default 8. |
-| `maxInlineRows` | `number` | Most items in any array prop of one element. Default 500. |
+| `maxInlineRows` | `number` | Most items in any array prop of one element, unless the component's `rowProps` sets a cap for the prop. Default 500. |
 
 ### ChatDataHandle
 

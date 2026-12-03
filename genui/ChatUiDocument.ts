@@ -108,7 +108,8 @@ export interface ChatUiLimits {
 
     /**
      * Most items in any array prop of one element, such as the rows of an inline grid, whatever
-     * its schema allows. Default 500. Large data belongs in an artifact - see
+     * its schema allows. Default 500. A component can set its own cap for a prop - see
+     * {@link ChatUiComponentSpec.rowProps}. Large data belongs in an artifact - see
      * {@link ChatUiComponentSpec.dataProps}.
      */
     maxInlineRows?: number;
