@@ -1,6 +1,7 @@
 import {isEmpty, isString} from 'lodash';
 import {badge} from '@xh/hoist/cmp/badge';
 import type {ChatUiComponentSpec} from '../../../genui';
+import {toHoistIntent} from './impl/ChatUiIntents';
 import type {ChatUiIntent, ChatUiSpecOptions} from './Types';
 import './ChatUiBadge.scss';
 
@@ -15,7 +16,7 @@ export interface ChatUiBadgeSpecProps {
 
 /**
  * A badge component for a {@link ChatUiCatalog}: a short label, such as a status or a category of
- * a record. It renders a Hoist `Badge`, and shows once its props are complete. The model puts
+ * a record. It renders a Hoist `Badge`, and shows its label as it streams. The model puts
  * several in a row stack, which wraps them to fit the width of the chat.
  *
  * It has no tool or tag of its own. The model nests it in a document.
@@ -41,12 +42,13 @@ export function chatUiBadgeSpec(
             }
         },
         standalone: false,
-        render: ({label, intent}, {isPartial}) => {
-            // While streaming, the label may be cut short.
-            if (isPartial || !isString(label) || isEmpty(label)) return null;
+        // While streaming, the label grows as it arrives, as text does elsewhere in the reply.
+        render: ({label, intent}) => {
+            if (!isString(label) || isEmpty(label)) return null;
             return badge({
                 className: 'xh-chat-ui-badge',
-                intent: intent && intent !== 'none' ? intent : null,
+                // An intent cut short as it streams is not yet one of Hoist's.
+                intent: toHoistIntent(intent),
                 children: label
             });
         },

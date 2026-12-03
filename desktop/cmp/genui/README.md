@@ -115,9 +115,10 @@ short. The components handle this:
   first. In a document with no state per element, it remounts its `Card` if a collapse prop
   arrives after the title, as a `CardModel` reads its config once.
 - The callout spec takes its intent and title before its text, so a warning shows as one from its
-  first word. The badge spec shows its badge once its props are complete.
+  first word. The badge spec shows its label as it arrives.
 - The property table spec shows each labeled value once it is complete. The progress bar spec
-  shows its bar once its props are complete.
+  shows its bar once its value, maximum and format are final: when its props are complete, or
+  once its `intent` or `target` arrives. Its target line waits for the complete props.
 - `ChatUiTreeMap` loads its `Store` with each complete box. Hoist updates the boxes in place.
 
 A table or chart card keeps the height it will need from the moment its type is known, so

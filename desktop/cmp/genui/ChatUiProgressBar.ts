@@ -1,5 +1,5 @@
 import {progressBar} from '@xh/hoist/cmp/progressbar';
-import {isEmpty, isFinite, isPlainObject, isString} from 'lodash';
+import {has, isEmpty, isFinite, isPlainObject, isString} from 'lodash';
 import type {ReactNode} from 'react';
 import type {ChatUiComponentSpec} from '../../../genui';
 import {CHAT_UI_NUMBER_FORMAT_SCHEMA, fmtChatUiNumber} from './ChatUiFormat';
@@ -34,7 +34,8 @@ export interface ChatUiProgressBarSpecProps {
 /**
  * A progress bar component for a {@link ChatUiCatalog}: a value against a maximum, such as usage
  * against a limit or the progress of a task. It renders a Hoist `ProgressBar`, and formats the
- * figure over it. It shows once its props are complete. The model puts several in a stack.
+ * figure over it. While the props stream, it shows once its value, maximum and format are final.
+ * The model puts several in a stack.
  *
  * It has no tool or tag of its own. The model nests it in a document.
  */
@@ -75,8 +76,7 @@ export function chatUiProgressBarSpec(
         },
         standalone: false,
         render: (bar, {isPartial}) => {
-            // While streaming, the value may be cut short.
-            if (isPartial || !isBar(bar)) return null;
+            if (!isBar(bar) || (isPartial && !isSettled(bar))) return null;
             const max = toMax(bar);
             return progressBar({
                 className: 'xh-chat-ui-progress-bar',
@@ -85,7 +85,8 @@ export function chatUiProgressBarSpec(
                 max,
                 valueRenderer: toValueRenderer(bar.format, max),
                 intent: toHoistIntent(bar.intent),
-                target: isFinite(bar.target) ? bar.target : null
+                // The target is the last prop, so while streaming it may be cut short.
+                target: !isPartial && isFinite(bar.target) ? bar.target : null
             });
         },
         result: ({label}) => label,
@@ -107,6 +108,13 @@ function isBar(bar: unknown): bar is ChatUiProgressBarSpecProps {
     if (!isPlainObject(bar)) return false;
     const {label, value} = bar as ChatUiProgressBarSpecProps;
     return isString(label) && !isEmpty(label) && isFinite(value);
+}
+
+// The model writes the props in the order of the schema. Once `intent` or `target` has arrived, the
+// value, the maximum and the format before them are final. A number still being written may be cut
+// short, so a bar drawn sooner could show a wrong value.
+function isSettled(bar: ChatUiProgressBarSpecProps): boolean {
+    return has(bar, 'intent') || has(bar, 'target');
 }
 
 // A full bar is above zero. A fraction, as the percent format takes it, is full at 1.

@@ -7,9 +7,9 @@ import {chatUiProgressBarSpec, type ChatUiProgressBarSpecProps} from './ChatUiPr
 import {chatUiStackSpec} from './ChatUiStack';
 
 /**
- * The progress bar spec shows a model-written value as a Hoist ProgressBar. Apps rely on a bar
- * once its props are complete, on a figure in the format the model chose, and on a bar for any
- * number the model sends.
+ * The progress bar spec shows a model-written value as a Hoist ProgressBar. Apps rely on a bar that
+ * never shows a value still being written, on a figure in the format the model chose, and on a bar
+ * for any number the model sends.
  */
 describe('chatUiProgressBarSpec', () => {
     beforeAll(() => initTestAppAsync());
@@ -112,8 +112,25 @@ describe('chatUiProgressBarSpec', () => {
         });
     });
 
-    it('shows nothing while the props stream', () => {
+    it('shows the bar as it streams once a prop after the maximum arrives, with no target yet', () => {
+        // The value or the maximum may still be cut short.
         expect(renderBar({label: 'Storage', value: 7}, true).container.firstChild).toBeNull();
+        expect(
+            renderBar({label: 'Budget', value: 7200, max: 10}, true).container.firstChild
+        ).toBeNull();
+
+        const {container, unmount} = renderBar(
+            {label: 'Budget', value: 7200, max: 10000, format: 'currency', intent: 'warn' as any},
+            true
+        );
+        expect(container.querySelector('.xh-progress-bar__value').textContent).toBe(
+            '$7,200 of $10,000'
+        );
+        unmount();
+
+        const withTarget = renderBar({label: 'Seats', value: 3, max: 12, target: 9}, true);
+        expect(withTarget.container.querySelector('.xh-progress-bar')).toBeTruthy();
+        expect(withTarget.container.querySelector('.xh-progress-bar__target')).toBeNull();
     });
 
     it('renders the label as text, not as markup', () => {
