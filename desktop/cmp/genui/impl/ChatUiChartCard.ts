@@ -1,6 +1,8 @@
 import {isArray, isEmpty, isEqual} from 'lodash';
 import type {ReactElement, ReactNode} from 'react';
-import type {CategoryChartModel, TimeSeriesChartModel} from '@xh/hoist/cmp/chart';
+import {type CategoryChartModel, TimeSeriesChartModel} from '@xh/hoist/cmp/chart';
+import type {CategoryChartSpec} from '@xh/hoist/cmp/chart/impl/CategoryChartSpec';
+import type {TimeSeriesChartSpec} from '@xh/hoist/cmp/chart/impl/TimeSeriesChartSpec';
 import {button} from '@xh/hoist/cmp/button';
 import {errorMessage} from '@xh/hoist/cmp/error';
 import {div} from '@xh/hoist/cmp/layout';
@@ -34,6 +36,9 @@ import {ChatUiExpandModel} from './ChatUiExpand';
 
 /** A Hoist declarative chart model that the tiers draw. @internal */
 export type ChatUiDeclarativeChartModel = TimeSeriesChartModel | CategoryChartModel;
+
+/** The definition of a Hoist declarative chart. @internal */
+export type ChatUiDeclarativeChartSpec = TimeSeriesChartSpec | CategoryChartSpec;
 
 /** The props a chart card takes beside the chart's own definition. @internal */
 export interface ChatUiChartCardProps extends HoistProps {
@@ -119,7 +124,7 @@ export abstract class ChatUiChartCardModel<
     protected abstract findDataProblems(columns: ChatDataColumn[]): string[];
 
     /** The chart's definition from the props. */
-    protected abstract toSpec(): PlainObject;
+    protected abstract toSpec(): ChatUiDeclarativeChartSpec;
 
     /** A new chart model. */
     protected abstract createChartModel(config: PlainObject): M;
@@ -138,7 +143,7 @@ export abstract class ChatUiChartCardModel<
     }
 
     /** The definition with any state of the props, for a chart made or updated with it. */
-    protected withState(spec: PlainObject): PlainObject {
+    protected withState(spec: ChatUiDeclarativeChartSpec): ChatUiDeclarativeChartSpec {
         return spec;
     }
 
@@ -168,7 +173,7 @@ export abstract class ChatUiChartCardModel<
 
     /** The definition and the rows to draw. */
     @computed
-    get chartInput(): {spec: PlainObject; frame: ChatDataFrame} {
+    get chartInput(): {spec: ChatUiDeclarativeChartSpec; frame: ChatDataFrame} {
         const {state, frame} = this.source;
         if (state !== 'ready') return null;
         return {spec: this.toSpec(), frame: filterChartFrame(frame, this.props)};
@@ -287,7 +292,7 @@ export abstract class ChatUiChartCardModel<
     // Update the chart in place where its columns are the same, as when a Query reads new rows,
     // so that the chart does not blink. Otherwise make it again.
     @action
-    private updateChartModel(input: {spec: PlainObject; frame: ChatDataFrame}) {
+    private updateChartModel(input: {spec: ChatUiDeclarativeChartSpec; frame: ChatDataFrame}) {
         const {chartModel} = this;
         if (!input) {
             XH.safeDestroy(chartModel);
@@ -303,7 +308,12 @@ export abstract class ChatUiChartCardModel<
             );
 
         if (chartModel && isEqual(this.storeFields, storeConfig.fields)) {
-            chartModel.setSpec(spec as any);
+            // Each kind of chart model takes the definition of its kind.
+            if (chartModel instanceof TimeSeriesChartModel) {
+                chartModel.setSpec(spec as TimeSeriesChartSpec);
+            } else {
+                chartModel.setSpec(spec as CategoryChartSpec);
+            }
             chartModel.store.loadData(data);
             return;
         }

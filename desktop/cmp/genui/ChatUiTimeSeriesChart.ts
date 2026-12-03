@@ -14,6 +14,7 @@ import {
     type TimeSeriesType,
     type ValueLineSpec
 } from '@xh/hoist/cmp/chart';
+import type {TimeSeriesChartSpec} from '@xh/hoist/cmp/chart/impl/TimeSeriesChartSpec';
 import {div} from '@xh/hoist/cmp/layout';
 import {hoistCmp, type PlainObject, useLocalModel, uses} from '@xh/hoist/core';
 import {Icon} from '@xh/hoist/icon';
@@ -447,11 +448,11 @@ class ChatUiTimeSeriesChartLocalModel extends ChatUiChartCardModel<TimeSeriesCha
     }
 
     // The definition without the state, which changes in place.
-    protected override toSpec(): PlainObject {
+    protected override toSpec(): TimeSeriesChartSpec {
         return toTimeSeriesSpec(omit(this.props, [...CHART_CARD_PROPS, ...STATE_PROPS]));
     }
 
-    protected override withState(spec: PlainObject): PlainObject {
+    protected override withState(spec: TimeSeriesChartSpec): TimeSeriesChartSpec {
         const {range, rebase} = this.props;
         return {...spec, range: toHoistRange(range), rebase: toRebase(rebase)};
     }
