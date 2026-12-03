@@ -357,7 +357,7 @@ const SALES_TOOL = {
         .map(it => it.name),
     DISPLAY_NAMES = [
         ...['markdown', 'statCards', 'grid', 'chart', 'card', 'tabs', 'section', 'callout'],
-        ...['badges', 'separator', 'treemap', 'propertyTable', 'progressBars']
+        ...['badges', 'separator', 'treeMap', 'propertyTable', 'progressBars']
     ],
     CONTEXT = {
         chatModel: null as null,

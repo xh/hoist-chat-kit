@@ -84,7 +84,7 @@ chatUiProgressBarsSpec(opts) → ChatUiComponentSpec<ChatUiProgressBarsSpecProps
 
 Each factory returns a spec for a `ChatUiCatalog`. The catalog turns the spec into a tool named
 `show_<name>`: `show_grid`, `show_chart`, `show_stat_cards`, `show_card`, `show_callout` and
-`show_treemap` by default. When the
+`show_tree_map` by default. When the
 model calls the tool, the catalog checks the props against the spec's schema and its `validate`
 function. It then calls the spec's `render`, which returns the matching component.
 

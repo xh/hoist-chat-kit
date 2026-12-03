@@ -193,14 +193,14 @@ describe('chatUiTreeMapSpec', () => {
             catalog = new ChatUiCatalog({components: [spec]}),
             node = {label: 'Rates', value: 1};
 
-        expect(catalog.toToolSchemas().map(it => it.name)).toEqual(['show_treemap']);
-        expect(catalog.validate('treemap', {nodes: [node, node]})).toEqual([]);
-        expect(catalog.validate('treemap', {nodes: [node, node, node]})).not.toEqual([]);
-        expect(catalog.validate('treemap', {nodes: [{label: 'Rates', value: '1'}]})).not.toEqual(
+        expect(catalog.toToolSchemas().map(it => it.name)).toEqual(['show_tree_map']);
+        expect(catalog.validate('treeMap', {nodes: [node, node]})).toEqual([]);
+        expect(catalog.validate('treeMap', {nodes: [node, node, node]})).not.toEqual([]);
+        expect(catalog.validate('treeMap', {nodes: [{label: 'Rates', value: '1'}]})).not.toEqual(
             []
         );
-        expect(catalog.validate('treemap', {nodes: [node], heatFormat: 'bps'})).not.toEqual([]);
-        expect(catalog.validate('treemap', {title: 'No boxes'})).not.toEqual([]);
+        expect(catalog.validate('treeMap', {nodes: [node], heatFormat: 'bps'})).not.toEqual([]);
+        expect(catalog.validate('treeMap', {title: 'No boxes'})).not.toEqual([]);
     });
 });
 

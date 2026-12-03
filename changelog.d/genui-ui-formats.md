@@ -47,7 +47,7 @@
 * Added `chatUiBadgesSpec()`, a row of Hoist `Badge` labels, and `chatUiSeparatorSpec()`, a Hoist
   `Separator` between the parts of a nested answer, with an optional label. Neither is standalone.
 * Added `chatUiTreeMapSpec()`, boxes sized by one number and colored by another over Hoist's
-  `TreeMap`, with the `show_treemap` tool. The app imports two Highcharts modules in its
+  `TreeMap`, with the `show_tree_map` tool. The app imports two Highcharts modules in its
   `Bootstrap.ts`: `highcharts/modules/heatmap`, then `highcharts/modules/treemap`.
 * Added `chatUiPropertyTableSpec()`, a list of labeled values over Hoist's `PropertyTable`. It
   formats each number, and shows its first `maxItems` entries with a count of the rest. A compact

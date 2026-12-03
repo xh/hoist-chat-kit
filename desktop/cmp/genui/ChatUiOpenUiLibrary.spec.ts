@@ -27,7 +27,7 @@ describe('built-in specs as an OpenUI library', () => {
     const INTENT = '"none" | "primary" | "success" | "warning" | "danger"',
         FORMAT = '"number" | "percent" | "currency" | "none"',
         CHILDREN =
-            '(Stack | Markdown | Tabs | Section | Callout | Badges | Separator | Treemap | ' +
+            '(Stack | Markdown | Tabs | Section | Callout | Badges | Separator | TreeMap | ' +
             'PropertyTable | ProgressBars)[]';
 
     it('writes a signature per component, with a container taking its children first', () => {
@@ -45,8 +45,8 @@ describe('built-in specs as an OpenUI library', () => {
             `Badges(badges: {label: string; intent?: ${INTENT}}[])`
         );
         expect(components.Separator.signature).toBe('Separator(label?: string)');
-        expect(components.Treemap.signature).toBe(
-            'Treemap(title?: string, nodes: {label: string; value: number; heat?: number}[], ' +
+        expect(components.TreeMap.signature).toBe(
+            'TreeMap(title?: string, nodes: {label: string; value: number; heat?: number}[], ' +
                 `format?: ${FORMAT}, decimals?: number, heatLabel?: string, ` +
                 `heatFormat?: ${FORMAT})`
         );
@@ -65,7 +65,7 @@ describe('built-in specs as an OpenUI library', () => {
 
         expect(components.Tabs.description).toContain('titles: Title of each tab, in the order');
         expect(components.Callout.description).toContain('intent: "primary" for a note');
-        expect(components.Treemap.description).toContain('nodes[].heat: Color of the box');
+        expect(components.TreeMap.description).toContain('nodes[].heat: Color of the box');
     });
 
     it('renders a program of them with the Hoist components behind each', () => {
@@ -103,7 +103,7 @@ describe('built-in specs as an OpenUI library', () => {
                 children: ['map', 'detail']
             },
             map: {
-                component: 'treemap',
+                component: 'treeMap',
                 props: {title: 'Exposure', nodes: [{label: 'Rates', value: 42}]}
             },
             detail: {
@@ -136,7 +136,7 @@ describe('built-in specs as an OpenUI library', () => {
             container.querySelector('.xh-chat-ui-progress-bars [role="progressbar"]').textContent
         ).toBe('VaR81%');
         expect(container.querySelectorAll('.xh-tab-container [role="tab"]')).toHaveLength(2);
-        expect(container.querySelector('.xh-chat-ui-treemap')).toBeTruthy();
+        expect(container.querySelector('.xh-chat-ui-tree-map')).toBeTruthy();
     });
 
     it('never shows a section open that the program then collapses', () => {
@@ -186,7 +186,7 @@ const PROGRAM = [
     'usage = ProgressBars([{label: "VaR", value: 8.1, max: 10, target: 7.5}])',
     'rule = Separator()',
     'views = Tabs([map, detail], ["Exposure", "Detail"])',
-    'map = Treemap("Exposure", [{label: "Rates", value: 42}])',
+    'map = TreeMap("Exposure", [{label: "Rates", value: 42}])',
     'detail = Section([body], "By desk", null, true)',
     'body = Markdown("Rates leads.")'
 ].join('\n');
