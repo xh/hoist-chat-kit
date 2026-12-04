@@ -38,9 +38,9 @@ import {
     TIME_TYPES,
     toAxisFormatRef,
     toChartSeriesSpecs,
-    toCheckFields,
-    toFormatRef
+    toCheckFields
 } from './ChatUiChartRows';
+import {toFormatRef} from '../ChatUiFormat';
 
 /**
  * The range tokens a model writes, each with the Hoist range it stands for. Relative windows end

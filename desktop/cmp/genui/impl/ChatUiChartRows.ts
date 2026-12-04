@@ -30,7 +30,7 @@ import {
     type ChatDataUnits,
     findDataViewProblems
 } from '../../../../genui';
-import {CHAT_UI_DECIMALS_SCHEMA, getNumberFormatRefOptions} from '../ChatUiFormat';
+import {CHAT_UI_DECIMALS_SCHEMA, toFormatRef} from '../ChatUiFormat';
 import {toTimestamp} from './ChatUiChartData';
 
 // Rows, schemas and formats shared by the chart components over Hoist's declarative chart models:
@@ -519,24 +519,6 @@ export function isScaled(units: ChatDataUnits): boolean {
 }
 
 /**
- * The format ref of a value axis: its `format` in the kit's vocabulary, scaled by `units` unless
- * it is `percent`, with the same options as the kit's other components. A scaled format shows its
- * unit label, such as `m`. Null for none.
- * @internal
- */
-export function toFormatRef(
-    format: ChatUiChartAxisFormat,
-    decimals: number,
-    units: ChatDataUnits
-): FormatRef {
-    if (format == null) return null;
-    // A unit label draws as plain text, with no span, as in the kit's compact numbers.
-    const opts = {...getNumberFormatRefOptions(format, decimals), labelCls: null};
-    if (format === 'percent') return {name: 'percent', ...opts};
-    return isScaled(units) ? {name: units, ...opts, label: true} : {name: 'number', ...opts};
-}
-
-/**
  * The format ref of a value axis as the model wrote it: with its own `units`, else the chart's.
  * An axis with `decimals` or units and no `format` is a `number`. Null for none.
  * @internal
@@ -545,13 +527,10 @@ export function toAxisFormatRef(
     axis: ChatUiChartAxisFormatProps,
     chartUnits: ChatDataUnits
 ): FormatRef {
-    const {format, decimals} = axis,
-        units = axis.units ?? chartUnits;
-    return toFormatRef(
-        format ?? (decimals != null || isScaled(units) ? 'number' : null),
-        decimals,
-        units
-    );
+    const {decimals} = axis,
+        units = axis.units ?? chartUnits,
+        format = axis.format ?? (decimals != null || isScaled(units) ? 'number' : null);
+    return format ? toFormatRef(format, decimals, units) : null;
 }
 
 //------------------

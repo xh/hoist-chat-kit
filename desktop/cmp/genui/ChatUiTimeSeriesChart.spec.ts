@@ -35,9 +35,9 @@ import {
     findDateValueProblems,
     inferChartFrame,
     toChartStoreConfig,
-    toEpochFrame,
-    toFormatRef
+    toEpochFrame
 } from './impl/ChatUiChartRows';
+import {toFormatRef} from './ChatUiFormat';
 import {
     fromHoistRange,
     getRangePresets,

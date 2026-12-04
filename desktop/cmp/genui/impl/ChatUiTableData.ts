@@ -3,7 +3,7 @@ import type {ReactNode} from 'react';
 import type {ColumnSpec} from '@xh/hoist/cmp/grid';
 import type {PlainObject} from '@xh/hoist/core';
 import {type FieldSpec, type FieldType, genDisplayName} from '@xh/hoist/data';
-import {fmtDate, fmtNumber} from '@xh/hoist/format';
+import {Formats, fmtNumber} from '@xh/hoist/format';
 import {Icon} from '@xh/hoist/icon';
 import {
     applyDataView,
@@ -150,12 +150,12 @@ export function formatTableText(value: unknown, column: ChatUiTableColumn): stri
             return fmtChatUiNumber(num, column.format, getDecimals(column), {
                 ledger: true,
                 forceLedgerAlign: false,
-                asHtml: true
+                asText: true
             }) as string;
         }
         case 'date':
         case 'datetime':
-            return (formatDateValue(value, column.type) as string) ?? '';
+            return (formatDateValue(value, column.type, 'text') as string) ?? '';
         case 'boolean':
             return value === true ? 'true' : '';
         default:
@@ -337,9 +337,15 @@ function toText(value: unknown): string {
 }
 
 // Dates arrive as epoch millis, or as strings: a `YYYY-MM-DD` date shows as written.
-function formatDateValue(value: unknown, type: 'date' | 'datetime'): ReactNode {
+function formatDateValue(
+    value: unknown,
+    type: 'date' | 'datetime',
+    output: 'node' | 'text' = 'node'
+): ReactNode {
     if (type === 'date' && isString(value) && DATE_RE.test(value)) return value;
     const ms = isFinite(value) ? (value as number) : isString(value) ? Date.parse(value) : NaN;
     if (!Number.isFinite(ms)) return toText(value);
-    return fmtDate(ms, {fmt: type === 'date' ? DATE_FMT : DATETIME_FMT, asHtml: true});
+    const ref =
+        type === 'date' ? {name: 'date', fmt: DATE_FMT} : {name: 'dateTime', fmt: DATETIME_FMT};
+    return Formats.format(ms, ref, {output});
 }

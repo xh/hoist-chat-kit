@@ -1,12 +1,14 @@
 import {find} from 'lodash';
 import type {ReactNode} from 'react';
 import {
-    fmtNumber,
-    fmtPercent,
+    type FormatName,
+    type FormatRefOptions,
+    Formats,
     type NumberFormatOptions,
     type NumberFormatRefOptions,
     type Precision
 } from '@xh/hoist/format';
+import type {ChatDataUnits} from '../../../genui';
 import type {ChatUiNumberFormat} from './Types';
 
 /**
@@ -28,8 +30,11 @@ export const CHAT_UI_DECIMALS_SCHEMA = {
     description: 'Decimal places to show. Default suits the value and the format.'
 };
 
-/** Options for {@link fmtChatUiNumber}, on top of Hoist's number format options. */
-export interface ChatUiNumberFormatOptions extends NumberFormatOptions {
+/**
+ * Options for {@link fmtChatUiNumber}: those of a Hoist number format reference, which apply over
+ * the format's own, plus `compact`, `asHtml` and `asText`.
+ */
+export interface ChatUiNumberFormatOptions extends NumberFormatRefOptions {
     /**
      * True to show a large `number` or `currency` value in a compact form, scaled to thousands,
      * millions, billions or trillions with a `K`, `M`, `B` or `T` suffix - `$48.5B` rather than
@@ -37,6 +42,15 @@ export interface ChatUiNumberFormatOptions extends NumberFormatOptions {
      * `decimals`. Default false.
      */
     compact?: boolean;
+
+    /** True to return an HTML string, in place of a React node. Default false. */
+    asHtml?: boolean;
+
+    /**
+     * True to return plain text, for an attribute such as a tooltip or a label. Ignores options that
+     * need markup, such as `colorSpec`. Overrides `asHtml`. Default false.
+     */
+    asText?: boolean;
 }
 
 /**
@@ -75,12 +89,36 @@ export function getNumberFormatRefOptions(
 }
 
 /**
- * Format a number with a {@link ChatUiNumberFormat}, using Hoist's number formatters.
+ * A Hoist format reference for a {@link ChatUiNumberFormat} - for example to format a grid column
+ * of the app's own, or a chart axis, to match the chat's components. The kit's components render
+ * through these references, so an app preset that replaces a built-in format, such as `number`,
+ * applies to them too.
+ *
+ * @param format - the format, default `number`.
+ * @param decimals - decimal places to show, or null for the format's default.
+ * @param units - the unit to scale to, labeled, such as `millions`. A percentage never scales.
+ */
+export function toFormatRef(
+    format: ChatUiNumberFormat = 'number',
+    decimals: number = null,
+    units: ChatDataUnits = null
+): FormatRefOptions & {name: FormatName} {
+    // A unit label draws as plain text, with no span, as in the kit's compact numbers.
+    const opts = {...getNumberFormatRefOptions(format, decimals), labelCls: null};
+    if (format === 'percent') return {name: 'percent', ...opts};
+    return units != null && units !== 'none'
+        ? {name: units, ...opts, label: true}
+        : {name: 'number', ...opts};
+}
+
+/**
+ * Format a number with a {@link ChatUiNumberFormat}, through its Hoist format reference - see
+ * {@link toFormatRef}.
  *
  * @param value - the number to format. Null and non-numbers format as an empty string.
  * @param format - the format, default `number`.
  * @param decimals - decimal places to show, or null for the format's default.
- * @param opts - extra format options, such as `compact`, `colorSpec` or `asHtml`.
+ * @param opts - extra format options, such as `compact`, `colorSpec` or `asText`.
  */
 export function fmtChatUiNumber(
     value: number,
@@ -88,24 +126,27 @@ export function fmtChatUiNumber(
     decimals: number = null,
     opts: ChatUiNumberFormatOptions = {}
 ): ReactNode {
-    const {compact, ...hoistOpts} = opts,
-        unit = compact ? getCompactUnit(value, format) : null;
+    const {compact, asHtml, asText, ...refOpts} = opts,
+        unit = compact ? getCompactUnit(value, format) : null,
+        output = asText ? 'text' : asHtml ? 'html' : 'node';
 
     if (unit) {
         const scaled = value / unit.size,
             absScaled = Math.abs(scaled);
-        return fmtNumber(scaled, {
-            ...getNumberFormatOptions(format),
-            precision: absScaled < 10 ? 2 : absScaled < 100 ? 1 : 0,
-            zeroPad: false,
-            label: unit.label,
-            labelCls: null,
-            ...hoistOpts
-        });
+        return Formats.format(
+            scaled,
+            {
+                ...toFormatRef(format),
+                precision: absScaled < 10 ? 2 : absScaled < 100 ? 1 : 0,
+                zeroPad: false,
+                label: unit.label,
+                ...refOpts
+            },
+            {output}
+        );
     }
 
-    const options = {...getNumberFormatOptions(format, decimals), ...hoistOpts};
-    return format === 'percent' ? fmtPercent(value, options) : fmtNumber(value, options);
+    return Formats.format(value, {...toFormatRef(format, decimals), ...refOpts}, {output});
 }
 
 //------------------

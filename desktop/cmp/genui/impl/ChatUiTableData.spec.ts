@@ -1,7 +1,8 @@
 import {render} from '@testing-library/react';
 import {fragment} from '@xh/hoist/cmp/layout';
+import {Formats} from '@xh/hoist/format';
 import {initTestAppAsync} from '@xh/hoist/test-support';
-import {beforeAll, describe, expect, it} from 'vitest';
+import {beforeAll, describe, expect, it, onTestFinished} from 'vitest';
 import type {ChatDataFrame} from '../../../../genui';
 import {
     describePreview,
@@ -35,6 +36,15 @@ describe('ChatUiTableData', () => {
             expect(formatTableText(180000000, qty)).toBe('180,000,000');
             expect(formatTableText(-0.41, price)).toBe('(0.41)');
             expect(formatTableText(0.341, pct)).toBe('34.1%');
+        });
+
+        it("gives plain text under an app preset's markup", () => {
+            Formats.register({name: 'number', base: 'number', colorSpec: true}, {replace: true});
+            onTestFinished(() =>
+                Formats.register({name: 'number', base: 'number'}, {replace: true})
+            );
+
+            expect(formatTableText(-0.41, price)).toBe('(0.41)');
         });
 
         it('shows dates as YYYY-MM-DD, and timestamps with the time', () => {

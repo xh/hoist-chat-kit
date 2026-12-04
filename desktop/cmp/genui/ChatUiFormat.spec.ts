@@ -1,6 +1,7 @@
-import {describe, expect, it} from 'vitest';
+import {Formats} from '@xh/hoist/format';
+import {describe, expect, it, onTestFinished} from 'vitest';
 import type {ChatUiNumberFormat} from './Types';
-import {fmtChatUiNumber, getNumberFormatOptions} from './ChatUiFormat';
+import {fmtChatUiNumber, getNumberFormatOptions, toFormatRef} from './ChatUiFormat';
 
 const fmt = (value: number, format?: ChatUiNumberFormat, decimals?: number) =>
     fmtChatUiNumber(value, format, decimals, {asHtml: true});
@@ -51,6 +52,41 @@ describe('fmtChatUiNumber', () => {
             expect(compact(1250000, 'percent')).toBe('125,000,000.0%');
             expect(compact(20261013, 'none')).toBe('20261013');
         });
+    });
+});
+
+describe('toFormatRef', () => {
+    it('names the Hoist format for each kit format, with its options', () => {
+        expect(toFormatRef('number')).toEqual({name: 'number', precision: 'auto', labelCls: null});
+        expect(toFormatRef('percent', 2)).toEqual({name: 'percent', precision: 2, labelCls: null});
+        expect(toFormatRef('currency')).toMatchObject({name: 'number', prefix: '$', precision: 2});
+        expect(toFormatRef('none')).toMatchObject({precision: null, withCommas: false});
+    });
+
+    it('scales by units with their label, except a percentage', () => {
+        expect(toFormatRef('number', 1, 'millions')).toMatchObject({
+            name: 'millions',
+            precision: 1,
+            label: true
+        });
+        expect(toFormatRef('percent', null, 'millions')).toMatchObject({name: 'percent'});
+        expect(toFormatRef('number', null, 'none')).toMatchObject({name: 'number'});
+    });
+
+    it('gives references that Hoist accepts', () => {
+        const formats: ChatUiNumberFormat[] = ['number', 'percent', 'currency', 'none'];
+        formats.forEach(it =>
+            expect(Formats.validate(toFormatRef(it, 3, 'thousands'))).toEqual([])
+        );
+    });
+});
+
+describe('rendering through named formats', () => {
+    it("follows an app's replacement of a built-in format", () => {
+        Formats.register({name: 'number', base: 'number', prefix: '#'}, {replace: true});
+        onTestFinished(() => Formats.register({name: 'number', base: 'number'}, {replace: true}));
+
+        expect(fmtChatUiNumber(1234, 'number', 0, {asHtml: true})).toBe('#1,234');
     });
 });
 

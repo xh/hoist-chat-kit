@@ -819,6 +819,12 @@ Every numeric value takes a `format` and optional `decimals`:
 | `currency` | `$1,250,000.00` | 2 |
 | `none` | The number as is, `2026` | All |
 
+Each format is a Hoist format reference, and the components render through Hoist's `Formats`.
+`toFormatRef(format, decimals, units)` gives the reference, for a grid column or chart of the
+app's own that should match the chat. An app preset that replaces a built-in name, such as
+`number`, applies to the kit's components too. `compact`, the scaled form of the headline
+figures, is the kit's own.
+
 ### Factory options
 
 All factories take `name`, the catalog name and the `show_<name>` tool of a standalone component,
@@ -950,7 +956,7 @@ shared types.
   [Side panel](../../../core/README.md#side-panel).
 - **Match the look** - `chatUiFrame` draws the bordered surface, header strip and footer of the
   built-in components, and `chatUiSkeleton` their placeholder. `fmtChatUiNumber` formats a number with a
-  `ChatUiNumberFormat`, optionally `compact`. `CHAT_UI_NUMBER_FORMAT_SCHEMA` and
+  `ChatUiNumberFormat`, optionally `compact`, and `toFormatRef` gives its Hoist format reference. `CHAT_UI_NUMBER_FORMAT_SCHEMA` and
   `CHAT_UI_DECIMALS_SCHEMA` declare the same number props in your own schemas.
 
 - **Write an input of your own** - list the prop that the user changes in `stateProps`, and
