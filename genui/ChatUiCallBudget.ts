@@ -1,15 +1,13 @@
-import type {ChatModel} from '../../../core';
-
 /**
- * Bounds the tool calls that the OpenUI Lang programs of one chat make. A program has a cap of
- * its own on its `Query()` statements. A reply can hold many programs, and each can refresh on
- * a timer, so two more bounds hold across programs:
+ * Bounds the tool calls that the UI of one chat starts, such as its OpenUI Lang programs' queries
+ * and an extension's data loads - see `ChatUiCatalog.callBudgetOf()`. A program has a cap of its
+ * own on its `Query()` statements. A reply can hold many programs, and each can refresh on a
+ * timer, so two more bounds hold across programs:
  *
  * - Only the first few programs of a message that hold queries may run them.
- * - All the programs of a chat together start at most a set number of calls per minute.
- * @internal
+ * - The chat's UI together starts at most a set number of calls per minute.
  */
-export class OpenUiCallBudget {
+export class ChatUiCallBudget {
     // The programs of each message that may run queries, by message id.
     private readonly programs = new Map<string, Set<object>>();
 
@@ -50,21 +48,10 @@ export class OpenUiCallBudget {
     }
 }
 
-/** The budget of a chat. One per `ChatModel`, for as long as the chat lives. @internal */
-export function getCallBudget(chatModel: ChatModel): OpenUiCallBudget {
-    let ret = budgets.get(chatModel);
-    if (!ret) {
-        ret = new OpenUiCallBudget();
-        budgets.set(chatModel, ret);
-    }
-    return ret;
-}
-
 /** Most programs of one message that may run queries. @internal */
 export const MAX_QUERY_PROGRAMS = 3;
 
 //------------------
 // Implementation
 //------------------
-const MINUTE = 60_000,
-    budgets = new WeakMap<ChatModel, OpenUiCallBudget>();
+const MINUTE = 60_000;

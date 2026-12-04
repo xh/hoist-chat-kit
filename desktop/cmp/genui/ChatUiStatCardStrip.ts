@@ -95,6 +95,7 @@ export function chatUiStatCardStripSpec(
 
     return {
         name,
+        kitComponent: 'statCardStrip',
         toolName: name === NAME ? 'show_stat_card_strip' : null,
         description,
         props: {

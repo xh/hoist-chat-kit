@@ -26,6 +26,7 @@ export function chatUiMarkdownSpec(
 
     return {
         name,
+        kitComponent: 'markdown',
         description,
         props: {
             type: 'object',

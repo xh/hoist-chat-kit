@@ -14,7 +14,8 @@ Hoist component it renders. The metrics spec becomes the stat card strip spec, a
 becomes the record card spec, which renders Hoist's `Card` and `PropertyTable`. Hoist's variables
 replace the kit's own for both. These steps apply only to apps that write a `ChatUiAdapter`, that
 export a catalog for a server, that use the metrics or card components themselves, that set
-`state` on an `AgUiCodec`, or that style the record card.
+`state` on an `AgUiCodec`, that style the record card, or that give `urlAllowList` an entry with a
+path.
 
 - **Hoist v92 (required)** - upgrade the app to Hoist v92 first - see Prerequisites.
 - **The kit version (required)** - see Step 1.
@@ -32,6 +33,9 @@ export a catalog for a server, that use the metrics or card components themselve
   agent's state - see Step 7.
 - **Record card (required if used)** - the card spec is now the record card spec, with the
   catalog name `recordCard`. It renders a Hoist `Card` that holds a `PropertyTable` - see Step 8.
+- **URL allow list (required if used)** - an entry of `ChatUiCatalogConfig.urlAllowList` with a
+  path, such as `https://example.com/reports`, counted as its origin. It now allows only URLs
+  under that path. Widen an entry to its origin if actions or links open other paths.
 
 ## Prerequisites
 
@@ -320,3 +324,5 @@ that opens to its input and output.
       drift for the current client.
 - [ ] If the app set `state` on an `AgUiCodec`, the agent still receives it, as the `state` of
       each run.
+- [ ] If `urlAllowList` has an entry with a path, each `openUrl` action and link the app relies
+      on still opens.

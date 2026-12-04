@@ -68,7 +68,7 @@ still in force, with their amendments. Do not read the whole file.
 | [D44](#d44-a-run-that-finishes-with-nothing-fails-coded-empty-response) | A run that finishes with nothing fails, coded `empty-response` | Amended by D64 |
 | [D45](#d45-the-thread-list-is-a-computed-overlay) | The thread list is a computed overlay | Accepted |
 | [D46](#d46-small-additions-to-the-thread-layer-spec) | Small additions to the thread layer spec | Accepted |
-| [D47](#d47-choices-in-the-generative-ui-core) | Choices in the generative UI core | Amended by D121 |
+| [D47](#d47-choices-in-the-generative-ui-core) | Choices in the generative UI core | Amended by D121, D137 |
 | [D48](#d48-only-the-latest-reply-with-changes-can-be-undone) | Only the latest reply with changes can be undone | Superseded by D92 |
 | [D49](#d49-choices-in-the-helper-agent-core-seams-and-chatcompletionscodec) | Choices in the helper agent core seams and `ChatCompletionsCodec` | Superseded in part by D52 |
 | [D50](#d50-chatservice-reads-chatconfig-and-its-prompt-is-static-text) | `ChatService` reads `chatConfig`, and its prompt is static text | Withdrawn by D81 |
@@ -156,6 +156,9 @@ still in force, with their amendments. Do not read the whole file.
 | [D134](#d134-the-chat-panel-is-the-drop-zone-for-files) | The chat panel is the drop zone for files | Accepted |
 | [D135](#d135-framed-chips-share-one-set-of-variables) | Framed chips share one set of variables | Accepted |
 | [D136](#d136-chat-colors-read-hoists-theme-roles) | Chat colors read Hoist's theme roles | Accepted |
+| [D137](#d137-an-allow-list-entry-matches-by-origin-and-path-prefix) | An allow list entry matches by origin and path prefix | Accepted |
+| [D138](#d138-a-tool-can-refuse-calls-from-ui-actions) | A tool can refuse calls from UI actions | Accepted |
+| [D139](#d139-an-answer-renderer-lays-out-a-catalogs-documents) | An answer renderer lays out a catalog's documents | Accepted |
 | [D140](#d140-every-built-in-spec-has-the-name-of-its-hoist-component) | Every built-in spec has the name of its Hoist component | Accepted |
 
 ## D1. A standalone package that follows Hoist's own conventions
@@ -832,7 +835,9 @@ by one list covers that case, and a newer rename survives an older one that fail
 ## D47. Choices in the generative UI core
 
 **Status.** Amended by [D121](#d121-reply-text-reaches-the-catalog-through-ui-formats): the choices
-for tag attributes apply to the tag format, one of the catalog's text formats.
+for tag attributes apply to the tag format, one of the catalog's text formats. Amended by
+[D137](#d137-an-allow-list-entry-matches-by-origin-and-path-prefix): an allow list entry matches
+by origin and path prefix.
 
 **Decision.** WP 7 step 1 builds the generative UI core, with these choices where the spec is open
 or differs from the kit's conventions:
@@ -3088,6 +3093,72 @@ as blue-gray in light, and it was already the dark value, so the override had no
 the intent fill. That adds five public variables. The fill is also darker, so dots and borders
 show less on a dark surface.
 
+## D137. An allow list entry matches by origin and path prefix
+
+**Status.** Accepted. Amends D47.
+
+**Decision.** `ChatUiCatalog.isUrlAllowed()` matches an entry of `urlAllowList` by its parsed
+origin and path prefix, never by string prefix, and only `http` and `https` URLs pass. An entry
+with a path, which counted as its origin, now limits the URLs it allows to that path. A function
+in `urlAllowList` still gets the parsed URL.
+
+**Why.** An app that writes `https://example.com/reports` means that path, and the kit allowed the
+whole origin. An app can give the same list to other code that opens URLs, and each reader must
+permit the same URLs.
+
+**Alternatives.** Keep each entry as its origin. The list then allows more than it says. Match by
+string prefix. Then `https://example.com` would allow `https://example.com.evil.com`.
+
+## D138. A tool can refuse calls from UI actions
+
+**Status.** Accepted.
+
+**Decision.** A `ChatToolSpec` with `allowActions: false` refuses calls from a generative UI
+`callTool` action, so only the model calls the tool, under the tool's own approval. The default is
+true. `runActionAsync()` fails such an action before it asks the user to confirm.
+`refuseActionCall()` gives the reason, so a document tool can also refuse an answer that names
+such a tool as the model writes it.
+
+**Why.** The model writes a button's label and its `confirm` title. Some tools change what the
+user may do, such as one that asks to switch an app to a design mode. For such a tool, that
+wording could frame the approval falsely. A call by the model shows the tool's own approval card.
+
+**Alternatives.** Give the tool's own prompt precedence over the action's `confirm`. The label of
+the button could still mislead. Refuse every tool with `needsApproval`. That breaks buttons that
+run a tool whose approval is routine.
+
+## D139. An answer renderer lays out a catalog's documents
+
+**Status.** Accepted.
+
+**Decision.** `ChatUiCatalogConfig.answers` takes a `ChatUiAnswerRenderer`. Its `documentTool()`
+returns the catalog's document tool, given the catalog's own. Its `renderDocument()` renders each
+document that the catalog migrated, repaired and checked for structure. Without a renderer, the
+catalog renders a document element by element, as before.
+
+The catalog makes public what a renderer needs to draw and read as the catalog does:
+
+- `renderComponent()`, `renderPlaceholder()`, `renderElementFallback()` and `renderFallback()`
+  draw one element, in the catalog's error boundary and with its fallback.
+- `elementProblems()` gives the problems of one element, and `artifactsOf()` the artifact registry
+  of a chat.
+- `documentsOf()` lists the documents in a reply: document tool calls, component tool calls and UI
+  in the text. An adapter's data part gives none, as the model may not have seen its data.
+- `callBudgetOf()` gives the chat's `ChatUiCallBudget`, which OpenUI Lang programs already draw
+  on. The class moved from `genui/openui/impl` to `genui`, as a public class.
+- Each built-in spec factory sets `ChatUiComponentSpec.kitComponent`, so that a renderer knows a
+  kit component whatever name the app gives it.
+
+**Why.** A package that depends on the kit can render a chat answer in a format of its own. The
+kit cannot import that package, so the catalog takes the renderer as config. The renderer must
+show the same components, fallbacks and placeholders as the catalog. Its data loads must count
+against the same budget as the chat's programs. It gets those through public methods, so it
+imports no `impl` file.
+
+**Alternatives.** Subclass `ChatUiCatalog`. The renderer would then depend on private methods, and
+an app could not combine it with a subclass of its own. Register the renderer as a
+`ChatUiAdapter`. An adapter translates a data part into a document. It cannot replace the document
+tool, or the layout of a document the model wrote.
 ## D140. Every built-in spec has the name of its Hoist component
 
 **Status.** Accepted. Amends D132.

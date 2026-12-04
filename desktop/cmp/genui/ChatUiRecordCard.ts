@@ -93,6 +93,7 @@ export function chatUiRecordCardSpec(
 
     return {
         name,
+        kitComponent: 'recordCard',
         toolName: name === NAME ? 'show_record_card' : null,
         description,
         props: {

@@ -46,6 +46,7 @@ export function chatUiProgressBarSpec(
 
     return {
         name,
+        kitComponent: 'progressBar',
         description,
         props: {
             type: 'object',

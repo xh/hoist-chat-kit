@@ -27,7 +27,13 @@ import {
     without
 } from 'lodash';
 import {type ReactNode, useEffect, useState} from 'react';
-import type {ChatDataRenderer, ChatModel, ChatPartRenderContext, ChatToolSpec} from '../core';
+import type {
+    ChatDataRenderer,
+    ChatMessage,
+    ChatModel,
+    ChatPartRenderContext,
+    ChatToolSpec
+} from '../core';
 import {ChatArtifactRegistry, type ChatDataHandle} from './ChatArtifactRegistry';
 import {
     CHAT_UI_ACTION_TYPES,
@@ -35,7 +41,8 @@ import {
     type ChatUiAction,
     type ChatUiActionHandler,
     chatUiActionSchema,
-    isChatUiMessagingAction
+    isChatUiMessagingAction,
+    refuseActionCall
 } from './ChatUiAction';
 import type {ChatUiAdapter} from './ChatUiAdapter';
 import type {
@@ -81,6 +88,9 @@ import {
     repairDocument
 } from './impl/documentStructure';
 import {getOwn} from '../impl/LangUtils';
+import type {ChatUiCallBudget} from './ChatUiCallBudget';
+import {getCallBudget} from './impl/callBudget';
+import {isAllowedUrl, parseWebUrl} from '../impl/UrlUtils';
 import {hashJson} from './impl/hash';
 import {
     findSchemaProblems,
@@ -164,11 +174,17 @@ export interface ChatUiCatalogConfig {
 
     /**
      * The URLs that `openUrl` actions, and the link props of components, may open - a list of
-     * origins, such as `https://example.com`, or a function of the parsed URL. Each entry counts as
-     * its origin, so a path in it is ignored. Only `http` and `https` URLs are ever allowed.
-     * Default none.
+     * URLs, such as `https://example.com` or `https://example.com/reports`, or a function of the
+     * parsed URL. An entry matches by its parsed origin and path prefix, never by string prefix.
+     * Only `http` and `https` URLs are ever allowed. Default none.
      */
     urlAllowList?: string[] | ((url: URL) => boolean);
+
+    /**
+     * Another way to render the catalog's documents, with the document tool that goes with it.
+     * Without it, a document renders element by element.
+     */
+    answers?: ChatUiAnswerRenderer;
 
     /**
      * Upgrades for documents written against older versions of the catalog, keyed by the
@@ -182,6 +198,42 @@ export interface ChatUiCatalogConfig {
 
     /** Render an element still streaming in. Default a line such as "Building chart…". */
     placeholder?: (spec: ChatUiPlaceholderSpec) => ReactNode;
+}
+
+/**
+ * Renders a catalog's documents another way, and supplies the document tool that goes with it -
+ * see {@link ChatUiCatalogConfig.answers}. It lays a document out itself, and draws each element
+ * with the catalog's `renderComponent()`, `renderPlaceholder()` and `renderElementFallback()`.
+ */
+export interface ChatUiAnswerRenderer {
+    /** The catalog's document tool, given the catalog's own, which it may wrap or replace. */
+    documentTool(catalog: ChatUiCatalog, defaultTool: ChatToolSpec): ChatToolSpec;
+    /** Render a document the catalog has migrated, repaired and checked for structure. */
+    renderDocument(
+        catalog: ChatUiCatalog,
+        doc: ChatUiDocument,
+        context: ChatUiDocumentContext
+    ): ReactNode;
+}
+
+/** A document in a reply, from {@link ChatUiCatalog.documentsOf}. */
+export interface ChatUiDocumentOf {
+    /**
+     * Where it came from: a call to the document tool, a component's tool call, or the reply's
+     * text. A `program` is UI in the text with state, such as OpenUI Lang's.
+     */
+    kind: 'documentTool' | 'component' | 'text' | 'program';
+    /** The part of the reply that holds it. */
+    partId: string;
+    /**
+     * The document, as written. Absent for a program, and for a document tool call whose input
+     * has no elements.
+     */
+    document?: ChatUiDocument;
+    /** A document tool call's input that is not a document, as an extension's tool may take. */
+    input?: unknown;
+    /** The text of a program, which is a document only while it runs. */
+    source?: string;
 }
 
 /**
@@ -276,6 +328,9 @@ export class ChatUiCatalog {
     /** Caps on the size of an answer. */
     readonly limits: Required<ChatUiLimits>;
 
+    /** The renderer of the catalog's documents, or null to render them element by element. */
+    readonly answers: ChatUiAnswerRenderer;
+
     constructor(config: ChatUiCatalogConfig) {
         const {
             components,
@@ -288,6 +343,7 @@ export class ChatUiCatalog {
             artifacts = null,
             actionHandlers = {},
             urlAllowList = null,
+            answers = null,
             migrations = {},
             fallback = chatUiFallback,
             placeholder = chatUiPlaceholder
@@ -327,7 +383,8 @@ export class ChatUiCatalog {
         this.limits = {...DEFAULT_LIMITS, ...limits};
         this.getArtifacts = artifacts;
         this.actionHandlers = actionHandlers;
-        this.urlAllowList = isArray(urlAllowList) ? urlAllowList.map(toOrigin) : urlAllowList;
+        this.urlAllowList = isArray(urlAllowList) ? urlAllowList.map(checkUrl) : urlAllowList;
+        this.answers = answers;
         this.migrations = migrations;
         this.fallbackRenderer = fallback;
         this.placeholderRenderer = placeholder;
@@ -411,7 +468,7 @@ export class ChatUiCatalog {
         return [
             ...(isPartial ? [] : findDanglingRefs(doc)),
             ...Object.entries(doc.elements).flatMap(([id, it]) =>
-                this.findElementProblems(id, it, isPartial)
+                this.elementProblems(id, it, isPartial)
             )
         ];
     }
@@ -515,6 +572,7 @@ export class ChatUiCatalog {
             );
         }
         if (repaired.root == null || repaired.elements == null) return this.renderPlaceholder(null);
+        if (this.answers) return this.answers.renderDocument(this, repaired, context);
         return this.renderElement(repaired, repaired.root, context);
     }
 
@@ -707,6 +765,234 @@ export class ChatUiCatalog {
     }
 
     //------------------------
+    // Answer renderers
+    //------------------------
+    /**
+     * Render one component for an element, inside an error boundary, as {@link renderDocument}
+     * renders each element of a document - for an extension that lays a document out its own
+     * way, such as {@link ChatUiCatalogConfig.answers}.
+     *
+     * @param rendered - the element's children and slot contents, already rendered.
+     */
+    renderComponent(
+        spec: ChatUiComponentSpec,
+        node: ChatUiNode,
+        context: ChatUiDocumentContext,
+        rendered: {children: ReactNode[]; slots: Record<string, ReactNode[]>}
+    ): ReactNode {
+        return chatUiElementBoundary({
+            key: `${node.id}|${spec.name}`,
+            resetKey: context.isPartial,
+            renderError: e =>
+                this.renderFallback(
+                    {
+                        component: spec.name,
+                        caption: this.getCaption(spec.name),
+                        errors: [(e as Error)?.message ?? String(e)],
+                        input: node
+                    },
+                    context,
+                    node.id
+                ),
+            children: chatUiComponent({
+                spec,
+                node,
+                context,
+                catalog: this,
+                registry: this.artifactsOf(context.chatModel),
+                childNodes: rendered.children,
+                slots: rendered.slots
+            })
+        });
+    }
+
+    /** Render the stand-in for an element still streaming in, with the catalog's `placeholder`. */
+    renderPlaceholder(name: string, key?: string): ReactNode {
+        return fragment({
+            key,
+            children: this.placeholderRenderer({
+                component: name,
+                displayName: name ? genDisplayName(name) : null
+            })
+        });
+    }
+
+    /**
+     * Render the fallback for an element of a document, with the catalog's own words for its
+     * problems: its shape, component and props, and those the context records for it. Give the
+     * `element`, or the `input` that stood for it. An element that is absent shows as missing.
+     * `errors` show when the catalog finds none of its own.
+     */
+    renderElementFallback(
+        id: string,
+        stood: {element?: ChatUiElement; input?: unknown; errors?: string[]},
+        context: ChatUiDocumentContext,
+        key?: string
+    ): ReactNode {
+        const {element, input, errors = []} = stood,
+            name = element ? (this.getComponent(element.component)?.name ?? null) : null,
+            ownErrors = element
+                ? [
+                      ...this.elementProblems(id, element),
+                      ...(getOwn(context.elementErrors, id) ?? [])
+                  ]
+                : input == null && id
+                  ? [formatError(elementPath(id), 'missing')]
+                  : [];
+        return this.renderFallback(
+            {
+                component: name,
+                caption: name ? this.getCaption(name) : CAPTION,
+                errors: ownErrors.length ? ownErrors : errors,
+                input: element ?? input
+            },
+            context,
+            key
+        );
+    }
+
+    /**
+     * Render the stand-in for an element that cannot render, with the catalog's `fallback`, and
+     * log its problems once.
+     */
+    renderFallback(
+        spec: ChatUiFallbackSpec,
+        context: Omit<ChatUiDocumentContext, 'isPartial'>,
+        key?: string
+    ): ReactNode {
+        this.warnOnce([context.messageId, context.part?.id, key, ...spec.errors].join('|'), [
+            spec.caption,
+            spec.errors.join('; ')
+        ]);
+        return fragment({key, children: this.fallbackRenderer(spec)});
+    }
+
+    /**
+     * The problems of one element of a document, as `validateDocument()` words them: its shape,
+     * its component and its props. While `isPartial`, a component name that could still grow into
+     * one, and props still arriving, are not problems.
+     */
+    elementProblems(id: string, element: ChatUiElement, isPartial = false): string[] {
+        const path = elementPath(id);
+        if (!isPlainObject(element)) {
+            return [formatError(path, `expected object, got ${typeOf(element)}`)];
+        }
+
+        const {component: name, props = {}, children, slots} = element,
+            component = this.getComponent(name);
+        if (name == null) return isPartial ? [] : [formatError(`${path}.component`, 'required')];
+        if (!isString(name)) {
+            return [formatError(`${path}.component`, `expected string, got ${typeOf(name)}`)];
+        }
+        if (!component) {
+            const couldStillMatch =
+                isPartial && this.components.some(it => it.name.startsWith(name));
+            return couldStillMatch
+                ? []
+                : [formatError(`${path}.component`, `unknown component '${name}'`)];
+        }
+
+        const ret: string[] = [],
+            takes = component.slots ?? [];
+        const checkIdList = (list: unknown, listPath: string) => {
+            if (!isArray(list)) {
+                ret.push(formatError(listPath, `expected array, got ${typeOf(list)}`));
+            } else {
+                list.forEach((it, idx) => {
+                    if (!isString(it)) {
+                        ret.push(
+                            formatError(`${listPath}[${idx}]`, `expected string, got ${typeOf(it)}`)
+                        );
+                    }
+                });
+            }
+        };
+
+        if (children != null) {
+            if (!takes.includes('default') && !isEmpty(children)) {
+                ret.push(formatError(`${path}.children`, `component '${name}' takes no children`));
+            } else {
+                checkIdList(children, `${path}.children`);
+            }
+        }
+        if (slots != null) {
+            if (!isPlainObject(slots)) {
+                ret.push(formatError(`${path}.slots`, `expected object, got ${typeOf(slots)}`));
+            } else {
+                Object.entries(slots).forEach(([slot, list]) => {
+                    const slotPath = propPath(`${path}.slots`, slot);
+                    if (slot === 'default' || !takes.includes(slot)) {
+                        ret.push(
+                            formatError(slotPath, `component '${name}' has no slot '${slot}'`)
+                        );
+                    } else {
+                        checkIdList(list, slotPath);
+                    }
+                });
+            }
+        }
+        const bound = isChatUiBindings(element.bindings)
+            ? Object.keys(element.bindings).filter(it => component.stateProps?.includes(it))
+            : [];
+        return [...ret, ...this.validateProps(component, props, isPartial, `${path}.props`, bound)];
+    }
+
+    /** The artifact registry of a chat, as the catalog's components resolve data references in. */
+    artifactsOf(chatModel: ChatModel): ChatArtifactRegistry {
+        const {getArtifacts} = this;
+        return (getArtifacts ? getArtifacts(chatModel) : chatModel?.artifacts) ?? NO_ARTIFACTS;
+    }
+
+    /**
+     * The documents in a reply, in order: each call to the document tool, each component's tool
+     * call, and the UI in its text. An adapter's data part gives none, as the model may not have
+     * seen its data.
+     */
+    documentsOf(message: ChatMessage): ChatUiDocumentOf[] {
+        const toolComponents = new Map(this.components.map(it => [getToolName(it), it.name]));
+        return (message?.parts ?? []).flatMap((part): ChatUiDocumentOf[] => {
+            const partId = part.id;
+            if (part.type === 'toolCall') {
+                const input = part.input ?? {};
+                if (part.toolName === this.documentToolName) {
+                    return [
+                        isPlainObject((input as PlainObject).elements)
+                            ? {kind: 'documentTool', partId, document: input as ChatUiDocument}
+                            : {kind: 'documentTool', partId, input}
+                    ];
+                }
+                const component = toolComponents.get(part.toolName);
+                return component
+                    ? [{kind: 'component', partId, document: toChatUiDocument(component, input)}]
+                    : [];
+            }
+            if (part.type !== 'text') return [];
+            return this.parseText(part.text, {messageId: message.id, partId}).flatMap(
+                (it): ChatUiDocumentOf[] => {
+                    if (it.type === 'component') {
+                        const {component, props} = it.element;
+                        return [
+                            {kind: 'text', partId, document: toChatUiDocument(component, props)}
+                        ];
+                    }
+                    if (it.type !== 'document') return [];
+                    return isChatUiStateSpec(it.document?.state)
+                        ? [{kind: 'program', partId, source: it.source}]
+                        : [{kind: 'text', partId, document: it.document}];
+                }
+            );
+        });
+    }
+
+    /**
+     * The budget of tool calls that a chat's UI may start, shared by its programs and by any
+     * extension that loads data for its documents.
+     */
+    callBudgetOf(chatModel: ChatModel): ChatUiCallBudget {
+        return getCallBudget(chatModel);
+    }
+
+    //------------------------
     // Actions
     //------------------------
     /**
@@ -773,6 +1059,8 @@ export class ChatUiCatalog {
                 const tool = chatModel.getToolSpec(action.name),
                     input = action.input ?? {};
                 throwIf(!tool?.execute, `No client tool named '${action.name}'.`);
+                const refused = refuseActionCall(tool, action.name);
+                throwIf(refused, refused);
                 throwIf(chatModel.isBusy, 'Wait for the reply to finish.');
                 // The check must cover the whole schema, or invalid input would reach the tool.
                 const schemaProblems = tool.parameters ? findSchemaProblems(tool.parameters) : [];
@@ -817,17 +1105,11 @@ export class ChatUiCatalog {
      * links or load URLs the model wrote. Only absolute `http` and `https` URLs can pass.
      */
     isUrlAllowed(url: string): boolean {
-        let parsed: URL;
-        try {
-            parsed = new URL(url);
-        } catch (ignored) {
-            return false;
-        }
-        if (parsed.protocol !== 'http:' && parsed.protocol !== 'https:') return false;
-
-        const {urlAllowList} = this;
+        const parsed = parseWebUrl(url),
+            {urlAllowList} = this;
+        if (!parsed) return false;
         if (isFunction(urlAllowList)) return !!urlAllowList(parsed);
-        return !!urlAllowList?.includes(parsed.origin);
+        return isAllowedUrl(url, urlAllowList);
     }
 
     //------------------------
@@ -969,72 +1251,6 @@ export class ChatUiCatalog {
         return errors;
     }
 
-    /** Problems with one element of a document: its component, child lists and props. */
-    private findElementProblems(id: string, element: ChatUiElement, isPartial: boolean): string[] {
-        const path = elementPath(id);
-        if (!isPlainObject(element)) {
-            return [formatError(path, `expected object, got ${typeOf(element)}`)];
-        }
-
-        const {component: name, props = {}, children, slots} = element,
-            component = this.getComponent(name);
-        if (name == null) return isPartial ? [] : [formatError(`${path}.component`, 'required')];
-        if (!isString(name)) {
-            return [formatError(`${path}.component`, `expected string, got ${typeOf(name)}`)];
-        }
-        if (!component) {
-            const couldStillMatch =
-                isPartial && this.components.some(it => it.name.startsWith(name));
-            return couldStillMatch
-                ? []
-                : [formatError(`${path}.component`, `unknown component '${name}'`)];
-        }
-
-        const ret: string[] = [],
-            takes = component.slots ?? [];
-        const checkIdList = (list: unknown, listPath: string) => {
-            if (!isArray(list)) {
-                ret.push(formatError(listPath, `expected array, got ${typeOf(list)}`));
-            } else {
-                list.forEach((it, idx) => {
-                    if (!isString(it)) {
-                        ret.push(
-                            formatError(`${listPath}[${idx}]`, `expected string, got ${typeOf(it)}`)
-                        );
-                    }
-                });
-            }
-        };
-
-        if (children != null) {
-            if (!takes.includes('default') && !isEmpty(children)) {
-                ret.push(formatError(`${path}.children`, `component '${name}' takes no children`));
-            } else {
-                checkIdList(children, `${path}.children`);
-            }
-        }
-        if (slots != null) {
-            if (!isPlainObject(slots)) {
-                ret.push(formatError(`${path}.slots`, `expected object, got ${typeOf(slots)}`));
-            } else {
-                Object.entries(slots).forEach(([slot, list]) => {
-                    const slotPath = propPath(`${path}.slots`, slot);
-                    if (slot === 'default' || !takes.includes(slot)) {
-                        ret.push(
-                            formatError(slotPath, `component '${name}' has no slot '${slot}'`)
-                        );
-                    } else {
-                        checkIdList(list, slotPath);
-                    }
-                });
-            }
-        }
-        const bound = isChatUiBindings(element.bindings)
-            ? Object.keys(element.bindings).filter(it => component.stateProps?.includes(it))
-            : [];
-        return [...ret, ...this.validateProps(component, props, isPartial, `${path}.props`, bound)];
-    }
-
     private renderElement(
         doc: ChatUiDocument,
         id: string,
@@ -1062,7 +1278,7 @@ export class ChatUiCatalog {
         const elementPartial = isPartial ? (element.isPartial ?? true) : false,
             component = this.getComponent(element.component),
             errors = [
-                ...this.findElementProblems(id, element, elementPartial),
+                ...this.elementProblems(id, element, elementPartial),
                 ...(getOwn(context.elementErrors, id) ?? [])
             ];
         if (!isEmpty(errors)) {
@@ -1104,33 +1320,11 @@ export class ChatUiCatalog {
                 node,
                 context: {...context, isPartial: elementPartial},
                 catalog: this,
-                registry: this.getRegistry(context.chatModel),
+                registry: this.artifactsOf(context.chatModel),
                 childNodes: renderIds(element.children),
                 slots: mapValues(element.slots ?? {}, renderIds)
             })
         });
-    }
-
-    private renderPlaceholder(name: string, key?: string): ReactNode {
-        return fragment({
-            key,
-            children: this.placeholderRenderer({
-                component: name,
-                displayName: name ? genDisplayName(name) : null
-            })
-        });
-    }
-
-    private renderFallback(
-        spec: ChatUiFallbackSpec,
-        context: Omit<ChatUiDocumentContext, 'isPartial'>,
-        key?: string
-    ): ReactNode {
-        this.warnOnce([context.messageId, context.part?.id, key, ...spec.errors].join('|'), [
-            spec.caption,
-            spec.errors.join('; ')
-        ]);
-        return fragment({key, children: this.fallbackRenderer(spec)});
     }
 
     private warnOnce(logKey: string, message: unknown[]) {
@@ -1218,11 +1412,6 @@ export class ChatUiCatalog {
         return ret.join('\n');
     }
 
-    private getRegistry(chatModel: ChatModel): ChatArtifactRegistry {
-        const {getArtifacts} = this;
-        return (getArtifacts ? getArtifacts(chatModel) : chatModel?.artifacts) ?? NO_ARTIFACTS;
-    }
-
     private getCaption(name: string): string {
         return name
             ? `This ${genDisplayName(name).toLowerCase()} could not be displayed.`
@@ -1280,6 +1469,11 @@ export class ChatUiCatalog {
     }
 
     private createDocumentTool(): ChatToolSpec {
+        const ret = this.createDefaultDocumentTool();
+        return this.answers ? this.answers.documentTool(this, ret) : ret;
+    }
+
+    private createDefaultDocumentTool(): ChatToolSpec {
         return {
             name: this.documentToolName,
             displayName: 'UI',
@@ -1470,10 +1664,11 @@ function withoutProps(schema: PlainObject, names: string[]): PlainObject {
     };
 }
 
-/** The origin of an allow list entry, so that `https://example.com/` matches as written. */
-function toOrigin(entry: string): string {
+/** An allow list entry as written, once it parses as a URL. */
+function checkUrl(entry: string): string {
     try {
-        return new URL(entry).origin;
+        new URL(entry);
+        return entry;
     } catch (e) {
         throw new Error(`ChatUiCatalog urlAllowList entry '${entry}' is not a URL.`, {cause: e});
     }

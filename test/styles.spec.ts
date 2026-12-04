@@ -1,5 +1,6 @@
 import {readdirSync, readFileSync, statSync} from 'node:fs';
 import path from 'node:path';
+import {uniq} from 'lodash';
 import {describe, expect, it} from 'vitest';
 
 // Checks the theme variables, not product code: an app that overrides a `--xh-chat-*` variable
@@ -20,7 +21,47 @@ describe('styles', () => {
             );
         expect(unread).toEqual([]);
     });
+
+    it('reads only --xh-* variables that Hoist or the kit declares, or with a fallback', () => {
+        const declared = new Set(
+                [...findStyles(hoistRoot), ...findSources(root)].flatMap(file =>
+                    [...readFileSync(file, 'utf8').matchAll(/(--xh-[a-z0-9-]+)['"]?\s*:/g)].map(
+                        it => it[1]
+                    )
+                )
+            ),
+            undeclared = findSources(root)
+                .filter(file => file.endsWith('.scss'))
+                .flatMap(file =>
+                    // A name Sass builds, such as `--xh-intent-#{$intent}`, is left out. So is a
+                    // read with a fallback, as of a variable left unset for an app to set.
+                    [...readFileSync(file, 'utf8').matchAll(/var\(\s*(--xh-[a-z0-9-]+)\s*\)/g)].map(
+                        it => `${path.relative(root, file)}: ${it[1]}`
+                    )
+                )
+                .filter(it => !declared.has(it.split(': ')[1]));
+        expect(uniq(undeclared)).toEqual([]);
+    });
+
+    it('draws no accent rail down one side of a card or row, as Hoist marks a selection by a tint', () => {
+        const rails = findSources(root)
+            .filter(file => file.endsWith('.scss'))
+            .flatMap(file =>
+                readFileSync(file, 'utf8')
+                    .split('\n')
+                    .map((line, idx) => ({at: `${path.relative(root, file)}:${idx + 1}`, line}))
+            )
+            .filter(({line}) => SIDE_RAIL.some(it => it.test(line)))
+            .map(it => it.at);
+        expect(rails).toEqual([]);
+    });
 });
+
+// A 2px or wider rule down the left or right side: an inset shadow offset sideways, or a border.
+const SIDE_RAIL = [
+    /box-shadow:\s*inset\s+-?[2-9]\d*px\s+0\s+0/,
+    /border-(left|right|inline-start|inline-end)(-width)?:\s*[2-9]\d*px/
+];
 
 //------------------
 // Implementation
@@ -32,6 +73,15 @@ const APP_HOOKS = ['--xh-chat-viewer-page-bg', '--xh-chat-viewer-page-text-color
 const PENDING: string[] = [];
 
 const SKIP_DIRS = new Set(['node_modules', 'docs', 'scripts', 'test']);
+
+const hoistRoot = path.join(root, 'node_modules/@xh/hoist');
+
+// Every stylesheet of Hoist's, where it declares its variables.
+function findStyles(dir: string): string[] {
+    return readdirSync(dir, {recursive: true, encoding: 'utf8'})
+        .filter(it => it.endsWith('.scss') && !it.includes('node_modules'))
+        .map(it => path.join(dir, it));
+}
 
 function isRead(source: string, name: string): boolean {
     return new RegExp(`var\\(\\s*${name}[\\s,)]|'${name}'`).test(source);

@@ -36,7 +36,8 @@ import {toOpenUrlAction, toSendAction, type OpenUiStep} from '../OpenUiActions';
 import {toPlainText} from '../OpenUiDocument';
 import {isOpenUiActionProp, type OpenUiLibrary} from '../OpenUiLibrary';
 import {prepareActions} from './actionSyntax';
-import {getCallBudget, MAX_QUERY_PROGRAMS, type OpenUiCallBudget} from './callBudget';
+import {MAX_QUERY_PROGRAMS, type ChatUiCallBudget} from '../../ChatUiCallBudget';
+import {getCallBudget} from '../../impl/callBudget';
 import {toSafeValue} from './heldValue';
 import {OpenUiToolGate, toJson, type OpenUiToolCall} from './OpenUiToolGate';
 import {
@@ -137,7 +138,7 @@ export class OpenUiRuntime extends HoistBase implements ChatUiState {
 
     // Runs the queries. With no chat or no tools allowed, it has no gate, and runs nothing.
     private readonly queryManager: QueryManager;
-    private readonly budget: OpenUiCallBudget;
+    private readonly budget: ChatUiCallBudget;
     private readonly abortController = new AbortController();
 
     // What lang-core's evaluator reads of a library: which props are two-way bindings.

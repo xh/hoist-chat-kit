@@ -86,9 +86,10 @@ describe('ChatUiCatalog actions', () => {
             expect(createCatalog({urlAllowList}).isUrlAllowed(url)).toBe(allowed);
         });
 
-        it('takes each allow list entry as its origin, and refuses one that is not a URL', () => {
+        it('matches each allow list entry by origin and path prefix, and refuses one that is not a URL', () => {
             const catalog = createCatalog({urlAllowList: ['https://example.com/reports/']});
-            expect(catalog.isUrlAllowed('https://example.com/r?id=1')).toBe(true);
+            expect(catalog.isUrlAllowed('https://example.com/reports/q3?id=1')).toBe(true);
+            expect(catalog.isUrlAllowed('https://example.com/r?id=1')).toBe(false);
             expect(() => createCatalog({urlAllowList: ['example.com']})).toThrow('is not a URL');
         });
 
@@ -192,6 +193,19 @@ describe('ChatUiCatalog actions', () => {
             await expect(runAsync({type: 'callTool', name: 'loose'}, {chatModel})).rejects.toThrow(
                 'keywords the catalog cannot check'
             );
+        });
+
+        it('refuses a tool that only the model may call, before it asks the user', async () => {
+            const confirm = mockConfirm(true),
+                execute = vi.fn(),
+                chatModel = createChatModel([
+                    {name: 'unlock', execute, needsApproval: true, allowActions: false}
+                ]);
+            await expect(runAsync({type: 'callTool', name: 'unlock'}, {chatModel})).rejects.toThrow(
+                "Tool 'unlock' runs only when the model calls it."
+            );
+            expect(confirm).not.toHaveBeenCalled();
+            expect(execute).not.toHaveBeenCalled();
         });
 
         it('refuses while the chat is busy', async () => {
