@@ -3205,7 +3205,7 @@ so they all render through named formats. The model's vocabulary stays the kit's
 (`number`, `percent`, `currency` or `none`), `decimals` and `units`. `compact` stays the kit's
 own: it scales the value, then formats it through a reference with the unit as its label. Table
 dates render through `date` and `dateTime` references. The options of `fmtChatUiNumber()` narrow to
-those a reference can carry, plus `compact` and `asHtml`.
+those a reference can carry, plus `compact`, `asHtml` and `asText`.
 
 **Why.** Hoist's named formats are the standard way to name a format as data. Through them, an app
 preset that replaces a built-in name applies to the chat's numbers too, and a package that

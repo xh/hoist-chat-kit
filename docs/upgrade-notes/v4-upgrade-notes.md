@@ -37,8 +37,8 @@ path.
   path, such as `https://example.com/reports`, counted as its origin. It now allows only URLs
   under that path. Widen an entry to its origin if actions or links open other paths.
 - **Number format options (required if used)** - the options of `fmtChatUiNumber()` are now
-  those of a Hoist format reference, plus `compact` and `asHtml`. A function `tooltip` or a
-  `colorSpec` with style objects no longer compiles. Pass class names in `colorSpec`, and put a
+  those of a Hoist format reference, plus `compact`, `asHtml` and `asText`. A function `tooltip` or
+  a `colorSpec` with style objects no longer compiles. Pass class names in `colorSpec`, and put a
   tooltip on an element of your own. The kit's numbers render through Hoist's named formats, so
   an app preset that replaces a built-in name, such as `number`, also changes them.
 

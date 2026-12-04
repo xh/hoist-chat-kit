@@ -32,7 +32,7 @@ export const CHAT_UI_DECIMALS_SCHEMA = {
 
 /**
  * Options for {@link fmtChatUiNumber}: those of a Hoist number format reference, which apply over
- * the format's own, plus `compact` and `asHtml`.
+ * the format's own, plus `compact`, `asHtml` and `asText`.
  */
 export interface ChatUiNumberFormatOptions extends NumberFormatRefOptions {
     /**
@@ -45,6 +45,12 @@ export interface ChatUiNumberFormatOptions extends NumberFormatRefOptions {
 
     /** True to return an HTML string, in place of a React node. Default false. */
     asHtml?: boolean;
+
+    /**
+     * True to return plain text, for an attribute such as a tooltip or a label. Ignores options that
+     * need markup, such as `colorSpec`. Overrides `asHtml`. Default false.
+     */
+    asText?: boolean;
 }
 
 /**
@@ -112,7 +118,7 @@ export function toFormatRef(
  * @param value - the number to format. Null and non-numbers format as an empty string.
  * @param format - the format, default `number`.
  * @param decimals - decimal places to show, or null for the format's default.
- * @param opts - extra format options, such as `compact`, `colorSpec` or `asHtml`.
+ * @param opts - extra format options, such as `compact`, `colorSpec` or `asText`.
  */
 export function fmtChatUiNumber(
     value: number,
@@ -120,9 +126,9 @@ export function fmtChatUiNumber(
     decimals: number = null,
     opts: ChatUiNumberFormatOptions = {}
 ): ReactNode {
-    const {compact, asHtml, ...refOpts} = opts,
+    const {compact, asHtml, asText, ...refOpts} = opts,
         unit = compact ? getCompactUnit(value, format) : null,
-        output = asHtml ? 'html' : 'node';
+        output = asText ? 'text' : asHtml ? 'html' : 'node';
 
     if (unit) {
         const scaled = value / unit.size,

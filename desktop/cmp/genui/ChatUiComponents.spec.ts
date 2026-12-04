@@ -2,6 +2,7 @@ import {fireEvent, render, screen} from '@testing-library/react';
 import type {ReactElement} from 'react';
 import {ChartModel} from '@xh/hoist/cmp/chart';
 import {fragment} from '@xh/hoist/cmp/layout';
+import {Formats} from '@xh/hoist/format';
 import {hoistCmp, type HoistProps, uses} from '@xh/hoist/core';
 import {runInAction} from '@xh/hoist/mobx';
 import {initTestAppAsync} from '@xh/hoist/test-support';
@@ -106,6 +107,21 @@ describe('generative UI components', () => {
             });
 
             expect(screen.getByText('$48.5B').getAttribute('title')).toBe('$48,500,000,000.00');
+        });
+
+        it("renders an app preset's markup in a compact value, with a plain tooltip", () => {
+            Formats.register({name: 'number', base: 'number', colorSpec: true}, {replace: true});
+            onTestFinished(() =>
+                Formats.register({name: 'number', base: 'number'}, {replace: true})
+            );
+
+            const {container} = renderStrip({
+                cards: [{label: 'Market cap', value: 48500000000, format: 'currency'}]
+            });
+
+            const value = container.querySelector('.xh-stat-card__value-primary .xh-title-tip');
+            expect(value.querySelector('.xh-pos-val').textContent).toBe('$48.5B');
+            expect(value.getAttribute('title')).toBe('$48,500,000,000.00');
         });
 
         it('shows only complete figures while the props stream', () => {

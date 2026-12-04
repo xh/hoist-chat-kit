@@ -10,3 +10,4 @@
   An app preset that replaces a built-in format, such as `number`, applies to them too.
 * Added `toFormatRef()`, which gives the Hoist format reference for a `ChatUiNumberFormat`, for a
   grid column or chart of the app's own that should match the chat.
+* Added an `asText` option to `fmtChatUiNumber()`, for plain text in a tooltip or a label.
