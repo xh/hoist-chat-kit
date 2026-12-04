@@ -1,7 +1,7 @@
 import {castArray, compact} from 'lodash';
 import type {FocusEvent, KeyboardEvent, MouseEvent, ReactNode} from 'react';
 import {useLayoutEffect} from 'react';
-import {span} from '@xh/hoist/cmp/layout';
+import {htmlButton, mark, span} from '@xh/hoist/cmp/layout';
 import {hoistCmp, HoistModel, type HoistProps, useLocalModel} from '@xh/hoist/core';
 import {button} from '@xh/hoist/cmp/button';
 import {Icon} from '@xh/hoist/icon';
@@ -10,7 +10,6 @@ import {createObservableRef} from '@xh/hoist/utils/react';
 import type {ChatCitedSource} from '../../../../cmp/markdown';
 import type {ChatSourcePart} from '../../../../core';
 import classNames from 'classnames';
-import {htmlButton, htmlMark} from '../../../../impl/HtmlTags';
 import {genChatId} from '../../../../impl/LangUtils';
 import {
     getCitationGroupLabels,
@@ -445,9 +444,7 @@ export function excerptText(excerpt: string, passage: string, className: string)
         className,
         children: [
             before,
-            cited
-                ? htmlMark({key: 'passage', className: 'xh-chat-passage', children: cited})
-                : null,
+            cited ? mark({key: 'passage', className: 'xh-chat-passage', children: cited}) : null,
             after
         ]
     });

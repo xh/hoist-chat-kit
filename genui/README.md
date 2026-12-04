@@ -7,11 +7,11 @@
 | Section | Description |
 |---------|-------------|
 | [Overview](#overview) | What the catalog does, and the key features |
-| [Architecture](#architecture) | The catalog, the document model, the four delivery modes, and the cost of a render |
+| [Architecture](#architecture) | The catalog, the document model, the delivery modes and text formats, and the cost of a render |
 | [Configuration Pattern](#configuration-pattern) | Creating a catalog and wiring it to a `ChatModel` |
-| [Common Usage Patterns](#common-usage-patterns) | Components, partial props, nested answers, tags, data by reference, views, actions, export, adapters |
-| [Properties/API Reference](#propertiesapi-reference) | Catalog config, component spec, render context, document, limits, actions, and the schema subset |
-| [Extension Points](#extension-points) | Your own components, fallbacks, action handlers and adapters |
+| [Common Usage Patterns](#common-usage-patterns) | Components, partial props, state props, nested answers, tags, text formats, OpenUI Lang, data by reference, views, actions, export, adapters, documents with state |
+| [Properties/API Reference](#propertiesapi-reference) | Catalog config and methods, component spec, render context, document, state, text formats and segments, adapters, limits, and the schema subset |
+| [Extension Points](#extension-points) | Your own components, text formats, fallbacks, action handlers and adapters |
 | [Common Pitfalls](#common-pitfalls) | Mistakes that compile but misbehave |
 | [Related Packages](#related-packages) | The built-in components, the core models, and the chat components |
 
@@ -32,8 +32,11 @@ Key features:
   writes runs as code.
 - **One document model** - every answer is a `ChatUiDocument`, a flat map of elements keyed by
   id. A tool call is a one-element document, and a nested answer is a tree of ids.
-- **Four delivery modes** - component tools, display tools for a server-run loop, tags in a
-  markdown answer, and a `show_ui` tool that takes a whole document.
+- **Several delivery modes** - component tools, display tools for a server-run loop, UI in the
+  answer text, and a `show_ui` tool that takes a whole document.
+- **Text formats** - a `ChatUiTextFormat` reads UI from the answer text as it streams. The tag
+  format, `<ui-grid .../>` in markdown, is the default. The kit also ships a format for OpenUI
+  Lang, and an app can add its own.
 - **Streaming** - a component renders while the model writes its props. A document renders what
   has arrived, with a placeholder for the rest.
 - **Errors the model can fix** - invalid props fail the call with a list of problems, each with
@@ -42,12 +45,16 @@ Key features:
   its rows. The kit loads the rows through the app's `ChatDataSource`.
 - **Typed actions** - buttons run checked actions, such as sending a message or opening an
   allowed URL, never code.
+- **State** - a component can hold a value that the user changes, such as the text of an input.
+  A format or an adapter can give a document state, and bind props to it, so that the document
+  renders again as the user works.
 - **A server export** - the catalog exports its tool schemas, its prompt and a version hash, so
   a server agent can register it.
 - **Fallbacks** - an element that fails its checks, or throws, renders as a caption with a "View
   input" disclosure. The rest of the answer still renders.
 - **Protocol adapters** - a `ChatUiAdapter` translates the UI payload of a protocol, such as
-  OpenUI or A2UI, into a document. The protocol's UI then draws with Hoist components.
+  OpenUI or A2UI, into a document. The protocol's UI then draws with Hoist components, and
+  renders as it streams.
 
 ## Architecture
 
@@ -57,6 +64,7 @@ ChatUiCatalog
 ├── tools: ChatToolSpec[]               # One inline client tool per component
 ├── documentTool: ChatToolSpec          # The show_ui tool, for nested documents
 ├── displayTools: ChatToolSpec[]        # Display-only specs, for a server-run loop
+├── textFormats: ChatUiTextFormat[]     # Grammars for UI in the answer text
 ├── instructions: string                # System prompt text for the tools mode
 ├── version: string                     # Content hash, to detect drift
 └── Methods:
@@ -64,12 +72,15 @@ ChatUiCatalog
     ├── validateDocument()              # Check a document's structure and elements
     ├── repairDocument()                # Make lossless fixes to a document
     ├── renderDocument()                # Render a document, with placeholders and fallbacks
-    ├── parseTags()                     # Split text into markdown and component tags
-    ├── renderSegment()                 # Render a tag segment
+    ├── parseText()                     # Split text into markdown and UI, with the text formats
+    ├── parseTags()                     # Split text with the tag format alone
+    ├── renderSegment()                 # Render a UI segment of parsed text
+    ├── toCopyText()                    # Words for parsed text, to copy or read aloud
     ├── runActionAsync()                # Check and run a typed action
     ├── isUrlAllowed()                  # Check a URL against urlAllowList
     ├── toToolSchemas()                 # Export the tools as JSON
     ├── toPrompt()                      # Export the prompt, per delivery mode
+    ├── toExport()                      # Export the tools, prompt, version and formats
     └── createDataRenderers()           # Data renderers for documents and adapters
 ```
 
@@ -92,10 +103,21 @@ container lists its `slots`, and a component that shows an artifact lists its `d
 }
 ```
 
-`stack`, `kpis` and `trendChart` here are app components that take data by reference, not the
-built-in ones. Elements refer to their children by id, so a document can stream in any order. Each element
-has a `component`, its `props`, and the ids of its `children` or of the elements in each named
-slot. An element has at most one parent.
+`stack` here is the built-in container from `chatUiStackSpec()`. `kpis` and `trendChart` are app
+components that take data by reference. Elements refer to their children by id, so a document
+can stream in any order. Each element has a `component`, its `props`, and the ids of its
+`children` or of the elements in each named slot. An element has at most one parent.
+
+A document sets `isPartial: true` while its sender still adds to it. A format or an adapter that
+streams sets it. Unset, the document is complete. Inside a partial document, an element can set
+`isPartial: false` to say it is complete. It then renders, and passes its full checks, before
+the rest of the document arrives. A text format that knows when each element completes sets it.
+In a complete document, every element runs the full checks, whatever its own `isPartial` says.
+
+A document can have `state`: values that the user changes, with props that follow them. A format
+or an adapter for a protocol with a data model sets it, in code. The catalog then renders what the
+state resolves to, and renders again when the state changes. See
+[Give a document state](#give-a-document-state).
 
 `renderDocument()` takes each document through the same steps:
 
@@ -107,18 +129,33 @@ slot. An element has at most one parent.
    a placeholder while the document streams. An element with an unknown component or invalid
    props renders as a fallback, and logs a warning once.
 
-### Four delivery modes
+### Delivery modes
 
 | Mode | Wire | Who answers | Use |
 |------|------|-------------|-----|
 | Component tools | `show_<name>` tool calls | The browser, whose `execute` checks the props | A client-run loop |
 | Display tools | The same tools, registered by the server | The server, with an acknowledgment | A server-run loop. The kit renders from the call's input |
-| Tags in markdown | `<ui-grid data="sales" title="Q3"/>` in the answer text | No one, as the text is the answer | A server agent whose answer is markdown. Cheapest in tokens |
+| A text format | UI in the answer text, such as `<ui-grid data="sales" title="Q3"/>` for the tag format | No one, as the text is the answer | A server agent whose answer is markdown. Cheapest in tokens |
 | UI document | The `show_ui` tool, or an `xh.chat.ui` data part | Either | Nested answers, and the target of protocol adapters |
 
 Per-component tools are more reliable than one tool that takes a union of every component. The
 model sees one small schema per tool, and the provider can enforce it. Use `show_ui` only for
 answers that nest.
+
+A text format is a grammar for UI in the answer text. The catalog's `textFormats` default to the
+tag format, `chatUiTagFormat()`, named `tags`. `parseText()` runs each format over the text as it
+streams, and splits it into markdown and UI segments. A format returns a `component` segment for
+one component, or a `document` segment for a nested answer. The catalog's `modes` take the name
+of a format, as `tags`, to explain its grammar to the model. See
+[Add a text format](#add-a-text-format).
+
+An `xh.chat.ui` data part renders as partial only while its document sets `isPartial: true`. A
+server that sends a complete document mid-reply sees it render complete at once.
+
+A component with `standalone: false` shows only inside a nested answer: a document, or the
+program of a text format. The catalog gives it no tool and no tag of its own, but the document
+tool and the `document` prompt section keep it. The built-in stack, markdown, tab container, card,
+badge, separator, property table and progress bar components are not standalone.
 
 ### How a call becomes a component
 
@@ -174,10 +211,21 @@ avoid most of this cost: a tag costs no call, and a reference costs a few tokens
   `urlAllowList` allows, and no URL by default. An action with `confirm` asks the user first.
 - For data the model should not see, a component takes a reference in its props and loads the
   data itself.
-- A `send` action shows exactly what it sends. The built-in card shows each action in its
-  tooltip, and a sent message as the user's own, capped at 200 characters. Structured context is
-  a flat object of at most 8 short values, such as record ids. It goes on the message's
+- A `send` action shows exactly what it sends. The built-in record card shows each action in
+  its tooltip, and a sent message as the user's own, capped at 200 characters. Structured
+  context is a flat object of at most 8 short values, such as record ids. It goes on the message's
   `metadata.context`, never inside its text, and shows under the sent message and in the tooltip.
+- `describeChatUiAction()` writes the tooltip. It shows the text of a `send`, each context value
+  and the url of an `openUrl` as a JSON string, in quotes. A character the user could not see, such as a zero-width
+  space or a right-to-left override, shows as its code. So text cannot hide, or pose as the words
+  around it.
+- A `state` action says what it does in its `summary`, which a button shows before the click.
+  The state of the document holds the steps, so a model cannot write them. A document read from
+  JSON has no state, and refuses the action.
+- A `state` action with a `disabledReason` never runs. A format writes one for an action that
+  it read and had to refuse, so that a button can say why in place of doing something else.
+- State and bindings hold functions, so only code sets them. The catalog drops both from a
+  document read from JSON.
 - Tag names, action names and data types are looked up as own properties only, so a name such as
   `constructor` is unknown, never a member that every object inherits.
 - Tags in fenced and inline code stay text. Tags in an indented code block render, so tell the
@@ -245,11 +293,15 @@ The chat also does the rest of the wiring:
 
 - Each chat manages its own artifact registry, `chatModel.artifacts`, which the catalog reads by
   default. Give the chat a `dataSource` for rows not yet in the browser.
-- The desktop message view renders component tags in the text of a reply, and data parts of type
-  `xh.chat.ui` as documents.
+- The desktop message view renders UI in the text of a reply through the catalog's text formats,
+  and data parts of type `xh.chat.ui` as documents. A data part renders as partial while its
+  reply streams.
+- Copy and the announcement of a finished reply read the UI in its text as words, from
+  `toCopyText()`. A host's `getCopyText` still wins for Copy.
 - Each request carries `catalog.version`, as `ChatRunRequest.catalogVersion`.
-- A reply that shows catalog UI records the catalog's version as `metadata.catalogVersion`. A
-  stored reply renders through the catalog's `migrations` from that version.
+- A reply that shows catalog UI, from any text format, records the catalog's version as
+  `metadata.catalogVersion`. A stored reply renders through the catalog's `migrations` from that
+  version.
 
 ## Common Usage Patterns
 
@@ -304,15 +356,62 @@ The rules for a component that streams well:
 Schema order matters. The generated instructions ask the model to write props in the order the
 schema lists them, so list the props a component needs first, first.
 
-### Write a container
+### Write a component the user changes
 
-A container lists its child lists in `slots`: `default` for its `children`, and other names for
-named slots. It renders the children it receives:
+A component that holds a value the user changes, such as an input, lists the prop in `stateProps`.
+`props` holds the current value, and `context.setProp()` writes a new one:
 
 ```typescript
-const stackSpec: ChatUiComponentSpec<{gap?: number}> = {
-    name: 'stack',
-    description: 'A vertical stack of components, with an optional header.',
+const ratingSpec: ChatUiComponentSpec<{label: string; value?: number}> = {
+    name: 'rating',
+    description: 'A rating from 1 to 5 that the user sets.',
+    props: {
+        type: 'object',
+        required: ['label'],
+        additionalProperties: false,
+        properties: {
+            label: {type: 'string', maxLength: 80},
+            value: {type: 'integer', minimum: 1, maximum: 5}
+        }
+    },
+    stateProps: ['value'],
+    render: ({label, value}, {setProp}) =>
+        hbox(
+            label,
+            slider({
+                value: isFinite(value) ? value : 1,
+                min: 1,
+                max: 5,
+                onChange: v => setProp('value', v)
+            })
+        )
+};
+```
+
+The component does not need to know where the value lives:
+
+- Where the document binds the prop to its state, the write goes to the state. The document then
+  resolves again, with the value in `props`.
+- Otherwise the catalog keeps the value for as long as the component shows.
+
+The catalog checks the value the model wrote against the schema. It does not check a bound value,
+as the user writes it, so `render` must accept any value for a state prop. `setProp()` throws for a
+prop that is not in `stateProps`. The built-in inputs are specs of this kind. See
+[`/desktop/cmp/genui/`](../desktop/cmp/genui/README.md#ask-the-user-for-input).
+
+### Write a container
+
+The built-in `chatUiStackSpec()` lays its children out in a column or a row,
+`chatUiTabContainerSpec()` shows one at a time, and `chatUiCardSpec()` groups them under a
+title. See [`/desktop/cmp/genui/`](../desktop/cmp/genui/README.md#lay-out-a-nested-answer). Write
+a container of your own for any other layout. A container lists its child lists in `slots`:
+`default` for its `children`, and other names for named slots. It renders the children it
+receives:
+
+```typescript
+const groupSpec: ChatUiComponentSpec<{gap?: number}> = {
+    name: 'group',
+    description: 'A group of components, with an optional header over them.',
     props: {type: 'object', additionalProperties: false, properties: {gap: {type: 'integer', maximum: 32}}},
     slots: ['default', 'header'],
     render: ({gap = 8}, {children, slots}) => vbox({style: {gap}, children: [...(slots.header ?? []), ...children]})
@@ -326,11 +425,15 @@ renderer with `createDataRenderers()`.
 ### Read tags in a markdown answer
 
 A server agent can place components in its answer text, where they belong. The desktop message
-view renders the tags of each reply in a chat with a catalog. A custom text renderer splits a text
-part with `parseTags()` and renders each segment:
+view renders the UI in each reply in a chat with a catalog. A custom text renderer splits a text
+part with `parseText()`, which runs the catalog's text formats, and renders each segment:
 
 ```typescript
-const segments = catalog.parseTags(part.text, {isStreaming: part.state === 'streaming'});
+const segments = catalog.parseText(part.text, {
+    isStreaming: part.state === 'streaming',
+    messageId,
+    partId: part.id
+});
 
 segments.map((segment, idx) =>
     segment.type === 'markdown'
@@ -345,9 +448,125 @@ value is checked against the props schema. While the text streams, a tag cut off
 becomes a placeholder segment, and renders as "Building chart…". An unknown tag name, invalid
 props, or broken markup becomes a fallback segment. Tags in fenced or inline code, and tags
 escaped with a backslash, stay markdown. Set `tagPrefix` to change the `ui-` prefix.
+`parseTags()` runs the tag format alone, whatever the catalog's `textFormats`.
 
 `toPrompt({modes: ['tags']})` explains the grammar to the model, and lists each component with its
 props. The prompt and the parser come from one catalog, so they always agree.
+
+`toCopyText(segments)` turns parsed text into plain words, to copy or to read aloud. Each
+component, and each element of a document, becomes a line: its spec's `result()`, or
+`Showed <name>.`. A blank result adds no line. A document lists each named slot of an element
+before its children, as a header draws first. The catalog trims each markdown piece and each
+block of lines, and joins them with blank lines. Text with no UI comes back unchanged. The
+desktop message view uses it for Copy and for the announcement of a finished reply.
+
+### Add a text format
+
+A `ChatUiTextFormat` teaches the catalog a new grammar for UI in the answer text, such as a
+model-written UI language. It has a `name`, a `parse()` that splits text into segments, and a
+`toPrompt()` that explains the grammar to the model. This one reads a fenced `ui` block that holds
+a document as JSON:
+
+```typescript
+import type {ChatUiTextFormat, ChatUiTextSegment} from '@xh/hoist-chat-kit/genui';
+
+const FENCE = /```ui\n([\s\S]*?)```/g;
+
+export const fencedUiFormat: ChatUiTextFormat = {
+    name: 'fenced-ui',
+    parse(text, {isStreaming}) {
+        const ret: ChatUiTextSegment[] = [];
+        let last = 0;
+        for (const match of text.matchAll(FENCE)) {
+            if (match.index > last) ret.push({type: 'markdown', text: text.slice(last, match.index)});
+            ret.push(toSegment(match[0], match[1]));
+            last = match.index + match[0].length;
+        }
+
+        // A block still being written shows as a placeholder.
+        const rest = text.slice(last),
+            open = isStreaming ? rest.indexOf('```ui') : -1;
+        if (open >= 0) {
+            if (open > 0) ret.push({type: 'markdown', text: rest.slice(0, open)});
+            ret.push({type: 'placeholder', component: null, source: rest.slice(open)});
+        } else if (rest) {
+            ret.push({type: 'markdown', text: rest});
+        }
+        return ret;
+    },
+    toPrompt: ({catalog}) =>
+        'For a nested answer, write a ```ui fenced block that holds a document as JSON. ' +
+        `Components: ${catalog.components.map(it => it.name).join(', ')}.`
+};
+
+function toSegment(source: string, json: string): ChatUiTextSegment {
+    try {
+        return {type: 'document', document: JSON.parse(json), isPartial: false, source};
+    } catch (e) {
+        return {type: 'fallback', component: null, name: 'ui', props: null, errors: [(e as Error).message], source};
+    }
+}
+```
+
+Add the format to the catalog, and name it in `modes` to add its `toPrompt()` to the prompt:
+
+```typescript
+const catalog = new ChatUiCatalog({
+    components: [chatUiStackSpec(), chatUiMarkdownSpec(), chatUiGridSpec(), chatUiChartSpec()],
+    textFormats: [chatUiTagFormat(), fencedUiFormat],
+    modes: ['tools', 'fenced-ui']
+});
+```
+
+`parseText()` runs the formats in order. The first parses the whole text, and each later one
+parses the markdown segments that the earlier ones left. List `chatUiTagFormat()` too, to keep the
+tag format. Format names must be unique, and must not be `tools` or `document`.
+
+The rules for a format:
+
+- **Return UI that cannot render as a fallback segment.** If `parse()` throws, the text it was
+  given stays markdown: the whole text for the first format, or one markdown segment for a later
+  one. The catalog logs a warning once per message.
+- **Hold back UI still being written.** While `isStreaming` is true, the text may end inside the
+  format's markup. Return a placeholder segment for it, or a `document` segment with `isPartial:
+  true`. The catalog renders each element still to come as a placeholder.
+- **Mark each element that is complete.** A format that streams a document can set
+  `isPartial: false` on each `ChatUiElement` it knows is complete. The element then renders in
+  full, and passes its full checks, while the rest streams.
+- **Give equal elements for equal sources.** The catalog reuses the component segment of an
+  earlier parse with the same format and `source`, so the component keeps its props object as the
+  text streams.
+- **Keep state per part, if you must.** The context passes `messageId`, `partId` and `index`,
+  for a streaming parser that keeps state between calls. `index` counts the markdown pieces that
+  a later format parses, from 0. Key the state by all three. Either id can be null, for example
+  for text outside a chat or from `parseTags()`, so a parser must not rely on them.
+- **Set a `version` when options change the format.** The catalog's `version` covers each format's
+  name, and its `version` when set. A catalog with only the default tag format keeps the version
+  it would have with no text formats.
+
+A format's optional `toExport()` adds its own entry to `toExport().formats`, for a server.
+
+### Render OpenUI Lang
+
+`openUiLangFormat()`, in `@xh/hoist-chat-kit/genui/openui`, reads OpenUI Lang, the streaming UI
+language of Thesys OpenUI. It renders each program with the catalog's components, element by
+element as the reply streams. `openUiLangAdapter()` does the same for a program sent in a data
+part. Both need the optional peer `@openuidev/lang-core`, with `zod`:
+
+```typescript
+const catalog = new ChatUiCatalog({
+    components: [chatUiStackSpec(), chatUiMarkdownSpec(), chatUiStatCardStripSpec(), chatUiGridSpec()],
+    textFormats: [openUiLangFormat({root: 'stack'})],
+    modes: ['openui']
+});
+```
+
+With `bindings`, a program has state: `$variables` that inputs write and expressions read. With
+`queryTools`, it reads live data through the chat tools that the app lists. Both are off by
+default.
+
+See [`/genui/openui/`](./openui/README.md) for the install, the prompt, the export, name
+mapping, state, queries and the parts of OpenUI Lang the kit does not run.
 
 ### Show data by reference
 
@@ -419,7 +638,7 @@ a loaded range is cached for the life of the registry. Each row gets a synthetic
 `CHAT_DATA_ROW_ID`, the row's index in the whole result. Use it as a store's `idSpec`, so a result
 with duplicate values in its own `id` column cannot break the store.
 
-Inline data stays fine for small components, such as metric tiles and cards, under schema
+Inline data stays fine for small components, such as stat card strips and record cards, under schema
 `maxItems`.
 
 ### Slice data with a view
@@ -479,12 +698,15 @@ button({
 | `navigate` | Routes the app to `route`, with `params`, through `XH.navigate()` |
 | `callTool` | Runs a client tool of the chat with `input`, once the input passes the tool's schema |
 | `app` | Runs the handler in `actionHandlers` for `name`, with `params` |
+| `state` | Runs steps on the state of the document, such as setting a value. `summary` says what they do. With a `disabledReason`, it cannot run, and a button shows the reason |
 
 Each action may add a `label` and a `confirm: {title, message}`. An action with `confirm` asks the
 user with `XH.confirm()` first, and does nothing if they cancel. A `callTool` action for a tool
 with `needsApproval` asks first, with the tool's `approvalPrompt`. A `callTool` action waits while
 the chat is busy, and refuses a tool whose schema uses keywords the catalog cannot check. Its call
-is not part of the history. `send` and `callTool` need the render context's `chatModel`, which is
+is not part of the history. A format with state writes a `state` action, in code. `chatUiActionSchema()` allows one only
+where `types` lists `state`, and a document with no state refuses it. `send` and `callTool` need
+the render context's `chatModel`, which is
 null in a message list over a host that is not a `ChatModel`. `isChatUiMessagingAction()` tells a
 component which actions to hide there. `runActionAsync()` rejects an action that fails its checks.
 Treat every payload as untrusted, also in an `app` handler.
@@ -499,20 +721,12 @@ prompt from the browser. Write the export to a file at build time, for the serve
 import {writeFileSync} from 'node:fs';
 import {catalog} from '../client-app/src/chat/catalog';
 
-const modes = ['tools', 'tags', 'document'] as const;
-writeFileSync(
-    'grails-app/conf/chatCatalog.json',
-    JSON.stringify(
-        {
-            version: catalog.version,
-            tools: catalog.toToolSchemas({modes: [...modes]}),
-            prompt: catalog.toPrompt({modes: [...modes]})
-        },
-        null,
-        2
-    )
-);
+const json = catalog.toExport({modes: ['tools', 'tags', 'document']});
+writeFileSync('grails-app/conf/chatCatalog.json', JSON.stringify(json, null, 2));
 ```
+
+`toExport()` returns the catalog's `version`, its `tools` from `toToolSchemas()`, its `prompt`
+from `toPrompt()`, and in `formats` the export of each text format that has one, by name.
 
 The browser sends only `catalog.version`. `AgUiCodec` sends it in `forwardedProps`, with the
 turn's ids. The server compares it with the version in its export to detect drift. In the
@@ -520,9 +734,11 @@ browser, give a server-mode `ChatModel` the catalog. The chat adds the catalog's
 which render each call as the client tools do, with no `execute`, and are not sent to the model.
 
 `version` is an FNV-1a hash of the catalog's content: the names, descriptions, schemas, examples,
-slots and data props of its components, its modes, its instructions, its tag prefix and its limits.
-Render functions do not count. A document keeps the `catalogVersion` it was written against.
-`migrations` upgrade a stored document from an older version.
+slots, data props and `standalone` flags of its components, its modes, its instructions, its tag
+prefix and its limits. It covers the names and versions of the text formats too, unless they are
+the default tag format alone. Render functions do not count. A document keeps the
+`catalogVersion` it was written against. `migrations` upgrade a stored document from an older
+version.
 
 ### Adapt a protocol's UI payload
 
@@ -547,7 +763,7 @@ function toElement(c: PlainObject): ChatUiElement {
         case 'Column':
             return {component: 'stack', props: {}, children: c.childIds};
         case 'Stat':
-            return {component: 'metrics', props: {items: [{label: c.label, value: c.value}]}};
+            return {component: 'statCardStrip', props: {cards: [{label: c.label, value: c.value}]}};
         default:
             return {component: c.type, props: {}}; // Renders as a fallback.
     }
@@ -560,9 +776,86 @@ const chatModel = new ChatModel({
 });
 ```
 
+The chat calls `translate(payload, {catalog, isPartial})`. `isPartial` is true while the reply
+that holds the data part still streams. A protocol that sends a growing document, as one
+`ACTIVITY_SNAPSHOT` after another, gets each snapshot in turn. Return the part that has arrived,
+and set the document's `isPartial` from the context. The catalog renders the result as partial
+only while the document says so, with a placeholder for each element still to come. A
+`translate()` that throws renders a placeholder while the reply streams, and a fallback once it
+ends.
+
 `createDataRenderers()` also returns a renderer for documents sent as they are, with the
-`dataType` `xh.chat.ui`. A chat with a catalog adds that renderer itself. The catalog repairs and
+`dataType` `xh.chat.ui`. A chat with a catalog adds that renderer itself. It too renders a
+document as partial only while the document sets `isPartial: true`. The catalog repairs and
 checks each document before it renders.
+
+### Give a document state
+
+A protocol with a data model, such as OpenUI Lang with its `$variables`, needs props that follow
+what the user does. A format or an adapter gives its document a `state`: a `ChatUiStateSpec` that
+creates the state, and resolves the document for it.
+
+```typescript
+import {HoistBase} from '@xh/hoist/core';
+import {bindable} from '@xh/hoist/mobx';
+import type {ChatUiAdapter, ChatUiState} from '@xh/hoist-chat-kit/genui';
+
+class OrderState extends HoistBase implements ChatUiState {
+    @bindable accessor quantity: number = 1;
+}
+
+// A payload of the shape {price: number}.
+const orderAdapter: ChatUiAdapter = {
+    dataType: 'order-ui',
+    translate: payload => ({
+        root: null,
+        elements: {},
+        state: {
+            create: () => new OrderState(),
+            resolve: (order: OrderState) => ({
+                root: 'root',
+                elements: {
+                    root: {component: 'stack', props: {}, children: ['quantity', 'total']},
+                    quantity: {
+                        component: 'numberInput',
+                        props: {name: 'quantity', label: 'Quantity', value: order.quantity},
+                        bindings: {value: {set: value => (order.quantity = value as number)}}
+                    },
+                    total: {
+                        component: 'markdown',
+                        props: {text: `Total: ${order.quantity * payload.price}`}
+                    }
+                }
+            })
+        }
+    })
+};
+```
+
+The catalog owns the life of the state:
+
+- It calls `create()` once, when the document first renders. A reply that streams gives a new
+  spec with each parse, and the catalog keeps the state that the first one created.
+- It calls `resolve()` on each render, inside a MobX observer. The document renders again when an
+  observable that `resolve()` reads changes.
+- It destroys the state when the document goes away with its message, through the state's
+  `destroy()`. A state that extends `HoistBase` has one.
+
+`resolve()` returns a plain document: the current value in `props`, and a `ChatUiBinding` in
+`bindings` for each state prop that the component may write. The catalog repairs, checks and
+renders it as any other document, so its caps and fallbacks apply to each state. A change of state
+can add or remove elements. An element keeps its component, and so its focus, while its id stays
+the same.
+
+The `elements` beside `state` stand for the document where nothing renders it, such as in copied
+text. A state that fails while the reply streams shows a placeholder, and a fallback once it ends.
+
+A state can run actions of its own. Write a `state` action into a prop from `resolve()`, with an
+`id` that names its steps and a `summary` that says what they do. The catalog checks the action,
+then calls the state's `runActionAsync()`. Keep the steps in the state, never in the action, so
+that a model cannot write them. For an action that the state read and cannot run, set a
+`disabledReason`. The catalog then refuses the action, and the built-in button renders disabled
+with the reason as its tooltip.
 
 ## Properties/API Reference
 
@@ -571,7 +864,8 @@ checks each document before it renders.
 | Property | Type | Description |
 |----------|------|-------------|
 | `components` | `ChatUiComponentSpec[]` | Components the model can show. Names and tool names must be unique. Required. |
-| `modes` | `ChatUiDeliveryMode[]` | How the model delivers UI: `tools`, `tags`, `document`. Sets the tools a client-mode chat sends, and the default modes of the prompt and the export. Default `['tools']`. |
+| `modes` | `ChatUiDeliveryMode[]` | How the model delivers UI: `tools`, `document`, or the name of a text format, such as `tags`. Sets the tools a client-mode chat sends, and the default modes of the prompt and the export. Default `['tools']`. |
+| `textFormats` | `ChatUiTextFormat[]` | Grammars for UI in the answer text, which `parseText()` runs in order. Names must be unique. Default `[chatUiTagFormat()]`. |
 | `instructions` | `string` | Guidance for the model, added to the end of the generated prompt. |
 | `tagPrefix` | `string` | Prefix of component tags in markdown. Default `ui-`. |
 | `documentToolName` | `string` | Name of the document tool. Default `show_ui`. |
@@ -582,6 +876,21 @@ checks each document before it renders.
 | `migrations` | `Record<string, (doc) => ChatUiDocument>` | Upgrades for stored documents, keyed by the version they upgrade from. |
 | `fallback` | `(spec: ChatUiFallbackSpec) => ReactNode` | Renders an element that cannot render. Default `chatUiFallback`, a caption with a "View input" disclosure, which a custom fallback can call for the cases it does not handle. |
 | `placeholder` | `(spec: ChatUiPlaceholderSpec) => ReactNode` | Renders an element still streaming in. Default "Building chart…". |
+
+### ChatUiCatalog methods for text and export
+
+| Method | Returns | Description |
+|--------|---------|-------------|
+| `parseText(text, opts)` | `ChatUiTextSegment[]` | Split a text part into markdown and UI with the `textFormats`. `opts` is a `ChatUiParseTextOptions`: `isStreaming`, `messageId` and `partId`. |
+| `parseTags(text, {isStreaming})` | `ChatUiTextSegment[]` | Split a text part with the tag format alone. |
+| `renderSegment(segment, context)` | `ReactNode` | Render a UI segment: a component, a document, a placeholder or a fallback. Nothing for markdown. |
+| `toCopyText(segments)` | `string` | Plain words for parsed text: trimmed markdown pieces and a line per component or element, joined with blank lines. |
+| `toPrompt({modes, rules})` | `string` | System prompt text for the given modes, with each named format's section. |
+| `toToolSchemas({modes})` | `ChatUiToolSchema[]` | The tools for the given modes, as JSON. |
+| `toExport({modes})` | `PlainObject` | `version`, `tools`, `prompt` and each format's export in `formats`, for a server. |
+
+`toPrompt()`, `toToolSchemas()` and `toExport()` throw for a mode that is not `tools`,
+`document` or the name of a configured text format, as the constructor does.
 
 ### ChatUiComponentSpec
 
@@ -597,6 +906,8 @@ checks each document before it renders.
 | `example` | `P` | Example props, shown to the model in the prompt. |
 | `slots` | `string[]` | Child lists of a container: `default` for `children`, other names for named slots. Default none. |
 | `dataProps` | `(string \| ChatUiDataPropSpec)[]` | Props that name an artifact, typed as strings. Each takes a `pageSize`, default 100, and a `maxRows`. |
+| `stateProps` | `string[]` | Props that hold a value the user changes. `props` holds the current value, and `context.setProp()` writes one. Default none. |
+| `standalone` | `boolean` | False for a component that shows only inside a nested answer, with no tool or tag of its own. Default true. |
 
 ### ChatUiRenderContext
 
@@ -614,6 +925,8 @@ Passed to `render`. Extends the chat's `ChatPartRenderContext`, which holds `cha
 | `data` | `Record<string, ChatDataHandle>` | The data behind each reference prop with a value. |
 | `artifacts` | `ChatArtifactRegistry` | The registry `data` reads, for a side panel request. |
 | `runActionAsync` | `(action) => Promise<unknown>` | Check and run a typed action. |
+| `setProp` | `(name, value) => void` | Write a new value for one of the spec's `stateProps`. |
+| `state` | `ChatUiState` | The state of the document, for one that has it. Null otherwise. |
 
 ### ChatUiDocument and ChatUiElement
 
@@ -622,10 +935,58 @@ Passed to `render`. Extends the chat's `ChatPartRenderContext`, which holds `cha
 | `root` | `string` | Id of the top element. |
 | `elements` | `Record<string, ChatUiElement>` | Each element, by id. |
 | `catalogVersion` | `string` | The catalog version the document was written against. |
+| `isPartial` | `boolean` | Document: true while the sender still adds to it. Unset, the document is complete. |
+| `state` | `ChatUiStateSpec` | Document: state that its props follow. Set in code by a format or an adapter. |
 | `component` | `string` | Element: name of a catalog component. |
 | `props` | `PlainObject` | Element: props for the component. |
 | `children` | `string[]` | Element: ids of the child elements. |
 | `slots` | `Record<string, string[]>` | Element: ids of the elements in each named slot. |
+| `isPartial` | `boolean` | Element: `false` for an element complete inside a partial document, to run its full checks early. Ignored in a complete document. Unset, the document's state applies. |
+| `bindings` | `Record<string, ChatUiBinding>` | Element: the state props tied to the document's state, by prop name. Set by a `ChatUiStateSpec`. The catalog does not check a bound prop against the schema. |
+
+### ChatUiStateSpec, ChatUiState and ChatUiBinding
+
+| Member | Type | Description |
+|--------|------|-------------|
+| `create` | `(context) => ChatUiState` | Spec: create the state. Called once, when the document first renders. Required. |
+| `resolve` | `(state, context) => ChatUiDocument` | Spec: the plain document for the current state. Runs in a MobX observer on each render, and must not change observable state. Required. |
+| `runActionAsync` | `(action, context) => Promise<unknown>` | State: run a `state` action of the document. A state without it refuses every one. Optional. |
+| `destroy` | `() => void` | State: release what the state holds. Called when the document goes away. Optional. |
+| `set` | `(value) => void` | Binding: write a new value to the state. Required. |
+
+`isChatUiStateSpec()` and `isChatUiBindings()` tell a value that can serve as each. A value read
+from JSON cannot, as it holds no functions.
+
+### ChatUiTextFormat
+
+| Member | Type | Description |
+|--------|------|-------------|
+| `name` | `string` | Name of the format, and its delivery mode in `modes`. Required. |
+| `version` | `string` | Changes when the format's options change the prompt or the parse. Hashed into the catalog's version when set. Optional. |
+| `parse` | `(text, ctx) => ChatUiTextSegment[]` | Split text into markdown and UI segments, in order. Runs on every change while the text streams. Required. |
+| `toPrompt` | `({catalog}, opts) => string` | The prompt section for the format: its grammar and its components. Required. |
+| `toExport` | `({catalog}) => PlainObject` | The format's entry in `toExport().formats`, for a server. Optional. |
+
+`ctx` is a `ChatUiFormatContext`: the `catalog`, `isStreaming`, the `messageId` and `partId` of
+the text, null outside a chat, and the `index` of the markdown piece the call parses, 0 for the
+first. A parser that keeps state per part keys it by all three.
+
+### ChatUiTextSegment
+
+| Type | Fields | Description |
+|------|--------|-------------|
+| `markdown` | `text` | Markdown text between UI. |
+| `component` | `element`, `source` | One complete component with valid props. Equal sources must give equal elements. |
+| `document` | `document`, `isPartial`, `source` | A nested answer, a `ChatUiDocumentSegment`. While partial, elements still to come render as placeholders. |
+| `placeholder` | `component`, `source` | UI still being written at the end of streaming text. |
+| `fallback` | `component`, `name`, `props`, `errors`, `source`, `caption` | UI that cannot render: an unknown component, invalid props, or broken markup. An optional `caption` is a line for the user that says why, in place of the catalog's general line. |
+
+### ChatUiAdapter
+
+| Member | Type | Description |
+|--------|------|-------------|
+| `dataType` | `string` | The `dataType` of the data parts the adapter handles. Required. |
+| `translate` | `(payload, context: ChatUiAdapterContext) => ChatUiDocument` | Translate a payload into a document of catalog components. The context holds the `catalog`, and `isPartial`, true while the reply streams. Set the document's `isPartial` from it to render the result as partial. Required. |
 
 ### ChatUiLimits
 
@@ -683,9 +1044,14 @@ in `elements.chart.props.rows[3].value`. See `impl/validateSchema.ts` for the de
   built-in `chatUiFrame`, `fmtChatUiNumber`, `CHAT_UI_NUMBER_FORMAT_SCHEMA` and
   `CHAT_UI_DECIMALS_SCHEMA` give your components the same look and number formats as the
   built-in ones.
-- **The built-in components** - `chatUiGridSpec()`, `chatUiChartSpec()`, `chatUiMetricsSpec()`
-  and `chatUiCardSpec()` return specs with options for names, descriptions and limits. See
+- **The built-in components** - `chatUiGridSpec()`, `chatUiChartSpec()`, `chatUiStatCardStripSpec()`,
+  `chatUiRecordCardSpec()`, `chatUiStackSpec()`, `chatUiMarkdownSpec()`, `chatUiTabContainerSpec()`,
+  `chatUiCardSpec()`, `chatUiCalloutSpec()`, `chatUiBadgeSpec()`, `chatUiSeparatorSpec()`,
+  `chatUiTreeMapSpec()`, `chatUiPropertyTableSpec()` and `chatUiProgressBarSpec()` return specs
+  with options for names, descriptions and limits. See
   [`/desktop/cmp/genui/`](../desktop/cmp/genui/README.md).
+- **Text formats** - implement `ChatUiTextFormat` for a grammar of UI in the answer text, and add
+  it to `textFormats`. See [Add a text format](#add-a-text-format).
 - **Instructions and rules** - pass `instructions` to say which component suits which question,
   and `rules` to `toPrompt()` to add to its list of rules.
 - **Fallbacks and placeholders** - pass `fallback` and `placeholder` to draw them with the app's
@@ -694,6 +1060,8 @@ in `elements.chart.props.rows[3].value`. See `impl/validateSchema.ts` for the de
 - **Data sources** - implement `ChatDataSource` to page rows from the app's server.
 - **Adapters** - implement `ChatUiAdapter` for a protocol, and register it with
   `createDataRenderers()`.
+- **State** - give a document a `ChatUiStateSpec`, for a protocol with a data model. List
+  `stateProps` on a component that the user changes.
 
 ## Common Pitfalls
 
@@ -728,6 +1096,26 @@ render: (_, {data}) => (data.data?.state === 'ready' ? resultTable({frame: data.
 render: (_, {data}) => resultTable({frame: data.data.frame})
 ```
 
+### Trusting the value of a state prop
+
+The catalog does not check a bound prop against the schema, as the user writes its value. The
+state can hold any value: a program can declare a default of the wrong type.
+
+```typescript
+// ✅ Do: Show a value only if it is of the right type
+render: ({value}, {setProp}) =>
+    numberInput({value: isFinite(value) ? value : null, onCommit: v => setProp('value', v)})
+
+// ❌ Don't: Pass the value on as if the schema had checked it
+render: ({value}) => numberInput({value})
+```
+
+### Changing state while a document resolves
+
+`resolve()` runs as a component renders. A change to an observable there renders the document
+again while it renders. Read state in `resolve()`, and change it in a binding's `set()`, in
+`runActionAsync()`, or in the state's own reactions.
+
 ### Loose schemas
 
 A schema with no `maxItems` or `maxLength` lets the model send as much as it likes, and every
@@ -751,6 +1139,13 @@ The model writes every action, and a prompt injection can steer what it writes. 
 action's payload outside `runActionAsync()`. In an `app` handler, check the params as you would
 check user input.
 
+### Expecting a tool or tag for a component that is not standalone
+
+A component with `standalone: false`, such as the built-in stack, markdown, tab container and card, has no
+tool and no tag. A tag that names one renders as a fallback, with the error `'<name>' shows only inside a
+document`. Add the `document` mode, or a text format whose program nests components, so the model
+can show it.
+
 ### Sending the prompt from the browser
 
 A server that takes its prompt from the browser lets any user rewrite it. Load the exported
@@ -758,8 +1153,10 @@ prompt on the server, and send only `catalog.version` from the browser.
 
 ## Related Packages
 
-- [`/desktop/cmp/genui/`](../desktop/cmp/genui/README.md) - the built-in grid, chart, metrics and
-  card components, and the frame and number formats for your own
+- [`/genui/openui/`](./openui/README.md) - the OpenUI Lang format and adapter
+- [`/desktop/cmp/genui/`](../desktop/cmp/genui/README.md) - the built-in grid, chart, stat card
+  strip, record card, stack and markdown components, the form, button and inputs, and the frame and
+  number formats for your own
 - [`/core/`](../core/README.md) - `ChatModel`, `ChatToolSpec` and data renderers
 - [`/desktop/cmp/chat/`](../desktop/cmp/chat/README.md) - the chat components that display tool
   calls, including inline ones

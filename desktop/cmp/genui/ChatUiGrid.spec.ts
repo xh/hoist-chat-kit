@@ -1,4 +1,4 @@
-import {fireEvent, render, screen, within} from '@testing-library/react';
+import {act, fireEvent, render, screen, within} from '@testing-library/react';
 import type {ReactElement} from 'react';
 import {GridModel} from '@xh/hoist/cmp/grid';
 import {div, fragment} from '@xh/hoist/cmp/layout';
@@ -322,6 +322,23 @@ describe('ChatUiGrid', () => {
         fireEvent.click(screen.getByRole('button', {name: 'Download Positions'}));
         await vi.waitFor(() => expect(exportAsync).toHaveBeenCalledOnce());
         expect(loadData.mock.calls[0][0]).toHaveLength(30);
+    });
+
+    it('shows a spinner on the download button while the export runs', async () => {
+        let release: () => void;
+        const exportAsync = vi
+            .spyOn(GridModel.prototype, 'exportAsync')
+            .mockImplementation(() => new Promise<void>(resolve => (release = resolve)));
+        onTestFinished(() => exportAsync.mockRestore());
+        renderInChat(chatUiGrid({title: 'Positions', columns: COLUMNS, rows: rows(30)}));
+
+        const download = screen.getByRole('button', {name: 'Download Positions'});
+        fireEvent.click(download);
+        await vi.waitFor(() => expect(exportAsync).toHaveBeenCalledOnce());
+        expect(download.getAttribute('aria-busy')).toBe('true');
+
+        await act(async () => release());
+        await vi.waitFor(() => expect(download.getAttribute('aria-busy')).toBeNull());
     });
 });
 

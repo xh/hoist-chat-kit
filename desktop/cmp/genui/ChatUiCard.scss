@@ -1,76 +1,24 @@
-@use '../../../styles/mixins' as *;
-
-// A record card: the title in the header strip, labeled values below, and follow-up chips
-// after the frame, at the reply's part gap.
+// A Hoist Card, on the chat's surface and at its radius, with the reply's gap between children.
 .xh-chat-ui-card {
-  display: flex;
-  flex-direction: column;
-  gap: var(--xh-chat-part-gap, var(--xh-spacing));
+  --xh-card-bg: var(--xh-chat-bg);
+  --xh-card-border-color: var(--xh-chat-part-border-color);
+  --xh-card-border-radius: var(--xh-chat-border-radius);
+  --xh-card-header-font-size: var(--xh-chat-font-size, var(--xh-font-size));
+
+  box-sizing: border-box;
+  font-size: var(--xh-chat-font-size, var(--xh-font-size));
+  line-height: normal;
+  margin: 0;
+
+  // A fieldset is as wide as its content unless told otherwise.
   min-width: 0;
 
-  &__fields {
-    display: grid;
-    gap: var(--xh-spacing) calc(var(--xh-spacing) * 2);
-    grid-template-columns: repeat(auto-fill, minmax(160px, 1fr));
-    padding: var(--xh-chat-card-section-pad, var(--xh-spacing)) 12px;
-
-    &:empty {
-      display: none;
-    }
-  }
-
-  &__field {
-    display: flex;
-    flex-direction: column;
-    gap: 2px;
+  > .xh-card__content {
+    gap: var(--xh-chat-part-gap, var(--xh-spacing));
     min-width: 0;
   }
 
-  &__label {
-    color: var(--xh-chat-meta-text-color);
-    font-size: var(--xh-chat-meta-font-size);
-  }
-
-  &__value {
-    font-variant-numeric: tabular-nums;
-    font-weight: 500;
-    overflow-wrap: anywhere;
-  }
-
-  &__actions {
-    display: flex;
-    flex-wrap: wrap;
-    gap: 5px;
-    max-width: var(--xh-chat-prose-max-width, none);
-  }
-
-  // Follow-up chips: framed as the kit's other chips, in link color, one line each. A long chip is
-  // cut short - its tooltip shows what it sends.
-  @include hoist-button('.xh-chat-ui-card__action') {
-    // Set the text and border colors through Hoist's variables, which its button states read.
-    --xh-button-text-color: var(--xh-chat-followup-text-color, var(--xh-intent-primary-text-color));
-    --xh-button-border-color: var(
-      --xh-chat-chip-border-color,
-      var(--xh-chat-part-border-color, var(--xh-border-color))
-    );
-
-    background-color: var(--xh-chat-chip-bg, var(--xh-chat-bg, var(--xh-bg)));
-    border-radius: var(--xh-chat-border-radius);
-    font-size: var(--xh-chat-chip-font-size, var(--xh-chat-meta-font-size, 12px));
+  > legend {
     max-width: 100%;
-    min-height: var(--xh-chat-followup-height, 24px);
-    min-width: 0;
-    padding: var(--xh-chat-followup-padding, 0 8px);
-
-    @include chip-hover-bg(
-      var(--xh-chat-followup-hover-bg, var(--xh-intent-primary-trans1)),
-      var(--xh-chat-followup-text-color, var(--xh-intent-primary-text-color))
-    );
-
-    .xh-button__text {
-      overflow: hidden;
-      text-overflow: ellipsis;
-      white-space: nowrap;
-    }
   }
 }

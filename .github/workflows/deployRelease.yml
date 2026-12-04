@@ -95,6 +95,8 @@ jobs:
 
         - name: Install dependencies
           run: pnpm install --frozen-lockfile
+          env:
+            OPENUI_TELEMETRY_DISABLED: '1'
 
         # Build the Hoist Docs index with the newest builder release in package.json's range, not
         # the one the lockfile recorded, so builder fixes reach every published build.

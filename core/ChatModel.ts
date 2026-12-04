@@ -7,6 +7,7 @@ import {
     intersection,
     isArray,
     isEmpty,
+    isEqual,
     isFunction,
     isString,
     keys,
@@ -82,6 +83,7 @@ import {
 } from './impl/interrupts';
 import type {Interrupt} from '@ag-ui/core';
 import {genChatId} from '../impl/LangUtils';
+import {toAgentState} from './impl/agentState';
 import {
     createTextPart,
     getClientToolCalls,
@@ -123,8 +125,8 @@ export interface ChatModelConfig {
      *  - In server mode, the catalog's display tools. The server registers the tools and answers
      *    their calls. The chat renders the calls, and never sends these tools to the model.
      *
-     * Text in replies renders the catalog's component tags, data parts of type `xh.chat.ui`
-     * render as documents, and each request carries the catalog's version - see
+     * Text in replies renders the UI of the catalog's text formats, data parts of type
+     * `xh.chat.ui` render as documents, and each request carries the catalog's version - see
      * `ChatRunRequest.catalogVersion`. Throws if a catalog tool has the name of another tool in
      * `tools`. Default none.
      */
@@ -177,6 +179,31 @@ export interface ChatModelConfig {
 
     /** Initial value of {@link ChatModel.runOptions}. Default null. */
     runOptions?: PlainObject;
+
+    /**
+     * Initial value of {@link ChatModel.agentState}, such as the state that the backend holds for
+     * a thread restored with `initialMessages`. It serves the chat's first thread only, as
+     * `clear` and `loadMessages` reset the state. For a value that every run must carry, use
+     * `prepareAgentState`. Default an empty object.
+     */
+    agentState?: any;
+
+    /**
+     * Prepares the agent's shared state for each request - for values of the app's own that
+     * every run must carry, such as the current selection. Called before each step, with the
+     * state the chat holds and the step's request. Its result becomes the chat's
+     * {@link ChatModel.agentState}, and the request carries it, so the agent's deltas patch
+     * what it was sent:
+     *
+     * ```ts
+     * prepareAgentState: state => ({...state, selectedSector: this.selectedSector})
+     * ```
+     *
+     * Return a new value, and never change the one given. Return the state given, or nothing,
+     * to leave it as it is. Must be fast. A function that throws fails the turn, with Retry.
+     * Default none: each request carries the state as the chat holds it.
+     */
+    prepareAgentState?: (state: any, request: ChatRunRequest) => any;
 
     /**
      * Rewrites model text as it streams, before it is stored - for example to strip markup that
@@ -251,8 +278,9 @@ export interface ChatModelConfig {
 
     /**
      * Returns the text that Copy copies from a message, or null to hide Copy on it. Called for
-     * each message that offers Copy, as its action bar renders. Default the message's `text`.
-     * A failed reply's Copy Details is not affected.
+     * each message that offers Copy, as its action bar renders. Default the message's `text`, or
+     * with a `catalog`, words for any UI in its text, from `ChatUiCatalog.toCopyText()`. A failed
+     * reply's Copy Details is not affected.
      */
     getCopyText?: (message: ChatMessage) => string;
 
@@ -292,6 +320,15 @@ export interface ChatStatusRefresherOptions {
      * {@link ChatModel.isRunningOnServer}. Default never.
      */
     isRunningOnServer?: () => boolean;
+}
+
+/** Options for {@link ChatModel.loadMessages}. */
+export interface ChatLoadOptions {
+    /**
+     * The agent's shared state for the loaded thread, as the backend holds it - see
+     * {@link ChatModel.agentState}. Default an empty object.
+     */
+    agentState?: any;
 }
 
 /** Who owns the conversation history - see {@link ChatModelConfig.historyMode}. */
@@ -458,7 +495,7 @@ export class ChatModel extends HoistModel implements ChatComposerHost, ChatTrans
 
     /**
      * The config's `getCopyText`, which returns the text Copy copies from a message - or null when
-     * Copy copies each message's `text`.
+     * Copy copies each message's `text`, with words for any UI of the `catalog` in it.
      */
     readonly getCopyText: (message: ChatMessage) => string;
 
@@ -489,6 +526,26 @@ export class ChatModel extends HoistModel implements ChatComposerHost, ChatTrans
      * its user message. Replace the value to change it. (bindable)
      */
     @bindableRef accessor runOptions: PlainObject;
+
+    /**
+     * The agent's shared state: a JSON value that the agent and the app both read and write, such
+     * as an agent's to-do list or the status of its sub-agents. An empty object until either sets
+     * it.
+     *
+     * The agent changes it as a turn runs. An AG-UI `STATE_SNAPSHOT` event replaces it, and a
+     * `STATE_DELTA` event patches it. The app changes it with {@link setAgentState}, only while no
+     * turn runs, and with the config's `prepareAgentState`, before each request. Every request
+     * carries the state as it then stands, as `ChatRunRequest.agentState`, which `AgUiCodec`
+     * sends as the run's `state`.
+     *
+     * Replaced, never mutated, on change, so a component that reads it renders again. A change
+     * that leaves it equal keeps the value held. Never null: the chat holds an empty object for
+     * a null state, from the app or from an agent's snapshot. `clear` and `loadMessages` reset it
+     * to an empty object, as the chat does not store it. (observable)
+     */
+    get agentState(): any {
+        return this._agentState;
+    }
 
     /**
      * True if the user may edit a sent message and re-run from it. While false, the message views
@@ -561,6 +618,15 @@ export class ChatModel extends HoistModel implements ChatComposerHost, ChatTrans
     }
 
     /**
+     * Id of the message that awaits or receives content, or null. Changes only as a turn starts
+     * or ends, so an observer of it does not re-render as the reply streams.
+     */
+    @computed
+    get streamingMessageId(): string {
+        return findLast(this.messages, it => it.isStreaming)?.id ?? null;
+    }
+
+    /**
      * Tool calls the paused turn is waiting on - calls to approve or deny, and calls to
      * interactive tools awaiting their result. Empty unless a turn is paused.
      */
@@ -603,6 +669,15 @@ export class ChatModel extends HoistModel implements ChatComposerHost, ChatTrans
      */
     get openInterrupts(): ChatInterrupt[] {
         return this.pendingInterrupts.filter(it => it.response == null && !isExpired(it));
+    }
+
+    /**
+     * True if the app may change the agent's shared state now, with {@link setAgentState}: no
+     * turn runs, in the chat or on the server. A turn paused for the user is not running.
+     */
+    @computed
+    get canSetAgentState(): boolean {
+        return !this.isBusy && !this.isRunningOnServer;
     }
 
     /** Tool calls waiting for the user to approve or deny them - a subset of `waitingToolCalls`. */
@@ -681,6 +756,8 @@ export class ChatModel extends HoistModel implements ChatComposerHost, ChatTrans
             threadId,
             historyMode = 'client',
             runOptions = null,
+            agentState = null,
+            prepareAgentState = null,
             textTransform = null,
             feedback,
             stallAfterMs,
@@ -749,6 +826,8 @@ export class ChatModel extends HoistModel implements ChatComposerHost, ChatTrans
         // An id given with history is the backend's. A new thread's may yet be replaced by it.
         this.isThreadIdProvisional = threadId == null || !hasHistory(initialMessages);
         this.runOptions = runOptions;
+        this._agentState = toAgentState(agentState);
+        this.agentStatePreparer = prepareAgentState;
         this.textTransform = textTransform;
         this.trackOptions = track === true ? {} : track || null;
         this.dataRenderers = {...catalog?.createDataRenderers(), ...dataRenderers};
@@ -1203,9 +1282,40 @@ export class ChatModel extends HoistModel implements ChatComposerHost, ChatTrans
         await this.statusRefresher?.();
     }
 
-    /** Remove all messages and start a new thread. Stops any turn in progress. */
+    /**
+     * Replace the agent's shared state - see {@link agentState}. The next request carries the new
+     * state, and the agent's later changes apply to it.
+     *
+     * Works only while no turn runs, so that the agent and the app never write the state at the
+     * same time. A turn paused for the user is not running. While a turn runs, the call logs a
+     * warning and does nothing, so read {@link canSetAgentState} first. That holds for a client
+     * tool's `execute` too, which runs within its turn, and for a turn that runs on the server
+     * while the chat does not follow it - see {@link isRunningOnServer}. Such a turn blocks
+     * sends, and the reload that follows it would discard the change.
+     *
+     * @param state - a JSON value. The chat holds a plain copy of it, so a MobX observable or a
+     *      later change to the value given never reaches the state. Null resets the state to an
+     *      empty object. Throws for a value with no JSON form, such as a function.
+     */
+    @action
+    setAgentState(state: any) {
+        if (this.isTurnRunning || this.isRunningOnServer) {
+            this.logWarn(
+                this.isTurnRunning
+                    ? 'Agent state not set - a turn is in progress.'
+                    : 'Agent state not set - a turn runs on the server.'
+            );
+            return;
+        }
+        this.applyAgentState(toAgentState(state));
+    }
+
+    /**
+     * Remove all messages and start a new thread, with an empty {@link agentState}. Stops any
+     * turn in progress.
+     */
     clear() {
-        this.replaceThread([], null, 'clear');
+        this.replaceThread([], null, 'clear', null);
     }
 
     /**
@@ -1222,10 +1332,16 @@ export class ChatModel extends HoistModel implements ChatComposerHost, ChatTrans
      * In server mode, a turn still running on the server is detached rather than cancelled - see
      * {@link detach}.
      *
+     * The load resets {@link agentState} to an empty object, and so discards a change the app
+     * made that no request carried. To restore the state the backend holds for the thread, pass
+     * it as `opts.agentState`.
+     *
      * @param threadId - id of the loaded conversation, to send to the backend. Default a new id.
+     * @param opts.agentState - the agent's shared state for the loaded thread. Default an empty
+     *      object.
      */
-    loadMessages(specs: ChatMessageSpec[], threadId?: string) {
-        this.replaceThread(specs, threadId, 'load');
+    loadMessages(specs: ChatMessageSpec[], threadId?: string, opts: ChatLoadOptions = {}) {
+        this.replaceThread(specs, threadId, 'load', opts.agentState);
     }
 
     /** The conversation as plain objects, for storage. */
@@ -1261,12 +1377,14 @@ export class ChatModel extends HoistModel implements ChatComposerHost, ChatTrans
     @observableRef private accessor interruptSet: InterruptSet = null;
     private readonly modelTools: ChatToolSpec[];
     private readonly textTransform: ChatTextTransform;
+    private readonly agentStatePreparer: ChatModelConfig['prepareAgentState'];
     private readonly toolSpecFn: (name: string) => ChatToolSpec;
     /** Display specs from `toolSpecFn`, by tool name, null for none. */
     private readonly resolvedToolSpecs = new Map<string, ChatToolSpec>();
     private readonly trackOptions: ChatTrackOptions;
 
     @observable private accessor _threadId: string;
+    @observableRef private accessor _agentState: any = {};
     @observable private accessor _lastActivityAt: number = null;
     @observableRef private accessor feedbackSubmitter: ChatFeedbackSubmitter = null;
     @observableRef private accessor sendBlockers: Array<() => string>;
@@ -1568,6 +1686,7 @@ export class ChatModel extends HoistModel implements ChatComposerHost, ChatTrans
                 runOptions: turn.runOptions,
                 catalogVersion: this.catalog?.version ?? null,
                 resume: this.interruptSet?.isSubmitted ? buildResume(this.interruptSet) : null,
+                agentState: this.agentState,
                 tools: this.modelTools,
                 context: [],
                 signal: turn.abortController.signal,
@@ -1578,12 +1697,23 @@ export class ChatModel extends HoistModel implements ChatComposerHost, ChatTrans
                     isRequestSent = true;
                 }
             };
+        // The app's values go into the state first, so that the request carries what the chat
+        // then holds, and the step's deltas patch it.
+        if (this.agentStatePreparer) {
+            const prepared = this.agentStatePreparer(request.agentState, request);
+            if (prepared !== undefined) this.applyAgentState(toAgentState(prepared));
+            request.agentState = this.agentState;
+        }
         if (!isEmpty(this.contextProviders)) {
             request.context = await this.getContextAsync(request);
             if (!this.isCurrent(turn)) return;
         }
 
-        turn.reducer = new ChatStreamReducer(step, {textTransform: this.textTransform});
+        // The step's state events change the state from the one its request carries.
+        turn.reducer = new ChatStreamReducer(step, {
+            textTransform: this.textTransform,
+            agentState: request.agentState
+        });
         turn.request = request;
         turn.isStepSent = true;
         this.setLastActivityAt(Date.now());
@@ -1880,7 +2010,12 @@ export class ChatModel extends HoistModel implements ChatComposerHost, ChatTrans
     // Observable state changes
     //------------------------
     @action
-    private replaceThread(specs: ChatMessageSpec[], threadId: string, reason: ChatAbortReason) {
+    private replaceThread(
+        specs: ChatMessageSpec[],
+        threadId: string,
+        reason: ChatAbortReason,
+        agentState: any
+    ) {
         this.abortTurn(reason);
         // A reload of the same thread, such as the thread layer's check on a server turn, is
         // still the same conversation.
@@ -1902,6 +2037,7 @@ export class ChatModel extends HoistModel implements ChatComposerHost, ChatTrans
         }
         this.artifacts.clear();
         this.addArtifactsOf(this.messages);
+        this._agentState = toAgentState(agentState);
         this.feedbackDrafts = {};
         this.status = 'ready';
         this.lastError = null;
@@ -2030,6 +2166,7 @@ export class ChatModel extends HoistModel implements ChatComposerHost, ChatTrans
         this.replaceMessage(message);
         this.addArtifactsOf([message]);
         this.applyServerIds(turn);
+        this.applyAgentState(turn.reducer.agentState);
         if (message.status === 'streaming' && this.status === 'submitted') {
             this.status = 'streaming';
         }
@@ -2059,6 +2196,18 @@ export class ChatModel extends HoistModel implements ChatComposerHost, ChatTrans
         if (threadId !== this.threadId) {
             this.logDebug('Adopted the server thread id', threadId);
             this._threadId = threadId;
+        }
+    }
+
+    /**
+     * Hold a state, unless it equals the one held, so that readers render only on a change. The
+     * chat holds an empty object for null, such as from an agent's null snapshot.
+     */
+    @action
+    private applyAgentState(state: any) {
+        state ??= {};
+        if (state !== this._agentState && !isEqual(state, this._agentState)) {
+            this._agentState = state;
         }
     }
 
@@ -2109,7 +2258,7 @@ export class ChatModel extends HoistModel implements ChatComposerHost, ChatTrans
                 case 'data':
                     return part.dataType === CHAT_UI_DOCUMENT_DATA_TYPE;
                 case 'text':
-                    return catalog.parseTags(part.text).some(it => it.type !== 'markdown');
+                    return catalog.parseText(part.text).some(it => it.type !== 'markdown');
                 default:
                     return false;
             }

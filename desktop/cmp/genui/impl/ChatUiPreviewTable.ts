@@ -1,7 +1,6 @@
 import type {ReactNode} from 'react';
-import {div, span, table, tbody, td, th, thead, tr} from '@xh/hoist/cmp/layout';
+import {caption, div, span, table, tbody, td, th, thead, tr} from '@xh/hoist/cmp/layout';
 import {CHAT_DATA_ROW_ID} from '../../../../genui';
-import {htmlCaption} from '../../../../impl/HtmlTags';
 import {
     type ChatUiTablePreview,
     formatTableCell,
@@ -15,12 +14,12 @@ import {
  * the footer's counts. No sorting or resizing: that is the full grid's job.
  * @internal
  */
-export function previewTable(preview: ChatUiTablePreview, caption: string): ReactNode {
+export function previewTable(preview: ChatUiTablePreview, captionText: string): ReactNode {
     const {columns, records} = preview;
     return table({
         className: 'xh-chat-ui-table',
         children: [
-            htmlCaption({key: 'caption', className: 'xh-chat-ui-sr-only', children: caption}),
+            caption({key: 'caption', className: 'xh-chat-ui-sr-only', children: captionText}),
             thead({
                 key: 'head',
                 children: tr({

@@ -13,8 +13,8 @@ change. Check each project's own docs for its current state.
 | [AG-UI](#ag-ui) | Event stream between an agent backend and a frontend | Wire events | **Built.** The kit's own event vocabulary, on the official packages. |
 | [Anthropic Messages API](#anthropic-messages-api) | Claude's request format and SSE stream | Provider format | **Built.** `AnthropicCodec`. |
 | [OpenAI](#openai) | The Responses and Chat Completions streams | Provider format | **Chat Completions built.** `ChatCompletionsCodec`. A codec can add Responses. |
-| [A2UI](#a2ui) | Declarative JSON UI, drawn from a client catalog | UI payload | **Adapter seam built.** An app adapter maps it to catalog components. |
-| [OpenUI (Thesys)](#openui-thesys) | Generative UI framework and streaming UI language | UI payload or reply text | **Adapter seam built.** An app adapter maps it to catalog components, or the app draws reply text with OpenUI's own renderer. |
+| [A2UI](#a2ui) | Declarative JSON UI, drawn from a client catalog | UI payload | **Streaming adapter seam built.** An app adapter maps it to catalog components, and renders it as it streams. |
+| [OpenUI (Thesys)](#openui-thesys) | Generative UI framework and streaming UI language | UI payload or reply text | **Built, experimental.** `openUiLangFormat()` reads OpenUI Lang from reply text, and `openUiLangAdapter()` from a data part. Both render it with catalog components, and run its state and queries where the app turns them on. |
 | [MCP Apps](#mcp-apps) | MCP tools that return sandboxed HTML views | UI payload | **Seam built.** Host not planned for now. |
 | [Vercel AI SDK](#vercel-ai-sdk-vocabulary) | `UIMessage` parts and tool states | Message model | **Built.** The kit's part and state names. |
 
@@ -57,16 +57,16 @@ model and reducer, and does not use the client's agent classes.
 | Activity | `ACTIVITY_SNAPSHOT`, as data parts keyed by `activityType`, with their `subagentRunId`. A `ChatActivitySpec` shows a type as a row in the activity timeline. A new snapshot replaces the content, so send one for each change. | `ACTIVITY_DELTA`, which the kit drops. |
 | Sub-agents | `SUBAGENT_*`, as data parts of type `xh.chat.subagent`. The timeline nests their calls and activities. | Attribution of text and reasoning to a sub-agent. |
 | Metadata | Metadata on text, reasoning, tool calls and tool results, merged from their events and sent back with the history. `metadata` on events the kit reads, such as `RUN_ERROR` and `TOOL_CALL_RESULT`. | Metadata on an activity. |
-| Shared state | The `state` a codec sends with each run. | `STATE_SNAPSHOT` and `STATE_DELTA`. |
+| Shared state | `STATE_SNAPSHOT` and `STATE_DELTA`, as `ChatModel.agentState`: a snapshot replaces the state, and a delta patches it with the official client's JSON Patch support. Each run sends the state back as `state`. The app can set it between turns. The backend owns the state: the kit does not store it, and a thread store can return it. | - |
 | History snapshots | - | `MESSAGES_SNAPSHOT`. |
 | Pass-through | `CUSTOM` events named `xh.chat.*`. Others are ignored, as is `RAW`. | - |
 | Requests | A `RunAgentInput` with `protocolVersion: '1.0'`, the whole history with the server's ids and metadata, tools, context, `state`, `forwardedProps` and `resume`, checked before it goes. | - |
 | Interrupts | The `interrupt` outcome on `RUN_FINISHED`, answered in the next run's `resume`: questions, forms of simple fields, and approvals of server tool calls. A sub-agent's `suspended` outcome. | A form beyond a flat object of simple fields. Approval with edited arguments. |
 
 The official AG-UI 1.0 conformance corpus runs in the kit's CI, from `test/conformance/` in the
-repo. Of the 61 fixtures that apply to a client other than the official ones, 47 pass. 8 more
-fail only because the kit keeps no shared state. A committed list names each gap and its reason,
-and a gap that closes fails the run until it leaves the list.
+repo. Of the 61 fixtures that apply to a client other than the official ones, 55 pass. A
+committed list names each gap and its reason, and a gap that closes fails the run until it
+leaves the list.
 
 An AG-UI `RUN_FINISHED` with an `outcome` of `success` maps to the finish reason `stop`. Any
 other outcome maps to `other`. An `interrupt` outcome pauses the reply for the user, who answers
@@ -162,9 +162,10 @@ Generative UI lets a model put real UI in the chat, such as a grid, a chart or a
 only text. Three protocols compete here: A2UI, OpenUI and MCP Apps.
 
 **Status in the kit: built.** A `ChatUiCatalog` lets the model show the app's own Hoist
-components, and an adapter seam lets A2UI and OpenUI payloads draw with them. The model can
-deliver UI in four ways: component tools, display tools, tags in markdown and UI documents. See
-[Four delivery modes](../genui/README.md#four-delivery-modes).
+components. The kit reads OpenUI Lang into the catalog, and an adapter seam lets A2UI draw with
+it too. The model
+can deliver UI in four ways: component tools, display tools, a text format such as tags in
+markdown, and UI documents. See [Delivery modes](../genui/README.md#delivery-modes).
 
 ### The catalog: components as tools
 
@@ -176,7 +177,7 @@ against the schema, and returns any problems to the model so it can correct them
 
 ```typescript
 const catalog = new ChatUiCatalog({
-    components: [chatUiMetricsSpec(), chatUiGridSpec({maxRows: 50}), chatUiChartSpec()]
+    components: [chatUiStatCardStripSpec(), chatUiGridSpec({maxRows: 50}), chatUiChartSpec()]
 });
 
 new ChatModel({
@@ -191,7 +192,7 @@ new ChatModel({
 
 A catalog that the app controls keeps the model to known components and known props. It also
 puts Hoist's own grids and charts in the chat, which suit data-dense apps better than generic
-component kits do. The built-in grid, chart, KPI tiles and card are in
+component kits do. The built-in grid, chart, stat card strip and record card are in
 [`/desktop/cmp/genui/`](../desktop/cmp/genui/README.md). See [`/genui/`](../genui/README.md) for
 the catalog, its safety model, and the cost of each render.
 
@@ -200,9 +201,12 @@ the catalog, its safety model, and the cost of each render.
 The catalog's `modes` set how the model delivers UI. Component tools are the default. The other
 modes put the same components in a reply:
 
-- **Tags in markdown.** The model writes a tag such as `<ui-grid data="sales"/>` in its answer
-  text, and the message view renders the component in its place. Tags cost the fewest tokens.
-  See [Read tags in a markdown answer](../genui/README.md#read-tags-in-a-markdown-answer).
+- **A text format.** The model writes UI in its answer text, and the message view renders it in
+  place as the text streams. The default tag format reads a tag such as
+  `<ui-grid data="sales"/>`. Tags cost the fewest tokens. See
+  [Read tags in a markdown answer](../genui/README.md#read-tags-in-a-markdown-answer). An app can
+  add a format for another UI language. See
+  [Add a text format](../genui/README.md#add-a-text-format).
 - **The `show_ui` document tool.** The model sends a document, a flat map of elements that nest
   by id, for an answer with a layout. A server can also send a document as an `xh.chat.ui` data
   part. See [The document model](../genui/README.md#the-document-model).
@@ -224,12 +228,15 @@ each adapter, which translates the payload and renders the resulting components:
 new ChatModel({
     transport,
     catalog,
-    dataRenderers: catalog.createDataRenderers([a2uiAdapter, openUiAdapter])
+    dataRenderers: catalog.createDataRenderers([a2uiAdapter, openUiLangAdapter({root: 'stack'})])
 });
 ```
 
-The kit ships the interface and no adapter. Each protocol names its components its own way, and
-an app maps those names to the components in its catalog. See
+The chat passes the reply's streaming state to `translate()`. A protocol that sends a growing
+document renders element by element, with a placeholder for each element still to come.
+
+The kit ships an adapter for OpenUI Lang, and none for A2UI. Each protocol names its components
+its own way, and an app maps those names to the components in its catalog. See
 [Adapt a protocol's UI payload](../genui/README.md#adapt-a-protocols-ui-payload) for a worked
 adapter.
 
@@ -266,8 +273,10 @@ release candidate. The project calls itself an early-stage public preview, and a
 renderer is planned but not released.
 
 **In the kit:** an A2UI payload arrives as a data part. A `ChatUiAdapter` maps its components to
-catalog components, which then render it with Hoist components. The kit ships no A2UI adapter.
-A2UI's model fits the catalog well, because both map component names to native components.
+catalog components, which then render it with Hoist components. The adapter is the seam. It gets
+each snapshot as the reply streams, and the catalog renders the part that has arrived. The kit
+ships no A2UI adapter. A2UI's model fits the catalog well, because both map component names to
+native components.
 
 ### OpenUI (Thesys)
 
@@ -278,14 +287,31 @@ generates a system prompt from it, and draws each component as its lines arrive.
 "Open UI" here means Thesys OpenUI. The W3C Open UI community group works on standard HTML
 controls and does not relate to agents.
 
-**In the kit:** an OpenUI payload arrives as a data part, and a `ChatUiAdapter` maps it to catalog
-components. The kit ships no OpenUI adapter. The catalog follows the same idea as OpenUI, a
-registered component library with typed props and a generated prompt, on Hoist components.
+**In the kit: built, and experimental.** `/genui/openui/` reads OpenUI Lang into the catalog:
 
-A model that writes OpenUI Lang as its reply text needs no adapter. The app draws each text part
-with OpenUI's own renderer, through `ChatModelConfig.textRenderer`, and gives Copy and screen
-readers words through `getCopyText`. See
-[Render reply text yourself](../desktop/cmp/chat/README.md#render-reply-text-yourself).
+- `openUiLangFormat()` is a text format. It reads programs from the reply text as they stream,
+  fenced among prose or as the whole reply. Each program becomes a document of catalog
+  components, which renders element by element.
+- `openUiLangAdapter()` reads a program sent in a data part, for a server that sends UI apart
+  from the reply's text.
+- The kit derives an OpenUI library, as plain JSON Schema, from the catalog. It uses Thesys's
+  headless core, `@openuidev/lang-core`, for the parser and the prompt generator. The catalog
+  keeps the checks, actions, data and rendering.
+- An app can turn on OpenUI state: `$variables`, expressions, `@Set` and `@Reset`, and
+  `Query()` for the chat tools it lists. They run on lang-core's own store, evaluator and query
+  manager. The built-in form components give a program inputs to bind.
+- A program cannot change data. The kit runs no `Mutation()`: a program sends a message that
+  asks the assistant to act.
+- The catalog's export carries the library schema and the prompt, for a server that checks
+  programs with Thesys's own parser.
+
+`@openuidev/lang-core` is an optional peer dependency. An app that uses the format installs it
+with `zod`. By default the kit runs no OpenUI state or queries. It never runs mutations,
+app-defined actions or message markers. See [`/genui/openui/`](../genui/openui/README.md).
+
+An app can also draw each text part with OpenUI's own renderer, through
+`ChatModelConfig.textRenderer`, and give Copy and screen readers words through `getCopyText`.
+See [Render reply text yourself](../desktop/cmp/chat/README.md#render-reply-text-yourself).
 
 ### MCP Apps
 

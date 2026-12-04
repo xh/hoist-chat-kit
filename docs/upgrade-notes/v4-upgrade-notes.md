@@ -1,6 +1,6 @@
 # Hoist Chat Kit v4 Upgrade Notes
 
-> **From:** v3.x → v4.0.0 | **Released:** TBD | **Difficulty:** 🟢 LOW
+> **From:** v3.x → v4.0.0 | **Released:** unreleased | **Difficulty:** 🟢 LOW
 
 ## Overview
 
@@ -8,10 +8,30 @@ Hoist Chat Kit v4 moves the kit to `@xh/hoist` v92, which removes Blueprint. The
 tooltips and dialogs are Hoist's own, and its styles target Hoist's `xh-*` class names in place of
 Blueprint's `bp6-*` ones.
 
+v4 also grows the generative UI layer: text formats such as OpenUI Lang, nested answers, forms and
+inputs, state, and more components over Hoist's own. Each built-in spec now takes the name of the
+Hoist component it renders. The metrics spec becomes the stat card strip spec, and the card spec
+becomes the record card spec, which renders Hoist's `Card` and `PropertyTable`. Hoist's variables
+replace the kit's own for both. These steps apply only to apps that write a `ChatUiAdapter`, that
+export a catalog for a server, that use the metrics or card components themselves, that set
+`state` on an `AgUiCodec`, or that style the record card.
+
 - **Hoist v92 (required)** - upgrade the app to Hoist v92 first - see Prerequisites.
 - **The kit version (required)** - see Step 1.
 - **Thread list row menu offset (required if the app sets it)** - see Step 2.
 - **App CSS that overrides the kit (required if it targets `bp6-*` classes)** - see Step 3.
+- **Protocol adapters (required if used)** - `ChatUiAdapter.translate()` takes a context object,
+  not the catalog - see Step 4.
+- **Catalog exports with text formats (required if used)** - if you configure text formats,
+  regenerate the export - see Step 5.
+- **Metrics component (required if used)** - the metrics spec is now the stat card strip spec,
+  over Hoist's `StatCardStrip`, and the kit's own `ChatUiMetrics` is gone - see Step 6.
+- **Segment switches (required if used)** - `ChatUiTextSegment` gained a `document` member, so an
+  exhaustive `switch` over segments needs a case for it.
+- **Agent state (required if used)** - `AgUiCodecConfig.state` is gone, as the chat now holds the
+  agent's state - see Step 7.
+- **Record card (required if used)** - the card spec is now the record card spec, with the
+  catalog name `recordCard`. It renders a Hoist `Card` that holds a `PropertyTable` - see Step 8.
 
 ## Prerequisites
 
@@ -59,9 +79,244 @@ The kit's styles now target Hoist's `xh-*` classes, such as `xh-button__text` an
 Run hoist-react's v92 codemod, `codemod-bp6-classes.mjs`, as its upgrade notes describe. It also
 renames the selectors that target the kit's markup.
 
+### 4. Update Protocol Adapters
+
+`ChatUiAdapter.translate(payload, catalog)` is now `translate(payload, {catalog, isPartial})`. The
+chat calls it again as a reply streams, with `isPartial` true until the reply ends, so an adapter
+can return the document that has arrived so far. Set the document's `isPartial` from it, and the
+catalog renders the document as partial, with a placeholder for each element still to come. A
+document without `isPartial` renders complete, as in v3. A `translate()` that throws renders a
+placeholder while the reply streams, and a fallback once it ends. Apps that register no adapter
+need no change.
+
+**Find affected code:**
+
+```bash
+grep -rnE "ChatUiAdapter|translate\(" client-app/src/
+```
+
+**Before:**
+
+```typescript
+const adapter: ChatUiAdapter = {
+    dataType: 'myproto',
+    translate: (payload, catalog) => toDocument(payload, catalog)
+};
+```
+
+**After:**
+
+```typescript
+const adapter: ChatUiAdapter = {
+    dataType: 'myproto',
+    translate: (payload, {catalog, isPartial}) => ({
+        ...toDocument(payload, catalog, isPartial),
+        isPartial
+    })
+};
+```
+
+### 5. Regenerate the Catalog Export
+
+If you configure text formats, regenerate the export. `ChatUiCatalog.version` now covers the
+catalog's `textFormats`, unless they are the default tag format alone. A catalog with the default
+keeps its v3 version. A server that compares the version in its catalog export with the one the
+browser sends sees drift until the export is rebuilt. Apps that export no catalog, or that keep
+the default format, need no change.
+
+- Run the app's catalog export script again, and deploy the new export with the server.
+- Optionally, switch the script to `catalog.toExport()`, which returns the version, tools and prompt
+  in one call. See
+  [Export the catalog for a server](../../genui/README.md#export-the-catalog-for-a-server).
+
+### 6. Move Metrics to the Stat Card Strip Spec
+
+`chatUiMetricsSpec()` is now `chatUiStatCardStripSpec()`, named for the Hoist `StatCardStrip` it
+renders, with a `StatCard` per figure. Its catalog name is now `statCardStrip`, its tool
+`show_stat_card_strip`, and its `metrics` prop is now `cards`. The kit's own
+`ChatUiMetrics` component, its `chatUiMetrics()` factory, the `ChatUiMetricsProps` type and the
+`xh-chat-ui-metrics__*` classes are gone.
+
+**Find affected code:**
+
+```bash
+grep -rnE "chatUiMetrics|ChatUiMetric|xh-chat-ui-metrics|show_metrics|xh-chat-tile" client-app/src/
+```
+
+- Rename `chatUiMetricsSpec()` to `chatUiStatCardStripSpec()`. Rename the types `ChatUiMetric`,
+  `ChatUiMetricsSpecProps` and `ChatUiMetricsSpecOptions` to `ChatUiStatCard`,
+  `ChatUiStatCardStripSpecProps` and `ChatUiStatCardStripSpecOptions`.
+- Update prompts, documents and adapters that name the `metrics` component, the `show_metrics`
+  tool or the `metrics` prop. Use `statCardStrip`, `show_stat_card_strip` and `cards`.
+- Regenerate a catalog export for a server, as the tool name changed - see Step 5.
+- Replace a direct `chatUiMetrics()` call with Hoist's `statCardStrip()` and `statCard()`, from
+  `@xh/hoist/cmp/statcard`. Format each value with `fmtChatUiNumber()` to match the chat.
+- Move style overrides of the `xh-chat-ui-metrics__*` classes to Hoist's `--xh-stat-card-*`
+  variables, set under `.xh-chat-ui-stat-card-strip`.
+- Move an override of `--xh-chat-tile-min-width` or `--xh-chat-tile-value-font-size`, both
+  removed, to `--xh-stat-card-min-content-width` or `--xh-stat-card-value-font-size`, set under
+  `.xh-chat-ui-stat-card-strip`.
+- Add a migration for stored replies that name `metrics`, or they show as a fallback - see
+  [Render stored v3 replies](#render-stored-v3-replies).
+
+**Before:**
+
+```typescript
+chatUiMetrics({metrics: [{label: 'Revenue', value: 1250000, format: 'currency'}]});
+```
+
+**After:**
+
+```typescript
+statCardStrip(
+    statCard({
+        title: 'Revenue',
+        value: fmtChatUiNumber(1250000, 'currency', null, {compact: true})
+    })
+);
+```
+
+### 7. Move the Agent State to the Chat
+
+The chat now holds the state that an AG-UI agent shares, as `ChatModel.agentState`. The agent
+patches that state as it runs, and `AgUiCodec` sends it back with each run. The codec's own
+`state` option sent a state that the chat could not see, so v4 removes it. Passing it fails to
+compile. From untyped config, the codec ignores it and logs a warning.
+
+Apps that never set `state` send the same `{}` as before, with one exception. If the backend
+already emits `STATE_SNAPSHOT` or `STATE_DELTA`, the chat now holds that state. It sends the
+whole of it back with every run, and with every step of a tool loop. Check that the backend
+accepts its own state as the `state` of a request.
+
+**Find affected code:**
+
+```bash
+grep -rnE "AgUiCodec\(" client-app/src/
+```
+
+- Move a `state` that the agent reads to the chat's config, as `prepareAgentState`. It runs
+  before each step, as the codec's function did. It gets the state the chat holds, so spread
+  that state to keep what the agent wrote.
+- Move a fixed `state` the same way. `ChatModelConfig.agentState` sets only the first state of
+  the chat's first thread, so it is not a replacement.
+- If the value only informs the agent, send it as `context`. If only the server reads it, send
+  it as `forwardedProps`. The codec still builds both for each step.
+
+**Before:**
+
+```typescript
+new ChatModel({
+    transport: new SseChatTransport({
+        url,
+        codec: new AgUiCodec({state: () => ({selectedSector: this.selectedSector})})
+    })
+});
+```
+
+**After:**
+
+```typescript
+new ChatModel({
+    transport: new SseChatTransport({url}),
+    prepareAgentState: state => ({...state, selectedSector: this.selectedSector})
+});
+```
+
+See [Share state with an agent](../../core/README.md#share-state-with-an-agent).
+
+### 8. Rename the Card Spec
+
+`chatUiCardSpec()` is now `chatUiRecordCardSpec()`, and `ChatUiCard` is now `ChatUiRecordCard`.
+Its catalog name is now `recordCard`, its tool `show_record_card`, and its class
+`xh-chat-ui-record-card`. Its props do not change. It now renders a Hoist `Card` that holds a
+`PropertyTable`, so the kit's own field markup is gone.
+
+`chatUiCardSpec()`, `ChatUiCardSpecProps`, the catalog name `card` and the class
+`xh-chat-ui-card` still exist, with a new meaning. They are a container over Hoist's `Card`, which
+groups other components under a title. Code that still calls `chatUiCardSpec()` compiles, but it
+builds that container, and the catalog loses its `show_card` tool with no error. `tsc` does not
+report these uses, so find each one with the search below.
+
+**Find affected code:**
+
+```bash
+grep -rnE "chatUiCard|ChatUiCard|xh-chat-ui-card|show_card|xh-chat-card-section-pad" client-app/src/
+```
+
+- Rename `chatUiCardSpec()` to `chatUiRecordCardSpec()`, and `chatUiCard()` to
+  `chatUiRecordCard()`. Rename the types `ChatUiCardField`, `ChatUiCardSpecProps`,
+  `ChatUiCardSpecOptions` and `ChatUiCardProps` to `ChatUiRecordCardField`,
+  `ChatUiRecordCardSpecProps`, `ChatUiRecordCardSpecOptions` and `ChatUiRecordCardProps`.
+- Update prompts, documents and adapters that name the `card` component or the `show_card` tool.
+  Use `recordCard` and `show_record_card`. The new `card` refuses the props of a record.
+- Regenerate a catalog export for a server, as the tool name changed - see Step 5.
+- Move style overrides of `.xh-chat-ui-card` and its `xh-chat-ui-card__*` classes to
+  `.xh-chat-ui-record-card` and `xh-chat-ui-record-card__*`.
+- Move an override of `--xh-chat-card-section-pad` or of the `xh-chat-ui-card__fields`, `__field`,
+  `__label` and `__value` classes, all removed, to Hoist's `--xh-card-*` and
+  `--xh-property-table-*` variables, set under `.xh-chat-ui-record-card`.
+
+**Before:**
+
+```typescript
+new ChatUiCatalog({components: [chatUiCardSpec({maxFields: 8})]});
+```
+
+**After:**
+
+```typescript
+new ChatUiCatalog({components: [chatUiRecordCardSpec({maxFields: 8})]});
+```
+
+#### Render stored v3 replies
+
+A reply stored under v3 still names `card` or `metrics`. The new `card` refuses its props, and no
+component is named `metrics`, so each shows as a fallback. The catalog's `migrations` option
+upgrades a stored document from the `catalogVersion` its reply records in
+`metadata.catalogVersion`. Add an entry keyed by the `catalog.version` of the app's v3 catalog. If
+that catalog changed while on v3, add an entry for each version.
+
+```typescript
+import {mapValues} from 'lodash';
+
+// The `catalog.version` of the app's v3 catalog, as its stored replies record it.
+const V3_VERSION = 'd41c7e2a';
+
+new ChatUiCatalog({
+    components,
+    migrations: {
+        [V3_VERSION]: doc => ({
+            ...doc,
+            catalogVersion: null,
+            elements: mapValues(doc.elements, el => {
+                if (el.component === 'card') return {...el, component: 'recordCard'};
+                if (el.component !== 'metrics') return el;
+                const {metrics, ...rest} = el.props;
+                return {...el, component: 'statCardStrip', props: {...rest, cards: metrics}};
+            })
+        })
+    }
+});
+```
+
+A `null` version ends the chain of migrations. The entry upgrades `card` and `metrics` elements in
+a `show_ui` document or an `xh.chat.ui` data part, and `<ui-card/>` and `<ui-metrics/>` tags in the
+text of a reply. It does not reach a stored call to the `show_card` or `show_metrics` tool. The v4
+catalog has no such tool. The chat shows that call as it shows any tool with no spec: a quiet row
+that opens to its input and output.
+
 ## Verification Checklist
 
 - [ ] The chat shows its usual spacing, frames and colors in light and dark themes.
 - [ ] Composer pills, the scope chip and the thread list row menu open their popovers in place.
 - [ ] Tooltips show on hover and on keyboard focus.
 - [ ] The expanded table and chart dialog opens and closes.
+- [ ] `tsc` passes, and each `ChatUiAdapter` takes the context object.
+- [ ] A search finds no `chatUiCardSpec`, `ChatUiCardSpecProps`, `card` component or
+      `xh-chat-ui-card` class left from v3. `tsc` does not report them.
+- [ ] A reply that shows a stat card strip draws a row of Hoist `StatCard`s, with deltas in color.
+- [ ] A reply that shows a record card draws a Hoist `Card` with its fields in a `PropertyTable`.
+- [ ] If the catalog configures text formats, a server that loads its export reports no version
+      drift for the current client.
+- [ ] If the app set `state` on an `AgUiCodec`, the agent still receives it, as the `state` of
+      each run.

@@ -1,0 +1,13 @@
+// A Hoist Callout, at the chat's radius and font size.
+.xh-chat-ui-callout {
+  --xh-callout-border-radius: var(--xh-chat-border-radius);
+  --xh-callout-font-size: var(--xh-chat-font-size, var(--xh-font-size));
+}
+
+// A compact chat takes the callout's compact size, as `size: 'compact'` would.
+.xh-chat--compact .xh-chat-ui-callout {
+  --xh-callout-font-size: var(--xh-callout-compact-font-size);
+  --xh-callout-gap: var(--xh-callout-compact-gap);
+  --xh-callout-line-height: var(--xh-callout-compact-line-height);
+  --xh-callout-padding: var(--xh-callout-compact-padding);
+}

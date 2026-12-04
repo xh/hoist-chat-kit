@@ -1,0 +1,10 @@
+// A Hoist Separator in the chat's border color. The stack around it sets the space on each side.
+.xh-chat-ui-separator {
+  --xh-separator-border-color: var(--xh-chat-part-border-color);
+}
+
+// In a row, the rule takes only its own width, not a share of the row as the other children do.
+.xh-chat-ui-stack.xh-hbox > .xh-chat-ui-separator {
+  flex: none;
+  min-width: 0;
+}

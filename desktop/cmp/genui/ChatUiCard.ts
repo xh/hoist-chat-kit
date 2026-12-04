@@ -1,239 +1,110 @@
-import {dropRight, isFinite, isPlainObject} from 'lodash';
-import {div} from '@xh/hoist/cmp/layout';
-import {hoistCmp, type HoistProps} from '@xh/hoist/core';
-import {button} from '@xh/hoist/cmp/button';
-import type {ChatModel} from '../../../core';
-import {
-    type ChatUiAction,
-    type ChatUiActionType,
-    chatUiActionSchema,
-    type ChatUiComponentSpec,
-    describeChatUiAction,
-    isChatUiMessagingAction
-} from '../../../genui';
-import {
-    CHAT_UI_DECIMALS_SCHEMA,
-    fmtChatUiNumber,
-    CHAT_UI_NUMBER_FORMAT_SCHEMA
-} from './ChatUiFormat';
-import {chatUiFrame} from './ChatUiFrame';
-import type {ChatUiSpecOptions, ChatUiNumberFormat} from './Types';
+import {card} from '@xh/hoist/cmp/card';
+import type {ChatUiComponentSpec} from '../../../genui';
+import {chatUiSkeleton} from './ChatUiFrame';
+import {CHAT_UI_INTENTS, toHoistIntent} from './impl/ChatUiIntents';
+import {inColumn} from './impl/ChatUiStackDirection';
+import type {ChatUiIntent, ChatUiSpecOptions} from './Types';
+import '../../../styles/vars.scss';
 import './ChatUiCard.scss';
 
-/** A labeled value on a {@link ChatUiCard}, as written by the model. */
-export interface ChatUiCardField {
-    /** What the value is, such as `Owner`. */
-    label: string;
-
-    /** The value - a number, formatted with `format`, or text shown as is. */
-    value: number | string;
-
-    /** How a numeric value displays. Default `number`. */
-    format?: ChatUiNumberFormat;
-
-    /** Decimal places for a numeric value. Default suits the value and the format. */
-    decimals?: number;
-}
-
-/** Props of a {@link ChatUiCard}, as written by the model. */
+/** Props of a card component, as written by the model. It shows as a Hoist `Card`. */
 export interface ChatUiCardSpecProps {
-    /** Title of the card - the name of the record it shows. */
-    title: string;
+    /** Title of the card, shown in its header. A card with no title never collapses. */
+    title?: string;
 
-    /** A line under the title, such as the record's type or status. */
-    subtitle?: string;
+    /** Color of the border and the title - for example `warning`. Default `none`. */
+    intent?: ChatUiIntent;
 
-    /** Labeled values, in display order. */
-    fields: ChatUiCardField[];
+    /** True to let the user collapse the card, with a click on its title. Default false. */
+    collapsible?: boolean;
 
-    /** Follow-up actions, shown as buttons, each with a `label`. */
-    actions?: ChatUiAction[];
-}
-
-/** Options for {@link chatUiCardSpec}. */
-export interface ChatUiCardSpecOptions extends ChatUiSpecOptions {
-    /** Most fields the model may send. Default 16. */
-    maxFields?: number;
-
-    /** Most actions the model may send. Default 4. */
-    maxActions?: number;
-
-    /**
-     * The kinds of action the model may put on the card. Default `['send']`: buttons that send a
-     * follow-up message. Add `openUrl`, `navigate`, `callTool` or `app` to allow those - see
-     * {@link ChatUiAction}.
-     */
-    actionTypes?: ChatUiActionType[];
+    /** True to start the card collapsed, which also makes it collapsible. Default false. */
+    collapsed?: boolean;
 }
 
 /**
- * A card component for a {@link ChatUiCatalog}: the details of one record, as labeled values
- * under a title, with optional follow-up actions. Each action is a typed {@link ChatUiAction},
- * run through the catalog - by default a `send` action, whose text goes as the user's next
- * message, so the model can offer the obvious next steps.
+ * A card container for a {@link ChatUiCatalog}: a bordered group of children under a title,
+ * which the user can collapse. It renders Hoist's `Card`, with a `CardModel` that holds the
+ * collapsed state. Several collapsible cards in a column read as an accordion.
  *
- * The model writes the actions, so the user sees exactly what each one does: the button's tooltip
- * describes it, and a sent message shows as the user's own in the chat. Sent text is short - at
- * most 200 characters - so that the tooltip shows all of it, and a prompt injection cannot hide a
- * long instruction behind a harmless label.
+ * A card that starts collapsed renders its children on first expand, and keeps them after
+ * that, so a chart inside is built once. While a format still writes the card's own props, it
+ * shows its title over a placeholder, and mounts its children once they are complete. A card
+ * that starts collapsed therefore never shows open first.
  *
- * The model's tool is `show_card`, unless renamed with `name`.
+ * It has no tool or tag of its own. The model nests it in a document.
  */
 export function chatUiCardSpec(
-    opts: ChatUiCardSpecOptions = {}
+    opts: ChatUiSpecOptions = {}
 ): ChatUiComponentSpec<ChatUiCardSpecProps> {
-    const {
-        name = 'card',
-        description = DESCRIPTION,
-        maxFields = 16,
-        maxActions = 4,
-        actionTypes = ['send']
-    } = opts;
+    const {name = 'card', description = DESCRIPTION} = opts;
 
     return {
         name,
         description,
         props: {
             type: 'object',
-            required: ['title', 'fields'],
             additionalProperties: false,
             properties: {
                 title: {type: 'string', maxLength: 120},
-                subtitle: {type: 'string', maxLength: 160},
-                fields: {
-                    type: 'array',
-                    maxItems: maxFields,
-                    items: {
-                        type: 'object',
-                        required: ['label', 'value'],
-                        additionalProperties: false,
-                        properties: {
-                            label: {type: 'string', maxLength: 40},
-                            value: {
-                                type: ['number', 'string'],
-                                description: 'A number, or short text shown as is.'
-                            },
-                            format: CHAT_UI_NUMBER_FORMAT_SCHEMA,
-                            decimals: CHAT_UI_DECIMALS_SCHEMA
-                        }
-                    }
+                intent: {
+                    enum: CHAT_UI_INTENTS,
+                    description: 'Color of the border and the title. Default "none".'
                 },
-                actions: {
-                    type: 'array',
-                    maxItems: maxActions,
-                    description: 'Follow-up actions, as buttons.',
-                    items: chatUiActionSchema({types: actionTypes, requireLabel: true})
+                collapsible: {
+                    type: 'boolean',
+                    description: 'True to let the user collapse the card. Needs a title.'
+                },
+                collapsed: {
+                    type: 'boolean',
+                    description:
+                        'True to start the card collapsed. The user expands it. Needs a title.'
                 }
             }
         },
-        render: (props, {chatModel, isPartial, runActionAsync}) =>
-            chatUiCard({...props, chatModel, isPartial, runActionAsync}),
-        example: {
-            title: 'Acme Corp',
-            subtitle: 'Counterparty - Tier 1',
-            fields: [
-                {label: 'Exposure', value: 4200000, format: 'currency', decimals: 0},
-                {label: 'Rating', value: 'A+'}
-            ],
-            actions: [
-                {type: 'send', label: 'Show trades', text: 'Show my open trades with Acme Corp.'}
-            ]
-        }
+        slots: ['default'],
+        standalone: false,
+        render: ({title, intent, collapsible, collapsed}, {children, isPartial, element}) => {
+            // An intent cut short as it streams is not yet one of Hoist's.
+            const frame = {className: 'xh-chat-ui-card', title, intent: toHoistIntent(intent)};
+
+            // A format that tracks each element, as OpenUI Lang does, says while this one is
+            // still being written. It writes the children first and `collapsed` last, so content
+            // mounted now would show open, then collapse. The frame waits with a placeholder.
+            if (isPartial && element?.isPartial === true) {
+                return card({key: 'writing', ...frame, children: chatUiSkeleton(SKELETON_HEIGHT)});
+            }
+
+            // The header is the only way to expand, so a card with no title never collapses.
+            const canCollapse = (collapsible === true || collapsed === true) && !!title,
+                startCollapsed = canCollapse && collapsed === true;
+            return inColumn(
+                card({
+                    // A Card reads its model config once. In a document with no state per element,
+                    // these props may still arrive after the title, so a change remounts the card
+                    // with a new model. Such a document writes props before children.
+                    key: `${canCollapse}|${startCollapsed}`,
+                    ...frame,
+                    modelConfig: {
+                        collapsible: canCollapse,
+                        defaultCollapsed: startCollapsed,
+                        renderMode: 'lazy'
+                    },
+                    children
+                })
+            );
+        },
+        result: ({title}) => title ?? '',
+        example: {title: 'By desk', collapsible: true}
     };
 }
-
-/** Props for {@link ChatUiCard}. */
-export interface ChatUiCardProps extends HoistProps, Partial<ChatUiCardSpecProps> {
-    /**
-     * The chat that shows the card. Actions that message it are disabled while it is busy, and
-     * hidden where it is null - in a message list over a host that is not a `ChatModel`.
-     */
-    chatModel: ChatModel;
-
-    /** Runs an action when its button is clicked - the catalog's `context.runActionAsync`. */
-    runActionAsync: (action: ChatUiAction) => Promise<unknown>;
-
-    /** True while the props stream. Actions are disabled until the card is complete. */
-    isPartial?: boolean;
-}
-
-/**
- * A detail card of labeled values, with follow-up actions - the component that
- * {@link chatUiCardSpec} renders. The title and subtitle sit in the card's header strip, and the
- * actions follow the card as outlined chips, as they belong to the reply. A long chip is cut to
- * one line. Its tooltip always shows what the click does, as the label may not. Actions that
- * send a message or run a tool are disabled while the chat is busy, and hidden with no
- * `ChatModel`.
- */
-export const [ChatUiCard, chatUiCard] = hoistCmp.withFactory<ChatUiCardProps>({
-    displayName: 'ChatUiCard',
-    model: false,
-    className: 'xh-chat-ui-card',
-
-    render({className, title, subtitle, fields, actions, chatModel, isPartial, runActionAsync}) {
-        // While streaming, the last field may be cut short - its value still being written.
-        const validFields = (isPartial ? dropRight(fields) : (fields ?? [])).filter(isPlainObject),
-            validActions = isPartial
-                ? []
-                : (actions ?? []).filter(
-                      it => isPlainObject(it) && (chatModel || !isChatUiMessagingAction(it))
-                  );
-
-        return div({
-            className,
-            children: [
-                chatUiFrame({
-                    title,
-                    meta: subtitle,
-                    children: div({
-                        className: 'xh-chat-ui-card__fields',
-                        children: validFields.map(({label, value, format, decimals}, idx) =>
-                            div({
-                                key: idx,
-                                className: 'xh-chat-ui-card__field',
-                                children: [
-                                    div({className: 'xh-chat-ui-card__label', children: label}),
-                                    div({
-                                        className: 'xh-chat-ui-card__value',
-                                        children: isFinite(value)
-                                            ? fmtChatUiNumber(value as number, format, decimals)
-                                            : value
-                                    })
-                                ]
-                            })
-                        )
-                    })
-                }),
-                validActions.length
-                    ? div({
-                          className: 'xh-chat-ui-card__actions',
-                          children: validActions.map((action, idx) => {
-                              // A blocked chat ignores a send, so say why the button waits.
-                              const isMessaging = isChatUiMessagingAction(action),
-                                  blockedReason = isMessaging ? chatModel.sendBlockedReason : null;
-                              return button({
-                                  key: idx,
-                                  className: 'xh-chat-ui-card__action',
-                                  text: action.label,
-                                  // The label may differ from what the click does, so the
-                                  // tooltip always says it - never the label alone.
-                                  tooltip: blockedReason ?? describeChatUiAction(action),
-                                  outlined: true,
-                                  disabled: isMessaging && (chatModel.isBusy || !!blockedReason),
-                                  onClick: () => runActionAsync(action).catchDefault()
-                              });
-                          })
-                      })
-                    : null
-            ]
-        });
-    }
-});
 
 //------------------
 // Implementation
 //------------------
+const SKELETON_HEIGHT = 48;
+
 const DESCRIPTION =
-    'A detail card for one record - a client, an order, a counterparty - with its key fields ' +
-    'as labeled values, and up to a few follow-up actions, shown as buttons, for the obvious ' +
-    'next steps.';
+    'A bordered group of components under a title, which the user can collapse. Use it to set ' +
+    'apart one part of an answer, or several in a column for detail the reader opens on ' +
+    'demand. Start a card collapsed when its content is secondary.';

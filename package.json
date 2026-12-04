@@ -62,11 +62,18 @@
     ]
   },
   "peerDependencies": {
+    "@openuidev/lang-core": "1.1.0",
     "@xh/hoist": ">=92.0.0-SNAPSHOT",
     "react": "^19.3.0",
     "react-dom": "^19.3.0"
   },
+  "peerDependenciesMeta": {
+    "@openuidev/lang-core": {
+      "optional": true
+    }
+  },
   "devDependencies": {
+    "@openuidev/lang-core": "1.1.0",
     "@testing-library/dom": "^10.4.2",
     "@testing-library/react": "^16.3.3",
     "@types/lodash": "^4.17.28",

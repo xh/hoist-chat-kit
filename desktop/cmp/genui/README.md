@@ -9,7 +9,7 @@
 | [Overview](#overview) | What the built-in components are, and the key features |
 | [Architecture](#architecture) | Factories, components, and how a call becomes a rendered component |
 | [Configuration Pattern](#configuration-pattern) | Adding the components to a `ChatUiCatalog` and a `ChatModel` |
-| [Common Usage Patterns](#common-usage-patterns) | Grids, charts, metrics, cards, and direct use |
+| [Common Usage Patterns](#common-usage-patterns) | Grids, charts, stat card strips, record cards, nested answers, tab containers, cards, callouts, labeled values, progress bars, forms and inputs, and direct use |
 | [Properties/API Reference](#propertiesapi-reference) | Factory options and the props each component takes |
 | [Extension Points](#extension-points) | Renaming, describing, limiting, and writing your own |
 | [Common Pitfalls](#common-pitfalls) | Mistakes that compile but misbehave |
@@ -17,18 +17,29 @@
 
 ## Overview
 
-The `/desktop/cmp/genui/` package holds four ready-made components for generative UI. A model
-shows them inline in its reply: a result table, a Hoist chart, a row of KPI tiles, and a detail
-card. Add them to a `ChatUiCatalog` next to your own components. The model can then answer with
-real Hoist UI in place of long tables of text.
+The `/desktop/cmp/genui/` package holds ready-made components for generative UI. A model shows
+them inline in its reply: a result table, a Hoist chart, a stat card strip, and a record card. A
+stack and a markdown component lay these out in a nested answer. A tab container, a card, a
+callout, a badge, a separator and a treemap add structure and emphasis. A property table shows
+labeled values, and a progress bar shows a value against a maximum. Each is a spec over a Hoist
+component, and takes its name. Add them to a `ChatUiCatalog` next to your own components. The
+model can then answer with real Hoist UI in place of long tables of text.
 
 Import from `@xh/hoist-chat-kit/desktop/cmp/genui`.
 
 Key features:
 
-- **Factories that return specs** - `chatUiGridSpec()`, `chatUiChartSpec()`, `chatUiMetricsSpec()`
-  and `chatUiCardSpec()` each return a `ChatUiComponentSpec`, with a props schema, checks, a
+- **Factories that return specs** - `chatUiGridSpec()`, `chatUiChartSpec()`,
+  `chatUiStatCardStripSpec()`, `chatUiRecordCardSpec()`, `chatUiStackSpec()` and
+  `chatUiMarkdownSpec()` each return a `ChatUiComponentSpec`, with a props schema, checks, a
   description for the model, and an example.
+- **Nested answers** - a stack lays out components in a column or a row, and a markdown component
+  holds the prose between them.
+- **Hoist components for structure** - `chatUiTabContainerSpec()`, `chatUiCardSpec()`,
+  `chatUiCalloutSpec()`, `chatUiBadgeSpec()`, `chatUiSeparatorSpec()` and `chatUiTreeMapSpec()` map
+  plain props to Hoist's `TabContainer`, `Card`, `Callout`, `Badge`, `Separator` and `TreeMap`.
+- **Hoist components for one thing** - `chatUiPropertyTableSpec()` and `chatUiProgressBarSpec()`
+  map plain props to Hoist's `PropertyTable` and `ProgressBar`.
 - **Result tables in two tiers** - inline, a table is a light preview of its first rows and
   columns, with a footer that says what it leaves out. Expand opens one Hoist `Grid` over the
   whole result, in the chat's side panel or in a dialog.
@@ -42,26 +53,49 @@ Key features:
   `currency` or `percent`. Hoist's formatters render each value.
 - **Themes** - the components use Hoist and chat CSS variables, and the chart uses Hoist's chart
   themes, so they follow the light and dark themes.
-- **Numbers that never cut short** - a KPI tile shows a large value in a compact form, such as
+- **Numbers that never cut short** - a stat card shows a large value in a compact form, such as
   `$48.5B`, with the full value in a tooltip.
-- **Follow-up actions** - a card's follow-up chips run typed actions. By default each one sends
+- **Follow-up actions** - a record card's follow-up chips run typed actions. By default each one sends
   a message as the user's next turn, and its tooltip shows what the click does.
-- **One card frame** - every card shares a 28 px header strip, a footer for counts, and the same
-  loading, failed and empty states. `.xh-chat--compact` narrows them for a docked chat.
+- **One card frame** - the table, chart and treemap share a 28 px header strip, a footer for
+  counts, and the same loading, failed and empty states. `.xh-chat--compact` narrows them for a
+  docked chat.
+- **Forms and inputs** - a form, a button and ten inputs put Hoist's `FormField`, inputs and
+  `Button` to work. Each input holds a value that the user changes, validates it with Hoist
+  rules, and can bind it to the state of its document.
 
 ## Architecture
 
 ```
-chatUiGridSpec(opts)    → ChatUiComponentSpec<ChatUiGridSpecProps>    → ChatUiGrid  → ChatUiTableView
-chatUiChartSpec(opts)   → ChatUiComponentSpec<ChatUiChartSpecProps>   → ChatUiChart → ChatUiChartView
-chatUiMetricsSpec(opts) → ChatUiComponentSpec<ChatUiMetricsSpecProps> → ChatUiMetrics
-chatUiCardSpec(opts)    → ChatUiComponentSpec<ChatUiCardSpecProps>    → ChatUiCard
+chatUiGridSpec(opts)          → ChatUiComponentSpec<ChatUiGridSpecProps> → ChatUiGrid → ChatUiTableView
+chatUiChartSpec(opts)         → ChatUiComponentSpec<ChatUiChartSpecProps> → ChatUiChart → ChatUiChartView
+chatUiStatCardStripSpec(opts) → ChatUiComponentSpec<ChatUiStatCardStripSpecProps> → StatCardStrip (Hoist)
+chatUiRecordCardSpec(opts)    → ChatUiComponentSpec<ChatUiRecordCardSpecProps> → ChatUiRecordCard
+chatUiStackSpec(opts)         → ChatUiComponentSpec<ChatUiStackSpecProps> → ChatUiStack
+chatUiMarkdownSpec(opts)      → ChatUiComponentSpec<ChatUiMarkdownSpecProps> → ChatUiMarkdown
+chatUiTabContainerSpec(opts)  → ChatUiComponentSpec<ChatUiTabContainerSpecProps> → ChatUiTabContainer → TabContainer (Hoist)
+chatUiCardSpec(opts)          → ChatUiComponentSpec<ChatUiCardSpecProps> → Card (Hoist)
+chatUiCalloutSpec(opts)       → ChatUiComponentSpec<ChatUiCalloutSpecProps> → Callout (Hoist)
+chatUiBadgeSpec(opts)         → ChatUiComponentSpec<ChatUiBadgeSpecProps> → Badge (Hoist)
+chatUiSeparatorSpec(opts)     → ChatUiComponentSpec<ChatUiSeparatorSpecProps> → Separator (Hoist)
+chatUiTreeMapSpec(opts)       → ChatUiComponentSpec<ChatUiTreeMapSpecProps> → ChatUiTreeMap → TreeMap (Hoist)
+chatUiPropertyTableSpec(opts) → ChatUiComponentSpec<ChatUiPropertyTableSpecProps> → PropertyTable (Hoist)
+chatUiProgressBarSpec(opts)   → ChatUiComponentSpec<ChatUiProgressBarSpecProps> → ProgressBar (Hoist)
 ```
 
 Each factory returns a spec for a `ChatUiCatalog`. The catalog turns the spec into a tool named
-`show_<name>`: `show_grid`, `show_chart`, `show_metrics` and `show_card` by default. When the
-model calls the tool, the catalog checks the props against the spec's schema and its `validate`
-function. It then calls the spec's `render`, which returns the matching component.
+`show_<name>`, or the spec's own `toolName`. The default tools are `show_grid`, `show_chart`,
+`show_stat_card_strip`, `show_record_card`, `show_callout` and `show_tree_map`. The stat card strip,
+record card and tree map specs set a `toolName` in snake case for their default name only. With a
+`name` of your own, the tool is `show_<name>`.
+
+When the model calls the tool, the catalog checks the props against the spec's schema and its
+`validate` function. It then calls the spec's `render`, which returns the matching component.
+
+The stack, markdown, tab container, card, badge, separator, property table and progress bar
+components set `standalone: false`, so they have no tool or tag of their own. They show only inside
+a nested answer: a `show_ui` document, an `xh.chat.ui` data part, or a text format that writes
+documents.
 
 While the model writes the props, `render` runs with `isPartial: true` and props that may be cut
 short. The components handle this:
@@ -71,8 +105,24 @@ short. The components handle this:
   The last row is left out until the props are complete, as it may still be missing values.
 - `ChatUiChart` waits until the chart type and axes are complete, creates its `ChartModel`, and
   passes the series to `setSeries()`. Hoist updates the points in place.
-- `ChatUiMetrics` shows each tile once it is complete.
-- `ChatUiCard` shows fields as they arrive, and its actions once the props are complete.
+- The stat card strip spec shows each card once its figure is complete.
+- `ChatUiRecordCard` shows a placeholder until its first field is complete, then each field as it
+  completes, and its actions once the props are complete.
+- `ChatUiStack` shows each child as it arrives. The catalog draws a placeholder for a child still
+  to come.
+- `ChatUiMarkdown` renders its markdown as it streams, as a reply's own text does.
+- `ChatUiTabContainer` adds a tab once a child and its title arrive, and renames it as the title
+  grows. It keeps one `TabContainerModel`, so the tab the user chose stays active.
+- The card spec shows its title over a placeholder while a format still writes its props, and
+  mounts its children once they are complete. A card that starts collapsed never shows open
+  first. In a document with no state per element, it remounts its `Card` if a collapse prop
+  arrives after the title, as a `CardModel` reads its config once.
+- The callout spec takes its intent and title before its text, so a warning shows as one from its
+  first word. The badge spec shows its label as it arrives.
+- The property table spec shows each labeled value once it is complete. The progress bar spec
+  shows its bar once its value, maximum and format are final: when its props are complete, or
+  once its `intent` or `target` arrives. Its target line waits for the complete props.
+- `ChatUiTreeMap` loads its `Store` with each complete box. Hoist updates the boxes in place.
 
 A table or chart card keeps the height it will need from the moment its type is known, so
 nothing below it moves when the data lands. A skeleton still shown after a second shimmers three
@@ -104,20 +154,20 @@ model:
 ```typescript
 import {ChatModel} from '@xh/hoist-chat-kit/core';
 import {
-    chatUiCardSpec,
+    chatUiRecordCardSpec,
     chatUiChartSpec,
     chatUiGridSpec,
-    chatUiMetricsSpec
+    chatUiStatCardStripSpec
 } from '@xh/hoist-chat-kit/desktop/cmp/genui';
 import {ChatUiCatalog} from '@xh/hoist-chat-kit/genui';
 import {AnthropicCodec, HoistChatTransport} from '@xh/hoist-chat-kit/transport';
 
 const catalog = new ChatUiCatalog({
     components: [
-        chatUiMetricsSpec(),
+        chatUiStatCardStripSpec(),
         chatUiGridSpec({maxRows: 50}),
         chatUiChartSpec(),
-        chatUiCardSpec()
+        chatUiRecordCardSpec()
     ],
     instructions: 'Use a grid for positions and trades, and a chart for performance over time.'
 });
@@ -246,33 +296,48 @@ the `x` column and the numeric `y` columns, one series each, or one per value of
 The expanded chart switches between line, column, bar and area, and picks its x and y columns
 from the artifact. A change of type updates the series in place, so a zoom survives it.
 
-### Show metrics and a card
+### Show a stat card strip and a record card
 
 ```json
-{"metrics": [
+{"cards": [
     {"label": "Revenue", "value": 1250000, "format": "currency", "decimals": 0},
-    {"label": "Margin", "value": 0.184, "format": "percent", "delta": 0.012, "deltaLabel": "vs Q2"},
+    {"label": "Margin", "value": 0.184, "format": "percent", "delta": 0.012, "deltaLabel": "vs Q2",
+        "trend": [0.162, 0.171, 0.168, 0.184]},
     {"label": "Open issues", "value": 7, "intent": "warning"}
 ]}
 ```
 
-Tiles are outlined, at least 150 px wide, and wrap: four fit at 820 px, and two per row at 380 px.
-A delta shows with an arrow, in Hoist's positive color when up and its negative color when down.
-With `invert`, for a metric where up is bad, a rise shows in the negative color. It takes the
-format and decimals of its value, unless the model sets `deltaFormat`. An `intent` colors the
-tile's outline. A large `number` or `currency` value, from
-100,000 up, shows to three significant digits with a `K`, `M`, `B` or `T` suffix. Its tooltip
-shows the full value. The model sends the full number.
+The stat card strip spec renders Hoist's `StatCardStrip`, with a `StatCard` per figure. Cards are
+outlined, at least 150 px wide, and wrap to an even grid before a value is cut short. Style them
+through Hoist's `--xh-stat-card-*` variables, under `.xh-chat-ui-stat-card-strip`.
+A delta shows after the value with an arrow, in Hoist's positive color when up and its negative color when down.
+A screen reader hears the delta in words, such as "up 1.2%", as the arrow alone does not say which
+way the value moved.
+With `invert`, for a figure where up is bad, a rise shows in the negative color. It takes the
+format and decimals of its value, unless the model sets `deltaFormat`. Its `deltaLabel` shows
+under the value. A `trend`, the past values of that same figure with the oldest first, shows on
+the same line as a Hoist `Sparkline`. The model takes it from tool data, and leaves it out when no
+tool gives that history. The trend has no color of its own, and needs at least two numbers. Its
+accessible name gives the figure and its first and last values. An `intent` colors the card's
+outline. A large `number` or `currency` value, from 100,000 up, shows to three significant digits
+with a `K`, `M`, `B` or `T` suffix. Its tooltip shows the full value. The model sends the full
+number.
 
-A card shows one record, with its title and subtitle in the header strip. Each action is a typed
-`ChatUiAction` with a `label`, shown as an outlined chip after the card. A click runs it through
-the catalog's `runActionAsync()`. A long chip is cut to one line. By default the card takes `send` actions
-only. A `send` action sends its `text` as the user's own message, with any structured `context` on
-the message's `metadata.context`. The context is a flat object of at most 8 short values, such as
-record ids. The button's tooltip describes the action and its context before the click, and the
-chat shows both after it. Sent text is at most 200 characters. Buttons that send a message or run
-a tool are disabled while the chat is busy, or while a send blocker gives a reason to wait. In a
-message list over a host that is not a `ChatModel`, the card hides them.
+A record card shows one record. It renders Hoist's `Card`, with the title and a muted subtitle in its
+header, and its fields in a Hoist `PropertyTable`. A numeric field takes a `format` and `decimals`,
+and a blank value shows as `-`. The card does not collapse. Each action is a typed `ChatUiAction`
+with a `label`, shown as an outlined chip in a row at the foot of the card. Hoist's `Card` has no
+footer, so the row sits under the fields, after a thin rule. A click runs the action through the
+catalog's `runActionAsync()`. A long chip is cut to one line. By default the card takes `send`
+actions only. A `send` action sends its `text` as the user's own message, with any structured
+`context` on the message's `metadata.context`. The context is a flat object of at most 8 short
+values, such as record ids. The button's tooltip describes the action and its context before the
+click, and the chat shows both after it. Sent text is at most 200 characters. Buttons that send a
+message or run a tool are disabled while the chat is busy, or while a send blocker gives a reason to
+wait. In a message list over a host that is not a `ChatModel`, the card hides them.
+
+Style the record card through Hoist's `--xh-card-*` and `--xh-property-table-*` variables, under
+`.xh-chat-ui-record-card`. A compact chat gives its table Hoist's compact size.
 
 ```json
 {
@@ -288,24 +353,315 @@ message list over a host that is not a `ChatModel`, the card hides them.
 Pass `actionTypes` to allow more kinds of action, such as `navigate` or `app`. See [Run
 actions](../../../genui/README.md#run-actions) for each type and its checks.
 
+### Lay out a nested answer
+
+A stack is the root of an answer made of several components, such as a stat card strip over a
+chart over a short note. The model writes it as a document, with the `show_ui` tool or a text
+format that writes documents:
+
+```json
+{
+    "root": "answer",
+    "elements": {
+        "answer": {"component": "stack", "props": {"title": "Q3 revenue"}, "children": ["kpis", "trend", "note"]},
+        "kpis": {"component": "statCardStrip", "props": {"cards": [{"label": "Revenue", "value": 1250000, "format": "currency"}]}},
+        "trend": {"component": "chart", "props": {"type": "line", "xAxis": {"categories": ["Jul", "Aug"]}, "series": [{"name": "Revenue", "data": [182000, 205000]}]}},
+        "note": {"component": "markdown", "props": {"text": "Revenue **grew** in every region."}}
+    }
+}
+```
+
+The stack takes three props, all optional:
+
+- `direction` - `column`, the default, fills the width of the reply. `row` shares the width
+  among the children, at least 150 px each, and wraps where they do not fit. A button takes only
+  the width of its label.
+- `gap` - the space between the children: `none`, `small`, `medium` or `large`. Default `medium`.
+- `title` - puts the stack in a `ChatUiFrame` with this title, and insets the children from its
+  border. The stack then takes `xh-chat-ui-stack--framed`. Default none, with no frame.
+
+The stack's `result()` returns its title, so Copy reads a titled stack as its title. An untitled
+stack adds no line.
+
+The markdown component renders its `text` prop as markdown, with no frame. Its `result()` returns the
+text, so Copy and screen readers read it as words. `maxLength` caps the text, 2,000 characters by
+default.
+
+Add both to the catalog with the components they lay out:
+
+```typescript
+const catalog = new ChatUiCatalog({
+    components: [chatUiStackSpec(), chatUiMarkdownSpec(), chatUiStatCardStripSpec(), chatUiChartSpec()],
+    modes: ['tools', 'document']
+});
+```
+
+### Group, tab and call out parts of an answer
+
+A tab container and a card are containers, as the stack is. Each takes children, and nests in a
+document:
+
+```json
+{
+    "root": "answer",
+    "elements": {
+        "answer": {"component": "stack", "props": {}, "children": ["note", "tags", "views", "detail"]},
+        "note": {"component": "callout", "props": {"intent": "warning", "title": "Limit breach", "text": "VaR is **12% over** its limit."}},
+        "tags": {"component": "stack", "props": {"direction": "row", "gap": "small"}, "children": ["rates", "usd"]},
+        "rates": {"component": "badge", "props": {"label": "Rates", "intent": "danger"}},
+        "usd": {"component": "badge", "props": {"label": "USD"}},
+        "views": {"component": "tabContainer", "props": {"titles": ["Chart", "Data"]}, "children": ["trend", "rows"]},
+        "detail": {"component": "card", "props": {"title": "By desk", "collapsed": true}, "children": ["desks"]}
+    }
+}
+```
+
+- **A tab container** renders Hoist's `TabContainer`. `titles` names the children by position:
+  the first title is the tab of the first child. A title with no child shows no tab. A child with
+  no title is named `Tab 2` once the props are complete. A tab builds its child when first shown,
+  and keeps it after that. Tabs that do not fit the width scroll, and show in a menu.
+- **A card** renders Hoist's `Card`: a bordered group under a `title`, with an optional
+  `intent` for the color of its border and title. With `collapsible`, a click on the title
+  collapses it. With `collapsed`, it starts collapsed and builds its children on first expand.
+  Several collapsible cards in a column read as an accordion. A card with no title never
+  collapses.
+- **A callout** renders Hoist's `Callout`, tinted and with the icon of its `intent`: `primary` for
+  a note, `success`, `warning` or `danger`, and `none` for a neutral message with no icon. Its
+  `text` takes markdown, lists and paragraphs included. It has a tool of its own, `show_callout`.
+  In a `.xh-chat--compact` chat, it takes the callout's compact size.
+- **A badge** renders a Hoist `Badge`: a short `label` in the color of its `intent`. It keeps
+  the width of its label. The model puts several in a row stack with a small gap, which wraps
+  them to fit.
+- **A separator** renders Hoist's `Separator`: a rule, with an optional `label` within it. In a row
+  stack it stands as a vertical rule of its own width, with no label.
+
+Style them through Hoist's own variables, such as `--xh-card-*` under `.xh-chat-ui-card` and
+`--xh-badge-*` under `.xh-chat-ui-badge`.
+
+### Show a treemap
+
+```json
+{
+    "title": "Exposure by desk",
+    "nodes": [
+        {"label": "Rates", "value": 4200000, "heat": 0.012},
+        {"label": "Credit", "value": 2600000, "heat": -0.008},
+        {"label": "FX", "value": 1100000}
+    ],
+    "format": "currency",
+    "decimals": 0,
+    "heatLabel": "Day change",
+    "heatFormat": "percent"
+}
+```
+
+The treemap renders Hoist's `TreeMap` at the height of a chart card. Each box takes its size from
+`value` and its color from `heat`: green above zero and red below, stronger the further from
+zero. A box with no heat is neutral, as is every box when all heats are zero. The tooltip shows
+the value in `format`, and the heat in `heatFormat` under `heatLabel`. A box with a zero value
+does not show, and a treemap with no other box says "No values to show." The treemap is flat.
+Hoist's `TreeMap` draws nested boxes only with a tree grid bound to it.
+
+The treemap needs two Highcharts modules, heatmap then treemap. See
+[Expecting a treemap without its Highcharts modules](#expecting-a-treemap-without-its-highcharts-modules).
+
+### Show labeled values
+
+A property table shows the fields of one record. It nests in a document:
+
+```json
+{
+    "root": "answer",
+    "elements": {
+        "answer": {"component": "stack", "props": {}, "children": ["facts"]},
+        "facts": {"component": "propertyTable", "props": {"columns": 2, "entries": [
+            {"label": "Counterparty", "value": "Acme Corp"},
+            {"label": "Exposure", "value": 4200000, "format": "currency", "decimals": 0},
+            {"label": "Status", "value": "Under review", "intent": "warning"}
+        ]}}
+    }
+}
+```
+
+The spec renders Hoist's `PropertyTable`: a label beside each value, in as many columns as fit.
+`columns` sets the most columns, and a narrow chat shows fewer. A number takes a `format` and
+`decimals`. Text shows as is, and a boolean as `Yes` or `No`. A missing or blank value shows as
+`-`. An `intent` colors a value to flag a status. Use the record card spec for a record with a
+frame, a title and actions.
+
+The spec shows at most `maxItems` entries, and a muted count of the rest, such as
+`4 more not shown`, rather than fail as a whole. A model that writes a few too many gets no retry.
+The prompt states the maximum. Style the table through Hoist's `--xh-property-table-*` variables,
+under `.xh-chat-ui-property-table`. A compact chat gives the table Hoist's compact size.
+
+### Show progress bars
+
+A progress bar shows a value against a maximum, such as usage against a limit or the progress of a
+task. It nests in a document. The model puts several in a stack, which lays them out in a column:
+
+```json
+{
+    "root": "answer",
+    "elements": {
+        "answer": {"component": "stack", "props": {}, "children": ["storage", "budget"]},
+        "storage": {"component": "progressBar", "props": {"label": "Storage", "value": 72}},
+        "budget": {"component": "progressBar", "props": {"label": "Budget", "value": 7200, "max": 10000, "format": "currency", "intent": "warning", "target": 9000}}
+    }
+}
+```
+
+The spec renders a Hoist `ProgressBar`. Its `value` runs from 0 to `max`, 100 by default. With no
+`format`, the figure over the bar is the value as a whole percent of `max`. With a `format`, it is
+the value and `max` in that format, such as `$7,200 of $10,000`. The `percent` format shows one
+figure, the share of `max`, which is 1 by default. So a fraction alone and a raw value with its
+`max` both read right. A `target` marks a goal on the bar, and an `intent` colors the fill. A value
+outside the range shows an empty or a full bar. A bar with no number shows nothing, as Hoist would
+draw it empty.
+
+Style a bar through Hoist's `--xh-progress-bar-*` variables, under `.xh-chat-ui-progress-bar`.
+Hoist's `ProgressBar` has no compact size, so a bar looks the same in a compact chat.
+
+### Ask the user for input
+
+`chatUiInputSpecs()` returns the form components: a form, a button, and an input of each kind.
+Each is a spec over a Hoist component. Add them to a catalog with a container, as they show only
+inside a nested answer:
+
+```typescript
+const catalog = new ChatUiCatalog({
+    components: [chatUiStackSpec(), chatUiMarkdownSpec(), ...chatUiInputSpecs()],
+    modes: ['document']
+});
+```
+
+| Factory | Catalog name | Hoist component | Value |
+|---------|--------------|-----------------|-------|
+| `chatUiFormSpec` | `form` | `FormFieldSet` | - |
+| `chatUiButtonSpec` | `button` | `Button` | - |
+| `chatUiTextInputSpec` | `textInput` | `TextInput` | Text of at most 100 characters |
+| `chatUiTextAreaSpec` | `textArea` | `TextArea` | Text of at most 100 characters |
+| `chatUiNumberInputSpec` | `numberInput` | `NumberInput` | A number |
+| `chatUiSelectSpec` | `select` | `Select` | One choice, or a list with `multi` |
+| `chatUiDateInputSpec` | `dateInput` | `DateInput` | A day, as `YYYY-MM-DD` |
+| `chatUiCheckboxSpec` | `checkbox` | `Checkbox` | True or false |
+| `chatUiSwitchInputSpec` | `switchInput` | `SwitchInput` | True or false |
+| `chatUiSegmentedControlSpec` | `segmentedControl` | `SegmentedControl` | One choice |
+| `chatUiRadioInputSpec` | `radioInput` | `RadioInput` | One choice |
+| `chatUiSliderSpec` | `slider` | `Slider` | A number, or a low and a high value with `range` |
+
+The model writes a form as a document, or as the program of a text format:
+
+```json
+{
+    "root": "form",
+    "elements": {
+        "form": {"component": "form", "props": {"title": "Contact"}, "children": ["email", "region", "send"]},
+        "email": {"component": "textInput", "props": {"name": "email", "label": "Email", "rules": {"required": true, "email": true}}},
+        "region": {"component": "select", "props": {"name": "region", "label": "Region", "options": ["EMEA", "APAC"]}},
+        "send": {"component": "button", "props": {"label": "Send", "intent": "primary", "action": {"type": "send", "text": "Use these contact details."}}}
+    }
+}
+```
+
+**Each input** takes a `name`, a `label`, and a `value`. It renders its Hoist input in a Hoist
+`FormField`, which draws the label, the mark of a required field and the validation message.
+`value` is a state prop, so the input works in any document:
+
+- With no binding, the input keeps what the user enters, for a form to send.
+- Where the document binds `value` to its state, as an OpenUI `$variable` does, the input writes
+  the state, and shows what the state holds. See
+  [Run programs with state](../../../genui/openui/README.md#run-programs-with-state).
+
+A text or number input writes its value when the user leaves it or presses Enter, as Hoist
+commits it. A select, a checkbox, a switch, a segmented control and a radio input write on each
+change. A slider writes once the user stops moving a handle for a quarter of a second, so that a
+drag makes one write. A press or a click anywhere writes it at once, so that a button reads the
+value shown. Each input shows only a value of its own type, whatever the state holds. A radio
+input shows none selected for a value that is not among its choices.
+
+**A slider** always shows a value, so it takes no rules. A value that is missing or outside the
+range shows at the nearest end, and a form sends the value that the slider shows. A range written
+backwards draws the right way round. `min` and `max` are from -1e12 to 1e12. Hoist's `Slider`
+adjusts any other scale it cannot draw, and renders a range of no width disabled. With `range` it
+has two handles, and its value is a list of the low and the high value. `format` sets how the
+slider shows its values, as a [number format](#number-formats). A large value shows in a compact
+form, such as `$150M`, so that the label at each end fits. Hoist's `Slider` has no compact size,
+so a slider looks the same in a compact chat.
+
+**Rules** are an object, such as `{required: true, email: true}`. They run as Hoist rules, and
+their messages show under the input:
+
+| Rule | Inputs | Hoist rule |
+|------|--------|------------|
+| `required` | All but the checkbox, the switch and the slider | `required` |
+| `email` | Text input | `validEmail` |
+| `minLength`, `maxLength` | Text input, text area | `lengthIs` |
+| `min`, `max` | Number input | `numberIs` |
+| `min`, `max`, as `YYYY-MM-DD` | Date input | `dateIs`, and the bounds of the calendar |
+
+**The form** groups inputs and buttons in a Hoist `FormFieldSet`. Its children can be inputs,
+buttons, and any layout around them, such as a stack in a row. The set shows the worst validation
+problem in its header and keeps a neutral border.
+
+**Sizing** follows Hoist: the container sets the width. The form fills the reply, and a field in
+it fills the form, or its share of a row. Put fields in a row stack to use a wide form, or set a
+`max-width` on `.xh-chat-ui-form`. Outside a form, a field is at most 360 px wide. A segmented
+control keeps the width of its options, and a slider keeps the 190 px its track needs. A row that
+cannot hold either wraps. A date input keeps its natural width inside its field, as a Hoist
+`DateInput` does. A button keeps the size of its label. In a row, it sits at the bottom, level with the input of a field beside it.
+
+**The button** runs one typed action. With no action, it sends its label as the user's next
+message. Inside a form, a click first validates every field, and shows each message. If all are
+valid, the action runs. A `send` then carries the value of each field in its `context`, by field
+name, beside any context of its own:
+
+```
+Use these contact details.
+email: ann@example.com, region: EMEA
+```
+
+The tooltip of the button shows the message and the values before the click, and the sent message
+shows them after it. A select with `multi` sends its choices as one text, joined with commas. A
+slider with `range` sends its two values the same way. An empty field sends nothing.
+
+A `send` holds at most 8 values of at most 100 characters each, so that the user can read all of
+it. The form keeps to that:
+
+- Text in an input is at most 100 characters. A longer entry fails validation. Outside a form
+  no button validates it, and a `@ToAssistant` that sends it cuts it to the cap.
+- A form with more values than a send can hold cannot send. Its button is disabled, and its
+  tooltip says why.
+
+The button takes `send` and `state` actions by default. A `state` action acts on the state of
+the document, as an OpenUI `@Set` does. Pass `actionTypes` to allow `openUrl`, `navigate`,
+`callTool` or `app`.
+
+A `state` action with a `disabledReason` is one that a format read and had to refuse, such as an
+OpenUI action written as data. The button is then disabled, with the reason as its tooltip. It
+does not fall back to sending its label.
+
 ### Render a component directly
 
 The components also work outside a catalog, for example in a data renderer or a custom tool
 renderer. Pass the props the model would write. A table by reference takes a `ChatDataHandle`,
-which the catalog loads for its own components:
+which the catalog loads for its own components. For a stat card strip, render Hoist's `statCardStrip()`
+and `statCard()` from `@xh/hoist/cmp/statcard`:
 
 ```typescript
 chatUiGrid({columns, rows});
 chatUiGrid({dataHandle: registry.getHandle(artifactId), registry, view});
-chatUiMetrics({metrics});
-chatUiCard({
+chatUiRecordCard({
     title,
     fields,
     actions,
     chatModel,
     runActionAsync: action => catalog.runActionAsync(action, {chatModel, messageId})
 });
+chatUiTabContainer({titles: ['Chart', 'Data'], children: [chart, grid]});
+chatUiTreeMap({nodes, format: 'currency'});
 ```
+
+For a card, a callout or a badge, render Hoist's `card()`, `callout()` and `badge()`.
 
 ## Properties/API Reference
 
@@ -322,8 +678,8 @@ Every numeric value takes a `format` and optional `decimals`:
 
 ### Factory options
 
-All factories take `name`, the catalog name and the `show_<name>` tool, and `description`, the
-text that tells the model when to use the component.
+All factories take `name`, the catalog name and the `show_<name>` tool of a standalone component,
+and `description`, the text that tells the model when to use the component.
 
 | Factory | Option | Type | Description |
 |---------|--------|------|-------------|
@@ -335,10 +691,27 @@ text that tells the model when to use the component.
 | | `maxRows` | `number` | Most rows of an artifact to chart, by reference. Default 5,000. |
 | | `height` | `number` | Chart body height, in pixels. Default the `--xh-chat-chart-height` variable. |
 | | `byReference` | `boolean` | Take an artifact and a chart view, not series. Default false. |
-| `chatUiMetricsSpec` | `maxItems` | `number` | Most tiles. Default 4. |
-| `chatUiCardSpec` | `maxFields` | `number` | Most fields. Default 16. |
+| `chatUiStatCardStripSpec` | `maxItems` | `number` | Most figures. Default 4. |
+| | `maxTrendPoints` | `number` | Most values in the trend of a figure. Default 60. |
+| `chatUiRecordCardSpec` | `maxFields` | `number` | Most fields. Default 16. |
 | | `maxActions` | `number` | Most actions. Default 4. |
 | | `actionTypes` | `ChatUiActionType[]` | Kinds of action the model may put on the card. Default `['send']`. |
+| `chatUiStackSpec` | - | - | No options beyond `name` and `description`. |
+| `chatUiMarkdownSpec` | `maxLength` | `number` | Most characters of text the model may send. Default 2,000. |
+| `chatUiButtonSpec` | `actionTypes` | `ChatUiActionType[]` | Kinds of action the model may put on the button. Default `['send', 'state']`. |
+| `chatUiSelectSpec` | `maxOptions` | `number` | Most choices. Default 50. |
+| `chatUiSegmentedControlSpec` | `maxOptions` | `number` | Most choices. Default 6. |
+| `chatUiRadioInputSpec` | `maxOptions` | `number` | Most choices. Default 8. |
+| `chatUiFormSpec` and the other inputs | - | - | No options beyond `name` and `description`. |
+| `chatUiTabContainerSpec` | `maxTabs` | `number` | Most tabs. Default 6. |
+| `chatUiCardSpec` | - | - | No options beyond `name` and `description`. |
+| `chatUiCalloutSpec` | `maxLength` | `number` | Most characters of text. Default 500. |
+| `chatUiBadgeSpec` | - | - | No options beyond `name` and `description`. |
+| `chatUiSeparatorSpec` | - | - | No options beyond `name` and `description`. |
+| `chatUiPropertyTableSpec` | `maxItems` | `number` | Most labeled values shown. Default 24. |
+| `chatUiProgressBarSpec` | - | - | No options beyond `name` and `description`. |
+| `chatUiTreeMapSpec` | `maxNodes` | `number` | Most boxes. Default 60. |
+| | `height` | `number` | Treemap body height, in pixels. Default the `--xh-chat-chart-height` variable. |
 
 ### App-wide defaults
 
@@ -366,10 +739,45 @@ ChatUiGrid.defaults.exportConfirmAbove = 50_000;
 | `ChatUiChart` | `title`, `type`, `xAxis`, `yAxis`, `series` | `isPartial`, `height`, `dataHandle`, `registry`, `view` |
 | `ChatUiTableView` | - | `request`, `tbarItems`, `panelProps` |
 | `ChatUiChartView` | - | `request`, `tbarItems`, `panelProps` |
-| `ChatUiMetrics` | `metrics` | `isPartial` |
-| `ChatUiCard` | `title`, `subtitle`, `fields`, `actions` | `chatModel`, `runActionAsync`, `isPartial` |
+| `ChatUiRecordCard` | `title`, `subtitle`, `fields`, `actions` | `chatModel`, `runActionAsync`, `isPartial` |
+| `ChatUiStack` | `direction`, `gap`, `title` | `children` |
+| `ChatUiMarkdown` | `text` | `isPartial` |
+| `ChatUiTabContainer` | `titles` | `children`, `isPartial` |
+| `ChatUiTreeMap` | `title`, `nodes`, `format`, `decimals`, `heatLabel`, `heatFormat` | `height`, `isPartial` |
+
+The card, callout, badge, separator, property table and progress bar specs render Hoist
+components, and have no component of their own. Their props from the model:
+
+| Spec | Props from the model |
+|------|----------------------|
+| `chatUiCardSpec` | `title`, `intent`, `collapsible`, `collapsed` |
+| `chatUiCalloutSpec` | `intent`, `title`, `text` |
+| `chatUiBadgeSpec` | `label`, then an optional `intent` |
+| `chatUiSeparatorSpec` | `label` |
+| `chatUiPropertyTableSpec` | `entries`, each a `label` and an optional `value`, `format`, `decimals` and `intent`, then `columns` |
+| `chatUiProgressBarSpec` | `label` and `value`, then an optional `max`, `format`, `intent` and `target` |
 
 See the TSDoc in each source file for the full shape of the props.
+
+### Form component props
+
+Each input takes these props, in this order. `value` comes last, where lang-core's prompt tells
+a model to bind a `$variable`.
+
+| Component | Props |
+|-----------|-------|
+| `form` | `title` |
+| `button` | `label`, `action`, `intent` |
+| `textInput`, `textArea`, `numberInput` | `name`, `label`, `placeholder`, `rules`, `value` |
+| `select` | `name`, `options`, `label`, `placeholder`, `multi`, `rules`, `value` |
+| `dateInput` | `name`, `label`, `rules`, `value` |
+| `checkbox`, `switchInput` | `name`, `label`, `value` |
+| `segmentedControl`, `radioInput` | `name`, `options`, `label`, `rules`, `value` |
+| `slider` | `name`, `min`, `max`, `label`, `step`, `format`, `range`, `value` |
+
+An option is a value, or an object with a `value` and a `label`. `name` is the key of the field
+among the values a form sends, so it must be unique in its form. See `ChatUiInput.ts` for the
+shared types.
 
 ## Extension Points
 
@@ -389,7 +797,22 @@ See the TSDoc in each source file for the full shape of the props.
   `ChatUiNumberFormat`, optionally `compact`. `CHAT_UI_NUMBER_FORMAT_SCHEMA` and
   `CHAT_UI_DECIMALS_SCHEMA` declare the same number props in your own schemas.
 
+- **Write an input of your own** - list the prop that the user changes in `stateProps`, and
+  write it with `context.setProp()`. See
+  [Write a component the user changes](../../../genui/README.md#write-a-component-the-user-changes).
+
 ## Common Pitfalls
+
+### Expecting an input to show outside a nested answer
+
+The form, the button and the inputs have `standalone: false`. They have no tool and no tag of
+their own, as an input alone has nothing to submit it. Add a container, and the `document` mode
+or a text format whose program nests components.
+
+### Asking for long text in a form
+
+A form sends its values as the context of a message, which holds at most 100 characters per
+value. A text area is for a short note. Ask the user to write a long answer as their own message.
 
 ### Sending fractions as percentages
 
@@ -400,6 +823,27 @@ The format descriptions in each schema tell the model so.
 
 `ChatUiChart` renders a Hoist `Chart`, which shows a placeholder if the app has not installed
 Highcharts. Install it in `Bootstrap.ts` with `installHighcharts()`.
+
+### Expecting a treemap without its Highcharts modules
+
+`ChatUiTreeMap` renders a Hoist `TreeMap`, which needs two Highcharts modules. Import them in
+`Bootstrap.ts`, in this order, before the call to `installHighcharts()`:
+
+```typescript
+import 'highcharts/modules/heatmap';
+import 'highcharts/modules/treemap';
+```
+
+The heatmap module holds the color axis that colors a box by its heat. The `coloraxis` module
+does the same. With neither, the treemap draws, but every box takes one default color.
+
+### Passing model text to a Hoist prop that reads markup
+
+A Hoist component may read a string prop as markup. `Banner` renders a string `message` with
+Hoist's markdown, which loads images, and Highcharts reads a label as HTML. `Callout` renders a
+string body as plain text, so the callout spec passes rendered chat markdown to show markdown. Model text may come
+from a prompt injection. The built-in specs pass it as rendered chat markdown, or escape it. Do
+the same in a spec of your own.
 
 ### Keeping limits high
 
@@ -424,5 +868,10 @@ footer, and the full grid stays on offer. Have the tool sort and filter on the s
 - [`/core/`](../../../core/README.md) - `ChatModel` and `ChatToolSpec`
 - [Protocols](../../../docs/protocols.md) - how generative UI protocols relate to the kit
 - hoist-react `/cmp/grid/` - `GridModel`, columns, and renderers
+- hoist-react `/cmp/tab/` - `TabContainer` and `TabContainerModel`
+- hoist-react `/cmp/card/`, `/cmp/callout/`, `/cmp/badge/` and `/cmp/treemap/` - `Card`,
+  `Callout`, `Badge` and `TreeMap`
 - hoist-react `/cmp/chart/` - `ChartModel`, and installing Highcharts
 - hoist-react `/format/` - the number and date formatters
+- hoist-react `/desktop/cmp/form/`, `/cmp/form/` and `/cmp/input/` - `FormField`, `FieldModel`,
+  validation rules, and the change and commit cycle of an input

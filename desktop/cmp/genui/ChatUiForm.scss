@@ -1,0 +1,10 @@
+// A form: a Hoist FormFieldSet, with its inputs and buttons in a column at the reply's part gap.
+// Each child fills the width of the form. A button keeps the size of its label.
+.xh-chat-ui-form {
+  min-width: 0;
+
+  .xh-card__content {
+    gap: var(--xh-chat-part-gap, var(--xh-spacing));
+    padding: var(--xh-spacing);
+  }
+}
