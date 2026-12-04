@@ -89,7 +89,7 @@ still in force, with their amendments. Do not read the whole file.
 | [D65](#d65-one-announcer-for-the-chat) | One announcer for the chat | Amended |
 | [D66](#d66-the-keyboard-map-configurable) | The keyboard map, configurable | Accepted |
 | [D67](#d67-drafts-persist-in-local-storage) | Drafts persist in local storage | Accepted |
-| [D68](#d68-the-side-panel-is-a-request-seam-with-no-viewer-in-the-kit) | The side panel is a request seam, with no viewer in the kit | Amended by D95 |
+| [D68](#d68-the-side-panel-is-a-request-seam-with-no-viewer-in-the-kit) | The side panel is a request seam, with no viewer in the kit | Amended by D95 and D141 |
 | [D69](#d69-a-result-table-renders-a-preview-inline-and-the-grid-in-the-side-panel) | A result table renders a preview inline and the Grid in the side panel | Accepted |
 | [D70](#d70-feedback-reasons-and-the-inline-form) | Feedback reasons and the inline form | Accepted |
 | [D71](#d71-suggestions-fill-the-composer) | Suggestions fill the composer | Accepted |
@@ -160,6 +160,7 @@ still in force, with their amendments. Do not read the whole file.
 | [D138](#d138-a-tool-can-refuse-calls-from-ui-actions) | A tool can refuse calls from UI actions | Accepted |
 | [D139](#d139-an-answer-renderer-lays-out-a-catalogs-documents) | An answer renderer lays out a catalog's documents | Accepted |
 | [D140](#d140-every-built-in-spec-has-the-name-of-its-hoist-component) | Every built-in spec has the name of its Hoist component | Accepted |
+| [D141](#d141-the-side-panel-shows-the-apps-own-content) | The side panel shows the app's own content | Accepted |
 
 ## D1. A standalone package that follows Hoist's own conventions
 
@@ -1294,7 +1295,8 @@ that no backend offers.
 
 ## D68. The side panel is a request seam, with no viewer in the kit
 
-**Status.** Amended by [D95](#d95-the-side-panel-has-no-back).
+**Status.** Amended by [D95](#d95-the-side-panel-has-no-back) and
+[D141](#d141-the-side-panel-shows-the-apps-own-content).
 
 **Decision.** `ChatSidePanelModel` holds one open request at a time. A request is a discriminated
 union: `{type: 'document', source, page?, passage?, citation?}`, `{type: 'table', artifactId, view}`
@@ -3193,3 +3195,33 @@ a wrap and a cap of its own.
 **Alternatives.** Keep `badges` and `progressBars` as lists. Their names would not match Hoist,
 and each list needs its own cap and count of items not shown. Keep the old names as aliases.
 D132 rejected that: two names for one spec double the docs and the prompt.
+
+## D141. The side panel shows the app's own content
+
+**Status.** Accepted. Amends D68.
+
+**Decision.** `ChatSidePanelRequest` gains `ChatContentRequest`: `{type: 'content', title?,
+render}`. The panel always renders it, in the same frame as a table, with the title and Close, and
+mounts `render()` afresh for each request. `chatUiExpandButton` is public, so that an app's own
+card in a `chatUiFrame` shows the kit's Expand button.
+
+A card keeps the request it opened, and shows as open while the host's `request` is that same
+object. A closed or replaced request shows in the observable `request`, so the kit adds no key and
+no close callback. The card closes its request when what `render` shows is destroyed. A content
+request has no dialog fallback: a card offers Expand only where a host is in model context with
+room.
+
+**Why.** An app's component in a reply needs a larger view beside the chat, with the close, Esc
+and focus return that the kit's own cards get. `ChatWorkspace`'s `sidePanel` prop shows app content
+only while no request is open, and has none of those. A content request may show the card's own
+model, and a Hoist `GridModel` backs one grid at a time, so such a card draws a placeholder while
+open.
+
+**Alternatives.**
+- A `key` on the request, to tell whose it is. The kit's own cards compare by identity already,
+  and a card holds the request it opened.
+- A dialog where the panel has no room, as the kit's tables and charts have. That needs the kit's
+  panel-or-dialog model made public, or a second open path in each app card. Without room, the card
+  still shows its content in place. Add one when an app needs it.
+- A `chatUiFrame` option that adds Expand. The public button is one export, and the frame stays
+  free of side panel logic.
