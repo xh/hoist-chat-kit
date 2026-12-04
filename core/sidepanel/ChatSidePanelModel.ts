@@ -89,13 +89,13 @@ export interface ChatSidePanelConfig {
 }
 
 /**
- * The side panel's request seam: one open request at a time - a document, a table or a
- * chart - shown beside the chat. Opening a request replaces the last. Close returns focus to the
- * element that opened it.
+ * The side panel's request seam: one open request at a time - a document, a table, a chart or
+ * the app's own content - shown beside the chat. Opening a request replaces the last. Close
+ * returns focus to the element that opened it.
  *
  * The kit draws the panel's frame and status. It renders tables and charts itself, as a Hoist grid
  * and chart over the request's artifact. A document renders with the app's `documentRenderer`, as
- * the kit has no document viewer of its own.
+ * the kit has no document viewer of its own. App content renders with the request's own `render`.
  *
  * `ChatWorkspace` creates one as `ChatWorkspaceModel.sidePanel`. Components in the chat find it in
  * model context through the {@link ChatSidePanelHost} interface.
@@ -148,6 +148,8 @@ export class ChatSidePanelModel extends HoistModel implements ChatSidePanelHost 
             case 'timeSeriesChart':
             case 'categoryChart':
                 return !!request.registry;
+            case 'content':
+                return true;
             default:
                 return false;
         }

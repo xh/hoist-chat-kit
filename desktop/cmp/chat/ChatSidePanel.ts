@@ -11,6 +11,7 @@ import {action, observable} from '@xh/hoist/mobx';
 import {
     type ChatAnnouncePoliteness,
     chatAnnouncer,
+    type ChatContentRequest,
     type ChatDocumentError,
     type ChatDocumentRequest,
     type ChatDocumentStatus,
@@ -50,7 +51,9 @@ export interface ChatSidePanelProps extends HoistProps<ChatSidePanelModel> {
  * viewer reports one, and a failure with only the actions that can work. The kit draws no
  * document itself.
  *
- * Close - or Esc with focus in the panel - closes it and returns focus to the citation that opened
+ * For app content, the body is the request's `render`, mounted afresh for each request.
+ *
+ * Close - or Esc with focus in the panel - closes it and returns focus to the element that opened
  * it.
  */
 export const [ChatSidePanel, chatSidePanel] = hoistCmp.withFactory<ChatSidePanelProps>({
@@ -120,6 +123,10 @@ export const [ChatSidePanel, chatSidePanel] = hoistCmp.withFactory<ChatSidePanel
                         headerItems: [closeButton(model)]
                     }
                 });
+                break;
+            case 'content':
+                label = request.title || 'Content';
+                item = contentFrame({key: getRequestKey(request), model, request, panelProps});
                 break;
         }
 
@@ -247,6 +254,25 @@ const documentFrame = hoistCmp.factory<DocumentFrameProps>({
                     ]
                 })
             ]
+        });
+    }
+});
+
+interface ContentFrameProps extends HoistProps {
+    model: ChatSidePanelModel;
+    request: ChatContentRequest;
+    panelProps: ChatSidePanelProps['panelProps'];
+}
+
+const contentFrame = hoistCmp.factory<ContentFrameProps>({
+    displayName: 'ChatContentFrame',
+
+    render({model, request, panelProps}) {
+        return panel({
+            ...panelProps,
+            title: request.title,
+            headerItems: [closeButton(model)],
+            children: request.render()
         });
     }
 });

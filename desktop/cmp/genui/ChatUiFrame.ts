@@ -124,9 +124,17 @@ export function chatUiSkeleton(height: number): ReactNode {
 }
 
 /**
- * The one Expand button of a card that opens in the side panel: icon-only, with the pop-out icon,
- * the tooltip "Expand" and the accessible name "Expand" plus the card's title.
- * @internal
+ * The Expand button of a card that opens in the side panel, for a {@link ChatUiFrame}'s
+ * `headerItems`: icon-only, with the pop-out icon, the tooltip "Expand" and the accessible name
+ * "Expand" plus the card's title. The kit's own cards use it.
+ *
+ * To open app content, pass `onClick` a function that opens a `ChatContentRequest` in the
+ * `ChatSidePanelHost` found in model context, and `isActive` true while the host's `request` is
+ * the request it opened.
+ *
+ * @param spec.title - the card's title, for the accessible name.
+ * @param spec.isActive - true while the side panel shows what this button opened.
+ * @param spec.onClick - called with the button, for the side panel to return focus to on close.
  */
 export function chatUiExpandButton(spec: {
     title: string;

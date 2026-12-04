@@ -1002,7 +1002,7 @@ found". For such a backend, keep the backend's own text and send no fixed reply.
 ### Side panel
 
 `ChatSidePanelModel` holds the one request that the side panel shows beside the chat: a document,
-a table or a chart. Opening a request replaces the last. Close returns focus to the
+a table, a chart or the app's own content. Opening a request replaces the last. Close returns focus to the
 element that opened it, such as a citation marker. The kit renders tables and charts itself, as
 the full tier of a generative UI card. The kit has no document viewer. The app supplies one as
 `documentRenderer`, and the kit draws the panel's frame and status around it.
@@ -1023,6 +1023,31 @@ A component reaches the panel through `ChatSidePanelHost`, a narrow interface, f
 model context with `isChatSidePanelHost`. `ChatWorkspace` publishes its model's `sidePanel`. In a
 layout of the app's own, hold a `ChatSidePanelModel` on a model above the chat, and render it with
 the desktop `ChatSidePanel`.
+
+A component of the app's own can open a larger view of itself with a `ChatContentRequest`. The
+panel draws the frame, with the title and Close, and calls `render` for the body. The desktop
+`chatUiExpandButton` is the kit's own Expand button:
+
+```typescript
+const host = useContextModel(isChatSidePanelHost) as ChatSidePanelHost,
+    request = useMemo<ChatContentRequest>(
+        () => ({type: 'content', title, render: () => exposureView({model})}),
+        [model]
+    );
+
+// Only where the panel has room.
+const expand = host?.hasRoom
+    ? chatUiExpandButton({
+          title,
+          isActive: host.request === request,
+          onClick: opener => host.open(request, opener)
+      })
+    : null;
+```
+
+The component shows as open while the host's `request` is the request it opened. It must close
+that request when what `render` shows is destroyed. A Hoist `GridModel` backs one grid at a time,
+so a component that shows its own model in the panel draws a placeholder in its place while open.
 
 The viewer reports its progress with `setDocumentStatus()`. The panel shows it in a strip under
 its toolbar, never over the document:
@@ -1562,7 +1587,8 @@ table request is `{type: 'table', artifactId, view?, registry?, title?}`, a char
 `{type: 'chart', artifactId, view, registry?, title?}`, a time series chart request is
 `{type: 'timeSeriesChart', artifactId, props, registry?, title?, onStateChange?}`, and a category
 chart request is `{type: 'categoryChart', artifactId, props, registry?, title?, onStateChange?}`.
-The `registry` holds the artifact. Without it, the panel cannot render a table or a chart.
+A content request is `{type: 'content', title?, render}`, and always renders. The `registry`
+holds the artifact. Without it, the panel cannot render a table or a chart.
 `ChatSidePanelModel` adds `documentRenderer`, `documentStatus` and `setDocumentStatus()`.
 
 ### ChatKitDefaults

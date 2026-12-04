@@ -1,17 +1,19 @@
 import {act, fireEvent, render, screen} from '@testing-library/react';
-import {useEffect} from 'react';
+import {useEffect, useState} from 'react';
 import {div} from '@xh/hoist/cmp/layout';
 import {hoistCmp, type HoistProps} from '@xh/hoist/core';
 import {initTestAppAsync} from '@xh/hoist/test-support';
 import {beforeAll, beforeEach, describe, expect, it, onTestFinished, vi} from 'vitest';
 import {
     chatAnnouncer,
+    type ChatContentRequest,
     type ChatDocumentRenderer,
     type ChatDocumentStatus,
     ChatSidePanelModel,
     type ChatTableRequest
 } from '../../../core';
 import {ChatArtifactRegistry} from '../../../genui';
+import {chatUiExpandButton, chatUiFrame} from '../genui/ChatUiFrame';
 import {chatSidePanel} from './ChatSidePanel';
 
 /**
@@ -174,6 +176,57 @@ describe('ChatSidePanel', () => {
         act(() => model.open({...request(), source: {type: 'source', id: 'd9', title: 'Other'}}));
         expect(mounts).toEqual(['d2', 'd9']);
     });
+
+    describe('app content', () => {
+        it("frames the app's content with its title and Close, which returns to the opener", () => {
+            const model = panel(null),
+                card = opener();
+            model.open(
+                {
+                    type: 'content',
+                    title: 'Exposure',
+                    render: () => div({className: 'app-widget', children: 'Widget'})
+                },
+                card
+            );
+            render(chatSidePanel({model}));
+
+            expect(screen.getByRole('complementary', {name: 'Exposure'})).toBeTruthy();
+            expect(document.querySelector('.app-widget')).toBeTruthy();
+
+            fireEvent.keyDown(screen.getByRole('button', {name: 'Close'}), {key: 'Escape'});
+            expect(model.request).toBeNull();
+            expect(document.activeElement).toBe(card);
+        });
+
+        it('mounts the content afresh for each request', () => {
+            const mounts: string[] = [],
+                model = panel(null),
+                content = () => ({
+                    type: 'content' as const,
+                    render: () => testViewer({id: 'a', mounts})
+                });
+            model.open(content());
+            render(chatSidePanel({model}));
+
+            act(() => model.open(content()));
+            expect(mounts).toEqual(['a', 'a']);
+        });
+
+        it("opens from an app card's Expand button, which shows as active while the panel shows it", () => {
+            const model = panel(null);
+            render(div(appCard({panelModel: model}), chatSidePanel({model})));
+            const expand = () => screen.getByRole('button', {name: 'Expand Exposure'});
+
+            fireEvent.click(expand());
+            expect(document.querySelector('.app-widget')).toBeTruthy();
+            expect(expand().classList).toContain('xh-button--active');
+
+            act(() => model.close());
+            expect(expand().classList).not.toContain('xh-button--active');
+        });
+    });
+
     describe('tables and charts', () => {
         beforeEach(() => vi.stubGlobal('ResizeObserver', NoopResizeObserver));
 
@@ -228,6 +281,29 @@ const testViewer = hoistCmp.factory<TestViewerProps>({
             mounts.push(id);
         }, [id, mounts]);
         return div(id);
+    }
+});
+
+// An app's card that expands its own content with the kit's Expand button.
+const appCard = hoistCmp.factory<HoistProps & {panelModel: ChatSidePanelModel}>({
+    displayName: 'AppCard',
+    model: false,
+    render({panelModel}) {
+        const [request] = useState<ChatContentRequest>(() => ({
+            type: 'content',
+            title: 'Exposure',
+            render: () => div({className: 'app-widget', children: 'Widget'})
+        }));
+        return chatUiFrame({
+            title: 'Exposure',
+            headerItems: [
+                chatUiExpandButton({
+                    title: 'Exposure',
+                    isActive: panelModel.request === request,
+                    onClick: opener => panelModel.open(request, opener)
+                })
+            ]
+        });
     }
 });
 

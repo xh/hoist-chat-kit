@@ -1,3 +1,4 @@
+import type {ReactNode} from 'react';
 import type {PlainObject} from '@xh/hoist/core';
 import type {ChatArtifactRegistry} from '../../genui/ChatArtifactRegistry';
 import type {ChatChartView, ChatDataView} from '../../genui/ChatDataView';
@@ -121,13 +122,32 @@ export interface ChatCategoryChartRequest {
     onStateChange?: (state: {type: string; stacking: string}) => void;
 }
 
+/**
+ * A request to show the app's own content in the side panel, such as a larger view of a component
+ * in a reply. The panel draws its frame, with the title and Close, and calls `render` for the body.
+ *
+ * Keep the request you open: the component that opened it shows as open while the host's `request`
+ * is that same object. Close the request when what `render` shows is destroyed, so that the panel
+ * never renders it.
+ */
+export interface ChatContentRequest {
+    type: 'content';
+
+    /** Title for the panel. */
+    title?: string;
+
+    /** Render the panel's body. Called while the request is open, and mounted afresh for each. */
+    render: () => ReactNode;
+}
+
 /** What the side panel can show - see {@link ChatSidePanelHost}. */
 export type ChatSidePanelRequest =
     | ChatDocumentRequest
     | ChatTableRequest
     | ChatChartRequest
     | ChatTimeSeriesChartRequest
-    | ChatCategoryChartRequest;
+    | ChatCategoryChartRequest
+    | ChatContentRequest;
 
 /**
  * What a component needs to open content in the chat's side panel: the one open request, a check
@@ -150,7 +170,7 @@ export interface ChatSidePanelHost {
 
     /**
      * True if the panel can render the request, given room - for a document, a viewer, and for a
-     * table or chart, a registry.
+     * table or chart, a registry. App content always renders.
      */
     canRender(request: ChatSidePanelRequest): boolean;
 
