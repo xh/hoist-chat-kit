@@ -97,11 +97,22 @@ export interface ChatUiComponentSpec<P = PlainObject> {
 
     /**
      * Props that name data by reference - an artifact a tool produced - rather than hold it. Type
-     * each as a string in `props`. The catalog resolves each one to a {@link ChatDataHandle} in
-     * `context.data`, and loads its first page of rows. Give a name, or a spec with the page size
-     * and row limit of the component.
+     * each as a string in `props`. For a prop that may also hold the rows themselves, use an
+     * `anyOf` with a string branch. The catalog resolves each string value to a
+     * {@link ChatDataHandle} in `context.data`, and loads its first page of rows. Give a name, or
+     * a spec with the page size and row limit of the component.
      */
     dataProps?: (string | ChatUiDataPropSpec)[];
+
+    /**
+     * Array props with a cap of their own on the items they hold inline, in place of the
+     * catalog's `limits.maxInlineRows`. Set one higher for a prop that takes many rows from a data
+     * query at run time, such as the points of a time series from an OpenUI `Query()`, or lower to
+     * keep a prop small. A higher cap applies only where rows may come from a query: rows the
+     * model writes out, in a tool call or a document, stop at `limits.maxInlineRows`. The catalog
+     * checks the cap, and the OpenUI Lang prompt states it. Default none.
+     */
+    rowProps?: ChatUiRowPropSpec[];
 
     /**
      * Props that hold a value the user changes, such as the `value` of an input. `props` holds
@@ -136,6 +147,15 @@ export interface ChatUiDataPropSpec {
     maxRows?: number;
 }
 
+/** An array prop of a component, with the most items it may hold inline. */
+export interface ChatUiRowPropSpec {
+    /** Name of the prop. */
+    name: string;
+
+    /** Most items the prop may hold inline, in place of the catalog's `maxInlineRows`. */
+    maxInlineRows: number;
+}
+
 /**
  * Passed to {@link ChatUiComponentSpec.render}: the render context of the part that holds the
  * component - `chatModel` and `messageId` - plus the part itself, the element, its rendered
@@ -156,6 +176,14 @@ export interface ChatUiRenderContext extends ChatUiDocumentContext {
 
     /** The data behind each reference prop that has a value, by prop name - see `dataProps`. */
     data: Record<string, ChatDataHandle>;
+
+    /**
+     * True while data that the props read is still loading, so that they hold placeholders, such
+     * as the defaults of an OpenUI `Query()` that has no result yet. A component that shows data
+     * can show that it is loading, rather than an empty result. See
+     * {@link ChatUiElement.isLoading}.
+     */
+    isLoading: boolean;
 
     /**
      * The registry that holds the artifacts of the chat - the one `data` reads. A component that

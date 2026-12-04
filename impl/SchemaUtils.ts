@@ -94,6 +94,33 @@ export function findSchemaProblems(schema: PlainObject, path: string = ''): stri
 }
 
 /**
+ * The branches of a schema's `anyOf` or `oneOf`, or the schema itself if it has neither.
+ * @internal
+ */
+export function getSchemaBranches(schema: PlainObject): PlainObject[] {
+    if (!isPlainObject(schema)) return [];
+    const branches = schema.anyOf ?? schema.oneOf;
+    return isArray(branches) ? branches.filter(isPlainObject) : [schema];
+}
+
+/**
+ * True for a schema that types its value as a string alone, or that has such a branch - the
+ * shape of a prop that takes the id of an artifact.
+ * @internal
+ */
+export function takesString(schema: PlainObject): boolean {
+    return getSchemaBranches(schema).some(it => isEqual(castArray(it.type ?? []), ['string']));
+}
+
+/**
+ * True for a schema that types its value as a list, or that has a branch that does.
+ * @internal
+ */
+export function takesArray(schema: PlainObject): boolean {
+    return getSchemaBranches(schema).some(it => castArray(it.type ?? []).includes('array'));
+}
+
+/**
  * Path to a property - `rows[3].value`, or `rows[3]["first name"]` for a non-identifier key.
  * @internal
  */

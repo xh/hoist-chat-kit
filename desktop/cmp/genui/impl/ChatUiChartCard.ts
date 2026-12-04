@@ -1,0 +1,500 @@
+import {isArray, isEmpty, isEqual} from 'lodash';
+import type {ReactElement, ReactNode} from 'react';
+import {type CategoryChartModel, TimeSeriesChartModel} from '@xh/hoist/cmp/chart';
+import type {CategoryChartSpec} from '@xh/hoist/cmp/chart/impl/CategoryChartSpec';
+import type {TimeSeriesChartSpec} from '@xh/hoist/cmp/chart/impl/TimeSeriesChartSpec';
+import {button} from '@xh/hoist/cmp/button';
+import {errorMessage} from '@xh/hoist/cmp/error';
+import {div} from '@xh/hoist/cmp/layout';
+import {type HoistProps, managed, type PlainObject, XH} from '@xh/hoist/core';
+import type {StoreConfig} from '@xh/hoist/data';
+import {Icon} from '@xh/hoist/icon';
+import {action, computed, observableRef} from '@xh/hoist/mobx';
+import {
+    ChatArtifactRegistry,
+    type ChatDataColumn,
+    type ChatDataFilter,
+    type ChatDataFrame,
+    type ChatDataHandle
+} from '../../../../genui';
+import {chatUiExpandButton, chatUiFrame, chatUiSkeleton} from '../ChatUiFrame';
+import {chartMenuButton} from './ChatUiChartMenu';
+import {
+    type ChatUiChartFrameFields,
+    filterChartFrame,
+    findDateValueProblems,
+    findInlineRowsProblem,
+    findSplitOverflowNotes,
+    inferChartFrame,
+    toChartStoreConfig,
+    toEpochFrame
+} from './ChatUiChartRows';
+import {ChatUiExpandModel} from './ChatUiExpand';
+
+// The card tier shared by the chart components over Hoist's declarative chart models: a compact
+// chart in the message. See `ChatUiExpandedChart` for the expanded tier.
+
+/** A Hoist declarative chart model that the tiers draw. @internal */
+export type ChatUiDeclarativeChartModel = TimeSeriesChartModel | CategoryChartModel;
+
+/** The definition of a Hoist declarative chart. @internal */
+export type ChatUiDeclarativeChartSpec = TimeSeriesChartSpec | CategoryChartSpec;
+
+/** The props a chart card takes beside the chart's own definition. @internal */
+export interface ChatUiChartCardProps extends HoistProps {
+    title?: string;
+    filter?: ChatDataFilter[];
+
+    /** Rows passed inline. Takes the place of `dataHandle`. */
+    rows?: PlainObject[];
+
+    /** The data of a chart by reference, from the catalog's `context.data`. */
+    dataHandle?: ChatDataHandle;
+
+    /** The registry that holds the artifact of `dataHandle`, for the expanded chart. */
+    registry?: ChatArtifactRegistry;
+
+    /** True while the props stream - the card shows a placeholder until they are complete. */
+    isPartial?: boolean;
+
+    /**
+     * True while the rows passed inline are placeholders, as the defaults of a `Query()` that has
+     * no result yet - see `context.isLoading`. The card shows that it is loading.
+     */
+    isLoading?: boolean;
+
+    /**
+     * Height of the chart body, in pixels. Default the `--xh-chat-chart-height` CSS variable: 220
+     * px, and 160 px at compact density.
+     */
+    height?: number;
+
+    /** Called with a new value of a state prop as the user changes it - see `context.setProp()`. */
+    onPropChange?: (name: string, value: unknown) => void;
+}
+
+/** Props of a chart card that are not the chart's definition. @internal */
+export const CHART_CARD_PROPS = [
+    'rows',
+    'dataHandle',
+    'registry',
+    'isPartial',
+    'isLoading',
+    'height',
+    'onPropChange'
+];
+
+/** What a chart card can draw: the rows, or why not. @internal */
+export interface ChatUiChartSource {
+    state:
+        | 'building'
+        | 'waiting'
+        | 'loading'
+        | 'missing'
+        | 'tooLarge'
+        | 'failed'
+        | 'empty'
+        | 'invalid'
+        | 'ready';
+    /** All the rows, before the filter. Null until known. */
+    frame: ChatDataFrame;
+    error: unknown;
+}
+
+/**
+ * The local model of a chart card. It reads the rows - inline, or of an artifact - checks them
+ * against the props, and makes the chart's model once they can draw. New rows of the same columns,
+ * as when a `Query()` runs again, update the chart in place.
+ * @internal
+ */
+export abstract class ChatUiChartCardModel<
+    M extends ChatUiDeclarativeChartModel
+> extends ChatUiExpandModel {
+    /** The chart's model - null until the props are complete and the rows are at hand. */
+    @managed @observableRef accessor chartModel: M = null;
+
+    get props(): ChatUiChartCardProps {
+        return this.componentProps as ChatUiChartCardProps;
+    }
+
+    /** How the chart reads rows passed inline: the fields it reads, and how to read each. */
+    protected abstract getFrameFields(): ChatUiChartFrameFields;
+
+    /** Problems with the props that show only against the columns of the data. */
+    protected abstract findDataProblems(columns: ChatDataColumn[]): string[];
+
+    /** The chart's definition from the props. */
+    protected abstract toSpec(): ChatUiDeclarativeChartSpec;
+
+    /** A new chart model. */
+    protected abstract createChartModel(config: PlainObject): M;
+
+    /** Store types of columns of the frame, by name, in place of the type of each column. */
+    protected getStoreTypes(frame: ChatDataFrame): Record<string, string> {
+        return {};
+    }
+
+    /**
+     * Problems with the rows that pass the filter, that would draw a wrong chart, such as a
+     * category that two rows of one series repeat.
+     */
+    protected findRowProblems(frame: ChatDataFrame): string[] {
+        return [];
+    }
+
+    /** The definition with any state of the props, for a chart made or updated with it. */
+    protected withState(spec: ChatUiDeclarativeChartSpec): ChatUiDeclarativeChartSpec {
+        return spec;
+    }
+
+    @computed
+    get source(): ChatUiChartSource {
+        const {rows, dataHandle, isPartial, isLoading} = this.props;
+        if (isPartial) return {state: 'building', frame: null, error: null};
+        if (dataHandle) {
+            const {state, frame, error} = dataHandle;
+            return state === 'ready'
+                ? this.checkFrame(toEpochFrame(frame))
+                : {state, frame: null, error};
+        }
+        // Placeholder rows, such as the defaults of a Query that has no result yet.
+        if (isLoading) return {state: 'loading', frame: null, error: null};
+        if (isArray(rows)) {
+            const tooWide = findInlineRowsProblem(rows);
+            if (tooWide) return {state: 'invalid', frame: null, error: [tooWide]};
+            const frame = this.getInlineFrame(rows),
+                badValues = findDateValueProblems(rows, frame);
+            return isEmpty(badValues)
+                ? this.checkFrame(frame)
+                : {state: 'invalid', frame, error: badValues};
+        }
+        return {state: 'building', frame: null, error: null};
+    }
+
+    /** The definition and the rows to draw. */
+    @computed
+    get chartInput(): {spec: ChatUiDeclarativeChartSpec; frame: ChatDataFrame} {
+        const {state, frame} = this.source;
+        if (state !== 'ready') return null;
+        return {spec: this.toSpec(), frame: filterChartFrame(frame, this.props)};
+    }
+
+    /**
+     * Notes on what the chart leaves out, such as the values of a split series past its limit.
+     * Empty if it draws every row.
+     */
+    @computed
+    get notes(): string[] {
+        const {chartInput} = this;
+        return chartInput
+            ? findSplitOverflowNotes(chartInput.frame, (this.props as PlainObject).series)
+            : [];
+    }
+
+    get seriesCount(): number {
+        return (
+            this.chartModel?.resolvedSeries.length ??
+            (this.props as PlainObject).series?.length ??
+            0
+        );
+    }
+
+    override onLinked() {
+        super.onLinked();
+        this.addReaction({
+            track: () => this.chartInput,
+            run: input => this.updateChartModel(input),
+            equals: 'structural',
+            fireImmediately: true
+        });
+    }
+
+    /** Open the rows as a table - for data with nothing to chart. */
+    openTable(opener: HTMLElement) {
+        const target = this.getTarget();
+        if (target) this.expand({type: 'table', ...target, title: this.props.title}, opener);
+    }
+
+    /** Load the rows again, after they failed. */
+    retry() {
+        const {dataHandle} = this.props;
+        dataHandle?.loadRangeAsync(0, dataHandle.artifact?.totalRows ?? 0).catch(() => null);
+    }
+
+    //------------------
+    // Implementation
+    //------------------
+    // The frame of the last inline rows, and the registry made for them.
+    private inlineFrame: {
+        rows: PlainObject[];
+        fields: ChatUiChartFrameFields;
+        frame: ChatDataFrame;
+    } = null;
+    private inlineRegistry: {frame: ChatDataFrame; registry: ChatArtifactRegistry} = null;
+
+    // The fields of the chart model's store, to tell when new rows fit it.
+    private storeFields: StoreConfig['fields'] = null;
+
+    /**
+     * The artifact and registry the expanded chart and the table read: the chat's, or one made
+     * for the rows passed inline.
+     */
+    protected getTarget(): {artifactId: string; registry: ChatArtifactRegistry} {
+        const {dataHandle, registry} = this.props,
+            {frame} = this.source;
+        if (dataHandle) return registry ? {artifactId: dataHandle.artifactId, registry} : null;
+        if (!frame) return null;
+        if (this.inlineRegistry?.frame !== frame) {
+            this.inlineRegistry = {
+                frame,
+                registry: this.setInlineRegistry(
+                    new ChatArtifactRegistry({
+                        artifacts: [
+                            {
+                                id: INLINE_ID,
+                                columns: frame.columns,
+                                rows: frame.rows,
+                                totalRows: frame.rows.length
+                            }
+                        ]
+                    })
+                )
+            };
+        }
+        return {artifactId: INLINE_ID, registry: this.inlineRegistry.registry};
+    }
+
+    private checkFrame(frame: ChatDataFrame): ChatUiChartSource {
+        if (isEmpty(frame.rows)) return {state: 'empty', frame, error: null};
+        const problems = this.findDataProblems(frame.columns);
+        if (!isEmpty(problems)) return {state: 'invalid', frame, error: problems};
+        const filtered = filterChartFrame(frame, this.props);
+        if (isEmpty(filtered.rows)) return {state: 'empty', frame, error: null};
+        const rowProblems = this.findRowProblems(filtered);
+        if (!isEmpty(rowProblems)) return {state: 'invalid', frame, error: rowProblems};
+        return {state: 'ready', frame, error: null};
+    }
+
+    // The frame of inline rows, with the fields the chart reads, made again only when they
+    // change. A program evaluates again on each change of its state, with a new copy of the same
+    // rows.
+    private getInlineFrame(rows: PlainObject[]): ChatDataFrame {
+        const fields = this.getFrameFields(),
+            cached = this.inlineFrame;
+        if (cached && isEqual(cached.fields, fields) && isEqual(cached.rows, rows)) {
+            return cached.frame;
+        }
+        const frame = inferChartFrame(rows, fields);
+        this.inlineFrame = {rows, fields, frame};
+        return frame;
+    }
+
+    // Update the chart in place where its columns are the same, as when a Query reads new rows,
+    // so that the chart does not blink. Otherwise make it again.
+    @action
+    private updateChartModel(input: {spec: ChatUiDeclarativeChartSpec; frame: ChatDataFrame}) {
+        const {chartModel} = this;
+        if (!input) {
+            XH.safeDestroy(chartModel);
+            this.chartModel = null;
+            this.storeFields = null;
+            return;
+        }
+
+        const spec = this.withState(input.spec),
+            {data, ...storeConfig} = toChartStoreConfig(
+                input.frame,
+                this.getStoreTypes(input.frame)
+            );
+
+        if (chartModel && isEqual(this.storeFields, storeConfig.fields)) {
+            // Each kind of chart model takes the definition of its kind.
+            if (chartModel instanceof TimeSeriesChartModel) {
+                chartModel.setSpec(spec as TimeSeriesChartSpec);
+            } else {
+                chartModel.setSpec(spec as CategoryChartSpec);
+            }
+            chartModel.store.loadData(data);
+            return;
+        }
+
+        XH.safeDestroy(chartModel);
+        this.storeFields = storeConfig.fields;
+        this.chartModel = this.createChartModel({...spec, store: {...storeConfig, data}});
+    }
+}
+
+/** What a chart card shows in its frame, beside its model's state. @internal */
+export interface ChatUiChartCardFrameConfig {
+    title: string;
+    height: number;
+    icon: ReactElement;
+    /** What the chart is, as in `Building <noun>…`. */
+    noun: string;
+    /** Muted text after the title. */
+    meta?: ReactNode;
+    /** The label of the chart for screen readers. */
+    ariaLabel: string;
+    /** The chart, for a card whose model is ready. */
+    renderChart: () => ReactNode;
+    /** Opens the expanded chart. */
+    onExpand: (opener: HTMLElement) => void;
+}
+
+/**
+ * The frame of a chart card in each of its states: a placeholder while it builds or loads, a
+ * note that says why there is nothing to chart, an error with Retry, or the chart with Expand
+ * and the options menu.
+ * @internal
+ */
+export function chartCardFrame(
+    impl: ChatUiChartCardModel<ChatUiDeclarativeChartModel>,
+    config: ChatUiChartCardFrameConfig
+): ReactNode {
+    const {title, height, icon, noun, meta, ariaLabel, renderChart, onExpand} = config,
+        {state, error} = impl.source,
+        body = (item: ReactNode) =>
+            div({
+                className: 'xh-chat-ui-chart__body',
+                style: height ? {height} : null,
+                children: item
+            });
+
+    if (state === 'building' && !title) {
+        return chatUiFrame({status: `Building ${noun}…`, children: body(null)});
+    }
+
+    if (state === 'building' || state === 'waiting' || state === 'loading') {
+        return chatUiFrame({
+            title,
+            icon,
+            children: body(chatUiSkeleton(null)),
+            footer:
+                state === 'building'
+                    ? null
+                    : div({className: 'xh-chat-ui-chart__busy', children: 'Loading rows…'})
+        });
+    }
+
+    if (state === 'empty' || state === 'tooLarge' || state === 'invalid') {
+        return chatUiFrame({title, icon, children: body(nothingToChart(impl, state, error))});
+    }
+
+    if (state !== 'ready') {
+        const canRetry = state === 'failed';
+        return chatUiFrame({
+            title,
+            icon,
+            children: body(
+                div({
+                    className: 'xh-chat-ui-center',
+                    role: 'alert',
+                    children: errorMessage({
+                        error: error ?? {},
+                        title: 'Chart unavailable',
+                        message:
+                            state === 'missing'
+                                ? 'The data for this chart is no longer available.'
+                                : "The chart's rows could not be loaded.",
+                        actionFn: canRetry ? () => impl.retry() : null,
+                        actionButtonProps: canRetry ? {text: 'Retry', icon: Icon.refresh()} : null
+                    })
+                })
+            )
+        });
+    }
+
+    const {chartModel, notes} = impl,
+        isOpen = impl.isOpenInPanel;
+
+    return chatUiFrame({
+        title,
+        icon,
+        meta,
+        footer: isEmpty(notes)
+            ? null
+            : div({
+                  className: 'xh-chat-ui-chart__note',
+                  role: 'note',
+                  title: notes.join('. '),
+                  children: notes.join('. ')
+              }),
+        headerItems: [
+            isOpen
+                ? div({key: 'open', className: 'xh-chat-ui-chart__open', children: 'Open in panel'})
+                : null,
+            chatUiExpandButton({title, isActive: isOpen, onClick: onExpand}),
+            chartMenuButton({
+                key: 'menu',
+                exportModel: chartModel,
+                filename: title,
+                onExpand: () => onExpand(null)
+            })
+        ],
+        children: body(
+            chartModel
+                ? div({
+                      className: 'xh-chat-ui-chart__plot',
+                      // Names the chart for screen readers, which otherwise hear only "Created
+                      // with Highcharts". Download CSV in the options menu has the data.
+                      role: 'img',
+                      'aria-label': ariaLabel,
+                      children: renderChart()
+                  })
+                : chatUiSkeleton(null)
+        )
+    });
+}
+
+/** The label of a chart for screen readers: `<title>: <noun> of <n> series`. @internal */
+export function getChartAriaLabel(title: string, noun: string, seriesCount: number): string {
+    const series = seriesCount === 1 ? '1 series' : `${seriesCount} series`;
+    return title
+        ? `${title}: ${noun} of ${series}`
+        : `${noun[0].toUpperCase()}${noun.slice(1)} of ${series}`;
+}
+
+//------------------
+// Implementation
+//------------------
+const INLINE_ID = 'xh-inline-chart';
+
+// Nothing to chart: say why, and offer the table where there are rows.
+function nothingToChart(
+    impl: ChatUiChartCardModel<ChatUiDeclarativeChartModel>,
+    state: 'empty' | 'tooLarge' | 'invalid',
+    error: unknown
+): ReactNode {
+    const {dataHandle} = impl.props,
+        hasRows =
+            state === 'tooLarge' || (state === 'invalid' && !isEmpty(impl.source.frame?.rows)),
+        titles = {
+            empty: 'No rows to chart',
+            tooLarge: 'Too many rows to chart here',
+            invalid: 'Nothing to chart'
+        },
+        detail =
+            state === 'tooLarge'
+                ? `The result has ${dataHandle?.totalRows} rows.`
+                : state === 'invalid' && isArray(error)
+                  ? error.map((it, idx) => div({key: idx, children: it}))
+                  : null;
+
+    return div({
+        className: 'xh-chat-ui-center',
+        role: 'note',
+        children: [
+            Icon.chartLine({className: 'xh-chat-ui-chart__empty-icon'}),
+            div({className: 'xh-chat-ui-center__title', children: titles[state]}),
+            ...(isArray(detail) ? detail : [detail]),
+            hasRows && (impl.props.registry || !dataHandle)
+                ? button({
+                      icon: Icon.grid(),
+                      text: 'Show as Table',
+                      outlined: true,
+                      onClick: e => impl.openTable(e.currentTarget as HTMLElement)
+                  })
+                : null
+        ]
+    });
+}

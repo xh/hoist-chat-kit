@@ -9,7 +9,7 @@
 | [Overview](#overview) | What the built-in components are, and the key features |
 | [Architecture](#architecture) | Factories, components, and how a call becomes a rendered component |
 | [Configuration Pattern](#configuration-pattern) | Adding the components to a `ChatUiCatalog` and a `ChatModel` |
-| [Common Usage Patterns](#common-usage-patterns) | Grids, charts, stat card strips, record cards, nested answers, tab containers, cards, callouts, labeled values, progress bars, forms and inputs, and direct use |
+| [Common Usage Patterns](#common-usage-patterns) | Grids, charts, time series charts, category charts, stat card strips, record cards, nested answers, tab containers, cards, callouts, labeled values, progress bars, forms and inputs, and direct use |
 | [Properties/API Reference](#propertiesapi-reference) | Factory options and the props each component takes |
 | [Extension Points](#extension-points) | Renaming, describing, limiting, and writing your own |
 | [Common Pitfalls](#common-pitfalls) | Mistakes that compile but misbehave |
@@ -47,6 +47,12 @@ Key features:
   that a tool produced. A table by reference pages through the chat's `ChatDataSource`.
 - **Hoist components inside** - the chart is a Hoist `Chart` with its own `ChartModel`, created
   with the card and destroyed with it. Expand opens it with switchers for its type and axes.
+- **Time series** - `chatUiTimeSeriesChartSpec()` draws a Hoist `TimeSeriesChartModel` over an
+  artifact, or over rows such as an OpenUI `Query()` result. Expand opens it with a navigator,
+  range buttons and a rebase switch.
+- **Categories** - `chatUiCategoryChartSpec()` draws a Hoist `CategoryChartModel`: columns, bars,
+  lines, areas, a pie or a waterfall, with combos, stacking and split series. Expand opens it with
+  switches for the type and the stacking.
 - **Streaming** - table rows and chart points fill in as the model writes them. A chart fills
   the same model. Nothing is rebuilt per update.
 - **Typed, formatted values** - the model declares a type and a number format, such as
@@ -69,6 +75,10 @@ Key features:
 ```
 chatUiGridSpec(opts)          → ChatUiComponentSpec<ChatUiGridSpecProps> → ChatUiGrid → ChatUiTableView
 chatUiChartSpec(opts)         → ChatUiComponentSpec<ChatUiChartSpecProps> → ChatUiChart → ChatUiChartView
+chatUiTimeSeriesChartSpec(opts) → ChatUiComponentSpec<ChatUiTimeSeriesChartSpecProps>
+                              → ChatUiTimeSeriesChart → ChatUiTimeSeriesChartView
+chatUiCategoryChartSpec(opts) → ChatUiComponentSpec<ChatUiCategoryChartSpecProps>
+                              → ChatUiCategoryChart → ChatUiCategoryChartView
 chatUiStatCardStripSpec(opts) → ChatUiComponentSpec<ChatUiStatCardStripSpecProps> → StatCardStrip (Hoist)
 chatUiRecordCardSpec(opts)    → ChatUiComponentSpec<ChatUiRecordCardSpecProps> → ChatUiRecordCard
 chatUiStackSpec(opts)         → ChatUiComponentSpec<ChatUiStackSpecProps> → ChatUiStack
@@ -136,6 +146,8 @@ A component that can show more than fits inline has two tiers:
 |------|-------------|-----------|
 | Table | A plain HTML table: at most 8 rows and 6 columns, on Hoist's compact grid tokens | `ChatUiTableView`: one Hoist `Grid` that pages through the result, with find, a column chooser and export |
 | Chart | A Hoist `Chart` at a fixed height: at most 5 series, each sampled down to 500 points | `ChatUiChartView`: every series in full, with switchers for the type and the axes |
+| Time series chart | A Hoist time series chart at a fixed height, with no navigator or range buttons | `ChatUiTimeSeriesChartView`: the same chart with its navigator, the range buttons that fit its data, and a rebase switch |
+| Category chart | A Hoist category chart at a fixed height | `ChatUiCategoryChartView`: the same chart of the whole artifact, with switches for the types that fit its series and for the stacking |
 
 The preview is not an ag-Grid instance, so a long thread with many tables stays light. Its cells
 use the same formatter as the full grid. A table whose result fits the preview has no full tier,
@@ -295,6 +307,137 @@ the `x` column and the numeric `y` columns, one series each, or one per value of
 
 The expanded chart switches between line, column, bar and area, and picks its x and y columns
 from the artifact. A change of type updates the series in place, so a zoom survives it.
+
+### Show a time series chart
+
+`chatUiTimeSeriesChartSpec()` draws Hoist's `TimeSeriesChartModel`, so it needs Highcharts
+Stock. Its props, in the order a model writes them in OpenUI Lang:
+
+| Prop | Takes |
+|------|-------|
+| `data` | The id of an artifact, or rows: the result of a `Query()`, or a short series. Required. |
+| `timeField` | The column of dates or times. Required. |
+| `series` | A numeric column name per series, or `{field, name, type, splitBy, pane, axis, color, colorBy, dashStyle, excludeFromRebase}`. Required. |
+| `title` | Title in the header strip. |
+| `range` | A token - `1m`, `3m`, `6m`, `mtd`, `qtd`, `ytd`, `1y`, `2y`, `3y`, `5y`, `10y`, `all` - or `{start, end}`. A state prop. |
+| `rebase` | `percent` or `index100`. A state prop. |
+| `panes`, `axes`, `valueLines`, `timeBands`, `timeMarkers` | As in Hoist's `TimeSeriesChartConfig`. An axis takes a `format` - `number`, `percent` or `currency` - `decimals`, and `units` of its own. A value line takes a value color. Bands and markers take the neutral color. |
+| `filter` | Conditions a row must meet, as in a `ChatDataView`. |
+| `units` | `none`, `thousands`, `millions` or `billions`, for every value axis that is not `percent` and sets no `units` of its own. |
+
+```
+prices = Query("get_prices", {symbol: "AAPL"}, {rows: []})
+chart = TimeSeriesChart(prices.rows, "date", ["close"], "AAPL", "1y")
+```
+
+- **Data.** A string is an artifact id. The card loads up to `maxRows` rows, 5,000 by default,
+  and shows a notice with the table for a larger artifact. A list is the rows themselves. Rows
+  from a `Query()` are capped at the same `maxRows`. Rows the model writes out, in a tool call or
+  a document, are capped at the catalog's `limits.maxInlineRows`, 500 by default, if that is
+  lower. Past the cap, the card says how many rows it got and how many it takes. Rows inline may
+  hold at most 50 distinct fields, and the card reads only the fields the chart uses.
+- **Inline values.** The card reads numeric strings as numbers only in a series' `field`, and
+  ISO dates only in the time column and in columns only the filter reads. A column of
+  `YYYY-MM-DD` strings is a date at local midnight, and a column of ISO date-times a date-time.
+  A time column of epoch milliseconds works too. A `splitBy` column keeps its values as written,
+  so a code such as `007` stays a label. A date that cannot be read, such as `2024-02-30`, is a
+  problem the card names.
+- **Loading.** While a `Query()` that feeds `data` has no result yet, the card shows that its
+  rows are loading, not an empty result. See `context.isLoading`.
+- **Series.** A name is a series of that column. `splitBy` draws one series per value of a column,
+  up to 20. Past 20, the card draws the first 20 and says so in its footer. Each series gets an id
+  from its field, made unique. `excludeFromRebase` keeps a series' own
+  values while the chart rebases, as for a volume pane under prices. `colorBy: 'sign'` colors
+  values at or above zero positive and those below negative, as for daily P&L bars.
+- **State.** `range` and `rebase` are state props. A zoom writes `range` back, and the rebase
+  switch of the expanded chart writes `rebase` back to the card. An OpenUI `$variable` can drive
+  either. A relative token, such as `1y`, counts back from the last date in the data. A bound
+  value that is not a range or a rebase reads as none.
+- **Expanded.** The expanded chart always shows the navigator, and the range buttons that the
+  span of its data fills: `1m`, `3m`, `6m`, `ytd`, `1y`, `3y` and `5y` where the data runs
+  longer, then `all`.
+- **Formats.** While rebased, the chart formats values itself: a percent, or an index. Otherwise
+  each axis formats as the kit's other components do. `percent` takes fractions. `currency` shows
+  a `$` and two decimals. `units` scales every other axis, including one that Hoist adds for a
+  pane with no declared axis. An axis with `units` of its own uses them instead, so a volume pane
+  can show thousands beside prices in currency. `decimals` or `units` alone gives a `number` axis.
+- **Filter.** A filter value for a date column reads as the rows do, so `2024-01-02` is that
+  day in any time zone.
+- **Checks.** The catalog checks the schema, and what needs no data: a series split by its own
+  field, a window that ends before it starts, and Hoist's own check of the definition. Checks that
+  need the data run in the card: an unknown column, a time column with no dates, a series that is
+  not numeric, and a time that two rows of one series repeat, per split value. Hoist would draw a
+  repeated time as a jagged line, so the card asks to aggregate the rows or set `splitBy`. The card
+  then says there is nothing to chart, lists each problem, and offers the table. These do not go
+  back to the model.
+
+In OpenUI Lang, a `Query()` result also meets the program gate. A program may read at most
+100,000 values in one evaluation, and hold at most 50,000 characters. A row of a few fields
+counts about one value per field, plus one. So 5,000 rows of 3 fields fit, read once. A program
+that reads the same result in two places counts it twice. Past the cap, the program shows one
+fallback that says the data is too large to show. Rows written out in the program itself reach
+the character cap first, so write them only for a short series.
+
+### Show a category chart
+
+`chatUiCategoryChartSpec()` draws Hoist's `CategoryChartModel`: values across named categories,
+such as P&L by sector. Its props, in the order a model writes them in OpenUI Lang:
+
+| Prop | Takes |
+|------|-------|
+| `data` | The id of an artifact, or rows: the result of a `Query()`, or a short list. Required. |
+| `categoryField` | The column that names each category. Required. |
+| `series` | A numeric column name per series, or `{field, name, type, splitBy, axis, color, colorBy, sumField, intermediateSumField}`. Required. |
+| `title` | Title in the header strip. |
+| `type` | `column` (default), `bar`, `line`, `spline`, `area`, `areaspline`, `pie` or `waterfall`. A state prop. |
+| `stacking` | `normal` or `percent`. A state prop. |
+| `axes` | `{id, side, title, format, decimals, units, min, max}`, as for a time series chart. Default one axis, `main`. |
+| `valueLines` | Horizontal lines, as for a time series chart. |
+| `filter` | Conditions a row must meet, as in a `ChatDataView`. |
+| `units` | As for a time series chart. |
+
+```
+pnl = Query("get_sector_pnl", {fund: $fund}, {rows: []})
+chart = CategoryChart(pnl.rows, "sector", ["pnl", {field: "return", type: "line", axis: "ret"}], "P&L by sector", "column", null, [{id: "main", format: "currency", units: "millions"}, {id: "ret", side: "right", format: "percent"}])
+```
+
+- **When.** Values over a date or time column belong in a time series chart. The descriptions of
+  both components say so by purpose, with no component names, so they hold when an app renames a
+  component or leaves one out. Each says it is the right choice for data from a tool or query
+  result, over the legacy `chart`, which takes series the model writes out.
+- **Data.** As for a time series chart: an artifact id or rows, the same caps, and at most 50
+  distinct fields in rows inline. Numeric strings read as numbers only in a series' `field`. A
+  category or `splitBy` column keeps its values as written, so an account code such as `00123`
+  keeps its zeros in the chart, the CSV and the table. A category column of ISO dates labels each
+  category with its date.
+- **Categories.** They show in row order. The model sorts or limits the rows in its query or its
+  tool call. Rows with no category are skipped.
+- **Series.** A name is a series of that column. `splitBy` draws one series per value of a column,
+  up to 20, as for a time series chart. Each series gets an id from its field, made unique. A
+  series `type` draws a combo, such as a
+  line over columns. Give it an `axis` on the `right` for values of another scale. `colorBy: 'sign'`
+  colors values below zero negative. `dashStyle` is left out to keep the prompt short.
+- **Stacking.** `normal` stacks the series of the chart's `type`, and `percent` stacks each
+  category's shares. A series of another type, such as the line of a combo, does not stack.
+- **Pie.** A pie takes one series that is not split and sets no type.
+- **Waterfall.** `sumField` names a boolean column that marks a total row, and
+  `intermediateSumField` one that marks a subtotal row. Hoist computes the sums, so the value of a
+  sum row is ignored. A waterfall needs the Highcharts `highcharts-more` module.
+- **State.** `type` and `stacking` are state props. The switches of the expanded chart write them
+  back to the card, and an OpenUI `$variable` can drive either, such as from a segmented control.
+  A bound value that is not a type or a stacking reads as none. A chart switched away from a
+  waterfall drops the sum fields, and draws the other rows.
+- **Expanded.** The type switch offers column, bar, line and area, a pie where the series fit one,
+  and the props' own type. The stacking switch shows for a type that stacks, with more than one
+  series.
+- **Checks.** The catalog checks the schema, and what needs no data: a series split by its own
+  field, and Hoist's own check, such as a pie with two series. A sum field on a series that is not
+  a waterfall is no problem, so that a bound `type` can move off a waterfall and back. Checks that
+  need the data run in the card: an unknown column, a series that is not numeric, a sum field that
+  is not boolean, and a category that two rows of one series repeat, per split value. Hoist keeps
+  one point per category, so rows per sector and fund, charted by sector, would label one fund's
+  value as the sector's. The card asks to aggregate the rows or set `splitBy`. The card then says
+  there is nothing to chart, lists each problem, and offers the table.
 
 ### Show a stat card strip and a record card
 
@@ -691,6 +834,12 @@ and `description`, the text that tells the model when to use the component.
 | | `maxRows` | `number` | Most rows of an artifact to chart, by reference. Default 5,000. |
 | | `height` | `number` | Chart body height, in pixels. Default the `--xh-chat-chart-height` variable. |
 | | `byReference` | `boolean` | Take an artifact and a chart view, not series. Default false. |
+| `chatUiTimeSeriesChartSpec` | `maxRows` | `number` | Most rows from an artifact or a `Query()`. Rows written out stop at `limits.maxInlineRows` if lower. Default 5,000. |
+| | `maxSeries` | `number` | Most series the model may declare. Default 8. |
+| | `height` | `number` | Chart body height, in pixels. Default the `--xh-chat-chart-height` variable. |
+| `chatUiCategoryChartSpec` | `maxRows` | `number` | Most rows from an artifact or a `Query()`. Rows written out stop at `limits.maxInlineRows` if lower. Default 5,000. |
+| | `maxSeries` | `number` | Most series the model may declare. Default 8. |
+| | `height` | `number` | Chart body height, in pixels. Default the `--xh-chat-chart-height` variable. |
 | `chatUiStatCardStripSpec` | `maxItems` | `number` | Most figures. Default 4. |
 | | `maxTrendPoints` | `number` | Most values in the trend of a figure. Default 60. |
 | `chatUiRecordCardSpec` | `maxFields` | `number` | Most fields. Default 16. |
@@ -739,6 +888,10 @@ ChatUiGrid.defaults.exportConfirmAbove = 50_000;
 | `ChatUiChart` | `title`, `type`, `xAxis`, `yAxis`, `series` | `isPartial`, `height`, `dataHandle`, `registry`, `view` |
 | `ChatUiTableView` | - | `request`, `tbarItems`, `panelProps` |
 | `ChatUiChartView` | - | `request`, `tbarItems`, `panelProps` |
+| `ChatUiTimeSeriesChart` | `timeField`, `series`, `title`, `range`, `rebase` and the rest above | `rows`, `dataHandle`, `registry`, `isPartial`, `isLoading`, `height`, `onPropChange` |
+| `ChatUiTimeSeriesChartView` | - | `request`, `tbarItems`, `panelProps` |
+| `ChatUiCategoryChart` | `categoryField`, `series`, `title`, `type`, `stacking` and the rest above | `rows`, `dataHandle`, `registry`, `isPartial`, `isLoading`, `height`, `onPropChange` |
+| `ChatUiCategoryChartView` | - | `request`, `tbarItems`, `panelProps` |
 | `ChatUiRecordCard` | `title`, `subtitle`, `fields`, `actions` | `chatModel`, `runActionAsync`, `isPartial` |
 | `ChatUiStack` | `direction`, `gap`, `title` | `children` |
 | `ChatUiMarkdown` | `text` | `isPartial` |
@@ -823,6 +976,17 @@ The format descriptions in each schema tell the model so.
 
 `ChatUiChart` renders a Hoist `Chart`, which shows a placeholder if the app has not installed
 Highcharts. Install it in `Bootstrap.ts` with `installHighcharts()`.
+
+### Expecting a time series chart without Highcharts Stock
+
+`ChatUiTimeSeriesChart` renders Hoist's time series chart, which draws with Highcharts Stock. If
+the app loaded base Highcharts only, the chart shows Hoist's error placeholder. See Hoist's
+`cmp/chart` README for how to load Stock.
+
+### Expecting a waterfall without `highcharts-more`
+
+`ChatUiCategoryChart` draws a waterfall with the Highcharts `highcharts-more` module. If the app
+has not imported it, a waterfall shows Hoist's error placeholder. Other category charts draw.
 
 ### Expecting a treemap without its Highcharts modules
 

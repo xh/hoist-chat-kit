@@ -137,6 +137,10 @@ describe('ChatUiCatalog export', () => {
             ['a description', {components: [{...GRID, description: 'A grid.'}, STACK]}],
             ['a schema', {components: [{...GRID, props: {type: 'object'}, dataProps: []}, STACK]}],
             ['a component', {components: [GRID]}],
+            [
+                'a row cap',
+                {components: [{...GRID, rowProps: [{name: 'columns', maxInlineRows: 20}]}, STACK]}
+            ],
             ['the instructions', {instructions: 'Be brief.'}],
             ['the tag prefix', {tagPrefix: 'acme-'}],
             ['a limit', {limits: {maxElements: 10}}]

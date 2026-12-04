@@ -118,6 +118,13 @@ streams sets it. Unset, the document is complete. Inside a partial document, an 
 the rest of the document arrives. A text format that knows when each element completes sets it.
 In a complete document, every element runs the full checks, whatever its own `isPartial` says.
 
+An element sets `isLoading: true` while the data its props read is still loading, so that they
+hold placeholders. The OpenUI Lang format sets it for an element that reads a `Query()` with no
+result yet. The component gets it as `context.isLoading`, and can show that its data is loading
+rather than an empty result. Only code that runs queries sets it. The catalog drops it from a
+document that the model writes, through the document tool or an `xh.chat.ui` data part, so that
+no card waits for rows that never come.
+
 A document can have `state`: values that the user changes, with props that follow them. A format
 or an adapter for a protocol with a data model sets it, in code. The catalog then renders what the
 state resolves to, and renders again when the state changes. See
@@ -653,7 +660,32 @@ a loaded range is cached for the life of the registry. Each row gets a synthetic
 with duplicate values in its own `id` column cannot break the store.
 
 Inline data stays fine for small components, such as stat card strips and record cards, under schema
-`maxItems`.
+`maxItems`. The catalog caps every array prop at `limits.maxInlineRows`, 500 by default. A prop
+that must take more rows inline, such as the points of a time series from an OpenUI `Query()`,
+sets a cap of its own in `rowProps`:
+
+```typescript
+rowProps: [{name: 'rows', maxInlineRows: 5000}]
+```
+
+A cap in `rowProps` is for rows that arrive from a data query at run time. How far it applies
+depends on the delivery mode:
+
+- **OpenUI Lang.** A program's rows come from a `Query()`, so the prop's own cap applies in full.
+  The OpenUI Lang prompt states each such cap.
+- **Tools, documents and tags.** The model writes the rows out itself, so the cap is the lesser of
+  the prop's cap and `limits.maxInlineRows`. The prompt states the catalog cap, and the schema of
+  a prop names no larger one. Larger data goes by reference.
+
+A cap may be lower than the catalog's in every mode. A call over the cap fails with the prop's
+path and its cap, as in `rows: expected at most 500 items inline, got 520`. `validate()` and
+`validateDocument()` check the cap on written rows. Pass `queryRows: true` to check a prop's own
+cap in full. Rendering applies each prop's own cap, as rows may come from a query.
+
+One prop can take either form. Type it as an `anyOf` with a string branch and a list branch,
+and list it in both `dataProps` and `rowProps`. The catalog resolves a string to a handle in
+`context.data`, and passes a list to `render` as it is. The OpenUI Lang prompt tells the model
+that such a prop takes the rows of a `Query()` result.
 
 ### Slice data with a view
 
@@ -945,7 +977,8 @@ An app can give a component another name, so read `kitComponent` to know a kit c
 | `result` | `(props) => string` | The result sent to the model once the component shows. Default "Rendered `<name>` for the user." |
 | `example` | `P` | Example props, shown to the model in the prompt. |
 | `slots` | `string[]` | Child lists of a container: `default` for `children`, other names for named slots. Default none. |
-| `dataProps` | `(string \| ChatUiDataPropSpec)[]` | Props that name an artifact, typed as strings. Each takes a `pageSize`, default 100, and a `maxRows`. |
+| `dataProps` | `(string \| ChatUiDataPropSpec)[]` | Props that name an artifact, typed as strings, or as an `anyOf` with a string branch for a prop that also takes the rows. Each takes a `pageSize`, default 100, and a `maxRows`. |
+| `rowProps` | `ChatUiRowPropSpec[]` | Array props with a cap of their own on inline items: each a `name` and a `maxInlineRows`, in place of the catalog's. A cap above the catalog's applies only to rows from a query. Default none. |
 | `stateProps` | `string[]` | Props that hold a value the user changes. `props` holds the current value, and `context.setProp()` writes one. Default none. |
 | `standalone` | `boolean` | False for a component that shows only inside a nested answer, with no tool or tag of its own. Default true. |
 
@@ -1034,7 +1067,7 @@ first. A parser that keeps state per part keys it by all three.
 |----------|------|-------------|
 | `maxElements` | `number` | Most elements in one document. Default 50. |
 | `maxDepth` | `number` | Most levels of nesting, counting the root. Default 8. |
-| `maxInlineRows` | `number` | Most items in any array prop of one element. Default 500. |
+| `maxInlineRows` | `number` | Most items in any array prop of one element, unless the component's `rowProps` sets a cap for the prop. Default 500. |
 
 ### ChatDataHandle
 

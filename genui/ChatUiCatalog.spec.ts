@@ -1,7 +1,7 @@
 import {fragment} from '@xh/hoist/cmp/layout';
 import type {PlainObject} from '@xh/hoist/core';
 import {initTestAppAsync} from '@xh/hoist/test-support';
-import {sortBy} from 'lodash';
+import {sortBy, times} from 'lodash';
 import type {ReactNode} from 'react';
 import {renderToStaticMarkup} from 'react-dom/server';
 import {beforeAll, describe, expect, it, onTestFinished, vi} from 'vitest';
@@ -17,7 +17,11 @@ import {
 import {ScriptedChatTransport, dataEvents, textEvents, toolCallEvents} from '../transport';
 import type {ChatUiAdapter} from './ChatUiAdapter';
 import {ChatUiCatalog, type ChatUiCatalogConfig} from './ChatUiCatalog';
-import type {ChatUiComponentSpec, ChatUiDocumentContext} from './ChatUiComponentSpec';
+import type {
+    ChatUiComponentSpec,
+    ChatUiDocumentContext,
+    ChatUiRowPropSpec
+} from './ChatUiComponentSpec';
 import type {ChatUiDocument} from './ChatUiDocument';
 import type {ChatUiTextFormat} from './ChatUiTextFormat';
 import type {ChatUiDocumentSegment} from './ChatUiTextSegment';
@@ -236,6 +240,138 @@ describe('ChatUiCatalog', () => {
 
             expect(catalog.validate('metrics', partial, {isPartial: true})).toEqual([]);
             expect(catalog.validate('metrics', partial)).not.toEqual([]);
+        });
+    });
+
+    describe('inline row caps', () => {
+        it('caps every array prop at maxInlineRows, 500 by default', () => {
+            const catalog = new ChatUiCatalog({components: [POINTS]});
+
+            expect(catalog.limits.maxInlineRows).toBe(500);
+            expect(catalog.validate('points', {rows: rows(500), tags: tags(500)})).toEqual([]);
+            expect(catalog.validate('points', {rows: rows(501), tags: tags(501)})).toEqual([
+                'rows: expected at most 500 items inline, got 501 - pass large data by reference',
+                'tags: expected at most 500 items inline, got 501 - pass large data by reference'
+            ]);
+        });
+
+        it('caps rows the model writes at the lesser of the prop cap and the catalog cap', () => {
+            const catalog = new ChatUiCatalog({
+                components: [
+                    {
+                        ...POINTS,
+                        rowProps: [
+                            {name: 'rows', maxInlineRows: 5000},
+                            {name: 'tags', maxInlineRows: 3}
+                        ]
+                    }
+                ]
+            });
+
+            expect(catalog.validate('points', {rows: rows(500), tags: tags(3)})).toEqual([]);
+            expect(catalog.validate('points', {rows: rows(501), tags: tags(4)})).toEqual([
+                'rows: expected at most 500 items inline, got 501 - pass large data by reference',
+                'tags: expected at most 3 items inline, got 4 - pass large data by reference'
+            ]);
+        });
+
+        it('takes the cap a prop sets in full for rows that a query may give at run time', () => {
+            const catalog = new ChatUiCatalog({
+                components: [{...POINTS, rowProps: [{name: 'rows', maxInlineRows: 5000}]}]
+            });
+
+            expect(
+                catalog.validate('points', {rows: rows(5000), tags: tags(500)}, {queryRows: true})
+            ).toEqual([]);
+            expect(
+                catalog.validate('points', {rows: rows(5000), tags: tags(501)}, {queryRows: true})
+            ).toEqual([
+                'tags: expected at most 500 items inline, got 501 - pass large data by reference'
+            ]);
+        });
+
+        it("names the prop and its own cap, under the element's path, when props exceed it", () => {
+            const catalog = new ChatUiCatalog({
+                    components: [
+                        {
+                            ...POINTS,
+                            rowProps: [
+                                {name: 'rows', maxInlineRows: 5000},
+                                {name: 'tags', maxInlineRows: 3}
+                            ]
+                        }
+                    ]
+                }),
+                doc: ChatUiDocument = {
+                    root: 'p',
+                    elements: {p: {component: 'points', props: {rows: rows(5001), tags: tags(4)}}}
+                };
+
+            expect(catalog.validateDocument(doc, {queryRows: true})).toEqual([
+                'elements.p.props.rows: expected at most 5000 items inline, got 5001 - pass ' +
+                    'large data by reference',
+                'elements.p.props.tags: expected at most 3 items inline, got 4 - pass large ' +
+                    'data by reference'
+            ]);
+            expect(catalog.validateDocument(doc)[0]).toBe(
+                'elements.p.props.rows: expected at most 500 items inline, got 5001 - pass ' +
+                    'large data by reference'
+            );
+        });
+
+        it('sends the cap on written rows back to the model in the error of a tool call', async () => {
+            const tool = new ChatUiCatalog({
+                components: [{...POINTS, rowProps: [{name: 'rows', maxInlineRows: 5000}]}]
+            }).tools[0];
+
+            await expect(execute(tool, {rows: rows(501)})).rejects.toThrow(
+                '- rows: expected at most 500 items inline, got 501'
+            );
+        });
+
+        it('renders rows past the catalog cap up to the prop cap, as a query may give them', () => {
+            const catalog = new ChatUiCatalog({
+                    components: [
+                        {
+                            ...POINTS,
+                            rowProps: [{name: 'rows', maxInlineRows: 5000}],
+                            render: ({rows: points}) => `${points.length} points`
+                        }
+                    ]
+                }),
+                render = (count: number) =>
+                    markup(
+                        catalog.renderDocument(
+                            {
+                                root: 'p',
+                                elements: {p: {component: 'points', props: {rows: rows(count)}}}
+                            },
+                            {...textContext(), isPartial: false}
+                        )
+                    );
+            const warn = vi.spyOn(console, 'warn').mockImplementation(() => {});
+            onTestFinished(() => warn.mockRestore());
+
+            expect(render(2000)).toBe('2000 points');
+            expect(render(5001)).toContain('could not be displayed');
+        });
+
+        it('refuses a row prop that its schema does not declare, or with no cap of 1 or more', () => {
+            // Specs as JavaScript might write them, past the types.
+            const create = (rowProps: PlainObject[]) => () =>
+                new ChatUiCatalog({
+                    components: [{...POINTS, rowProps: rowProps as ChatUiRowPropSpec[]}]
+                });
+
+            expect(create([{name: 'rows', maxInlineRows: 1}])).not.toThrow();
+            [
+                [{name: 'other', maxInlineRows: 10}],
+                [{name: 'rows'}],
+                [{name: 'rows', maxInlineRows: 0}],
+                [{name: 'rows', maxInlineRows: 2.5}]
+            ].forEach(it =>
+                expect(create(it)).toThrow("component 'points' must list its rowProps as props")
+            );
         });
     });
 
@@ -1013,6 +1149,27 @@ const NOTE: ChatUiComponentSpec<{text: string}> = {
     props: {type: 'object', required: ['text'], properties: {text: {type: 'string'}}},
     render: ({text}) => `(${text})`
 };
+
+const POINTS: ChatUiComponentSpec<{rows: PlainObject[]; tags: string[]}> = {
+    name: 'points',
+    description: 'Points over time.',
+    props: {
+        type: 'object',
+        properties: {
+            rows: {type: 'array', items: {type: 'object'}},
+            tags: {type: 'array', items: {type: 'string'}}
+        }
+    },
+    render: () => null
+};
+
+function rows(count: number): PlainObject[] {
+    return times(count, it => ({x: it, y: it * 2}));
+}
+
+function tags(count: number): string[] {
+    return times(count, it => `t${it}`);
+}
 
 /** A catalog with one component whose `value` prop has the given schema. */
 function catalogWithProp(schema: PlainObject): ChatUiCatalog {

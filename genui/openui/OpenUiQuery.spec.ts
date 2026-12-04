@@ -1,6 +1,7 @@
 import {act, fireEvent, render, screen, waitFor} from '@testing-library/react';
 import {div, fragment} from '@xh/hoist/cmp/layout';
 import {type PlainObject, XH} from '@xh/hoist/core';
+import {runInAction} from '@xh/hoist/mobx';
 import {initTestAppAsync} from '@xh/hoist/test-support';
 import {beforeAll, describe, expect, it, onTestFinished, vi} from 'vitest';
 import {ChatModel, type ChatToolSpec, chatToolResult} from '../../core';
@@ -146,6 +147,23 @@ describe('OpenUI Lang queries', () => {
             expect(getSales.execute).toHaveBeenCalledTimes(2);
         });
 
+        it('says the data is too large to show for a result past the cap on values', async () => {
+            silenceLogs();
+            const rows = Array.from({length: 40_000}, (_, idx) => ({d: idx, v: idx, w: idx})),
+                getSales = {
+                    ...salesTool(),
+                    execute: vi.fn(async () => ({total: 1, rows}))
+                };
+            renderProgram(SALES, {tools: [getSales], queryTools: ['get_sales']});
+
+            await waitFor(() =>
+                expect(document.body.textContent).toContain(
+                    'The data that this view reads is too large to show'
+                )
+            );
+            expect(document.body.textContent).toContain('Ask for fewer rows or fields');
+        });
+
         it('stops its refreshes once the program goes away', async () => {
             vi.useFakeTimers();
             const getSales = salesTool(),
@@ -159,6 +177,113 @@ describe('OpenUI Lang queries', () => {
             await vi.advanceTimersByTimeAsync(120000);
             expect(getSales.execute).toHaveBeenCalledTimes(1);
             expect(getSales.execute.mock.calls[0][1].signal.aborted).toBe(true);
+        });
+    });
+
+    describe('loading', () => {
+        it('marks an element loading while its query has no result, then clears it', async () => {
+            let resolve: (value: PlainObject) => void;
+            const getSales = {
+                ...salesTool(),
+                execute: vi.fn(() => new Promise<PlainObject>(it => (resolve = it)))
+            };
+            renderProgram(SALES, {tools: [getSales], queryTools: ['get_sales']});
+
+            await settleAsync();
+            expect(isLoading()).toBe(true);
+            expect(text('note')).toBe('Total 0');
+            expect(isLoading('field')).toBe(false);
+
+            await act(async () => resolve({total: 5}));
+            await waitFor(() => expect(text('note')).toBe('Total 5'));
+            expect(isLoading()).toBe(false);
+        });
+
+        it('marks an element loading while the program streams in the latest reply', async () => {
+            renderProgram(SALES, {
+                tools: [salesTool()],
+                queryTools: ['get_sales'],
+                isStreaming: true
+            });
+
+            await settleAsync();
+            expect(isLoading()).toBe(true);
+        });
+
+        it('marks an element loading through a statement that reads the query', async () => {
+            let resolve: (value: PlainObject) => void;
+            const getSales = {
+                ...salesTool(),
+                execute: vi.fn(() => new Promise<PlainObject>(it => (resolve = it)))
+            };
+            renderProgram(
+                SALES.replace(
+                    'note = Note("Total " + sales.total)',
+                    't = sales.total\nnote = Note("Total " + t)'
+                ),
+                {tools: [getSales], queryTools: ['get_sales']}
+            );
+
+            await settleAsync();
+            expect(isLoading()).toBe(true);
+
+            await act(async () => resolve({total: 3}));
+            await waitFor(() => expect(text('note')).toBe('Total 3'));
+            expect(isLoading()).toBe(false);
+        });
+
+        it('does not mark an element loading once its query fails', async () => {
+            silenceLogs();
+            const getSales = {
+                ...salesTool(),
+                execute: vi.fn(async () => {
+                    throw new Error('boom');
+                })
+            };
+            renderProgram(SALES, {tools: [getSales], queryTools: ['get_sales']});
+
+            await waitFor(() => expect(getSales.execute).toHaveBeenCalled());
+            await settleAsync();
+            expect(isLoading()).toBe(false);
+        });
+
+        it('does not mark an element loading in an older reply, whose queries wait', async () => {
+            const getSales = salesTool();
+            renderProgram(SALES, {tools: [getSales], queryTools: ['get_sales'], isLatest: false});
+
+            await settleAsync();
+            expect(getSales.execute).not.toHaveBeenCalled();
+            expect(isLoading()).toBe(false);
+        });
+
+        it('does not mark an element loading when a limit refuses its queries', async () => {
+            silenceLogs();
+            const getSales = salesTool();
+            renderProgram(SALES, {tools: [getSales], queryTools: ['get_sales'], maxCalls: 0});
+
+            await settleAsync();
+            expect(getSales.execute).not.toHaveBeenCalled();
+            expect(isLoading()).toBe(false);
+        });
+
+        it('does not evaluate a program in an older reply again as a new reply streams', async () => {
+            const getSales = salesTool(),
+                {chatModel} = renderProgram(SALES, {
+                    tools: [getSales],
+                    queryTools: ['get_sales'],
+                    isLatest: false
+                });
+            await settleAsync();
+            const before = noteRenders;
+
+            for (let i = 0; i < 5; i++) {
+                await act(async () => {
+                    runInAction(() => {
+                        (chatModel as PlainObject).messages = [...chatModel.messages];
+                    });
+                });
+            }
+            expect(noteRenders).toBe(before);
         });
     });
 
@@ -198,6 +323,9 @@ describe('OpenUI Lang queries', () => {
 //------------------
 // Helpers
 //------------------
+// Renders of the note component, to tell when a program evaluates again.
+let noteRenders = 0;
+
 const STACK: ChatUiComponentSpec = {
         name: 'stack',
         description: 'A vertical stack.',
@@ -215,7 +343,14 @@ const STACK: ChatUiComponentSpec = {
             additionalProperties: false,
             properties: {text: {type: 'string', maxLength: 200}}
         },
-        render: ({text}) => div({'data-testid': 'note', item: text} as PlainObject)
+        render: ({text}, {isLoading}) => {
+            noteRenders++;
+            return div({
+                'data-testid': 'note',
+                'data-loading': String(isLoading),
+                item: text
+            } as PlainObject);
+        }
     },
     // Shows its label and value, and sets the value to `apac` on click.
     FIELD: ChatUiComponentSpec<{label: string; value?: string}> = {
@@ -282,14 +417,27 @@ function createCatalog(opts: Partial<OpenUiLangFormatOptions> = {}): ChatUiCatal
 // Renders a program as the message view does, in a chat with the given tools.
 function renderProgram(
     program: string,
-    opts: Partial<OpenUiLangFormatOptions> & {tools?: ChatToolSpec[]; isStreaming?: boolean}
+    opts: Partial<OpenUiLangFormatOptions> & {
+        tools?: ChatToolSpec[];
+        isStreaming?: boolean;
+        // False for a program in an older reply, with a later one after it.
+        isLatest?: boolean;
+    }
 ) {
-    const {tools = [], isStreaming = false, ...formatOpts} = opts,
+    const {tools = [], isStreaming = false, isLatest = true, ...formatOpts} = opts,
         catalog = createCatalog({bindings: true, ...formatOpts}),
         chatModel = new ChatModel({
             tools,
-            // The chat holds the reply with the program, as its latest.
-            initialMessages: [{id: 'm1', role: 'assistant', parts: []}],
+            // The chat holds the reply with the program, as its latest unless told otherwise.
+            initialMessages: [
+                {id: 'm1', role: 'assistant', parts: []},
+                ...(isLatest
+                    ? []
+                    : [
+                          {id: 'u2', role: 'user' as const, parts: []},
+                          {id: 'm2', role: 'assistant' as const, parts: []}
+                      ])
+            ],
             transport: new ScriptedChatTransport({respond: () => textEvents('Done.'), delayMs: 0})
         }),
         context: Omit<ChatUiDocumentContext, 'isPartial'> = {
@@ -306,7 +454,16 @@ function renderProgram(
     onTestFinished(() => chatModel.destroy());
 
     const ret = render(view(program, isStreaming));
-    return {...ret, rerender: (source: string) => ret.rerender(view(source, false))};
+    return {
+        ...ret,
+        chatModel,
+        rerender: (source: string, streaming: boolean = false) =>
+            ret.rerender(view(source, streaming))
+    };
+}
+
+function isLoading(testId: string = 'note'): boolean {
+    return screen.getAllByTestId(testId)[0].getAttribute('data-loading') === 'true';
 }
 
 function text(testId: string): string {

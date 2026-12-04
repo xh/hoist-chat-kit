@@ -152,7 +152,9 @@ export interface OpenUiTranslation {
  *   action in a list of actions.
  * - With a `runtime`, the result holds evaluated props. A prop that is a two-way binding takes
  *   its current value, with a binding in the element's `bindings`. An action is the plan that
- *   lang-core made of it: one kit action, or a `state` action for steps that act on state.
+ *   lang-core made of it: one kit action, or a `state` action for steps that act on state. An
+ *   element whose props read a `Query()` that is still on its first load has `isLoading`, as its
+ *   props hold the query's defaults.
  */
 export function openUiToDocument(
     result: ParseResult,
@@ -233,6 +235,7 @@ export function openUiToDocument(
             }
         });
         element.isPartial = isPartialElement;
+        if (runtime?.isStatementLoading(statement)) element.isLoading = true;
         return id;
     };
     const rootId = root

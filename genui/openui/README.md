@@ -244,7 +244,7 @@ places reaches the limit sooner.
 | The variable of an `@Each` | A plain name in quotes, of at most 64 characters, that no statement has | The program is refused |
 | Components a program writes, with each shared statement counted at each use | 4 times the catalog's `maxElements` | The program is refused before the parse. The catalog then refuses a document past `maxElements` |
 | Values that the statements expand to, and that the defaults of the `$variables` cost | 100,000 | The program is refused before the parse |
-| Values that one evaluation costs, and that the state and the query results it reads hold | 100,000 | The program shows one fallback. Queries keep their last result |
+| Values that one evaluation costs, and that the state and the query results it reads hold | 100,000 | The program shows one fallback. Where the state and query results alone pass the cap, its caption says the data is too large to show. Queries keep their last result |
 | `@Each` inside `@Each` | 3 levels | The program is refused |
 | Steps in one action | 8 | The action is disabled |
 | Characters in the summary of an action | 1,000 | The action is disabled |
@@ -366,11 +366,13 @@ of its own:
 ```typescript
 import {ChatModel} from '@xh/hoist-chat-kit/core';
 import {
+    chatUiCategoryChartSpec,
     chatUiChartSpec,
     chatUiGridSpec,
     chatUiStatCardStripSpec,
     chatUiStackSpec,
-    chatUiMarkdownSpec
+    chatUiMarkdownSpec,
+    chatUiTimeSeriesChartSpec
 } from '@xh/hoist-chat-kit/desktop/cmp/genui';
 import {ChatUiCatalog} from '@xh/hoist-chat-kit/genui';
 import {openUiLangFormat} from '@xh/hoist-chat-kit/genui/openui';
@@ -384,7 +386,9 @@ export class AnalystModel extends HoistModel {
             chatUiMarkdownSpec(),
             chatUiStatCardStripSpec(),
             chatUiGridSpec({maxRows: 50}),
-            chatUiChartSpec()
+            chatUiChartSpec(),
+            chatUiTimeSeriesChartSpec(),
+            chatUiCategoryChartSpec()
         ],
         textFormats: [openUiLangFormat({root: 'stack'})],
         modes: ['openui'],
@@ -476,7 +480,8 @@ The kit adds these rules, before your own:
 - Keep a `@ToAssistant` message to 200 characters, and its context to a flat object of at most 8
   short values. This rule shows only when a component takes actions.
 - Ask for input in words, where the catalog has no component with `stateProps`.
-- Stay within the catalog's `limits` on components, depth and list items.
+- Stay within the catalog's `limits` on components, depth and list items. A rule follows for
+  each prop that a component lists in `rowProps`, with the prop's own cap on items.
 
 The kit places these rules, and yours, at the end of lang-core's own list of rules, ahead of its
 final checks.
@@ -641,6 +646,22 @@ called from a program.
 A query result is data only. The kit drops the artifacts that a tool returns with
 `chatToolResult(output, {artifacts})`, so a component that takes data by reference cannot show
 the result of a `Query()`. For a table by reference, have the assistant call the tool.
+
+A data prop that also takes rows - one typed as an `anyOf` with a string branch - takes a query
+result as it is. The built-in `timeSeriesChart` and `categoryChart` have one:
+
+```
+prices = Query("get_prices", {symbol: "AAPL"}, {rows: []})
+chart = TimeSeriesChart(prices.rows, "date", ["close"], "AAPL", "1y")
+```
+
+Until the query has a result, the element's props hold its defaults, and the kit marks the
+element `isLoading`. A component reads it as `context.isLoading`, and can show that its data is
+loading rather than empty.
+
+The rows count toward the gate's cap on values, at each place that reads them. See
+[Show a time series chart](../../desktop/cmp/genui/README.md#show-a-time-series-chart) for the
+sizes that fit.
 
 **Avoid:** listing a tool that changes data in `queryTools`. A query runs with no click, as often
 as its arguments change.

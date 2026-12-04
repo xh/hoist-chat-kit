@@ -8,6 +8,17 @@
     white-space: nowrap;
   }
 
+  // A note under the chart on what it leaves out, cut short to the panel's width.
+  &__note {
+    color: var(--xh-chat-meta-text-color);
+    font-size: var(--xh-chat-meta-font-size);
+    min-width: 0;
+    overflow: hidden;
+    padding: 0 8px;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+
   &__select {
     min-width: 0;
   }

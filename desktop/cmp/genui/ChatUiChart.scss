@@ -30,6 +30,13 @@
     color: var(--xh-chat-busy-color);
   }
 
+  // A note in the footer on what the chart leaves out, cut short to the card's width.
+  &__note {
+    min-width: 0;
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
+
   &__open {
     color: var(--xh-chat-citation-text-color, var(--xh-intent-primary-text-color));
   }

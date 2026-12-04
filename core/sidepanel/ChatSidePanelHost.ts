@@ -1,3 +1,4 @@
+import type {PlainObject} from '@xh/hoist/core';
 import type {ChatArtifactRegistry} from '../../genui/ChatArtifactRegistry';
 import type {ChatChartView, ChatDataView} from '../../genui/ChatDataView';
 import type {ChatSourcePart} from '../message/ChatPart';
@@ -68,8 +69,65 @@ export interface ChatChartRequest {
     title?: string;
 }
 
+/**
+ * A request to show a time series chart in the side panel, with its navigator and range buttons.
+ * The kit renders it - see `ChatUiTimeSeriesChartView`.
+ */
+export interface ChatTimeSeriesChartRequest {
+    type: 'timeSeriesChart';
+
+    /** Id of the result set, in `registry`. */
+    artifactId: string;
+
+    /** The chart's props as the model wrote them, with the range and rebase the card shows. */
+    props: PlainObject;
+
+    /** The registry that holds the artifact - see {@link ChatTableRequest.registry}. */
+    registry?: ChatArtifactRegistry;
+
+    /** Title for the panel - the card's title. */
+    title?: string;
+
+    /**
+     * Called as the user changes the range or the rebase of the full chart, so that the card
+     * that opened it shows the same.
+     */
+    onStateChange?: (state: {range: unknown; rebase: string}) => void;
+}
+
+/**
+ * A request to show a category chart in the side panel, with a switch for its type. The kit
+ * renders it - see `ChatUiCategoryChartView`.
+ */
+export interface ChatCategoryChartRequest {
+    type: 'categoryChart';
+
+    /** Id of the result set, in `registry`. */
+    artifactId: string;
+
+    /** The chart's props as the model wrote them, with the type and stacking the card shows. */
+    props: PlainObject;
+
+    /** The registry that holds the artifact - see {@link ChatTableRequest.registry}. */
+    registry?: ChatArtifactRegistry;
+
+    /** Title for the panel - the card's title. */
+    title?: string;
+
+    /**
+     * Called as the user changes the type or the stacking of the full chart, so that the card
+     * that opened it shows the same.
+     */
+    onStateChange?: (state: {type: string; stacking: string}) => void;
+}
+
 /** What the side panel can show - see {@link ChatSidePanelHost}. */
-export type ChatSidePanelRequest = ChatDocumentRequest | ChatTableRequest | ChatChartRequest;
+export type ChatSidePanelRequest =
+    | ChatDocumentRequest
+    | ChatTableRequest
+    | ChatChartRequest
+    | ChatTimeSeriesChartRequest
+    | ChatCategoryChartRequest;
 
 /**
  * What a component needs to open content in the chat's side panel: the one open request, a check

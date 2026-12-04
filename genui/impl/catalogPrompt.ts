@@ -42,7 +42,8 @@ export function createPrompt(
         '- Write the props in the order the schema lists them - for example the columns ' +
             'before the rows - so that the component can render as you write.',
         '- Keep the data within the limits of the schema, such as the maximum number of rows ' +
-            'or items. Pick the most relevant data, or summarize it, rather than exceed a limit.',
+            `or items, and write out at most ${source.limits.maxInlineRows} items in any list. ` +
+            'Pick the most relevant data, or summarize it, rather than exceed a limit.',
         hasDataProps
             ? '- Some props name data by reference. Pass the id of a result a tool returned, ' +
               'and never write out its rows.'

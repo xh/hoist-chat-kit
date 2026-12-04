@@ -642,8 +642,28 @@ function createKitRules(
             : null,
         ...createCatalogRules(catalog),
         `A program holds at most ${maxElements} components, nested at most ${maxDepth} deep, ` +
-            `with at most ${maxInlineRows} items in any list.`
+            `with at most ${maxInlineRows} items in any list.`,
+        ...createRowPropRules(catalog, library)
     ]);
+}
+
+// A rule for each prop with a cap of its own on the items it holds - see `rowProps`.
+function createRowPropRules(catalog: ChatUiCatalog, library: OpenUiLibrary): string[] {
+    return catalog.components.flatMap(spec =>
+        (spec.rowProps ?? []).map(
+            it =>
+                `The ${it.name} argument of ${getOpenUiName(library, spec.name)} holds at ` +
+                `most ${it.maxInlineRows} items.`
+        )
+    );
+}
+
+// The OpenUI name of a catalog component, or the catalog name if the library has none.
+function getOpenUiName(library: OpenUiLibrary, component: string): string {
+    return (
+        findKey(library.components, (_, key) => library.toCatalogName(key) === component) ??
+        component
+    );
 }
 
 // A rule for a catalog that gives the user nothing to enter.
@@ -691,9 +711,7 @@ function formatCall(
     const {component, props = {}, children, slots} = element,
         spec = catalog.getComponent(component),
         specSlots = spec?.slots ?? [],
-        openUiName =
-            findKey(library.components, (_, key) => library.toCatalogName(key) === component) ??
-            component,
+        openUiName = getOpenUiName(library, component),
         def = getOwn(library.schema.$defs as PlainObject, openUiName),
         refs: string[] = [];
 

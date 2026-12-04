@@ -17,7 +17,9 @@ import {
     ChatSidePanelModel
 } from '../../../core';
 import {getSourceFileName, isWebUrl, openSourceUrl} from '../../../impl/SourceUtils';
+import {chatUiCategoryChartView} from '../genui/ChatUiCategoryChartView';
 import {chatUiChartView} from '../genui/ChatUiChartView';
+import {chatUiTimeSeriesChartView} from '../genui/ChatUiTimeSeriesChartView';
 import {chatUiTableView} from '../genui/ChatUiTableView';
 import '../../../styles/vars.scss';
 import './ChatSidePanel.scss';
@@ -89,6 +91,32 @@ export const [ChatSidePanel, chatSidePanel] = hoistCmp.withFactory<ChatSidePanel
                         ...panelProps,
                         title: label,
                         icon: Icon.chartLine(),
+                        headerItems: [closeButton(model)]
+                    }
+                });
+                break;
+            case 'timeSeriesChart':
+                label = request.title || 'Chart';
+                item = chatUiTimeSeriesChartView({
+                    key: getRequestKey(request),
+                    request,
+                    panelProps: {
+                        ...panelProps,
+                        title: label,
+                        icon: Icon.chartLine(),
+                        headerItems: [closeButton(model)]
+                    }
+                });
+                break;
+            case 'categoryChart':
+                label = request.title || 'Chart';
+                item = chatUiCategoryChartView({
+                    key: getRequestKey(request),
+                    request,
+                    panelProps: {
+                        ...panelProps,
+                        title: label,
+                        icon: Icon.chartBar(),
                         headerItems: [closeButton(model)]
                     }
                 });

@@ -188,6 +188,38 @@ describe('OpenUI Lang prompt for the built-in components', () => {
             );
         });
 
+        it('names the arguments that also take the rows of a Query result', () => {
+            const trend: ChatUiComponentSpec = {
+                    name: 'trend',
+                    description: 'A trend over time.',
+                    props: {
+                        type: 'object',
+                        required: ['data'],
+                        properties: {
+                            data: {anyOf: [{type: 'string'}, {type: 'array', items: {}}]}
+                        }
+                    },
+                    dataProps: ['data'],
+                    render: () => null
+                },
+                catalog = new ChatUiCatalog({
+                    components: [chatUiStackSpec(), chatUiGridSpec({byReference: true}), trend],
+                    textFormats: [openUiLangFormat({root: 'stack', ...FORMATS.tool})],
+                    modes: ['openui']
+                }),
+                workflow = section(catalog.instructions, 'Data Workflow');
+
+            expect(workflow).toContain('takes data by reference: `data` of Grid, `data` of Trend.');
+            expect(workflow).toContain(
+                'A Query result is plain data, and keeps no artifact. It cannot go in an ' +
+                    'argument that takes only an id: `data` of Grid.'
+            );
+            expect(workflow).toContain(
+                'These arguments take the id of a result, or the rows of a Query result: ' +
+                    '`data` of Trend.'
+            );
+        });
+
         it('gives no such choice with no tool, or with no component that takes a reference', () => {
             const noTool = createCatalog({}, [], true).instructions,
                 inline = createPrompt(FORMATS.tool);

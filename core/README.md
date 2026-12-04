@@ -1558,9 +1558,11 @@ What a component needs to open content in the side panel. `ChatSidePanelModel` i
 | `close()` | `void` | Close the panel. |
 
 A document request is `{type: 'document', source, page?, passage?, citation?, messageId?}`. A
-table request is `{type: 'table', artifactId, view?, registry?, title?}`, and a chart request is
-`{type: 'chart', artifactId, view, registry?, title?}`. The `registry` holds the artifact. Without
-it, the panel cannot render a table or a chart.
+table request is `{type: 'table', artifactId, view?, registry?, title?}`, a chart request is
+`{type: 'chart', artifactId, view, registry?, title?}`, a time series chart request is
+`{type: 'timeSeriesChart', artifactId, props, registry?, title?, onStateChange?}`, and a category
+chart request is `{type: 'categoryChart', artifactId, props, registry?, title?, onStateChange?}`.
+The `registry` holds the artifact. Without it, the panel cannot render a table or a chart.
 `ChatSidePanelModel` adds `documentRenderer`, `documentStatus` and `setDocumentStatus()`.
 
 ### ChatKitDefaults

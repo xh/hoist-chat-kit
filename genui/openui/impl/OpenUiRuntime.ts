@@ -17,7 +17,7 @@ import {
     type Store
 } from '@openuidev/lang-core';
 import {HoistBase, type PlainObject} from '@xh/hoist/core';
-import {action, observable} from '@xh/hoist/mobx';
+import {action, computed, observable} from '@xh/hoist/mobx';
 import {logError, throwIf} from '@xh/hoist/utils/js';
 import {clamp, compact, findLastIndex, isEmpty, isFinite, lowerFirst, mapValues} from 'lodash';
 import type {ChatModel, ChatPartRenderContext} from '../../../core';
@@ -41,11 +41,13 @@ import {getCallBudget} from '../../impl/callBudget';
 import {toSafeValue} from './heldValue';
 import {OpenUiToolGate, toJson, type OpenUiToolCall} from './OpenUiToolGate';
 import {
+    MAX_VALUES,
     measureExpression,
     measureValue,
     scalarShape,
     SizeBudget,
     SizeLimitError,
+    TOO_MUCH_DATA,
     widest,
     type ValueShape
 } from './programSize';
@@ -173,12 +175,18 @@ export class OpenUiRuntime extends HoistBase implements ChatUiState {
     private catchUpTimer: ReturnType<typeof setTimeout> = null;
 
     // True once the user changed a value or clicked a button of the program, and once its
-    // queries first ran.
+    // queries first ran. True if the runtime has a gate that runs queries, and once it refused
+    // to run them for a limit.
     private hasUserActed: boolean = false;
     private hasSynced: boolean = false;
+    private readonly hasGate: boolean;
+    private isRunRefused: boolean = false;
 
     // One pass of the gate - see `beginPass`.
     private pass: GatePass = null;
+
+    // The queries that the props of each statement read, for the program they were found in.
+    private queryRefs: {program: ParseResult; refs: Map<string, Set<string>>} = null;
 
     // The steps of each state action of the program as last resolved, by action id.
     private readonly plans = new Map<string, {steps: OpenUiPlanStep[]; summary: string}>();
@@ -220,6 +228,7 @@ export class OpenUiRuntime extends HoistBase implements ChatUiState {
                       onToolCall
                   })
                 : null;
+        this.hasGate = !!gate;
         this.queryManager = createQueryManager(
             gate
                 ? {
@@ -322,6 +331,19 @@ export class OpenUiRuntime extends HoistBase implements ChatUiState {
                 this.isOverCallLimit ? this.callLimitMessage : null
             ])
         };
+    }
+
+    /**
+     * True while a query that the props of a statement read has no result yet and is loading,
+     * waits for one that is, or is yet to run for the first time in the latest reply - as while
+     * the program streams. Its props then hold the query's defaults. An inline element counts as
+     * part of the statement that holds it. Observable.
+     */
+    isStatementLoading(statementId: string): boolean {
+        const refs = this.getQueryRefs().get(statementId);
+        if (!refs) return false;
+        this.track(this.queryVersion);
+        return [...refs].some(it => this.isQueryPending(it, new Set()));
     }
 
     /**
@@ -482,6 +504,48 @@ export class OpenUiRuntime extends HoistBase implements ChatUiState {
         this.queryVersion++;
     }
 
+    // Queries that a limit stops never run, so a statement that waits for them reads defaults.
+    private refuseRun() {
+        if (this.isRunRefused) return;
+        this.isRunRefused = true;
+        this.noteQueryChange();
+    }
+
+    // A query with no result yet, that is loading or waits for one that is.
+    private isQueryPending(name: string, seen: Set<string>): boolean {
+        const {queryManager} = this;
+        if (seen.has(name) || queryManager.getResult(name) != null) return false;
+        seen.add(name);
+        if (queryManager.isLoading(name)) return true;
+        if (!this.hasSynced) return this.hasGate && !this.isRunRefused && this.isLatestReply;
+        const statement = this.program?.queryStatements?.find(it => it.statementId === name);
+        return (statement?.waitFor ?? []).some(it => this.isQueryPending(it, seen));
+    }
+
+    // The queries that the props of each statement read, by statement id, found once per
+    // program. lang-core writes the value of each other statement in place of a reference to
+    // it, so a query reached through one counts too.
+    private getQueryRefs(): Map<string, Set<string>> {
+        const {program} = this;
+        if (this.queryRefs?.program === program) return this.queryRefs.refs;
+
+        const refs = new Map<string, Set<string>>(),
+            visit = (value: unknown, owner: string, depth: number) => {
+                if (value == null || typeof value !== 'object' || depth > MAX_REF_DEPTH) return;
+                const node = value as PlainObject;
+                if (node.k === 'RuntimeRef' && node.refType === 'query' && owner != null) {
+                    if (!refs.has(owner)) refs.set(owner, new Set());
+                    refs.get(owner).add(node.n);
+                    return;
+                }
+                const nextOwner = node.type === 'element' ? (node.statementId ?? owner) : owner;
+                Object.values(node).forEach(it => visit(it, nextOwner, depth + 1));
+            };
+        visit(program?.root, null, 0);
+        this.queryRefs = {program, refs};
+        return refs;
+    }
+
     // Reads an observable version, so that the observer running now depends on it.
     private track(version: number): number {
         return version;
@@ -509,7 +573,9 @@ export class OpenUiRuntime extends HoistBase implements ChatUiState {
     }
 
     // True if the chat holds the reply with the program, and no later one. A message that the
-    // chat does not hold, as in a transcript, is not the latest. Observable.
+    // chat does not hold, as in a transcript, is not the latest. Computed, so that a reader sees a
+    // change only when this flips, not on each change to the messages, as when a reply streams.
+    @computed
     private get isLatestReply(): boolean {
         const messages = this.chatModel?.messages ?? [],
             idx = findLastIndex(messages, it => it.id === this.messageId);
@@ -541,7 +607,7 @@ export class OpenUiRuntime extends HoistBase implements ChatUiState {
     // that each value is walked once.
     private beginPass(): GatePass {
         this.pass = {
-            held: new SizeBudget(),
+            held: new SizeBudget(MAX_VALUES, TOO_MUCH_DATA),
             defaults: new SizeBudget(),
             seen: new Map(),
             shapes: new Map(),
@@ -715,6 +781,7 @@ export class OpenUiRuntime extends HoistBase implements ChatUiState {
               : null;
         if (refusal) {
             warnOnce(`${messageId}|${refusal}`, refusal, 'OpenUiRuntime');
+            this.refuseRun();
             queryManager.evaluateQueries([]);
             return;
         }
@@ -726,11 +793,15 @@ export class OpenUiRuntime extends HoistBase implements ChatUiState {
         } catch (e) {
             if (!(e instanceof SizeLimitError)) throw e;
             warnOnce(`${messageId}|${e.message}`, e.message, 'OpenUiRuntime');
+            this.refuseRun();
             return;
         }
 
+        const isFirstRun = !this.hasSynced;
         this.hasSynced = true;
         queryManager.evaluateQueries(this.holdChains(nodes, isExternal));
+        // Statements that waited for the first run read their queries again.
+        if (isFirstRun) this.noteQueryChange();
     }
 
     // Bound what the results of queries can start with no action by the user. A result may
@@ -856,6 +927,8 @@ export function warnOfEvaluationErrors(key: string, errors: string[]) {
 // Implementation
 //------------------
 const MAX_STEPS = 8,
+    // Deepest a search for the queries of a statement goes into its props.
+    MAX_REF_DEPTH = 64,
     // Times that one query may run on arguments that the results of queries changed, in one
     // window of the least refresh interval, with no action by the user.
     MAX_CHAINED_RUNS = 3,

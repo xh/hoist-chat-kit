@@ -60,13 +60,22 @@ describe('ChatSidePanelModel', () => {
     it('renders a table or chart only with the registry that holds its artifact', () => {
         const model = panel(),
             registry = new ChatArtifactRegistry(),
-            view = {type: 'line' as const, x: 'date', y: ['nav']};
+            view = {type: 'line' as const, x: 'date', y: ['nav']},
+            props = {timeField: 'date', series: ['nav']};
         onTestFinished(() => registry.destroy());
 
         expect(model.canOpen({type: 'table', artifactId: 'r1'})).toBe(false);
         expect(model.canOpen({type: 'chart', artifactId: 'r1', view})).toBe(false);
+        expect(model.canOpen({type: 'timeSeriesChart', artifactId: 'r1', props})).toBe(false);
         expect(model.canOpen({type: 'table', artifactId: 'r1', registry})).toBe(true);
         expect(model.canOpen({type: 'chart', artifactId: 'r1', view, registry})).toBe(true);
+        expect(model.canOpen({type: 'timeSeriesChart', artifactId: 'r1', props, registry})).toBe(
+            true
+        );
+        expect(model.canOpen({type: 'categoryChart', artifactId: 'r1', props})).toBe(false);
+        expect(model.canOpen({type: 'categoryChart', artifactId: 'r1', props, registry})).toBe(
+            true
+        );
     });
 
     it('is found in model context as a side panel host', () => {
