@@ -3,7 +3,7 @@ import type {ReactNode} from 'react';
 import {span} from '@xh/hoist/cmp/layout';
 import {sparkline} from '@xh/hoist/cmp/sparkline';
 import {statCard, statCardStrip} from '@xh/hoist/cmp/statcard';
-import type {ColorSpec} from '@xh/hoist/format';
+import type {ColorClassSpec} from '@xh/hoist/format';
 import type {ChatUiComponentSpec} from '../../../genui';
 import {
     CHAT_UI_DECIMALS_SCHEMA,
@@ -195,7 +195,7 @@ const SKELETON_HEIGHT = 76;
 const MIN_TREND_POINTS = 2;
 
 // For a figure where up is bad: a rise takes Hoist's negative color.
-const INVERTED_COLOR_SPEC: ColorSpec = {
+const INVERTED_COLOR_SPEC: ColorClassSpec = {
     pos: 'xh-neg-val',
     neg: 'xh-pos-val',
     neutral: 'xh-neutral-val'
@@ -270,8 +270,7 @@ function fmtDelta(
 function fmtValue(value: number, format: ChatUiNumberFormat, decimals: number): ReactNode {
     const full = fmtChatUiNumber(value, format, decimals, {asHtml: true}) as string,
         compact = fmtChatUiNumber(value, format, decimals, {compact: true, asHtml: true}) as string;
-    return fmtChatUiNumber(value, format, decimals, {
-        compact: true,
-        tooltip: compact === full ? null : () => full
-    });
+    return compact === full
+        ? fmtChatUiNumber(value, format, decimals)
+        : span({className: 'xh-title-tip', title: full, children: compact});
 }

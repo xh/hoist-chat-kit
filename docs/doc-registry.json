@@ -642,6 +642,9 @@
       "viewerCategory": "desktop",
       "description": "Built-in generative UI components for a ChatUiCatalog: a result table in two tiers, a Hoist chart, a time series chart, a category chart, stat cards, a record card, a treemap, a stack, tab containers, cards, callouts, badges and markdown for nested answers, labeled values, progress bars, and a form, a button and inputs over Hoist's own.",
       "keywords": [
+        "toFormatRef",
+        "FormatRef",
+        "named formats",
         "chatUiGridSpec",
         "chatUiChartSpec",
         "chatUiStatCardStripSpec",

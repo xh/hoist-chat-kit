@@ -29,9 +29,9 @@ import {
     TIME_TYPES,
     toAxisFormatRef,
     toChartSeriesSpecs,
-    toCheckFields,
-    toFormatRef
+    toCheckFields
 } from './ChatUiChartRows';
+import {toFormatRef} from '../ChatUiFormat';
 
 /** The stacking of a category chart. */
 export type ChatUiCategoryStacking = 'normal' | 'percent';

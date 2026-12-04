@@ -160,6 +160,7 @@ still in force, with their amendments. Do not read the whole file.
 | [D138](#d138-a-tool-can-refuse-calls-from-ui-actions) | A tool can refuse calls from UI actions | Accepted |
 | [D139](#d139-an-answer-renderer-lays-out-a-catalogs-documents) | An answer renderer lays out a catalog's documents | Accepted |
 | [D140](#d140-every-built-in-spec-has-the-name-of-its-hoist-component) | Every built-in spec has the name of its Hoist component | Accepted |
+| [D142](#d142-the-kits-numbers-render-through-hoists-named-formats) | The kit's numbers render through Hoist's named formats | Accepted |
 
 ## D1. A standalone package that follows Hoist's own conventions
 
@@ -3193,3 +3194,29 @@ a wrap and a cap of its own.
 **Alternatives.** Keep `badges` and `progressBars` as lists. Their names would not match Hoist,
 and each list needs its own cap and count of items not shown. Keep the old names as aliases.
 D132 rejected that: two names for one spec double the docs and the prompt.
+
+## D142. The kit's numbers render through Hoist's named formats
+
+**Status.** Accepted.
+
+**Decision.** `fmtChatUiNumber()` renders through Hoist's `Formats`, with the reference that the
+public `toFormatRef(format, decimals, units)` gives. Every component that shows a number calls it,
+so they all render through named formats. The model's vocabulary stays the kit's own: `format`
+(`number`, `percent`, `currency` or `none`), `decimals` and `units`. `compact` stays the kit's
+own: it scales the value, then formats it through a reference with the unit as its label. Table
+dates render through `date` and `dateTime` references. The options of `fmtChatUiNumber()` narrow to
+those a reference can carry, plus `compact` and `asHtml`.
+
+**Why.** Hoist's named formats are the standard way to name a format as data. Through them, an app
+preset that replaces a built-in name applies to the chat's numbers too, and a package that
+translates the kit's formats uses `toFormatRef()` rather than a copy of its mapping.
+
+**Alternatives.**
+- Let the model write a format reference. It would get every Hoist formatter and app presets, but
+  with bigger prompts, more invalid output, and a breaking change to every spec's props. A small
+  enum serves generated UI better.
+- Set `Column.format` on the number columns of the full grid. Column formats would read as data on
+  the `GridModel`, but no app reads them, and the table would need a second path. Add it when an
+  app needs it.
+- Use Hoist's `quantity` format for `compact`. It scales to millions and billions only, with
+  ledger negatives by default. `compact` also scales to `K` and `T`, to three significant digits.
