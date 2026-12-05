@@ -13,6 +13,7 @@ import {
     type TimeSeriesType,
     type ValueLineSpec
 } from '@xh/hoist/cmp/chart';
+// Hoist preview APIs, used by design - see D141 in DECISIONS.md.
 import {
     TIME_SERIES_TYPES,
     type TimeSeriesChartSpec

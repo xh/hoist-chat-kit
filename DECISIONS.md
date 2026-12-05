@@ -160,6 +160,7 @@ still in force, with their amendments. Do not read the whole file.
 | [D138](#d138-a-tool-can-refuse-calls-from-ui-actions) | A tool can refuse calls from UI actions | Accepted |
 | [D139](#d139-an-answer-renderer-lays-out-a-catalogs-documents) | An answer renderer lays out a catalog's documents | Accepted |
 | [D140](#d140-every-built-in-spec-has-the-name-of-its-hoist-component) | Every built-in spec has the name of its Hoist component | Accepted |
+| [D141](#d141-the-kit-may-use-hoist-react-preview-apis) | The kit may use hoist-react preview APIs | Accepted. Revisit by Hoist v94 |
 
 ## D1. A standalone package that follows Hoist's own conventions
 
@@ -3193,3 +3194,25 @@ a wrap and a cap of its own.
 **Alternatives.** Keep `badges` and `progressBars` as lists. Their names would not match Hoist,
 and each list needs its own cap and count of items not shown. Keep the old names as aliases.
 D132 rejected that: two names for one spec double the docs and the prompt.
+
+## D141. The kit may use hoist-react preview APIs
+
+**Status.** Accepted. Revisit by Hoist v94 at the latest.
+
+**Decision.** As a companion Hoist library, the kit may import hoist-react `impl` modules and call
+`@internal` members. It treats them as preview APIs. The first use is the chart definition layer:
+`TimeSeriesChartSpec`, `CategoryChartSpec`, their validators and type lists from
+`@xh/hoist/cmp/chart/impl/`, and `setSpec()` on `TimeSeriesChartModel` and `CategoryChartModel`.
+Use a preview API only when no public API does the job. Apps never import from the kit's `impl`
+folders.
+
+**Why.** The kit and hoist-react ship from one team, and the kit is often the first consumer of a
+new Hoist layer. Waiting for the layer to go public would hold back the kit, and a public API
+fixed too early is harder to change.
+
+**Risks.** A preview API can change in any Hoist release, and the kit's peer range does not stop
+an app from taking that release. Run the kit's tests against each new Hoist major before an app
+takes it.
+
+**Revisit.** By Hoist v94 at the latest. By then, hoist-react should make each preview API the
+kit uses public, or the kit should stop using it.

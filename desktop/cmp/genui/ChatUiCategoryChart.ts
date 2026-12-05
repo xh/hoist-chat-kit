@@ -9,6 +9,7 @@ import {
     type ChartColor,
     type ValueLineSpec
 } from '@xh/hoist/cmp/chart';
+// Hoist preview APIs, used by design - see D141 in DECISIONS.md.
 import type {CategoryChartSpec} from '@xh/hoist/cmp/chart/impl/CategoryChartSpec';
 import {
     CATEGORY_CHART_TYPES,
