@@ -1,6 +1,6 @@
 import type {ReactNode} from 'react';
 import {hoistCmp, HoistModel, type HoistProps, XH} from '@xh/hoist/core';
-import {dialog} from '@xh/hoist/desktop/cmp/dialog';
+import {dialog} from '@xh/hoist/cmp/dialog';
 import {Icon} from '@xh/hoist/icon';
 import {action, observableRef, untracked} from '@xh/hoist/mobx';
 import {
