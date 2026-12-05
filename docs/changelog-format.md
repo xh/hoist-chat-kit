@@ -20,8 +20,9 @@ requests never conflict over `CHANGELOG.md` and a late merge cannot land under a
 Add a one-line entry with `pnpm changelog add fix "<text>"`.
 
 Leave release-level content out of fragments: the `(upgrade difficulty: ...)` suffix, the
-upgrade-notes sentence, the `Requires @xh/hoist` line, and `####` topic groups. The release
-curator adds them.
+upgrade-notes sentence, the standalone `Requires @xh/hoist` line under the version heading, and
+`####` topic groups. The release curator adds them. A new Hoist minimum still goes in a fragment,
+as a Breaking Changes bullet.
 
 The `pnpm changelog` script runs `xh-changelog` from `@xh/hoist-dev-utils`. Its README section
 [Changelog fragments](https://github.com/xh/hoist-dev-utils/blob/master/README.md#changelog-fragments)
