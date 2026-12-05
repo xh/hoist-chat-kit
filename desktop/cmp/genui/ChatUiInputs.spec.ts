@@ -1,4 +1,4 @@
-import {act, fireEvent, render, screen, waitFor} from '@testing-library/react';
+import {act, cleanup, fireEvent, render, screen, waitFor} from '@testing-library/react';
 import {fragment} from '@xh/hoist/cmp/layout';
 import {HoistBase, hoistCmp, type HoistProps, type PlainObject, uses} from '@xh/hoist/core';
 import {action, observable} from '@xh/hoist/mobx';
@@ -19,7 +19,9 @@ import {ScriptedChatTransport, textEvents} from '../../../transport';
 import {chatMessageList} from '../chat/ChatMessageList';
 import {chatUiInputSpecs} from './ChatUiInput';
 import {chatUiStackSpec} from './ChatUiStack';
+import {chatUiCardSpec} from './ChatUiCard';
 import {chatUiMarkdownSpec} from './ChatUiMarkdown';
+import {chatUiTabContainerSpec} from './ChatUiTabContainer';
 
 /**
  * The built-in form components put Hoist's inputs, `FormField` and `Button` to work in generative
@@ -627,6 +629,54 @@ describe('built-in form components', () => {
             }
         });
 
+        it('checks and sends the fields in a tab not shown and in a collapsed card', async () => {
+            const field = (name: string, rules = {}) => ({
+                    component: 'textInput',
+                    props: {name, label: name, rules}
+                }),
+                doc = (cValue: string) => ({
+                    root: 'form',
+                    elements: {
+                        form: {
+                            component: 'form',
+                            props: {title: 'Order'},
+                            children: ['tabs', 'more', 'go']
+                        },
+                        tabs: {
+                            component: 'tabContainer',
+                            props: {titles: ['A', 'B']},
+                            children: ['a', 'b']
+                        },
+                        a: field('a'),
+                        b: {...field('b'), props: {...field('b').props, value: 'y'}},
+                        more: {
+                            component: 'card',
+                            props: {title: 'More', collapsed: true},
+                            children: ['c']
+                        },
+                        c: {
+                            ...field('c', {required: true}),
+                            props: {...field('c', {required: true}).props, value: cValue}
+                        },
+                        go: {
+                            component: 'button',
+                            props: {label: 'Submit', action: {type: 'send', text: 'Go.'}}
+                        }
+                    }
+                });
+
+            const blocked = createChatModel();
+            renderDocument(doc(''), blocked);
+            await clickAsync(screen.getByRole('button', {name: 'Submit'}));
+            expect(blocked.messages).toHaveLength(0);
+            cleanup();
+
+            const sent = createChatModel();
+            renderDocument(doc('z'), sent);
+            await clickAsync(screen.getByRole('button', {name: 'Submit'}));
+            expect(sent.messages[0].metadata.context).toMatchObject({b: 'y', c: 'z'});
+        });
+
         it('checks every field on a click, and sends nothing while one is not valid', async () => {
             const chatModel = createChatModel(),
                 {container} = renderDocument(formDoc(), chatModel);
@@ -1038,7 +1088,13 @@ const chatHost = hoistCmp.factory<HoistProps<ChatModel>>({
 
 function createCatalog(): ChatUiCatalog {
     return new ChatUiCatalog({
-        components: [chatUiStackSpec(), chatUiMarkdownSpec(), ...chatUiInputSpecs()],
+        components: [
+            chatUiStackSpec(),
+            chatUiMarkdownSpec(),
+            chatUiTabContainerSpec(),
+            chatUiCardSpec(),
+            ...chatUiInputSpecs()
+        ],
         modes: ['document']
     });
 }

@@ -281,6 +281,12 @@ describe('chatUiTimeSeriesChartSpec', () => {
                 'all'
             ]);
             expect(getRangePresets(null, 'date')).toHaveLength(8);
+            expect(
+                getRangePresets(
+                    {columns: [{name: 'date', type: 'date'}], rows: [{date: 1e12}], totalRows: 1},
+                    'date'
+                )
+            ).toEqual(['ytd', 'all']);
         });
 
         it('formats axes in the kit vocabulary, with units on all but percent axes', () => {
@@ -740,6 +746,23 @@ describe('chatUiTimeSeriesChartSpec', () => {
             request.onStateChange({range: '3m', rebase: null});
             expect(card.range).toEqual({kind: 'relative', count: 3, unit: 'months'});
             expect(card.rebase).toBeNull();
+        });
+
+        it('writes no state when the full chart opens on all the data', () => {
+            const sidePanel = new ChatSidePanelModel(),
+                onPropChange = vi.fn(),
+                models = trackChartModels();
+            onTestFinished(() => sidePanel.destroy());
+            renderInHost(chatUiTimeSeriesChart({...inlineProps(), onPropChange}), {sidePanel});
+            const card = models()[0];
+
+            fireEvent.click(screen.getByRole('button', {name: 'Expand NAV'}));
+            (sidePanel.request as ChatTimeSeriesChartRequest).onStateChange({
+                range: 'all',
+                rebase: null
+            });
+            expect(card.range ?? null).toBeNull();
+            expect(onPropChange).not.toHaveBeenCalled();
         });
 
         it('opens the full chart in a dialog where the chat has no side panel', async () => {

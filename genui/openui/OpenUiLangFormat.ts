@@ -364,8 +364,8 @@ export function openUiLangFormat(opts: OpenUiLangFormatOptions): ChatUiTextForma
             additionalRules,
             root: opts.root,
             slotAccepts: opts.slotAccepts ?? null,
-            // Left out when off, so that a format with no state keeps its version. A callback
-            // is no part of the version.
+            // Left out when off, so that a format with no state keeps its version. A callback,
+            // `componentName` included, is no part of the version - the README says so.
             ...(features.hasState
                 ? {features: {...features, runtime: omit(features.runtime, 'onToolCall')}}
                 : {})

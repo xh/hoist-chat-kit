@@ -160,8 +160,9 @@ one component, or a `document` segment for a nested answer. The catalog's `modes
 of a format, as `tags`, to explain its grammar to the model. See
 [Add a text format](#add-a-text-format).
 
-An `xh.chat.ui` data part renders as partial only while its document sets `isPartial: true`. A
-server that sends a complete document mid-reply sees it render complete at once.
+An `xh.chat.ui` data part renders as partial only while its reply streams and its document sets
+`isPartial: true`. A server that sends a complete document mid-reply sees it render complete at
+once. A reply that ends with the document still partial renders it complete.
 
 A component with `standalone: false` shows only inside a nested answer: a document, or the
 program of a text format. The catalog gives it no tool and no tag of its own, but the document
@@ -834,7 +835,7 @@ ends.
 
 `createDataRenderers()` also returns a renderer for documents sent as they are, with the
 `dataType` `xh.chat.ui`. A chat with a catalog adds that renderer itself. It too renders a
-document as partial only while the document sets `isPartial: true`. The catalog repairs and
+document as partial only while its reply streams and the document sets `isPartial: true`. The catalog repairs and
 checks each document before it renders.
 
 ### Give a document state

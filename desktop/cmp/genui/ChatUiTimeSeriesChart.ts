@@ -1,4 +1,4 @@
-import {isArray, isEqual, omit} from 'lodash';
+import {isArray, omit} from 'lodash';
 import type {ReactNode} from 'react';
 import {
     type ChartColor,
@@ -57,6 +57,7 @@ import {
     findTimeSeriesDataProblems,
     findTimeSeriesRowProblems,
     fromHoistRange,
+    isSameRange,
     getTimeSeriesFrameFields,
     TIME_SERIES_RANGE_TOKENS,
     toHoistRange,
@@ -187,7 +188,7 @@ export interface ChatUiTimeSeriesChartSpecOptions extends ChatUiSpecOptions {
  * Requires Highcharts Stock, installed by the app - see Hoist's `cmp/chart` README. Without it,
  * the chart shows Hoist's error placeholder.
  *
- * The model's tool is `show_timeSeriesChart`, unless renamed with `name`.
+ * The model's tool is `show_time_series_chart`, or `show_<name>` with a `name` of your own.
  */
 export function chatUiTimeSeriesChartSpec(
     opts: ChatUiTimeSeriesChartSpecOptions = {}
@@ -202,6 +203,7 @@ export function chatUiTimeSeriesChartSpec(
 
     return {
         name,
+        toolName: name === 'timeSeriesChart' ? 'show_time_series_chart' : null,
         kitComponent: 'timeSeriesChart',
         description,
         props: {
@@ -471,7 +473,7 @@ class ChatUiTimeSeriesChartLocalModel extends ChatUiChartCardModel<TimeSeriesCha
     ) {
         if (!chartModel) return;
         const hoistRange = toHoistRange(range);
-        if (!isEqual(chartModel.range ?? null, hoistRange)) chartModel.setRange(hoistRange);
+        if (!isSameRange(chartModel.range, hoistRange)) chartModel.setRange(hoistRange);
         const rebaseMode = toRebase(rebase);
         if (chartModel.rebase !== rebaseMode) chartModel.setRebase(rebaseMode);
     }
@@ -481,7 +483,7 @@ class ChatUiTimeSeriesChartLocalModel extends ChatUiChartCardModel<TimeSeriesCha
         const {chartModel, props} = this,
             {onPropChange} = props;
         if (!chartModel || !onPropChange) return;
-        if (!isEqual(toHoistRange(props.range), chartModel.range ?? null)) {
+        if (!isSameRange(toHoistRange(props.range), chartModel.range)) {
             onPropChange('range', fromHoistRange(chartModel.range));
         }
         if (toRebase(props.rebase) !== chartModel.rebase) {

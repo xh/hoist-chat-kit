@@ -823,7 +823,7 @@ Options for `openUiLangFormat()`. Extends `OpenUiLibraryOptions`.
 | Property | Type | Description |
 |----------|------|-------------|
 | `root` | `string` | Catalog name of the root component, a container with a `default` slot. Required. |
-| `componentName` | `(spec) => string` | The OpenUI name of a catalog component. Default the catalog name with its first letter in uppercase. |
+| `componentName` | `(spec) => string` | The OpenUI name of a catalog component. Default the catalog name with its first letter in uppercase. The catalog's `version` does not cover this function, so rebuild a server's catalog export when the names change. |
 | `slotAccepts` | `Record<string, Record<string, string[]>>` | The components each slot accepts, by catalog name: component, then slot. Default every component, for every slot. |
 | `inline` | `boolean` | True to read fenced programs and keep the text around them as markdown. False to read the whole text as one program. Default true. |
 | `examples` | `string[]` | Programs to show the model in the prompt, in place of the kit's own. Default at most two complete programs, written from the components' `example` props. |

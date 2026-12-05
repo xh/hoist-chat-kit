@@ -30,7 +30,9 @@ export interface OpenUiLibraryOptions {
     /**
      * The OpenUI name of a catalog component. lang-core reads a lowercase call such as `stack()`
      * as a variable reference, so each name must start with an uppercase letter. Default the
-     * catalog name with its first letter in uppercase, such as `Stack` for `stack`.
+     * catalog name with its first letter in uppercase, such as `Stack` for `stack`. The catalog's
+     * `version` does not cover this function, so rebuild a server's catalog export when the names
+     * change.
      */
     componentName?: (spec: ChatUiComponentSpec) => string;
 

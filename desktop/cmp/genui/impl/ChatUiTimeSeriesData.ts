@@ -78,6 +78,11 @@ export function toHoistRange(range: ChatUiTimeSeriesRange | TimeSeriesRange): Ti
         : {kind: 'window', start, end};
 }
 
+/** True if two Hoist ranges show the same data. None and `all` both show all of it. @internal */
+export function isSameRange(a: TimeSeriesRange, b: TimeSeriesRange): boolean {
+    return isEqual(a ?? 'all', b ?? 'all');
+}
+
 /** The rebase mode of a prop, or null for none - as a bound prop may hold any value. @internal */
 export function toRebase(rebase: unknown): TimeSeriesRebase {
     return rebase === 'percent' || rebase === 'index100' ? rebase : null;
@@ -147,7 +152,7 @@ export function toTimeSeriesSpec(
 export function getRangePresets(frame: ChatDataFrame, timeField: string): string[] {
     const times = frame && timeField ? map(frame.rows, timeField).filter(isFinite) : [],
         span = isEmpty(times) ? Infinity : maxBy(times) - minBy(times);
-    return RANGE_PRESETS.filter(it => (PRESET_SPANS[it] ?? 0) < span);
+    return RANGE_PRESETS.filter(it => PRESET_SPANS[it] == null || PRESET_SPANS[it] < span);
 }
 
 /**
