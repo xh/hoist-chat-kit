@@ -819,11 +819,10 @@ Every numeric value takes a `format` and optional `decimals`:
 | `currency` | `$1,250,000.00` | 2 |
 | `none` | The number as is, `2026` | All |
 
-Each format is a Hoist format reference, and the components render through Hoist's `Formats`.
-`toFormatRef(format, decimals, units)` gives the reference, for a grid column or chart of the
-app's own that should match the chat. An app preset that replaces a built-in name, such as
-`number`, applies to the kit's components too. `compact`, the scaled form of the headline
-figures, is the kit's own.
+The components render each format through Hoist's `Formats`, so an app preset that replaces a
+built-in name, such as `number`, applies to them too. `compact`, the scaled form of the headline
+figures, is the kit's own. To format the app's own values to match, use the helpers in
+[Number formats](../../../genui/README.md#number-formats) of `/genui/`.
 
 ### Factory options
 
@@ -952,9 +951,8 @@ shared types.
 - **Show the full tier elsewhere** - `ChatUiTableView` and `ChatUiChartView` take a table or
   chart request. Mount one in your own layout, or publish your own `ChatSidePanelModel`.
 - **Match the look** - `chatUiFrame` draws the bordered surface, header strip and footer of the
-  built-in components, and `chatUiSkeleton` their placeholder. `fmtChatUiNumber` formats a number with a
-  `ChatUiNumberFormat`, optionally `compact`, and `toFormatRef` gives its Hoist format reference. `CHAT_UI_NUMBER_FORMAT_SCHEMA` and
-  `CHAT_UI_DECIMALS_SCHEMA` declare the same number props in your own schemas.
+  built-in components, and `chatUiSkeleton` their placeholder. For numbers, use the helpers in
+  [Number formats](../../../genui/README.md#number-formats) of `/genui/`.
 
 - **Write an input of your own** - list the prop that the user changes in `stateProps`, and
   write it with `context.setProp()`. See

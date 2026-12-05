@@ -15,7 +15,10 @@ import {
     type ChatDataColumn,
     type ChatDataHandle,
     type ChatUiComponentSpec,
-    findDataViewProblems
+    findDataViewProblems,
+    CHAT_UI_DECIMALS_SCHEMA,
+    CHAT_UI_NUMBER_FORMAT_SCHEMA,
+    type ChatUiNumberFormat
 } from '../../../genui';
 import {CHAT_UI_CHART_DEFAULTS} from './impl/ChatUiDefaults';
 import {chartMenuButton} from './impl/ChatUiChartMenu';
@@ -29,9 +32,8 @@ import {
     validateChartProps
 } from './impl/ChatUiChartData';
 import {ChatUiExpandModel, type ChatUiExpandRequest, expandDialog} from './impl/ChatUiExpand';
-import {CHAT_UI_DECIMALS_SCHEMA, CHAT_UI_NUMBER_FORMAT_SCHEMA} from './ChatUiFormat';
 import {chatUiExpandButton, chatUiFrame, chatUiSkeleton} from './ChatUiFrame';
-import type {ChatUiChartDefaults, ChatUiNumberFormat, ChatUiSpecOptions} from './Types';
+import type {ChatUiChartDefaults, ChatUiSpecOptions} from './Types';
 import './ChatUiChart.scss';
 
 /** Type of a {@link ChatUiChart}. */

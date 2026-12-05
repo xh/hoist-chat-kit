@@ -4,14 +4,15 @@ import {span} from '@xh/hoist/cmp/layout';
 import {sparkline} from '@xh/hoist/cmp/sparkline';
 import {statCard, statCardStrip} from '@xh/hoist/cmp/statcard';
 import type {ColorClassSpec} from '@xh/hoist/format';
-import type {ChatUiComponentSpec} from '../../../genui';
 import {
+    type ChatUiComponentSpec,
     CHAT_UI_DECIMALS_SCHEMA,
     fmtChatUiNumber,
-    CHAT_UI_NUMBER_FORMAT_SCHEMA
-} from './ChatUiFormat';
+    CHAT_UI_NUMBER_FORMAT_SCHEMA,
+    type ChatUiNumberFormat
+} from '../../../genui';
 import {chatUiSkeleton} from './ChatUiFrame';
-import type {ChatUiSpecOptions, ChatUiIntent, ChatUiNumberFormat} from './Types';
+import type {ChatUiSpecOptions, ChatUiIntent} from './Types';
 import '../../../styles/vars.scss';
 import './ChatUiStatCardStrip.scss';
 

@@ -12,12 +12,14 @@ import {
     chatUiActionSchema,
     type ChatUiComponentSpec,
     describeChatUiAction,
-    isChatUiMessagingAction
+    isChatUiMessagingAction,
+    CHAT_UI_DECIMALS_SCHEMA,
+    CHAT_UI_NUMBER_FORMAT_SCHEMA,
+    type ChatUiNumberFormat
 } from '../../../genui';
-import {CHAT_UI_DECIMALS_SCHEMA, CHAT_UI_NUMBER_FORMAT_SCHEMA} from './ChatUiFormat';
 import {chatUiSkeleton} from './ChatUiFrame';
 import {toPropertyTableEntry} from './impl/ChatUiPropertyEntries';
-import type {ChatUiSpecOptions, ChatUiNumberFormat} from './Types';
+import type {ChatUiSpecOptions} from './Types';
 import '../../../styles/vars.scss';
 import './ChatUiRecordCard.scss';
 

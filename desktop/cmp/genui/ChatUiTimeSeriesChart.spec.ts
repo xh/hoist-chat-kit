@@ -26,7 +26,9 @@ import {
     type ChatDataUnits,
     ChatUiCatalog,
     type ChatUiDocumentContext,
-    type ChatUiDocumentSegment
+    type ChatUiDocumentSegment,
+    toFormatRef,
+    fmtChatUiNumber
 } from '../../../genui';
 import {openUiLangFormat} from '../../../genui/openui';
 import {ScriptedChatTransport, textEvents} from '../../../transport';
@@ -37,7 +39,6 @@ import {
     toChartStoreConfig,
     toEpochFrame
 } from './impl/ChatUiChartRows';
-import {toFormatRef} from './ChatUiFormat';
 import {
     fromHoistRange,
     getRangePresets,
@@ -47,7 +48,6 @@ import {
     toSeriesSpecs,
     toTimeSeriesSpec
 } from './impl/ChatUiTimeSeriesData';
-import {fmtChatUiNumber} from './ChatUiFormat';
 import {ChatUiChartCardModel} from './impl/ChatUiChartCard';
 import type {ChatUiChartViewModel} from './impl/ChatUiExpandedChart';
 import {chatUiStackSpec} from './ChatUiStack';

@@ -28,9 +28,10 @@ import {
     type ChatDataFilter,
     type ChatDataFrame,
     type ChatDataUnits,
-    findDataViewProblems
+    findDataViewProblems,
+    CHAT_UI_DECIMALS_SCHEMA,
+    toFormatRef
 } from '../../../../genui';
-import {CHAT_UI_DECIMALS_SCHEMA, toFormatRef} from '../ChatUiFormat';
 import {toTimestamp} from './ChatUiChartData';
 
 // Rows, schemas and formats shared by the chart components over Hoist's declarative chart models:

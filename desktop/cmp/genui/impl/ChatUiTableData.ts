@@ -13,10 +13,10 @@ import {
     type ChatDataFrame,
     type ChatDataUnits,
     type ChatDataView,
-    findDataViewProblems
+    findDataViewProblems,
+    fmtChatUiNumber,
+    type ChatUiNumberFormat
 } from '../../../../genui';
-import {fmtChatUiNumber} from '../ChatUiFormat';
-import type {ChatUiNumberFormat} from '../Types';
 
 /**
  * A column of a result table, as both tiers show it: the inline preview and the full grid. Each

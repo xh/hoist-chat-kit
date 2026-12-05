@@ -12,14 +12,15 @@ import {
 import {Store, type StoreRecord} from '@xh/hoist/data';
 import {Icon} from '@xh/hoist/icon';
 import {computed} from '@xh/hoist/mobx';
-import type {ChatUiComponentSpec} from '../../../genui';
 import {
+    type ChatUiComponentSpec,
     CHAT_UI_DECIMALS_SCHEMA,
     CHAT_UI_NUMBER_FORMAT_SCHEMA,
-    fmtChatUiNumber
-} from './ChatUiFormat';
+    fmtChatUiNumber,
+    type ChatUiNumberFormat
+} from '../../../genui';
 import {chatUiFrame, chatUiSkeleton} from './ChatUiFrame';
-import type {ChatUiNumberFormat, ChatUiSpecOptions} from './Types';
+import type {ChatUiSpecOptions} from './Types';
 import './ChatUiTreeMap.scss';
 
 /** One box of a {@link ChatUiTreeMap}, as written by the model. */

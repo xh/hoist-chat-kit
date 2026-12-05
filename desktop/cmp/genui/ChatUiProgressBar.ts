@@ -1,10 +1,14 @@
 import {progressBar} from '@xh/hoist/cmp/progressbar';
 import {has, isEmpty, isFinite, isPlainObject, isString} from 'lodash';
 import type {ReactNode} from 'react';
-import type {ChatUiComponentSpec} from '../../../genui';
-import {CHAT_UI_NUMBER_FORMAT_SCHEMA, fmtChatUiNumber} from './ChatUiFormat';
+import {
+    type ChatUiComponentSpec,
+    CHAT_UI_NUMBER_FORMAT_SCHEMA,
+    fmtChatUiNumber,
+    type ChatUiNumberFormat
+} from '../../../genui';
 import {CHAT_UI_INTENTS, toHoistIntent} from './impl/ChatUiIntents';
-import type {ChatUiIntent, ChatUiNumberFormat, ChatUiSpecOptions} from './Types';
+import type {ChatUiIntent, ChatUiSpecOptions} from './Types';
 
 /** Props of a progress bar component, as written by the model. It shows as a `ProgressBar`. */
 export interface ChatUiProgressBarSpecProps {

@@ -41,6 +41,10 @@ path.
   a `colorSpec` with style objects no longer compiles. Pass class names in `colorSpec`, and put a
   tooltip on an element of your own. The kit's numbers render through Hoist's named formats, so
   an app preset that replaces a built-in name, such as `number`, also changes them.
+- **Number format imports (required if used)** - `fmtChatUiNumber()`, `getNumberFormatOptions()`,
+  `ChatUiNumberFormat`, `ChatUiNumberFormatOptions`, `CHAT_UI_NUMBER_FORMAT_SCHEMA` and
+  `CHAT_UI_DECIMALS_SCHEMA` moved to the platform-neutral `@xh/hoist-chat-kit/genui`. Import them
+  from there, not from `@xh/hoist-chat-kit/desktop/cmp/genui`.
 
 ## Prerequisites
 
@@ -159,7 +163,8 @@ grep -rnE "chatUiMetrics|ChatUiMetric|xh-chat-ui-metrics|show_metrics|xh-chat-ti
   tool or the `metrics` prop. Use `statCardStrip`, `show_stat_card_strip` and `cards`.
 - Regenerate a catalog export for a server, as the tool name changed - see Step 5.
 - Replace a direct `chatUiMetrics()` call with Hoist's `statCardStrip()` and `statCard()`, from
-  `@xh/hoist/cmp/statcard`. Format each value with `fmtChatUiNumber()` to match the chat.
+  `@xh/hoist/cmp/statcard`. Format each value with `fmtChatUiNumber()`, from
+  `@xh/hoist-chat-kit/genui`, to match the chat.
 - Move style overrides of the `xh-chat-ui-metrics__*` classes to Hoist's `--xh-stat-card-*`
   variables, set under `.xh-chat-ui-stat-card-strip`.
 - Move an override of `--xh-chat-tile-min-width` or `--xh-chat-tile-value-font-size`, both
