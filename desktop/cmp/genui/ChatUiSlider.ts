@@ -1,11 +1,15 @@
 import {slider} from '@xh/hoist/desktop/cmp/input';
 import {clamp, isArray, isFinite} from 'lodash';
-import type {ChatUiComponentSpec} from '../../../genui';
-import {CHAT_UI_NUMBER_FORMAT_SCHEMA, fmtChatUiNumber} from './ChatUiFormat';
+import {
+    type ChatUiComponentSpec,
+    CHAT_UI_NUMBER_FORMAT_SCHEMA,
+    fmtChatUiNumber,
+    type ChatUiNumberFormat
+} from '../../../genui';
 import type {ChatUiInputSpecProps} from './ChatUiInput';
 import {chatUiField} from './impl/ChatUiField';
 import {LABEL_SCHEMA, NAME_SCHEMA} from './impl/ChatUiInputSupport';
-import type {ChatUiNumberFormat, ChatUiSpecOptions} from './Types';
+import type {ChatUiSpecOptions} from './Types';
 
 /** Props of the built-in slider, as written by the model. It takes no rules. */
 export interface ChatUiSliderSpecProps extends Omit<

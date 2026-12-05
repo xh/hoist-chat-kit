@@ -16,7 +16,7 @@ import {
     validateCategoryChartSpec
 } from '@xh/hoist/cmp/chart/impl/CategoryChartSpec';
 import {CATEGORY_CHART_TYPES} from '@xh/hoist/cmp/chart/impl/CategorySpecSupport';
-import type {ChatDataColumn, ChatDataFrame} from '../../../../genui';
+import {type ChatDataColumn, type ChatDataFrame, toFormatRef} from '../../../../genui';
 import type {ChatUiCategoryChartSpecProps, ChatUiCategorySeries} from '../ChatUiCategoryChart';
 import {
     type ChatUiChartFrameFields,
@@ -31,7 +31,6 @@ import {
     toChartSeriesSpecs,
     toCheckFields
 } from './ChatUiChartRows';
-import {toFormatRef} from '../ChatUiFormat';
 
 /** The stacking of a category chart. */
 export type ChatUiCategoryStacking = 'normal' | 'percent';

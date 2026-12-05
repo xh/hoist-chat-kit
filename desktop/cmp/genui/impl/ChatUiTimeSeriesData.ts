@@ -24,7 +24,7 @@ import {
     type TimeSeriesChartSpec,
     validateTimeSeriesChartSpec
 } from '@xh/hoist/cmp/chart/impl/TimeSeriesChartSpec';
-import type {ChatDataColumn, ChatDataFrame} from '../../../../genui';
+import {type ChatDataColumn, type ChatDataFrame, toFormatRef} from '../../../../genui';
 import type {ChatUiTimeSeriesChartSpecProps, ChatUiTimeSeriesRange} from '../ChatUiTimeSeriesChart';
 import {toTimestamp} from './ChatUiChartData';
 import {
@@ -40,7 +40,6 @@ import {
     toChartSeriesSpecs,
     toCheckFields
 } from './ChatUiChartRows';
-import {toFormatRef} from '../ChatUiFormat';
 
 /**
  * The range tokens a model writes, each with the Hoist range it stands for. Relative windows end

@@ -1,8 +1,8 @@
 import type {PropertyTableEntry} from '@xh/hoist/cmp/propertytable';
 import {isBoolean, isEmpty, isFinite, isPlainObject, isString} from 'lodash';
-import {fmtChatUiNumber} from '../ChatUiFormat';
-import type {ChatUiIntent, ChatUiNumberFormat} from '../Types';
+import type {ChatUiIntent} from '../Types';
 import {toHoistIntent} from './ChatUiIntents';
+import {fmtChatUiNumber, type ChatUiNumberFormat} from '../../../../genui';
 
 /**
  * An entry of Hoist's `PropertyTable` for a labeled value the model wrote, or none for an item

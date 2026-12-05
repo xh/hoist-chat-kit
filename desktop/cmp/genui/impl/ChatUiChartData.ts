@@ -22,11 +22,11 @@ import {
     type ChatChartType,
     type ChatChartView,
     type ChatDataColumn,
-    type ChatDataFrame
+    type ChatDataFrame,
+    fmtChatUiNumber,
+    type ChatUiNumberFormat
 } from '../../../../genui';
 import type {ChatUiChartSpecProps, ChatUiChartPoint} from '../ChatUiChart';
-import {fmtChatUiNumber} from '../ChatUiFormat';
-import type {ChatUiNumberFormat} from '../Types';
 
 /**
  * The props of a chart, as the model writes them inline or as a view over an artifact makes them:

@@ -1,11 +1,15 @@
 import {propertyTable} from '@xh/hoist/cmp/propertytable';
 import {dropRight, isEmpty, isInteger} from 'lodash';
-import type {ChatUiComponentSpec} from '../../../genui';
-import {CHAT_UI_DECIMALS_SCHEMA, CHAT_UI_NUMBER_FORMAT_SCHEMA} from './ChatUiFormat';
+import {
+    type ChatUiComponentSpec,
+    CHAT_UI_DECIMALS_SCHEMA,
+    CHAT_UI_NUMBER_FORMAT_SCHEMA,
+    type ChatUiNumberFormat
+} from '../../../genui';
 import {CHAT_UI_INTENTS} from './impl/ChatUiIntents';
 import {takeItems, withMoreNote} from './impl/ChatUiMore';
 import {toPropertyTableEntry} from './impl/ChatUiPropertyEntries';
-import type {ChatUiIntent, ChatUiNumberFormat, ChatUiSpecOptions} from './Types';
+import type {ChatUiIntent, ChatUiSpecOptions} from './Types';
 import './ChatUiPropertyTable.scss';
 
 /** One labeled value of a property table component, as written by the model. */

@@ -22,10 +22,12 @@ import {
     type ChatDataFrame,
     type ChatDataHandle,
     type ChatDataView,
-    type ChatUiComponentSpec
+    type ChatUiComponentSpec,
+    CHAT_UI_DECIMALS_SCHEMA,
+    CHAT_UI_NUMBER_FORMAT_SCHEMA,
+    type ChatUiNumberFormat
 } from '../../../genui';
 import classNames from 'classnames';
-import {CHAT_UI_DECIMALS_SCHEMA, CHAT_UI_NUMBER_FORMAT_SCHEMA} from './ChatUiFormat';
 import {chatUiExpandButton, chatUiFrame} from './ChatUiFrame';
 import {CHAT_UI_GRID_DEFAULTS} from './impl/ChatUiDefaults';
 import {ChatUiExpandModel, expandDialog} from './impl/ChatUiExpand';
@@ -39,7 +41,7 @@ import {
     toTablePreview
 } from './impl/ChatUiTableData';
 import {exportResultAsync} from './impl/ChatUiTableExport';
-import type {ChatUiGridDefaults, ChatUiNumberFormat, ChatUiSpecOptions} from './Types';
+import type {ChatUiGridDefaults, ChatUiSpecOptions} from './Types';
 import './ChatUiGrid.scss';
 
 /** Type of the values in a {@link ChatUiGridColumn}. */

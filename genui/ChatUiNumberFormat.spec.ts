@@ -1,7 +1,11 @@
 import {Formats} from '@xh/hoist/format';
 import {describe, expect, it, onTestFinished} from 'vitest';
-import type {ChatUiNumberFormat} from './Types';
-import {fmtChatUiNumber, getNumberFormatOptions, toFormatRef} from './ChatUiFormat';
+import {
+    type ChatUiNumberFormat,
+    fmtChatUiNumber,
+    getNumberFormatOptions,
+    toFormatRef
+} from './ChatUiNumberFormat';
 
 const fmt = (value: number, format?: ChatUiNumberFormat, decimals?: number) =>
     fmtChatUiNumber(value, format, decimals, {asHtml: true});

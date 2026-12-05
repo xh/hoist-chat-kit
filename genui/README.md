@@ -1081,6 +1081,23 @@ first. A parser that keeps state per part keys it by all three.
 | `error` | `unknown` | Why the first page failed, if `failed`. |
 | `loadRangeAsync` | `(offset, limit) => Promise<ChatDataFrame>` | Load a range of rows. |
 
+### Number formats
+
+`ChatUiNumberFormat` names how a number displays: `number`, `percent`, `currency` or `none`. The
+built-in components take it as their `format` prop, with `decimals` - see
+[Number formats](../desktop/cmp/genui/README.md#number-formats) of `/desktop/cmp/genui/`. These
+helpers are platform-neutral:
+
+| Export | Use |
+|--------|-----|
+| `fmtChatUiNumber(value, format, decimals, opts)` | Formats a number as the kit's components do. `compact` scales a large value, as in `$48.5B`. `asHtml` and `asText` return a string |
+| `toFormatRef(format, decimals, units)` | The Hoist format reference of a format, for a grid column, chart or formatter of the app's own |
+| `getNumberFormatOptions(format, decimals)` | The Hoist number format options of a format |
+| `CHAT_UI_NUMBER_FORMAT_SCHEMA`, `CHAT_UI_DECIMALS_SCHEMA` | JSON Schemas for the same props in a component of your own |
+
+Each format renders through Hoist's `Formats`, so an app preset that replaces a built-in name, such
+as `number`, applies to it. `compact` is the kit's own.
+
 ### Supported JSON Schema keywords
 
 The catalog checks props with a built-in subset of JSON Schema, and adds no validator
@@ -1114,9 +1131,8 @@ in `elements.chart.props.rows[3].value`. See `impl/validateSchema.ts` for the de
 ## Extension Points
 
 - **Your own components** - write a `ChatUiComponentSpec` for any Hoist component, as above. The
-  built-in `chatUiFrame`, `fmtChatUiNumber`, `CHAT_UI_NUMBER_FORMAT_SCHEMA` and
-  `CHAT_UI_DECIMALS_SCHEMA` give your components the same look and number formats as the
-  built-in ones.
+  desktop `chatUiFrame` and the [number format](#number-formats) helpers give your components the
+  same look and number formats as the built-in ones.
 - **The built-in components** - `chatUiGridSpec()`, `chatUiChartSpec()`, `chatUiStatCardStripSpec()`,
   `chatUiRecordCardSpec()`, `chatUiStackSpec()`, `chatUiMarkdownSpec()`, `chatUiTabContainerSpec()`,
   `chatUiCardSpec()`, `chatUiCalloutSpec()`, `chatUiBadgeSpec()`, `chatUiSeparatorSpec()`,

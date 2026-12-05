@@ -8,8 +8,17 @@ import {
     type NumberFormatRefOptions,
     type Precision
 } from '@xh/hoist/format';
-import type {ChatDataUnits} from '../../../genui';
-import type {ChatUiNumberFormat} from './Types';
+import type {ChatDataUnits} from './ChatData';
+
+/**
+ * How a number displays:
+ *
+ *  - `number` - with thousands separators, and decimals to suit the value unless set.
+ *  - `percent` - a fraction shown as a percentage: 0.125 displays as 12.5%.
+ *  - `currency` - with a `$` prefix, and two decimals unless set.
+ *  - `none` - as is, with no separators - for years, ids and codes.
+ */
+export type ChatUiNumberFormat = 'number' | 'percent' | 'currency' | 'none';
 
 /**
  * JSON Schema for a {@link ChatUiNumberFormat}, for the props schema of a catalog component. Use

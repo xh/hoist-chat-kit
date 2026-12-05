@@ -11,4 +11,5 @@ export * from './ChatUiState';
 export type * from './ChatUiTextFormat';
 export type * from './ChatUiTextSegment';
 export * from './ChatUiFallback';
+export * from './ChatUiNumberFormat';
 export * from './formats/ChatUiTagFormat';
