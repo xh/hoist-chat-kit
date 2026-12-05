@@ -227,10 +227,23 @@ export function openUiLangFormat(opts: OpenUiLangFormatOptions): ChatUiTextForma
     ): ChatUiTextSegment => {
         const {catalog, messageId, partId, index} = ctx,
             library = getLibrary(catalog),
-            gated = parseOpenUiProgram(program, library, {
-                bindings: features.bindings,
-                maxElements: catalog.limits.maxElements
-            });
+            gate = (text: string) =>
+                parseOpenUiProgram(text, library, {
+                    bindings: features.bindings,
+                    maxElements: catalog.limits.maxElements
+                });
+        let gated = gate(program);
+        // A chunk can end in the middle of a name, so that the last statement seems to refer to
+        // itself, as `box = Stack([box` on the way to `boxText`. While it streams, a program
+        // refused for that reason shows the statements before it.
+        if (gated.refusal && isStreaming && program.includes('\n')) {
+            const complete = program.slice(0, program.lastIndexOf('\n')),
+                retry = gate(complete);
+            if (!retry.refusal) {
+                gated = retry;
+                program = complete;
+            }
+        }
         // A program that the gate refused was not parsed, and shows why.
         if (gated.refusal) {
             return {

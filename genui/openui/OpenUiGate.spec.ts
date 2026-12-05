@@ -548,6 +548,18 @@ describe('OpenUI Lang gate', () => {
             }
         );
 
+        it('reads no circle in a statement cut short in the middle of a name as it streams', () => {
+            const catalog = createCatalog({}),
+                program = '```openui-lang\nroot = Stack([box])\nbox = Stack([box',
+                segments = catalog.parseText(program, {
+                    messageId: 'm1',
+                    partId: 'p1',
+                    isStreaming: true
+                });
+
+            expect(segments[0].type).not.toBe('fallback');
+        });
+
         it.each([12, 22])('refuses such a circle with bindings off, %i pairs deep', depth => {
             silenceLogs();
             const program = pairs(depth, ['root = Stack([list])', 'list = Items(x0)']),
