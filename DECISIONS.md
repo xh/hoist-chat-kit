@@ -89,7 +89,7 @@ still in force, with their amendments. Do not read the whole file.
 | [D65](#d65-one-announcer-for-the-chat) | One announcer for the chat | Amended |
 | [D66](#d66-the-keyboard-map-configurable) | The keyboard map, configurable | Accepted |
 | [D67](#d67-drafts-persist-in-local-storage) | Drafts persist in local storage | Accepted |
-| [D68](#d68-the-side-panel-is-a-request-seam-with-no-viewer-in-the-kit) | The side panel is a request seam, with no viewer in the kit | Amended by D95 and D141 |
+| [D68](#d68-the-side-panel-is-a-request-seam-with-no-viewer-in-the-kit) | The side panel is a request seam, with no viewer in the kit | Amended by D95 and D143 |
 | [D69](#d69-a-result-table-renders-a-preview-inline-and-the-grid-in-the-side-panel) | A result table renders a preview inline and the Grid in the side panel | Accepted |
 | [D70](#d70-feedback-reasons-and-the-inline-form) | Feedback reasons and the inline form | Accepted |
 | [D71](#d71-suggestions-fill-the-composer) | Suggestions fill the composer | Accepted |
@@ -160,8 +160,8 @@ still in force, with their amendments. Do not read the whole file.
 | [D138](#d138-a-tool-can-refuse-calls-from-ui-actions) | A tool can refuse calls from UI actions | Accepted |
 | [D139](#d139-an-answer-renderer-lays-out-a-catalogs-documents) | An answer renderer lays out a catalog's documents | Accepted |
 | [D140](#d140-every-built-in-spec-has-the-name-of-its-hoist-component) | Every built-in spec has the name of its Hoist component | Accepted |
-| [D141](#d141-the-side-panel-shows-the-apps-own-content) | The side panel shows the app's own content | Accepted |
 | [D142](#d142-the-kits-numbers-render-through-hoists-named-formats) | The kit's numbers render through Hoist's named formats | Accepted |
+| [D143](#d143-the-side-panel-shows-the-apps-own-content) | The side panel shows the app's own content | Accepted |
 
 ## D1. A standalone package that follows Hoist's own conventions
 
@@ -1297,7 +1297,7 @@ that no backend offers.
 ## D68. The side panel is a request seam, with no viewer in the kit
 
 **Status.** Amended by [D95](#d95-the-side-panel-has-no-back) and
-[D141](#d141-the-side-panel-shows-the-apps-own-content).
+[D143](#d143-the-side-panel-shows-the-apps-own-content).
 
 **Decision.** `ChatSidePanelModel` holds one open request at a time. A request is a discriminated
 union: `{type: 'document', source, page?, passage?, citation?}`, `{type: 'table', artifactId, view}`
@@ -3197,7 +3197,34 @@ a wrap and a cap of its own.
 and each list needs its own cap and count of items not shown. Keep the old names as aliases.
 D132 rejected that: two names for one spec double the docs and the prompt.
 
-## D141. The side panel shows the app's own content
+## D142. The kit's numbers render through Hoist's named formats
+
+**Status.** Accepted.
+
+**Decision.** `fmtChatUiNumber()` renders through Hoist's `Formats`, with the reference that the
+public `toFormatRef(format, decimals, units)` gives. Every component that shows a number calls it,
+so they all render through named formats. The model's vocabulary stays the kit's own: `format`
+(`number`, `percent`, `currency` or `none`), `decimals` and `units`. `compact` stays the kit's
+own: it scales the value, then formats it through a reference with the unit as its label. Table
+dates render through `date` and `dateTime` references. The options of `fmtChatUiNumber()` narrow to
+those a reference can carry, plus `compact`, `asHtml` and `asText`. The format helpers and
+`ChatUiNumberFormat` live in the platform-neutral `genui/`, as they use nothing from desktop.
+
+**Why.** Hoist's named formats are the standard way to name a format as data. Through them, an app
+preset that replaces a built-in name applies to the chat's numbers too, and a package that
+translates the kit's formats uses `toFormatRef()` rather than a copy of its mapping.
+
+**Alternatives.**
+- Let the model write a format reference. It would get every Hoist formatter and app presets, but
+  with bigger prompts, more invalid output, and a breaking change to every spec's props. A small
+  enum serves generated UI better.
+- Set `Column.format` on the number columns of the full grid. Column formats would read as data on
+  the `GridModel`, but no app reads them, and the table would need a second path. Add it when an
+  app needs it.
+- Use Hoist's `quantity` format for `compact`. It scales to millions and billions only, with
+  ledger negatives by default. `compact` also scales to `K` and `T`, to three significant digits.
+
+## D143. The side panel shows the app's own content
 
 **Status.** Accepted. Amends D68.
 
@@ -3226,30 +3253,3 @@ open.
   still shows its content in place. Add one when an app needs it.
 - A `chatUiFrame` option that adds Expand. The public button is one export, and the frame stays
   free of side panel logic.
-
-## D142. The kit's numbers render through Hoist's named formats
-
-**Status.** Accepted.
-
-**Decision.** `fmtChatUiNumber()` renders through Hoist's `Formats`, with the reference that the
-public `toFormatRef(format, decimals, units)` gives. Every component that shows a number calls it,
-so they all render through named formats. The model's vocabulary stays the kit's own: `format`
-(`number`, `percent`, `currency` or `none`), `decimals` and `units`. `compact` stays the kit's
-own: it scales the value, then formats it through a reference with the unit as its label. Table
-dates render through `date` and `dateTime` references. The options of `fmtChatUiNumber()` narrow to
-those a reference can carry, plus `compact`, `asHtml` and `asText`. The format helpers and
-`ChatUiNumberFormat` live in the platform-neutral `genui/`, as they use nothing from desktop.
-
-**Why.** Hoist's named formats are the standard way to name a format as data. Through them, an app
-preset that replaces a built-in name applies to the chat's numbers too, and a package that
-translates the kit's formats uses `toFormatRef()` rather than a copy of its mapping.
-
-**Alternatives.**
-- Let the model write a format reference. It would get every Hoist formatter and app presets, but
-  with bigger prompts, more invalid output, and a breaking change to every spec's props. A small
-  enum serves generated UI better.
-- Set `Column.format` on the number columns of the full grid. Column formats would read as data on
-  the `GridModel`, but no app reads them, and the table would need a second path. Add it when an
-  app needs it.
-- Use Hoist's `quantity` format for `compact`. It scales to millions and billions only, with
-  ledger negatives by default. `compact` also scales to `K` and `T`, to three significant digits.
