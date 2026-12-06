@@ -1,3 +1,8 @@
+### 💥 Breaking Changes
+
+* `ChatSidePanelRequest` gained a `content` request. Handle it in an app's own
+  `ChatSidePanelHost`, and in an exhaustive `switch` over request types.
+
 ### 🎁 New Features
 
 * Added `ChatContentRequest`, a side panel request that shows the app's own content, such as a
