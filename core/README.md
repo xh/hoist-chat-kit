@@ -1045,6 +1045,17 @@ const expand = host?.hasRoom
     : null;
 ```
 
+An app that hosts the panel puts its own actions in the frame's header with
+`panelProps.headerItems`. They show in every frame, before Close. Read the model's `request` to
+choose them for the request open:
+
+```typescript
+chatSidePanel({
+    model: sidePanel,
+    panelProps: {headerItems: isReport(sidePanel.request) ? [saveButton(sidePanel.request)] : []}
+});
+```
+
 The component shows as open while the host's `request` is the request it opened. It must close
 that request when what `render` shows is destroyed. A Hoist `GridModel` backs one grid at a time,
 so a component that shows its own model in the panel draws a placeholder in its place while open.

@@ -1,5 +1,6 @@
 import {act, fireEvent, render, screen} from '@testing-library/react';
 import {useEffect, useState} from 'react';
+import {button} from '@xh/hoist/cmp/button';
 import {div} from '@xh/hoist/cmp/layout';
 import {hoistCmp, type HoistProps} from '@xh/hoist/core';
 import {initTestAppAsync} from '@xh/hoist/test-support';
@@ -225,10 +226,39 @@ describe('ChatSidePanel', () => {
             act(() => model.close());
             expect(expand().classList).not.toContain('xh-button--active');
         });
+
+        it("shows the app's header items before Close, chosen for the request open", () => {
+            const model = panel(null),
+                content = (title: string): ChatContentRequest => ({
+                    type: 'content',
+                    title,
+                    render: () => div(title)
+                });
+            model.open(content('Exposure'));
+            render(appHost({panelModel: model}));
+
+            expect(headerButtons()).toEqual(['Save as Report', 'Close']);
+
+            act(() => model.open(content('Notes')));
+            expect(headerButtons()).toEqual(['Close']);
+        });
     });
 
     describe('tables and charts', () => {
         beforeEach(() => vi.stubGlobal('ResizeObserver', NoopResizeObserver));
+
+        it("shows the app's header items before Close on a table", () => {
+            const model = panel(null);
+            model.open(tableRequest());
+            render(
+                chatSidePanel({
+                    model,
+                    panelProps: {headerItems: [appButton('Download')]}
+                })
+            );
+
+            expect(headerButtons()).toEqual(['Download', 'Close']);
+        });
 
         it('renders a table request as the full grid, with Close returning to the card', async () => {
             const model = panel(null),
@@ -283,6 +313,30 @@ const testViewer = hoistCmp.factory<TestViewerProps>({
         return div(id);
     }
 });
+
+// An app that hosts the panel, with an action for the requests it understands.
+const appHost = hoistCmp.factory<HoistProps & {panelModel: ChatSidePanelModel}>({
+    displayName: 'AppHost',
+    model: false,
+    render({panelModel}) {
+        const {request} = panelModel,
+            canSave = request?.type === 'content' && request.title === 'Exposure';
+        return chatSidePanel({
+            model: panelModel,
+            panelProps: {headerItems: canSave ? [appButton('Save as Report')] : []}
+        });
+    }
+});
+
+function appButton(name: string) {
+    return button({key: name, text: name});
+}
+
+function headerButtons(): string[] {
+    return Array.from(document.querySelectorAll('.xh-panel-header button')).map(
+        it => it.getAttribute('aria-label') ?? it.textContent
+    );
+}
 
 // An app's card that expands its own content with the kit's Expand button.
 const appCard = hoistCmp.factory<HoistProps & {panelModel: ChatSidePanelModel}>({

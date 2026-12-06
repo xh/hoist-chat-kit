@@ -32,9 +32,10 @@ import {chatSpinner} from '../../impl/ChatLiveCues';
 export interface ChatSidePanelProps extends HoistProps<ChatSidePanelModel> {
     /**
      * Props for the frame's Hoist `Panel`, such as a `PanelModel` that sizes it beside the chat.
-     * The frame sets the title, icon, header items, toolbar and content.
+     * The frame sets the title, icon, toolbar and content. `headerItems` show before the frame's
+     * own buttons and Close - read the model's `request` to choose them for the request open.
      */
-    panelProps?: Omit<PanelProps, 'title' | 'icon' | 'headerItems' | 'tbar' | 'item' | 'items'>;
+    panelProps?: Omit<PanelProps, 'title' | 'icon' | 'tbar' | 'item' | 'items'>;
 }
 
 /**
@@ -81,7 +82,7 @@ export const [ChatSidePanel, chatSidePanel] = hoistCmp.withFactory<ChatSidePanel
                         ...panelProps,
                         title: label,
                         icon: Icon.grid(),
-                        headerItems: [closeButton(model)]
+                        headerItems: headerItems(model, panelProps)
                     }
                 });
                 break;
@@ -94,7 +95,7 @@ export const [ChatSidePanel, chatSidePanel] = hoistCmp.withFactory<ChatSidePanel
                         ...panelProps,
                         title: label,
                         icon: Icon.chartLine(),
-                        headerItems: [closeButton(model)]
+                        headerItems: headerItems(model, panelProps)
                     }
                 });
                 break;
@@ -107,7 +108,7 @@ export const [ChatSidePanel, chatSidePanel] = hoistCmp.withFactory<ChatSidePanel
                         ...panelProps,
                         title: label,
                         icon: Icon.chartLine(),
-                        headerItems: [closeButton(model)]
+                        headerItems: headerItems(model, panelProps)
                     }
                 });
                 break;
@@ -120,7 +121,7 @@ export const [ChatSidePanel, chatSidePanel] = hoistCmp.withFactory<ChatSidePanel
                         ...panelProps,
                         title: label,
                         icon: Icon.chartBar(),
-                        headerItems: [closeButton(model)]
+                        headerItems: headerItems(model, panelProps)
                     }
                 });
                 break;
@@ -207,7 +208,9 @@ const documentFrame = hoistCmp.factory<DocumentFrameProps>({
             icon: getSourceFileName(source)
                 ? Icon.fileIcon({filename: getSourceFileName(source)})
                 : Icon.file(),
-            headerItems: [
+            headerItems: headerItems(
+                model,
+                panelProps,
                 !isError && isWebUrl(source.url)
                     ? button({
                           key: 'newTab',
@@ -216,9 +219,8 @@ const documentFrame = hoistCmp.factory<DocumentFrameProps>({
                           'aria-label': 'Open in New Tab',
                           onClick: () => openSourceUrl(source)
                       })
-                    : null,
-                closeButton(model)
-            ],
+                    : null
+            ),
             tbar: pageItems(status),
             mask:
                 state === 'opening'
@@ -271,7 +273,7 @@ const contentFrame = hoistCmp.factory<ContentFrameProps>({
         return panel({
             ...panelProps,
             title: request.title,
-            headerItems: [closeButton(model)],
+            headerItems: headerItems(model, panelProps),
             children: request.render()
         });
     }
@@ -283,6 +285,15 @@ let lastRequestKey = 0;
 function getRequestKey(request: object): number {
     if (!requestKeys.has(request)) requestKeys.set(request, ++lastRequestKey);
     return requestKeys.get(request);
+}
+
+// The app's header items, then the frame's own, then Close.
+function headerItems(
+    model: ChatSidePanelModel,
+    panelProps: ChatSidePanelProps['panelProps'],
+    ...frameItems: ReactNode[]
+): ReactNode[] {
+    return [...(panelProps?.headerItems ?? []), ...frameItems, closeButton(model)];
 }
 
 function closeButton(model: ChatSidePanelModel): ReactNode {
