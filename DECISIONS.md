@@ -3211,6 +3211,10 @@ no close callback. The card closes its request when what `render` shows is destr
 request has no dialog fallback: a card offers Expand only where a host is in model context with
 room.
 
+An app that hosts the panel adds its own actions with `ChatSidePanel`'s `panelProps.headerItems`.
+They show in every frame, before the frame's own buttons and Close. The app reads the model's
+`request` as it renders, to choose them for the request open.
+
 **Why.** An app's component in a reply needs a larger view beside the chat, with the close, Esc
 and focus return that the kit's own cards get. `ChatWorkspace`'s `sidePanel` prop shows app content
 only while no request is open, and has none of those. A content request may show the card's own
@@ -3225,3 +3229,8 @@ open.
   still shows its content in place. Add one when an app needs it.
 - A `chatUiFrame` option that adds Expand. The public button is one export, and the frame stays
   free of side panel logic.
+- A `headerItems(request)` function prop for the app's actions. `panelProps.headerItems` is the
+  Hoist `Panel` prop, as `ChatWorkspace`'s `sidePanelProps` already takes it, and the app's render
+  already sees the request.
+- Actions carried on the request. Only the code that opens a request could add them, and the kit
+  opens its tables and charts itself.
