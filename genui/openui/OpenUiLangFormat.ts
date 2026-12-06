@@ -32,7 +32,7 @@ import {createLibraryCache} from './impl/libraryCache';
 import {createOpenUiStateSpec} from './impl/openUiStateSpec';
 import {parseOpenUiProgram} from './impl/programGate';
 import {createPromptExamples} from './impl/promptExamples';
-import {rewritePromptSections, type PromptSectionOptions} from './impl/promptSections';
+import {isInputSpec, rewritePromptSections, type PromptSectionOptions} from './impl/promptSections';
 import type {OpenUiRuntimeConfig} from './impl/OpenUiRuntime';
 import type {OpenUiToolCall} from './impl/OpenUiToolGate';
 
@@ -227,10 +227,23 @@ export function openUiLangFormat(opts: OpenUiLangFormatOptions): ChatUiTextForma
     ): ChatUiTextSegment => {
         const {catalog, messageId, partId, index} = ctx,
             library = getLibrary(catalog),
-            gated = parseOpenUiProgram(program, library, {
-                bindings: features.bindings,
-                maxElements: catalog.limits.maxElements
-            });
+            gate = (text: string) =>
+                parseOpenUiProgram(text, library, {
+                    bindings: features.bindings,
+                    maxElements: catalog.limits.maxElements
+                });
+        let gated = gate(program);
+        // A chunk can end in the middle of a name, so that the last statement seems to refer to
+        // itself, as `box = Stack([box` on the way to `boxText`. While it streams, a program
+        // refused for that reason shows the statements before it.
+        if (gated.refusal && isStreaming && program.includes('\n')) {
+            const complete = program.slice(0, program.lastIndexOf('\n')),
+                retry = gate(complete);
+            if (!retry.refusal) {
+                gated = retry;
+                program = complete;
+            }
+        }
         // A program that the gate refused was not parsed, and shows why.
         if (gated.refusal) {
             return {
@@ -364,8 +377,8 @@ export function openUiLangFormat(opts: OpenUiLangFormatOptions): ChatUiTextForma
             additionalRules,
             root: opts.root,
             slotAccepts: opts.slotAccepts ?? null,
-            // Left out when off, so that a format with no state keeps its version. A callback
-            // is no part of the version.
+            // Left out when off, so that a format with no state keeps its version. A callback,
+            // `componentName` included, is no part of the version - the README says so.
             ...(features.hasState
                 ? {features: {...features, runtime: omit(features.runtime, 'onToolCall')}}
                 : {})
@@ -668,7 +681,7 @@ function getOpenUiName(library: OpenUiLibrary, component: string): string {
 
 // A rule for a catalog that gives the user nothing to enter.
 function createCatalogRules(catalog: ChatUiCatalog): string[] {
-    const hasInputs = catalog.components.some(it => !isEmpty(it.stateProps));
+    const hasInputs = catalog.components.some(isInputSpec);
     return hasInputs ? [] : ['This library has no inputs and no forms. Ask for input in words.'];
 }
 

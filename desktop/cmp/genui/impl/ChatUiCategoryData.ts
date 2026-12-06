@@ -11,6 +11,7 @@ import {
 } from 'lodash';
 import type {PlainObject} from '@xh/hoist/core';
 import type {CategoryChartType, CategorySeriesSpec, ValueAxisSpec} from '@xh/hoist/cmp/chart';
+// Hoist preview APIs, used by design - see D141 in DECISIONS.md.
 import {
     type CategoryChartSpec,
     validateCategoryChartSpec

@@ -23,6 +23,8 @@ import {chatUiStatCardStripSpec, type ChatUiStatCardStripSpecProps} from './Chat
 import {chatUiStackSpec} from './ChatUiStack';
 import {chatUiMarkdownSpec} from './ChatUiMarkdown';
 import {chatUiCardSpec} from './ChatUiCard';
+import {chatUiCategoryChartSpec} from './ChatUiCategoryChart';
+import {chatUiTimeSeriesChartSpec} from './ChatUiTimeSeriesChart';
 
 /**
  * The built-in generative UI components render props as the model writes them. Apps rely on each
@@ -348,6 +350,18 @@ describe('generative UI components', () => {
 
             expect(toolNames()).toEqual(['show_record_card']);
             expect(toolNames('account')).toEqual(['show_account']);
+        });
+
+        it('gives the chart specs snake case tools, as the other built-in specs have', () => {
+            const toolNames = (name?: string) =>
+                new ChatUiCatalog({
+                    components: [chatUiTimeSeriesChartSpec({name}), chatUiCategoryChartSpec()]
+                })
+                    .toToolSchemas()
+                    .map(it => it.name);
+
+            expect(toolNames()).toEqual(['show_time_series_chart', 'show_category_chart']);
+            expect(toolNames('prices')).toEqual(['show_prices', 'show_category_chart']);
         });
 
         it('renders a Hoist Card, with the title and subtitle in its header', () => {

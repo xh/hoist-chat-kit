@@ -5,6 +5,7 @@ import {tabContainer, TabContainerModel} from '@xh/hoist/cmp/tab';
 import {creates, hoistCmp, HoistModel, type HoistProps, managed} from '@xh/hoist/core';
 import type {ChatUiComponentSpec} from '../../../genui';
 import {chatUiSkeleton} from './ChatUiFrame';
+import {ChatUiFormModel} from './impl/ChatUiFormModel';
 import {inColumn} from './impl/ChatUiStackDirection';
 import type {ChatUiSpecOptions} from './Types';
 import '../../../styles/vars.scss';
@@ -129,8 +130,12 @@ class ChatUiTabContainerLocalModel extends HoistModel {
         return Children.toArray(this.props.children);
     }
 
+    // A field joins its form only once it mounts, so a form mounts every tab.
+    private inForm = false;
+
     override onLinked() {
         super.onLinked();
+        this.inForm = this.lookupModel(ChatUiFormModel) != null;
         this.addReaction({
             track: () => this.tabTitles,
             run: titles => this.syncTabs(titles),
@@ -161,6 +166,7 @@ class ChatUiTabContainerLocalModel extends HoistModel {
                 tabContainerModel.addTab({
                     id,
                     title,
+                    renderMode: this.inForm ? 'always' : null,
                     content: () => tabContent({key: id, containerModel: this, idx})
                 });
             }

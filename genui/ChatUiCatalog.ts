@@ -23,6 +23,7 @@ import {
     keyBy,
     mapValues,
     omit,
+    pick,
     uniq,
     values,
     without
@@ -402,6 +403,7 @@ export class ChatUiCatalog {
         const formats = textFormats.map(({name, version}) =>
             version != null ? {name, version} : name
         );
+        const customDocumentTool = this.answers ? this.getCustomDocumentTool() : null;
         this.version = hashJson({
             components: components.map(it => ({
                 name: it.name,
@@ -420,7 +422,9 @@ export class ChatUiCatalog {
             instructions,
             tagPrefix,
             documentToolName,
-            limits: this.limits
+            limits: this.limits,
+            // An answer renderer's own document tool changes what a server sends the model.
+            ...(customDocumentTool ? {documentTool: customDocumentTool} : {})
         });
     }
 
@@ -735,7 +739,8 @@ export class ChatUiCatalog {
      * Data renderers that draw generative UI from data parts, for
      * {@link ChatModelConfig.dataRenderers}: one for documents sent as-is, with the `dataType`
      * `xh.chat.ui`, and one per adapter, which translates a protocol's payload into a document.
-     * Each renders its document as partial only while the document's `isPartial` is true.
+     * Each renders its document as partial only while its reply streams and the document's
+     * `isPartial` is true.
      */
     createDataRenderers(adapters: ChatUiAdapter[] = []): Record<string, ChatDataRenderer> {
         return {
@@ -743,7 +748,9 @@ export class ChatUiCatalog {
                 this.renderDocument(withoutLoadingFlags(part.data), {
                     ...context,
                     part,
-                    isPartial: part.data?.isPartial === true
+                    // A reply that ends with the document still partial, as when it is stopped,
+                    // renders it complete, so that each element runs its full checks.
+                    isPartial: part.data?.isPartial === true && isMessageStreaming(context)
                 }),
             ...mapValues(
                 keyBy(adapters, 'dataType'),
@@ -886,10 +893,12 @@ export class ChatUiCatalog {
     /**
      * The problems of one element of a document, as `validateDocument()` words them: its shape,
      * its component and its props. While `isPartial`, a component name that could still grow into
-     * one, and props still arriving, are not problems.
+     * one, and props still arriving, are not problems. Checks rows as {@link renderDocument} does,
+     * with each prop's own cap in full, as they may come from a query - see `queryRows` in
+     * {@link validate}.
      */
     elementProblems(id: string, element: ChatUiElement, isPartial = false): string[] {
-        return this.findElementProblems(id, element, isPartial, false);
+        return this.findElementProblems(id, element, isPartial, true);
     }
 
     /** The artifact registry of a chat, as the catalog's components resolve data references in. */
@@ -1504,6 +1513,13 @@ export class ChatUiCatalog {
     private createDocumentTool(): ChatToolSpec {
         const ret = this.createDefaultDocumentTool();
         return this.answers ? this.answers.documentTool(this, ret) : ret;
+    }
+
+    // The parts of an answer renderer's document tool that differ from the catalog's own, or null.
+    private getCustomDocumentTool(): PlainObject {
+        const keys = ['name', 'description', 'parameters'],
+            own = pick(this.documentTool, keys);
+        return isEqual(own, pick(this.createDefaultDocumentTool(), keys)) ? null : own;
     }
 
     private createDefaultDocumentTool(): ChatToolSpec {

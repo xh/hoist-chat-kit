@@ -597,6 +597,38 @@ describe('ChatUiCatalog documents', () => {
                 );
             expect(html).toContain('This needy could not be displayed.');
         });
+
+        it('renders an xh.chat.ui data part complete once its reply ends, though the document says isPartial', async () => {
+            silenceWarnings();
+            const catalog = createCatalog({components: [NEEDY]}),
+                chatModel = new ChatModel({
+                    transport: new ScriptedChatTransport({
+                        responses: [
+                            [
+                                ...dataEvents('xh.chat.ui', {
+                                    ...doc({top: {component: 'needy', props: {}}}),
+                                    isPartial: true
+                                }),
+                                ...textEvents('Stopped.')
+                            ]
+                        ]
+                    }),
+                    dataRenderers: catalog.createDataRenderers()
+                });
+            onTestFinished(() => chatModel.destroy());
+
+            await chatModel.sendAsync('Show.');
+
+            const message = chatModel.lastMessage,
+                part = message.parts.find(it => it.type === 'data') as ChatDataPart,
+                html = markup(
+                    chatModel.dataRenderers['xh.chat.ui'](part, {
+                        chatModel,
+                        messageId: message.id
+                    })
+                );
+            expect(html).toContain('This needy could not be displayed.');
+        });
     });
 
     describe('document tool', () => {
@@ -834,6 +866,8 @@ describe('ChatUiCatalog documents', () => {
 
             expect(withData({type: 'string'})).not.toThrow();
             expect(withData({oneOf: [{type: 'string'}, {type: 'array'}]})).not.toThrow();
+            // A branch with no type takes the type of the schema.
+            expect(withData({type: 'string', oneOf: [{pattern: '^a'}]})).not.toThrow();
             [
                 {type: 'array'},
                 {type: ['string', 'null']},
@@ -915,6 +949,25 @@ describe('ChatUiCatalog answer renderer', () => {
             catalog,
             expect.objectContaining({name: 'show_ui', display: 'inline'})
         );
+    });
+
+    it('changes the version when it changes the document tool, so that a server export can match', () => {
+        const base = createCatalog().version,
+            passThrough = createCatalog({
+                answers: {documentTool: (_, tool) => tool, renderDocument: () => null}
+            }),
+            own = createCatalog({
+                answers: {
+                    documentTool: (_, tool) => ({
+                        ...tool,
+                        parameters: {type: 'object', properties: {layout: {type: 'string'}}}
+                    }),
+                    renderDocument: () => null
+                }
+            });
+
+        expect(passThrough.version).toBe(base);
+        expect(own.version).not.toBe(base);
     });
 
     it('renders each document that passes the structure checks, repaired, in place of the catalog', () => {

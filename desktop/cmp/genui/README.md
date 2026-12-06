@@ -95,9 +95,9 @@ chatUiProgressBarSpec(opts)   → ChatUiComponentSpec<ChatUiProgressBarSpecProps
 
 Each factory returns a spec for a `ChatUiCatalog`. The catalog turns the spec into a tool named
 `show_<name>`, or the spec's own `toolName`. The default tools are `show_grid`, `show_chart`,
-`show_stat_card_strip`, `show_record_card`, `show_callout` and `show_tree_map`. The stat card strip,
-record card and tree map specs set a `toolName` in snake case for their default name only. With a
-`name` of your own, the tool is `show_<name>`.
+`show_stat_card_strip`, `show_record_card`, `show_callout`, `show_tree_map`,
+`show_time_series_chart` and `show_category_chart`. Specs with a camel case name set a `toolName`
+in snake case for their default name only. With a `name` of your own, the tool is `show_<name>`.
 
 When the model calls the tool, the catalog checks the props against the spec's schema and its
 `validate` function. It then calls the spec's `render`, which returns the matching component.
@@ -562,10 +562,12 @@ document:
 - **A tab container** renders Hoist's `TabContainer`. `titles` names the children by position:
   the first title is the tab of the first child. A title with no child shows no tab. A child with
   no title is named `Tab 2` once the props are complete. A tab builds its child when first shown,
-  and keeps it after that. Tabs that do not fit the width scroll, and show in a menu.
+  and keeps it after that. Inside a form, every tab builds its child at once, so that the form
+  checks and sends each field. Tabs that do not fit the width scroll, and show in a menu.
 - **A card** renders Hoist's `Card`: a bordered group under a `title`, with an optional
   `intent` for the color of its border and title. With `collapsible`, a click on the title
-  collapses it. With `collapsed`, it starts collapsed and builds its children on first expand.
+  collapses it. With `collapsed`, it starts collapsed and builds its children on first expand,
+  or at once inside a form.
   Several collapsible cards in a column read as an accordion. A card with no title never
   collapses.
 - **A callout** renders Hoist's `Callout`, tinted and with the icon of its `intent`: `primary` for

@@ -9,6 +9,7 @@ import {
     type ChartColor,
     type ValueLineSpec
 } from '@xh/hoist/cmp/chart';
+// Hoist preview APIs, used by design - see D141 in DECISIONS.md.
 import type {CategoryChartSpec} from '@xh/hoist/cmp/chart/impl/CategoryChartSpec';
 import {
     CATEGORY_CHART_TYPES,
@@ -162,7 +163,7 @@ export interface ChatUiCategoryChartSpecOptions extends ChatUiSpecOptions {
  * A waterfall needs the Highcharts `highcharts-more` module, installed by the app - see Hoist's
  * `cmp/chart` README. Without it, a waterfall shows Hoist's error placeholder.
  *
- * The model's tool is `show_categoryChart`, unless renamed with `name`.
+ * The model's tool is `show_category_chart`, or `show_<name>` with a `name` of your own.
  */
 export function chatUiCategoryChartSpec(
     opts: ChatUiCategoryChartSpecOptions = {}
@@ -177,6 +178,7 @@ export function chatUiCategoryChartSpec(
 
     return {
         name,
+        toolName: name === 'categoryChart' ? 'show_category_chart' : null,
         kitComponent: 'categoryChart',
         description,
         props: {

@@ -82,6 +82,26 @@ describe('parseTags', () => {
             ],
             ['digits, for a string prop', `<ui-grid data="2024"/>`, {data: '2024'}],
             [
+                'digits, for a prop that takes a string or a list',
+                `<ui-grid data="s" rows="1024"/>`,
+                {data: 's', rows: '1024'}
+            ],
+            [
+                'a JSON list, for a prop that takes a string or a list',
+                `<ui-grid data="s" rows='[{"a":1}]'/>`,
+                {data: 's', rows: [{a: 1}]}
+            ],
+            [
+                'a number, for a prop that takes a number or a listed string',
+                `<ui-grid data="s" height="5"/>`,
+                {data: 's', height: 5}
+            ],
+            [
+                'a listed string, for a prop that takes a number or a listed string',
+                `<ui-grid data="s" height="auto"/>`,
+                {data: 's', height: 'auto'}
+            ],
+            [
                 'brackets, for a string prop',
                 `<ui-grid data="s" title="[Draft] Q3"/>`,
                 {data: 's', title: '[Draft] Q3'}
@@ -358,7 +378,9 @@ function grid(): ChatUiComponentSpec {
                 top: {type: 'integer', minimum: 1},
                 compact: {type: 'boolean'},
                 columns: {type: 'array', items: {type: 'string'}},
-                filter: {type: 'array', items: {type: 'object'}}
+                filter: {type: 'array', items: {type: 'object'}},
+                rows: {anyOf: [{type: 'string'}, {type: 'array', items: {type: 'object'}}]},
+                height: {anyOf: [{type: 'integer'}, {type: 'string', enum: ['auto']}]}
             }
         },
         dataProps: ['data'],

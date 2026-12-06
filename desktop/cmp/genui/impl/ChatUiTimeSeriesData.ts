@@ -20,11 +20,13 @@ import type {
     TimeSeriesRebase,
     TimeSeriesSpec
 } from '@xh/hoist/cmp/chart';
+// Hoist preview APIs, used by design - see D141 in DECISIONS.md.
 import {
     type TimeSeriesChartSpec,
     validateTimeSeriesChartSpec
 } from '@xh/hoist/cmp/chart/impl/TimeSeriesChartSpec';
 import {type ChatDataColumn, type ChatDataFrame, toFormatRef} from '../../../../genui';
+import {getOwn} from '../../../../impl/LangUtils';
 import type {ChatUiTimeSeriesChartSpecProps, ChatUiTimeSeriesRange} from '../ChatUiTimeSeriesChart';
 import {toTimestamp} from './ChatUiChartData';
 import {
@@ -67,7 +69,7 @@ export const TIME_SERIES_RANGE_TOKENS: Record<string, TimeSeriesRange> = {
  * @internal
  */
 export function toHoistRange(range: ChatUiTimeSeriesRange | TimeSeriesRange): TimeSeriesRange {
-    if (isString(range)) return TIME_SERIES_RANGE_TOKENS[range] ?? null;
+    if (isString(range)) return getOwn(TIME_SERIES_RANGE_TOKENS, range) ?? null;
     if (!isPlainObject(range)) return null;
     if ('kind' in range) return range as TimeSeriesRange;
     const {start, end} = range as {start: string; end: string};
@@ -75,6 +77,11 @@ export function toHoistRange(range: ChatUiTimeSeriesRange | TimeSeriesRange): Ti
     return DATE_RE.test(start) && DATE_RE.test(end)
         ? {kind: 'custom', start, end}
         : {kind: 'window', start, end};
+}
+
+/** True if two Hoist ranges show the same data. None and `all` both show all of it. @internal */
+export function isSameRange(a: TimeSeriesRange, b: TimeSeriesRange): boolean {
+    return isEqual(a ?? 'all', b ?? 'all');
 }
 
 /** The rebase mode of a prop, or null for none - as a bound prop may hold any value. @internal */
@@ -146,7 +153,7 @@ export function toTimeSeriesSpec(
 export function getRangePresets(frame: ChatDataFrame, timeField: string): string[] {
     const times = frame && timeField ? map(frame.rows, timeField).filter(isFinite) : [],
         span = isEmpty(times) ? Infinity : maxBy(times) - minBy(times);
-    return RANGE_PRESETS.filter(it => (PRESET_SPANS[it] ?? 0) < span);
+    return RANGE_PRESETS.filter(it => PRESET_SPANS[it] == null || PRESET_SPANS[it] < span);
 }
 
 /**
@@ -220,9 +227,6 @@ export function validateTimeSeriesChartProps(props: ChatUiTimeSeriesChartSpecPro
     (props.timeBands ?? []).forEach((it, idx) => {
         if (isBackwards(it?.from, it?.to)) ret.push(`timeBands[${idx}]: ends before it starts`);
     });
-    if (isString(range) && !TIME_SERIES_RANGE_TOKENS[range]) {
-        ret.push(`range: unknown range '${range}'`);
-    }
     return [...ret, ...validateTimeSeriesChartSpec(toTimeSeriesSpec(props), NO_HIGHCHARTS)];
 }
 

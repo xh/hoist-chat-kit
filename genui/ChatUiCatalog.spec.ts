@@ -319,6 +319,19 @@ describe('ChatUiCatalog', () => {
             );
         });
 
+        it('checks the rows of one element with the caps it renders with', () => {
+            const catalog = new ChatUiCatalog({
+                    components: [{...POINTS, rowProps: [{name: 'rows', maxInlineRows: 5000}]}]
+                }),
+                element = (count: number) => ({component: 'points', props: {rows: rows(count)}});
+
+            expect(catalog.elementProblems('p', element(2000))).toEqual([]);
+            expect(catalog.elementProblems('p', element(5001))).toEqual([
+                'elements.p.props.rows: expected at most 5000 items inline, got 5001 - pass ' +
+                    'large data by reference'
+            ]);
+        });
+
         it('sends the cap on written rows back to the model in the error of a tool call', async () => {
             const tool = new ChatUiCatalog({
                 components: [{...POINTS, rowProps: [{name: 'rows', maxInlineRows: 5000}]}]

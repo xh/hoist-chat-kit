@@ -1,6 +1,7 @@
 import {isArray, isEmpty, isEqual} from 'lodash';
 import type {ReactElement, ReactNode} from 'react';
 import {type CategoryChartModel, TimeSeriesChartModel} from '@xh/hoist/cmp/chart';
+// Hoist preview APIs, used by design - see D141 in DECISIONS.md.
 import type {CategoryChartSpec} from '@xh/hoist/cmp/chart/impl/CategoryChartSpec';
 import type {TimeSeriesChartSpec} from '@xh/hoist/cmp/chart/impl/TimeSeriesChartSpec';
 import {button} from '@xh/hoist/cmp/button';
