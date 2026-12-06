@@ -192,6 +192,10 @@ describe('chatUiTimeSeriesChartSpec', () => {
                 "series[1].pane: unknown pane 'lower'"
             ]);
             expect(catalog.validate('timeSeriesChart', {...base, series: ['nav']})).toEqual([]);
+            // The schema refuses a range the model writes that is not one.
+            expect(
+                catalog.validate('timeSeriesChart', {...base, series: ['nav'], range: 'max'})
+            ).not.toEqual([]);
         });
     });
 
@@ -243,6 +247,7 @@ describe('chatUiTimeSeriesChartSpec', () => {
 
         it('reads a range or rebase that is not one as none, as a bound prop may hold any value', () => {
             expect(toHoistRange('bogus')).toBeNull();
+            expect(toHoistRange('toString')).toBeNull();
             expect(toHoistRange(42 as any)).toBeNull();
             expect(toHoistRange({start: 'soon', end: 'later'})).toBeNull();
             expect(toRebase('xyz')).toBeNull();
@@ -967,6 +972,39 @@ describe('chatUiTimeSeriesChartSpec', () => {
                     screen.getByRole('img', {name: 'NAV: time series chart of 1 series'})
                 ).toBeTruthy()
             );
+            expect(document.body.textContent).not.toContain('could not be displayed');
+        });
+
+        it('draws with no range for a bound range that is not one, as an input may set', () => {
+            const catalog = new ChatUiCatalog({
+                    components: [chatUiStackSpec(), chatUiTimeSeriesChartSpec()],
+                    textFormats: [openUiLangFormat({root: 'stack', bindings: true})],
+                    modes: ['openui']
+                }),
+                program =
+                    'root = Stack([chart])\n' +
+                    '$r = "max"\n' +
+                    'chart = TimeSeriesChart([{date: "2024-01-02", nav: 100}, ' +
+                    '{date: "2024-01-03", nav: 101}], "date", ["nav"], "NAV", $r)',
+                [segment] = catalog.parseText(program, {messageId: 'm1', partId: 'p1'}),
+                chatModel = new ChatModel({
+                    initialMessages: [{id: 'm1', role: 'assistant', parts: []}],
+                    transport: new ScriptedChatTransport()
+                });
+            onTestFinished(() => chatModel.destroy());
+            render(
+                div({
+                    children: catalog.renderSegment(segment, {
+                        chatModel,
+                        messageId: 'm1',
+                        part: {type: 'text', id: 'p1', text: program, state: 'done'}
+                    })
+                })
+            );
+
+            expect(
+                screen.getByRole('img', {name: 'NAV: time series chart of 1 series'})
+            ).toBeTruthy();
             expect(document.body.textContent).not.toContain('could not be displayed');
         });
 

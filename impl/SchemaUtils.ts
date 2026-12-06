@@ -94,13 +94,17 @@ export function findSchemaProblems(schema: PlainObject, path: string = ''): stri
 }
 
 /**
- * The branches of a schema's `anyOf` or `oneOf`, or the schema itself if it has neither.
+ * The branches of a schema's `anyOf` or `oneOf`, or the schema itself if it has neither. A branch
+ * with no `type` takes the schema's own.
  * @internal
  */
 export function getSchemaBranches(schema: PlainObject): PlainObject[] {
     if (!isPlainObject(schema)) return [];
     const branches = schema.anyOf ?? schema.oneOf;
-    return isArray(branches) ? branches.filter(isPlainObject) : [schema];
+    if (!isArray(branches)) return [schema];
+    return branches
+        .filter(isPlainObject)
+        .map(it => (it.type == null && schema.type != null ? {...it, type: schema.type} : it));
 }
 
 /**

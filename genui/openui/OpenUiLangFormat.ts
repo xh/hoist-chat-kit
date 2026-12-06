@@ -32,7 +32,7 @@ import {createLibraryCache} from './impl/libraryCache';
 import {createOpenUiStateSpec} from './impl/openUiStateSpec';
 import {parseOpenUiProgram} from './impl/programGate';
 import {createPromptExamples} from './impl/promptExamples';
-import {rewritePromptSections, type PromptSectionOptions} from './impl/promptSections';
+import {isInputSpec, rewritePromptSections, type PromptSectionOptions} from './impl/promptSections';
 import type {OpenUiRuntimeConfig} from './impl/OpenUiRuntime';
 import type {OpenUiToolCall} from './impl/OpenUiToolGate';
 
@@ -681,7 +681,7 @@ function getOpenUiName(library: OpenUiLibrary, component: string): string {
 
 // A rule for a catalog that gives the user nothing to enter.
 function createCatalogRules(catalog: ChatUiCatalog): string[] {
-    const hasInputs = catalog.components.some(it => !isEmpty(it.stateProps));
+    const hasInputs = catalog.components.some(isInputSpec);
     return hasInputs ? [] : ['This library has no inputs and no forms. Ask for input in words.'];
 }
 

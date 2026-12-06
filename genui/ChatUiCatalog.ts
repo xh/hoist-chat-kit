@@ -893,10 +893,12 @@ export class ChatUiCatalog {
     /**
      * The problems of one element of a document, as `validateDocument()` words them: its shape,
      * its component and its props. While `isPartial`, a component name that could still grow into
-     * one, and props still arriving, are not problems.
+     * one, and props still arriving, are not problems. Checks rows as {@link renderDocument} does,
+     * with each prop's own cap in full, as they may come from a query - see `queryRows` in
+     * {@link validate}.
      */
     elementProblems(id: string, element: ChatUiElement, isPartial = false): string[] {
-        return this.findElementProblems(id, element, isPartial, false);
+        return this.findElementProblems(id, element, isPartial, true);
     }
 
     /** The artifact registry of a chat, as the catalog's components resolve data references in. */

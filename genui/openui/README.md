@@ -432,13 +432,14 @@ rule that says to ignore it. So the kit writes these sections from the catalog:
 | Section | The kit writes | Left out when |
 |---------|----------------|---------------|
 | Action | The steps that some component accepts, with examples on the catalog's own button | No component takes an action |
-| Interactive Filters | How to bind a `$variable` to an input, and pass it to a `Query()` | `bindings` is off, no tool is listed, or no component has a state prop with an example |
+| Interactive Filters | How to bind a `$variable` to an input, and pass it to a `Query()` | `bindings` is off, no tool is listed, or no input has an example |
 | Forms | A form with an input and a button, written with the catalog's components | The catalog has no `form`, no input or no button that sends |
 | Data Workflow | How to use `Query()`. With a component that has `dataProps`, also when to call a tool and show its result by id instead | No tool is listed |
 | Mutation | Nothing. The prompt never names `Mutation` | Always |
 
 An example button is the first component with a prop that takes one action and an `example`.
-An example input is the first component with `stateProps` and an `example`. The input of a
+An input is a component with `stateProps` and no `dataProps`. A chart's `range` is a state prop,
+but the chart is no input. An example input is the first input with an `example`. The input of a
 filter is the first one whose example gives its state prop a value, which the `$variable` takes
 as its default. So give each component an `example`.
 
@@ -479,7 +480,7 @@ The kit adds these rules, before your own:
 - Use only the components under Component Signatures, with their arguments in the order shown.
 - Keep a `@ToAssistant` message to 200 characters, and its context to a flat object of at most 8
   short values. This rule shows only when a component takes actions.
-- Ask for input in words, where the catalog has no component with `stateProps`.
+- Ask for input in words, where the catalog has no input.
 - Stay within the catalog's `limits` on components, depth and list items. A rule follows for
   each prop that a component lists in `rowProps`, with the prop's own cap on items.
 

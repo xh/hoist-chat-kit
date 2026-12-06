@@ -178,13 +178,22 @@ export function writeExpressions(program: string): string {
 }
 
 /**
- * The component to bind a `$variable` to in an example. The first one whose example gives its
- * state prop a value, so that the variable has a default to declare, else the first one with a
- * state prop. Null if none has an example.
+ * True for a component that the user enters a value in: one with state props that reads no data.
+ * A chart's state props, such as its range, change how it shows its data, so it is no input.
+ * @internal
+ */
+export function isInputSpec(spec: ChatUiComponentSpec): boolean {
+    return !isEmpty(spec.stateProps) && isEmpty(spec.dataProps);
+}
+
+/**
+ * The component to bind a `$variable` to in an example. The first input whose example gives its
+ * state prop a value, so that the variable has a default to declare, else the first input. Null
+ * if no input has an example.
  * @internal
  */
 export function findBoundInput(specs: ChatUiComponentSpec[]): ChatUiComponentSpec {
-    const inputs = specs.filter(it => it.example && !isEmpty(it.stateProps));
+    const inputs = specs.filter(it => it.example && isInputSpec(it));
     return (
         inputs.find(it => (it.example as PlainObject)[it.stateProps[0]] != null) ??
         inputs[0] ??
@@ -296,7 +305,7 @@ class SectionWriter {
     constructor(opts: PromptSectionOptions) {
         const {components} = opts.catalog,
             others = components.filter(it => it.example && it.name !== opts.root),
-            inputs = opts.bindings ? others.filter(it => !isEmpty(it.stateProps)) : [],
+            inputs = opts.bindings ? others.filter(isInputSpec) : [],
             signatures = Object.values(opts.library.components).map(it => it.signature ?? '');
         this.opts = opts;
         this.button = others.find(it => getActionProp(it) != null) ?? null;

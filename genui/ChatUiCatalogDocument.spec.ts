@@ -866,6 +866,8 @@ describe('ChatUiCatalog documents', () => {
 
             expect(withData({type: 'string'})).not.toThrow();
             expect(withData({oneOf: [{type: 'string'}, {type: 'array'}]})).not.toThrow();
+            // A branch with no type takes the type of the schema.
+            expect(withData({type: 'string', oneOf: [{pattern: '^a'}]})).not.toThrow();
             [
                 {type: 'array'},
                 {type: ['string', 'null']},

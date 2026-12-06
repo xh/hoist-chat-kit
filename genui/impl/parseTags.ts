@@ -1,10 +1,10 @@
 import type {PlainObject} from '@xh/hoist/core';
-import {castArray, isEmpty} from 'lodash';
+import {castArray, isEmpty, uniq} from 'lodash';
 import type {ChatUiComponentSpec} from '../ChatUiComponentSpec';
 import type {ChatUiTextSegment} from '../ChatUiTextSegment';
 import {getOwn} from '../../impl/LangUtils';
 import {isStandalone} from './catalogPrompt';
-import {formatError} from '../../impl/SchemaUtils';
+import {formatError, getSchemaBranches} from '../../impl/SchemaUtils';
 
 /** What {@link parseTags} needs from its catalog. */
 export interface ParseTagsContext {
@@ -275,13 +275,17 @@ function escapeQuotedValues(markup: string): string {
 /**
  * The value of an attribute as a prop. A prop whose schema takes only strings keeps the text as
  * written. Otherwise text that starts with `[` or `{` parses as JSON, and so does a number,
- * boolean or null for a prop that takes no strings. Anything else stays a string.
+ * boolean or null for a prop that takes no free text. Anything else stays a string. The types of
+ * a schema with `anyOf` or `oneOf` are those of its branches, and a branch that lists its strings
+ * in an `enum` takes no free text.
  *
  * @throws if JSON-looking text does not parse, for a prop that takes no strings.
  */
 function toPropValue(value: string, schema: PlainObject): unknown {
-    const types = castArray(schema?.type ?? []),
-        takesString = types.includes('string') || isEmpty(types),
+    const branches = getSchemaBranches(schema),
+        types = uniq(branches.flatMap(it => castArray(it.type ?? []))),
+        takesString = types.includes('string') || isEmpty(types) || branches.some(it => !it.type),
+        takesText = branches.some(it => castArray(it.type).includes('string') && !it.enum),
         trimmed = value.trim();
 
     if (types.length === 1 && types[0] === 'string') return value;
@@ -294,7 +298,7 @@ function toPropValue(value: string, schema: PlainObject): unknown {
             throw e;
         }
     }
-    if (!types.includes('string') && JSON_LITERAL_RE.test(trimmed)) return JSON.parse(trimmed);
+    if (!takesText && JSON_LITERAL_RE.test(trimmed)) return JSON.parse(trimmed);
     return value;
 }
 

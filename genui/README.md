@@ -123,7 +123,8 @@ hold placeholders. The OpenUI Lang format sets it for an element that reads a `Q
 result yet. The component gets it as `context.isLoading`, and can show that its data is loading
 rather than an empty result. Only code that runs queries sets it. The catalog drops it from a
 document that the model writes, through the document tool or an `xh.chat.ui` data part, so that
-no card waits for rows that never come.
+no card waits for rows that never come. A text format or an adapter of your own that parses a
+document the model writes must drop it too.
 
 A document can have `state`: values that the user changes, with props that follow them. A format
 or an adapter for a protocol with a data model sets it, in code. The catalog then renders what the
@@ -957,7 +958,7 @@ A renderer draws and reads with these methods of the catalog:
 | `renderPlaceholder(name, key)` | `ReactNode` | The stand-in for an element still streaming in. |
 | `renderElementFallback(id, stood, context, key)` | `ReactNode` | The fallback for an element, with the catalog's words for its problems. `stood` holds the `element`, or the `input` that stood for it, and `errors` to show if the catalog finds none. |
 | `renderFallback(spec, context, key)` | `ReactNode` | The fallback for a `ChatUiFallbackSpec`. Logs its problems once. |
-| `elementProblems(id, element, isPartial)` | `string[]` | The problems of one element, as `validateDocument()` words them. |
+| `elementProblems(id, element, isPartial)` | `string[]` | The problems of one element, as `validateDocument()` words them, with the row caps the catalog renders with. |
 | `artifactsOf(chatModel)` | `ChatArtifactRegistry` | The artifact registry of a chat. |
 | `documentsOf(message)` | `ChatUiDocumentOf[]` | The documents in a reply, in order: each document tool call, each component's tool call, and the UI in its text. |
 | `callBudgetOf(chatModel)` | `ChatUiCallBudget` | The tool calls that the chat's UI may start. Call `take(maxPerMinute)` before each data load, and skip the load if it returns false. OpenUI Lang programs draw on the same budget. |

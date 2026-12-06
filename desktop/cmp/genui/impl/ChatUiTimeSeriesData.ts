@@ -26,6 +26,7 @@ import {
     validateTimeSeriesChartSpec
 } from '@xh/hoist/cmp/chart/impl/TimeSeriesChartSpec';
 import type {ChatDataColumn, ChatDataFrame} from '../../../../genui';
+import {getOwn} from '../../../../impl/LangUtils';
 import type {ChatUiTimeSeriesChartSpecProps, ChatUiTimeSeriesRange} from '../ChatUiTimeSeriesChart';
 import {toTimestamp} from './ChatUiChartData';
 import {
@@ -69,7 +70,7 @@ export const TIME_SERIES_RANGE_TOKENS: Record<string, TimeSeriesRange> = {
  * @internal
  */
 export function toHoistRange(range: ChatUiTimeSeriesRange | TimeSeriesRange): TimeSeriesRange {
-    if (isString(range)) return TIME_SERIES_RANGE_TOKENS[range] ?? null;
+    if (isString(range)) return getOwn(TIME_SERIES_RANGE_TOKENS, range) ?? null;
     if (!isPlainObject(range)) return null;
     if ('kind' in range) return range as TimeSeriesRange;
     const {start, end} = range as {start: string; end: string};
@@ -227,9 +228,6 @@ export function validateTimeSeriesChartProps(props: ChatUiTimeSeriesChartSpecPro
     (props.timeBands ?? []).forEach((it, idx) => {
         if (isBackwards(it?.from, it?.to)) ret.push(`timeBands[${idx}]: ends before it starts`);
     });
-    if (isString(range) && !TIME_SERIES_RANGE_TOKENS[range]) {
-        ret.push(`range: unknown range '${range}'`);
-    }
     return [...ret, ...validateTimeSeriesChartSpec(toTimeSeriesSpec(props), NO_HIGHCHARTS)];
 }
 

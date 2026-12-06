@@ -11,6 +11,7 @@ import {
     getActionProp,
     getDataPropNames,
     getVariableName,
+    isInputSpec,
     writeExpressions,
     type PromptSectionOptions
 } from './promptSections';
@@ -78,7 +79,7 @@ interface ViewExample {
 
 // True for a component that only shows data: no input, and no button.
 function isDisplay(spec: ChatUiComponentSpec): boolean {
-    return isEmpty(spec.stateProps) && getActionProp(spec) == null;
+    return !isInputSpec(spec) && getActionProp(spec) == null;
 }
 
 function toElement(spec: ChatUiComponentSpec): ChatUiElement {

@@ -119,8 +119,9 @@ export interface ChatUiComponentSpec<P = PlainObject> {
      * the current value of each, and `context.setProp()` writes a new one. Where the document
      * ties the prop to its state, the write goes there - see {@link ChatUiElement.bindings}.
      * Otherwise the catalog keeps the value for as long as the component shows. The value of a
-     * bound prop is not checked against `props`, so `render` must accept any value for it.
-     * Default none.
+     * bound prop is not checked against `props`, so `render` must accept any value for it. The
+     * OpenUI Lang prompt shows a component with state props and no `dataProps` as an input, in
+     * its filters and forms. Default none.
      */
     stateProps?: string[];
 
