@@ -1,8 +1,8 @@
 ### 💥 Breaking Changes
 
-* The options of `fmtChatUiNumber()` are now those of a Hoist format reference, plus `compact` and
-  `asHtml`. A function `tooltip` or a `colorSpec` with style objects no longer compiles. See the [v4
-  upgrade notes](docs/upgrade-notes/v4-upgrade-notes.md).
+* The options of `fmtChatUiNumber()` are now those of a Hoist format reference, plus `compact`,
+  `asHtml` and `asText`. A function `tooltip` or a `colorSpec` with style objects no longer
+  compiles. See the [v4 upgrade notes](docs/upgrade-notes/v4-upgrade-notes.md).
 * `fmtChatUiNumber()`, `getNumberFormatOptions()`, `ChatUiNumberFormat`, the number format
   schemas and `ChatUiNumberFormatOptions` moved from `@xh/hoist-chat-kit/desktop/cmp/genui` to the
   platform-neutral `@xh/hoist-chat-kit/genui`. Update their imports.
