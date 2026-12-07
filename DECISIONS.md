@@ -2871,7 +2871,7 @@ that the kit prepared starts with a mark that data cannot copy, and a plan witho
 as such an action would come from data. Throwing is the safer of the two fixes: the rule is
 checked once, at configuration, and no data path stays open.
 
-lang-core is pinned to exactly `1.1.0`, as a peer and as a devDependency. This amends the pin by
+lang-core is pinned to exactly `1.2.1`, as a peer and as a devDependency. This amends the pin by
 major of D122. The gate is a model of how that version reads and evaluates a program, so a patch
 release can reopen the budget with no change to its types. An upgrade means reading what changed
 in its parser and evaluator, and running `OpenUiGate.spec.ts`, `OpenUiSafety.spec.ts` and

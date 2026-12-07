@@ -342,10 +342,10 @@ chunk, which the limits keep short. The format builds the library once per catal
 Install the peer, and Zod, which lang-core needs:
 
 ```bash
-pnpm add @openuidev/lang-core@1.1.0 zod
+pnpm add @openuidev/lang-core@1.2.1 zod
 ```
 
-The kit takes exactly lang-core `1.1.0`. The gate is a model of how that version reads and
+The kit takes exactly lang-core `1.2.1`. The gate is a model of how that version reads and
 evaluates a program: what it shares between references, how it scopes the variable of a loop,
 and what each built-in function does per item. A patch release can change any of these, and so
 reopen the evaluation budget, with no change to lang-core's types. The kit also reads the token
