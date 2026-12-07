@@ -225,7 +225,7 @@
 
     &--code {
       font-family: var(--xh-font-family-mono);
-      font-size: calc(var(--xh-chat-code-font-size) - 0.5px);
+      font-size: var(--xh-font-size-small);
     }
   }
 

@@ -1402,19 +1402,22 @@ A variable set on a descendant reaches only the CSS that reads it directly. Vari
 it keep the values computed on `body`. Set leaf variables there, such as colors, and set sizes
 that others derive from on `body.xh-app`.
 
-The same holds for Hoist's own size variables. The kit's font sizes resolve from `--xh-font-size`
-once, on `body`. A container that pins another font size, such as a 14px sidebar beside 13px
-pages, must restate the kit's type variables inside it: `--xh-chat-font-size`,
-`--xh-chat-heading-font-size`, `--xh-chat-code-font-size`, `--xh-chat-meta-font-size` and
-`--xh-chat-citation-font-size`. The list and the composer read those directly.
+The kit's text sizes are whole pixels, each set on its own, as Hoist's are. They resolve once, on
+`body`. `--xh-chat-font-size` reads `--xh-font-size`, the heading and citation sizes read Hoist's
+large and small sizes, and the code and meta sizes are fixed at 12px. An app that changes Hoist's
+text sizes should also set the code and meta sizes. A container with another text size, such as a
+14px sidebar beside 13px pages, must set the kit's type variables inside it:
+`--xh-chat-font-size`, `--xh-chat-heading-font-size`, `--xh-chat-code-font-size`,
+`--xh-chat-meta-font-size` and `--xh-chat-citation-font-size`. The list and the composer read
+those directly.
 
 | Group | Main variables | Default |
 |-------|----------------|---------|
 | Type | `--xh-chat-font-size` | `--xh-font-size` (13px) |
-| | `--xh-chat-line-height` | `1.5` |
+| | `--xh-chat-line-height` | `calc(20 / 13)`, for 20px lines at 13px |
 | | `--xh-chat-heading-font-size` | `--xh-font-size-large`, for markdown H1 and H2 |
-| | `--xh-chat-code-font-size` | `--xh-font-size` minus 1 |
-| | `--xh-chat-meta-font-size` | `--xh-font-size` times 0.9 |
+| | `--xh-chat-code-font-size` | `12px` |
+| | `--xh-chat-meta-font-size` | `12px`, for timestamps, status lines, chips and captions |
 | Layout | `--xh-chat-column-max-width` | `808px`, for the thread, cards and composer. Includes the side padding, so content runs to 768px |
 | | `--xh-chat-prose-max-width` | `none`. Set it for markdown text narrower than the column |
 | | `--xh-chat-side-pad` | `--xh-spacing-double` (20px) |

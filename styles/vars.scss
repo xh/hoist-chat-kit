@@ -8,12 +8,17 @@ body {
   //------------------------
   // Type
   //------------------------
+  // Sizes are whole pixels, each set on its own, as Hoist's are. A change to `--xh-font-size`
+  // moves the chat's body text only.
   --xh-chat-font-size: var(--xh-font-size);
-  --xh-chat-line-height: 1.5;
+  // A ratio, so that it follows the text size: 20px lines for 13px text, a step looser than
+  // Hoist's body text for easier reading.
+  --xh-chat-line-height: calc(20 / 13);
   // Markdown H1 and H2 only. H3 and below stay at body size.
   --xh-chat-heading-font-size: var(--xh-font-size-large);
-  --xh-chat-code-font-size: calc(var(--xh-font-size) - 1px);
-  --xh-chat-meta-font-size: calc(var(--xh-font-size) * 0.9);
+  --xh-chat-code-font-size: 12px;
+  // Timestamps, status lines, chips and captions.
+  --xh-chat-meta-font-size: 12px;
 
   //------------------------
   // Layout and rhythm
