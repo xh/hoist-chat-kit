@@ -61,7 +61,7 @@
     ]
   },
   "peerDependencies": {
-    "@xh/hoist": ">=91.0.0",
+    "@xh/hoist": "^91.0.0",
     "react": "^19.3.0",
     "react-dom": "^19.3.0"
   },

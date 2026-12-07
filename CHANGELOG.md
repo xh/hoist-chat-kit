@@ -15,6 +15,13 @@
 
 ## 4.0.0-SNAPSHOT - unreleased
 
+## 3.1.1 - 2026-12-07
+
+### 🐞 Bug Fixes
+
+* Fixed the `@xh/hoist` peer range. 3.1.0 declared `>=91.0.0`, which let an app take Hoist 92 with
+  this version. It now reads `^91.0.0`. Hoist 92 needs kit 4.
+
 ## 3.1.0 - 2026-11-25
 
 ### 🎁 New Features
