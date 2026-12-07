@@ -1,6 +1,6 @@
 import type {PlainObject} from '@xh/hoist/core';
 import {throwIf} from '@xh/hoist/utils/js';
-import {buildSignature, type LibraryJSONSchema} from '@openuidev/lang-core';
+import {ACTION_STEPS, buildSignature, type LibraryJSONSchema} from '@openuidev/lang-core';
 import {
     castArray,
     findKey,
@@ -37,6 +37,15 @@ export interface OpenUiLibraryOptions {
     componentName?: (spec: ChatUiComponentSpec) => string;
 
     /**
+     * More OpenUI names that read as a catalog component, by OpenUI name, such as
+     * `{TextContent: 'markdown'}`. For programs written against other names, such as replies
+     * stored before a component was renamed. An alias takes the component's arguments in the same
+     * order, and goes wherever a slot accepts the component. The prompt and the signatures never
+     * show it. Default none.
+     */
+    componentAliases?: Record<string, string>;
+
+    /**
      * The components each slot accepts, by catalog name: component, then slot, then the accepted
      * components. Default every component of the catalog, for every slot.
      */
@@ -70,7 +79,10 @@ export interface OpenUiLibrary {
      */
     components: Record<string, {signature: string; description: string}>;
 
-    /** The catalog name of a component, by its OpenUI name, or null for an unknown name. */
+    /**
+     * The catalog name of a component, by its OpenUI name or an alias, or null for an unknown
+     * name.
+     */
     toCatalogName: (openUiName: string) => string;
 
     /**
@@ -97,6 +109,7 @@ export function toOpenUiLibrary(catalog: ChatUiCatalog, opts: OpenUiLibraryOptio
     const {
             root,
             componentName = spec => upperFirst(spec.name),
+            componentAliases = {},
             slotAccepts = {},
             bindings = false,
             toolCalls = false
@@ -112,6 +125,11 @@ export function toOpenUiLibrary(catalog: ChatUiCatalog, opts: OpenUiLibraryOptio
             `OpenUI name '${name}' of catalog component '${spec.name}' must start with an ` +
                 'uppercase letter, and hold only letters, digits and _. Map it with componentName.'
         );
+        throwIf(
+            RESERVED_NAMES.includes(name),
+            `OpenUI name '${name}' of catalog component '${spec.name}' is a call of OpenUI Lang ` +
+                'itself. Map it to another name with componentName.'
+        );
         const other = findKey(openUiNames, it => it === name);
         throwIf(
             other != null || name === ACTION_DEF,
@@ -122,6 +140,27 @@ export function toOpenUiLibrary(catalog: ChatUiCatalog, opts: OpenUiLibraryOptio
         openUiNames[spec.name] = name;
     });
     const names = Object.values(openUiNames);
+
+    // The aliases of each OpenUI name.
+    const aliases: Record<string, string[]> = {};
+    Object.entries(componentAliases).forEach(([alias, target]) => {
+        throwIf(
+            !NAME_RE.test(alias),
+            `OpenUI alias '${alias}' must start with an uppercase letter, and hold only letters, ` +
+                'digits and _.'
+        );
+        throwIf(
+            RESERVED_NAMES.includes(alias),
+            `OpenUI alias '${alias}' is a call of OpenUI Lang itself, which the parser reads first.`
+        );
+        throwIf(
+            names.includes(alias) || alias === ACTION_DEF,
+            `OpenUI alias '${alias}' must not be the OpenUI name of a component, or ${ACTION_DEF}.`
+        );
+        const name = getOwn(openUiNames, target);
+        throwIf(!name, `OpenUI alias '${alias}' names '${target}', which is not in the catalog.`);
+        (aliases[name] ??= []).push(alias);
+    });
 
     const rootSpec = catalog.getComponent(root);
     throwIf(!rootSpec, `OpenUI root '${root}' is not a component of the catalog.`);
@@ -138,6 +177,11 @@ export function toOpenUiLibrary(catalog: ChatUiCatalog, opts: OpenUiLibraryOptio
         const accepted = getOwn(getOwn(slotAccepts, spec.name), slot);
         return (accepted ?? specs.map(it => it.name)).map(toOpenUiName);
     };
+    // The names a slot reads: those it accepts, then their aliases.
+    const getReadable = (accepted: string[]) => [
+        ...accepted,
+        ...accepted.flatMap(it => aliases[it] ?? [])
+    ];
     Object.entries(slotAccepts).forEach(([name, slots]) =>
         Object.keys(slots).forEach(slot =>
             throwIf(
@@ -153,8 +197,16 @@ export function toOpenUiLibrary(catalog: ChatUiCatalog, opts: OpenUiLibraryOptio
     let usesActions = false;
     specs.forEach(spec => {
         const name = openUiNames[spec.name],
-            {def, fields, steps} = toComponentDef(spec, name, getAccepted, bindings, offeredSteps);
+            {def, fields, steps} = toComponentDef(
+                spec,
+                name,
+                getAccepted,
+                getReadable,
+                bindings,
+                offeredSteps
+            );
         $defs[name] = def;
+        aliases[name]?.forEach(alias => ($defs[alias] = def));
         components[name] = {
             signature: buildSignature(name, fields),
             description: toDescription(spec)
@@ -166,11 +218,12 @@ export function toOpenUiLibrary(catalog: ChatUiCatalog, opts: OpenUiLibraryOptio
     });
     if (usesActions) $defs[ACTION_DEF] = ACTION_EXPRESSION;
 
-    const catalogNames = invert(openUiNames);
+    const catalogNames = {...invert(openUiNames), ...componentAliases},
+        allNames = getReadable(names);
     return {
         schema: {
             type: 'object',
-            properties: Object.fromEntries(names.map(it => [it, toRef(it)])),
+            properties: Object.fromEntries(allNames.map(it => [it, toRef(it)])),
             required: names,
             additionalProperties: false,
             $defs
@@ -196,6 +249,30 @@ export function isOpenUiActionProp(library: OpenUiLibrary, typeName: string, key
 // Implementation
 //------------------
 type FieldInfo = Parameters<typeof buildSignature>[1][number];
+
+// The calls of OpenUI Lang itself: lang-core's built-in functions, its action steps, `Action`,
+// `Query` and `Mutation`. lang-core reads each as itself, never as a component of that name. It
+// exports the steps, and not the rest, so check the rest each time the pin on lang-core moves.
+const RESERVED_NAMES = [
+    'Abs',
+    'Avg',
+    'Ceil',
+    'Count',
+    'Each',
+    'Filter',
+    'First',
+    'Floor',
+    'Last',
+    'Max',
+    'Min',
+    'Round',
+    'Sort',
+    'Sum',
+    ...Object.keys(ACTION_STEPS),
+    'Action',
+    'Query',
+    'Mutation'
+];
 
 const NAME_RE = /^[A-Z][A-Za-z0-9_]*$/,
     KEY_RE = /^[A-Za-z_$][\w$]*$/,
@@ -240,6 +317,7 @@ function toComponentDef(
     spec: ChatUiComponentSpec,
     name: string,
     getAccepted: (spec: ChatUiComponentSpec, slot: string) => string[],
+    getReadable: (accepted: string[]) => string[],
     bindings: boolean,
     offeredSteps: string[]
 ): {def: PlainObject; fields: FieldInfo[]; steps: string[]} {
@@ -260,7 +338,9 @@ function toComponentDef(
         addSlot = (slot: string) => {
             const key = slot === 'default' ? 'children' : slot,
                 accepted = getAccepted(spec, slot),
-                items = accepted.length === 1 ? toRef(accepted[0]) : {anyOf: accepted.map(toRef)},
+                readable = getReadable(accepted),
+                items = readable.length === 1 ? toRef(readable[0]) : {anyOf: readable.map(toRef)},
+                // The signature shows each component by its own name.
                 itemType = accepted.join(' | ');
             throwIf(
                 Object.hasOwn(properties, key),

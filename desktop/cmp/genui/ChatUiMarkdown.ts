@@ -1,6 +1,7 @@
 import {hoistCmp, type HoistProps} from '@xh/hoist/core';
 import type {ChatUiComponentSpec} from '../../../genui';
 import {chatMarkdown} from '../../../cmp/markdown';
+import {useReplyMarkdown} from '../chat/impl/ReplyMarkdown';
 import type {ChatUiSpecOptions} from './Types';
 
 /** Props of a {@link ChatUiMarkdown}, as written by the model. */
@@ -54,7 +55,12 @@ export const [ChatUiMarkdown, chatUiMarkdown] = hoistCmp.withFactory<ChatUiMarkd
     className: 'xh-chat-ui-markdown',
 
     render({className, text, isPartial}) {
-        return chatMarkdown({className, content: text ?? '', isStreaming: !!isPartial});
+        return chatMarkdown({
+            className,
+            content: text ?? '',
+            isStreaming: !!isPartial,
+            ...useReplyMarkdown()
+        });
     }
 });
 

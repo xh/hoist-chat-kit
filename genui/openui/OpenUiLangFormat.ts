@@ -377,6 +377,8 @@ export function openUiLangFormat(opts: OpenUiLangFormatOptions): ChatUiTextForma
             additionalRules,
             root: opts.root,
             slotAccepts: opts.slotAccepts ?? null,
+            // Left out when none, so that a format with no aliases keeps its version.
+            ...(isEmpty(opts.componentAliases) ? {} : {componentAliases: opts.componentAliases}),
             // Left out when off, so that a format with no state keeps its version. A callback,
             // `componentName` included, is no part of the version - the README says so.
             ...(features.hasState
@@ -558,7 +560,7 @@ const SOURCE = 'OpenUiLangFormat',
 function startsProgram(line: string, library: OpenUiLibrary): boolean {
     if (ROOT_STATEMENT_RE.test(line)) return true;
     const name = CALL_STATEMENT_RE.exec(line)?.[1];
-    return name != null && !!getOwn(library.components, name);
+    return name != null && library.toCatalogName(name) != null;
 }
 
 // True for a first line, still streaming, that may yet start a bare program.
@@ -567,7 +569,7 @@ function mayStartProgram(line: string, library: OpenUiLibrary): boolean {
     const match = STATEMENT_PREFIX_RE.exec(line);
     if (!match) return false;
     const prefix = match[1] ?? '';
-    return Object.keys(library.components).some(it => it.startsWith(prefix));
+    return Object.keys(library.schema.properties).some(it => it.startsWith(prefix));
 }
 
 const INLINE_PREAMBLE =

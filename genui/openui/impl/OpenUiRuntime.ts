@@ -561,7 +561,7 @@ export class OpenUiRuntime extends HoistBase implements ChatUiState {
             opts = {
                 isActionProp: (typeName: string, key: string) =>
                     isOpenUiActionProp(library, typeName, key),
-                isComponent: (name: string) => !!getOwn(library.components, name)
+                isComponent: (name: string) => library.toCatalogName(name) != null
             };
         return {
             ...result,
@@ -974,7 +974,8 @@ markReactive(REACTIVE_PROP);
 // The part of a lang-core library that its evaluator reads: for each component, the props that
 // take a two-way binding. These are the `stateProps` of the catalog component.
 function createEvalLibrary(catalog: ChatUiCatalog, library: OpenUiLibrary): Library {
-    const components = mapValues(library.components, (_, openUiName) => {
+    // Each name the parser reads, aliases included.
+    const components = mapValues(library.schema.properties, (_, openUiName) => {
         const stateProps = catalog.getComponent(library.toCatalogName(openUiName))?.stateProps;
         return {
             props: {shape: Object.fromEntries((stateProps ?? []).map(it => [it, REACTIVE_PROP]))}

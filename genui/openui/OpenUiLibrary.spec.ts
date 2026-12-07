@@ -291,6 +291,68 @@ describe('toOpenUiLibrary', () => {
         expect(library.toCatalogName('constructor')).toBeNull();
     });
 
+    it('reads an alias as its component, with the same arguments, and leaves it out of the signatures', () => {
+        const library = toOpenUiLibrary(createCatalog(), {
+            root: 'Stack',
+            componentAliases: {Tile: 'Metric', Kpi: 'Metric'}
+        });
+
+        expect(library.toCatalogName('Tile')).toBe('Metric');
+        expect(library.toCatalogName('Kpi')).toBe('Metric');
+        expect(library.schema.properties).toMatchObject({
+            Tile: {$ref: '#/$defs/Tile'},
+            Kpi: {$ref: '#/$defs/Kpi'}
+        });
+        expect(library.schema.$defs.Tile).toEqual(library.schema.$defs.Metric);
+        expect(library.schema.$defs.Stack.properties.children).toMatchObject({
+            items: {
+                anyOf: [
+                    {$ref: '#/$defs/Stack'},
+                    {$ref: '#/$defs/Metric'},
+                    {$ref: '#/$defs/Button'},
+                    {$ref: '#/$defs/Tile'},
+                    {$ref: '#/$defs/Kpi'}
+                ]
+            }
+        });
+
+        // The prompt shows only the component's own name.
+        expect(Object.keys(library.components)).toEqual(['Stack', 'Metric', 'Button']);
+        expect(library.components.Stack.signature).not.toContain('Tile');
+
+        // lang-core's parser reads the alias by the component's argument order.
+        const parser = createStreamingParser(library.schema, library.root),
+            {root, meta} = parser.set('root = Stack([t])\nt = Tile("Revenue", 1250000)', true);
+        expect(meta.errors).toEqual([]);
+        expect(root.props.children[0]).toMatchObject({
+            typeName: 'Tile',
+            props: {label: 'Revenue', value: 1250000}
+        });
+    });
+
+    it('accepts an alias in a slot only where the slot accepts its component', () => {
+        const {schema} = toOpenUiLibrary(createCatalog(), {
+            root: 'Stack',
+            componentAliases: {Tile: 'Metric', Cta: 'Button'},
+            slotAccepts: {Stack: {default: ['Metric']}}
+        });
+
+        expect(schema.$defs.Stack.properties.children).toMatchObject({
+            items: {anyOf: [{$ref: '#/$defs/Metric'}, {$ref: '#/$defs/Tile'}]}
+        });
+    });
+
+    it.each([
+        ['is not a valid OpenUI name', {tile: 'Metric'}, `'tile'`],
+        ['is the name of a component', {Button: 'Metric'}, `'Button'`],
+        ['names no component of the catalog', {Tile: 'Gauge'}, `'Gauge'`],
+        ['is a call of OpenUI Lang itself', {Filter: 'Metric'}, `'Filter'`]
+    ])('throws when an alias %s', (_, componentAliases, message) => {
+        expect(() => toOpenUiLibrary(createCatalog(), {root: 'Stack', componentAliases})).toThrow(
+            message
+        );
+    });
+
     it("maps the kit's lowercase built-in names to uppercase OpenUI names by default", () => {
         const catalog = new ChatUiCatalog({
                 components: [chatUiStackSpec(), chatUiRecordCardSpec(), chatUiMarkdownSpec()]
@@ -310,6 +372,15 @@ describe('toOpenUiLibrary', () => {
                 componentName: spec => spec.name.toLowerCase()
             })
         ).toThrow(`'stack'`);
+    });
+
+    it('throws when a component name is a call of OpenUI Lang itself', () => {
+        expect(() =>
+            toOpenUiLibrary(createCatalog(), {
+                root: 'Stack',
+                componentName: spec => (spec.name === 'Metric' ? 'Query' : spec.name)
+            })
+        ).toThrow(`'Query'`);
     });
 
     it('throws when two components map to the same OpenUI name', () => {

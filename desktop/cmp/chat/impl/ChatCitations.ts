@@ -1,5 +1,5 @@
 import {compact, find, maxBy, sortBy, uniqBy} from 'lodash';
-import type {MouseEvent, ReactElement} from 'react';
+import {type MouseEvent, type ReactElement, useMemo} from 'react';
 import {span} from '@xh/hoist/cmp/layout';
 import {hoistCmp, type HoistProps} from '@xh/hoist/core';
 import type {ChatCitedSource, ChatMarkdownCitations} from '../../../../cmp/markdown';
@@ -130,6 +130,25 @@ export function createSourceClick(
         e.preventDefault();
         onSourceClick(source);
     };
+}
+
+/**
+ * The citation markers of a reply's markdown, for its sources: each marker opens its source, and
+ * shows with its source's card. Null for no sources, as when `citationMarkers` is off. Memoized on
+ * the sources and links.
+ * @internal
+ */
+export function useMarkerCitations(
+    sources: ChatSourcePart[],
+    links: ChatSourceLinks
+): ChatMarkdownCitations {
+    return useMemo(
+        () =>
+            sources
+                ? {sources, onClick: source => links.open(source), ...createMarkerRenderers(links)}
+                : null,
+        [sources, links]
+    );
 }
 
 /**

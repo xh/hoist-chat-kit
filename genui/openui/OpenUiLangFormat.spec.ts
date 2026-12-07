@@ -387,6 +387,64 @@ describe('openUiLangFormat', () => {
         expect(createCatalog().toPrompt()).not.toContain('argument of');
     });
 
+    it('renders a program that calls components by their aliases, and keeps each alias out of the prompt', () => {
+        const catalog = createCatalog({
+                componentAliases: {TextContent: 'markdown', Kpis: 'statCardStrip'}
+            }),
+            program = [
+                'root = Stack([lead, rev], "column", "medium")',
+                'lead = TextContent("Q3 at a glance.")',
+                'rev = Kpis([{label: "Revenue", value: 1250000}])'
+            ].join('\n'),
+            [segment] = catalog.parseText(program, {messageId: 'm1', partId: 'p1'});
+
+        expect(segment).toMatchObject({openui: {errors: []}});
+        expectDocument(segment).toMatchObject({
+            elements: {
+                root: {component: 'stack', children: ['lead', 'rev']},
+                lead: {component: 'markdown', props: {text: 'Q3 at a glance.'}},
+                rev: {
+                    component: 'statCardStrip',
+                    props: {cards: [{label: 'Revenue', value: 1250000}]}
+                }
+            }
+        });
+        const part: ChatTextPart = {type: 'text', id: 'p1', text: program, state: 'done'};
+        expect(
+            countTiles(
+                markup(catalog.renderSegment(segment, {chatModel: null, messageId: 'm1', part}))
+            )
+        ).toBe(1);
+
+        const prompt = catalog.toPrompt();
+        expect(prompt).not.toContain('TextContent');
+        expect(prompt).not.toContain('Kpis');
+
+        // A document writes back with the component's own name.
+        const library = toOpenUiLibrary(catalog, {root: 'stack'}),
+            doc = (segment as any).document;
+        expect(formatOpenUiProgram(catalog, library, doc)).toContain('lead = Markdown(');
+    });
+
+    it('reads a bare program that opens with an alias as a program', () => {
+        const catalog = createCatalog({componentAliases: {TextContent: 'markdown'}}),
+            text = 'lead = TextContent("Hi")\nroot = Stack([lead])',
+            parse = (it: string, isStreaming = false) => catalog.parseText(it, {isStreaming});
+
+        expect(parse(text)).toMatchObject([{type: 'document'}]);
+        expect(parse('lead = TextCon', true)).toEqual([
+            {type: 'placeholder', component: null, source: 'lead = TextCon'}
+        ]);
+    });
+
+    it('changes the catalog version with its aliases', () => {
+        const plain = createCatalog().version,
+            aliased = createCatalog({componentAliases: {TextContent: 'markdown'}}).version;
+
+        expect(aliased).not.toBe(plain);
+        expect(createCatalog({componentAliases: {TextContent: 'markdown'}}).version).toBe(aliased);
+    });
+
     it('writes a document as a program that parses back to the same document', () => {
         const catalog = createCatalog(),
             library = toOpenUiLibrary(catalog, {root: 'stack'}),

@@ -12,7 +12,6 @@ import {pluralize} from '@xh/hoist/utils/js';
 import {createObservableRef, isBlankNode, useCached, useComposedRefs} from '@xh/hoist/utils/react';
 import {
     type ChatImagePolicy,
-    type ChatMarkdownCitations,
     type ChatMarkdownComponents,
     type ChatMarkdownPlugins,
     chatMarkdown
@@ -54,9 +53,10 @@ import {
     type ChatReference,
     chatCitations,
     collectReferences,
-    createMarkerRenderers,
-    toSourceList
+    toSourceList,
+    useMarkerCitations
 } from './impl/ChatCitations';
+import {type ReplyMarkdown, replyMarkdownProvider} from './impl/ReplyMarkdown';
 import {chatCopyButton} from './ChatCopyButton';
 import {
     chatFeedbackForm,
@@ -259,6 +259,7 @@ export const [ChatMessageView, chatMessageView] = hoistCmp.withFactory<ChatMessa
                 citationMarkers ? (message.parts.filter(isSource) as ChatSourcePart[]) : null,
                 isEqual
             ),
+            replyMarkdown = useReplyMarkdownSettings(props, impl, markerSources),
             {onSourceClick} = props;
         impl.sourceLinks.configure({
             messageId: message.id,
@@ -299,7 +300,7 @@ export const [ChatMessageView, chatMessageView] = hoistCmp.withFactory<ChatMessa
                 ? userContent(props, impl, context)
                 : isSystem
                   ? div({className: 'xh-chat-message__system', children: message.text})
-                  : assistantContent(props, impl, context, references, markerSources)
+                  : assistantContent(props, impl, context, references, markerSources, replyMarkdown)
         });
     }
 });
@@ -608,7 +609,8 @@ function assistantContent(
     impl: ChatMessageViewLocalModel,
     context: ChatPartRenderContext,
     references: ChatReference[],
-    markerSources: ChatSourcePart[]
+    markerSources: ChatSourcePart[],
+    replyMarkdown: ReplyMarkdown
 ): ReactNode[] {
     const {message, host, isLast, messageActions} = props,
         {chatModel} = context,
@@ -624,56 +626,59 @@ function assistantContent(
                 props.showHeader === false ? null : messageHeader(props, context),
                 replyDetachedProvider({
                     value: getChatReplyStatus({message}) === 'detached',
-                    children: div({
-                        className: 'xh-chat-message__body',
-                        children: [
-                            ...withInterrupts(
-                                runs,
-                                message,
-                                chatModel,
-                                runs.map((run, idx) =>
-                                    run.type === 'process'
-                                        ? processRun(
-                                              run,
-                                              props,
-                                              impl,
-                                              context,
-                                              references,
-                                              markerSources
-                                          )
-                                        : run.type === 'timeline'
-                                          ? timelineBlock(
-                                                run,
-                                                props,
-                                                context,
-                                                idx < runs.length - 1
-                                            )
-                                          : renderGroup(
-                                                run,
-                                                props,
-                                                impl,
-                                                context,
-                                                references,
-                                                markerSources
-                                            )
-                                )
-                            ),
-                            // With no header to show its status, a reply that waits for its
-                            // first content shows a working cue in its body - after any answered
-                            // questions.
-                            props.showHeader === false &&
-                            message.isStreaming &&
-                            isEmpty(runs) &&
-                            chatModel
-                                ? workingCue({
-                                      key: 'working',
-                                      message,
-                                      chatModel,
-                                      isLast: props.isLast
-                                  })
-                                : null,
-                            replyNotice(props, chatModel)
-                        ]
+                    children: replyMarkdownProvider({
+                        value: replyMarkdown,
+                        children: div({
+                            className: 'xh-chat-message__body',
+                            children: [
+                                ...withInterrupts(
+                                    runs,
+                                    message,
+                                    chatModel,
+                                    runs.map((run, idx) =>
+                                        run.type === 'process'
+                                            ? processRun(
+                                                  run,
+                                                  props,
+                                                  impl,
+                                                  context,
+                                                  references,
+                                                  markerSources
+                                              )
+                                            : run.type === 'timeline'
+                                              ? timelineBlock(
+                                                    run,
+                                                    props,
+                                                    context,
+                                                    idx < runs.length - 1
+                                                )
+                                              : renderGroup(
+                                                    run,
+                                                    props,
+                                                    impl,
+                                                    context,
+                                                    references,
+                                                    markerSources
+                                                )
+                                    )
+                                ),
+                                // With no header to show its status, a reply that waits for its
+                                // first content shows a working cue in its body - after any answered
+                                // questions.
+                                props.showHeader === false &&
+                                message.isStreaming &&
+                                isEmpty(runs) &&
+                                chatModel
+                                    ? workingCue({
+                                          key: 'working',
+                                          message,
+                                          chatModel,
+                                          isLast: props.isLast
+                                      })
+                                    : null,
+                                replyNotice(props, chatModel)
+                            ]
+                        })
                     })
                 }),
                 !isNoAnswer && references.length
@@ -694,6 +699,22 @@ function assistantContent(
         }),
         afterReply(props, impl)
     ];
+}
+
+// The markdown settings of a reply, for the markdown in its generative UI. Stable while they
+// stay the same, so that memoized parts skip render as the reply streams.
+function useReplyMarkdownSettings(
+    props: ViewProps,
+    impl: ChatMessageViewLocalModel,
+    markerSources: ChatSourcePart[]
+): ReplyMarkdown {
+    const {markdownComponents, markdownPlugins, allowImages} = props,
+        components = useChatMarkdownComponents(markdownComponents),
+        citations = useMarkerCitations(markerSources, impl.sourceLinks);
+    return useMemo(
+        () => ({components, markdownPlugins, allowImages, citations}),
+        [components, markdownPlugins, allowImages, citations]
+    );
 }
 
 function processRun(
@@ -1012,17 +1033,7 @@ const textPart = hoistCmp.factory<TextPartProps>({
                         : null;
                 return caret && chips ? [caret, chips] : (caret ?? chips);
             }, [caretKey, citations, references, links]),
-            markers = useMemo<ChatMarkdownCitations>(
-                () =>
-                    markerSources
-                        ? {
-                              sources: markerSources,
-                              onClick: source => links.open(source),
-                              ...createMarkerRenderers(links)
-                          }
-                        : null,
-                [markerSources, links]
-            ),
+            markers = useMarkerCitations(markerSources, links),
             {catalog} = host,
             segments = useMemo(
                 () =>

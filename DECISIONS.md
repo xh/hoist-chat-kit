@@ -143,7 +143,7 @@ still in force, with their amendments. Do not read the whole file.
 | [D119](#d119-the-thread-layer-asks-the-app-to-title-a-new-thread) | The thread layer asks the app to title a new thread | Accepted |
 | [D120](#d120-a-replayed-failure-reads-as-the-same-failure-live) | A replayed failure reads as the same failure live | Accepted |
 | [D121](#d121-reply-text-reaches-the-catalog-through-ui-formats) | Reply text reaches the catalog through UI formats | Accepted |
-| [D122](#d122-openui-lang-runs-on-thesyss-headless-core-with-the-kits-catalog) | OpenUI Lang runs on Thesys's headless core, with the kit's catalog | Amended by D127 |
+| [D122](#d122-openui-lang-runs-on-thesyss-headless-core-with-the-kits-catalog) | OpenUI Lang runs on Thesys's headless core, with the kit's catalog | Amended by D127, D142 |
 | [D123](#d123-adapters-render-partial-documents) | Adapters render partial documents | Amended by D126 |
 | [D124](#d124-built-in-generative-ui-components-render-hoist-components) | Built-in generative UI components render Hoist components | Amended by D132 |
 | [D125](#d125-the-chat-holds-the-agents-shared-state-and-the-backend-owns-it) | The chat holds the agent's shared state, and the backend owns it | Accepted |
@@ -161,6 +161,7 @@ still in force, with their amendments. Do not read the whole file.
 | [D139](#d139-an-answer-renderer-lays-out-a-catalogs-documents) | An answer renderer lays out a catalog's documents | Accepted |
 | [D140](#d140-every-built-in-spec-has-the-name-of-its-hoist-component) | Every built-in spec has the name of its Hoist component | Accepted |
 | [D141](#d141-the-kit-may-use-hoist-react-preview-apis) | The kit may use hoist-react preview APIs | Accepted. Revisit by Hoist v94 |
+| [D142](#d142-an-openui-alias-renames-a-call-and-nothing-more) | An OpenUI alias renames a call, and nothing more | Accepted |
 
 ## D1. A standalone package that follows Hoist's own conventions
 
@@ -2559,7 +2560,8 @@ adapter folds its protocol's operations into one document on each call instead.
 
 ## D122. OpenUI Lang runs on Thesys's headless core, with the kit's catalog
 
-**Status.** Amended by
+**Status.** Amended by [D142](#d142-an-openui-alias-renames-a-call-and-nothing-more): an
+alias reads as its component. Amended by
 [D127](#d127-openui-lang-state-and-queries-run-on-lang-cores-runtime-and-a-program-cannot-change-data): an app can turn on
 `$state`, `@Set`, `@Reset`, `@Run` and `Query()`, which run on lang-core's store, evaluator and
 query manager. lang-core writes only the grammar of the prompt, and the kit writes each section
@@ -3216,3 +3218,25 @@ takes it.
 
 **Revisit.** By Hoist v94 at the latest. By then, hoist-react should make each preview API the
 kit uses public, or the kit should stop using it.
+
+## D142. An OpenUI alias renames a call, and nothing more
+
+**Status.** Accepted. Amends D122.
+
+**Decision.** `componentAliases` on the OpenUI library options maps more OpenUI names to catalog
+components. The parser reads an alias as its component, with the same arguments in the same
+order, in any slot that accepts the component. The prompt and the signatures show only the
+component's own name. The gate counts a component written by an alias, and the state and actions
+treat it as the component.
+
+**Why.** An app that moves to the kit has stored replies written with other names: its own older
+names, or those of another OpenUI library. Old threads must keep rendering. An alias that the
+model never sees adds nothing to the prompt, which is why D132 rejected alias names for catalog
+specs.
+
+**Alternatives.** An alias with its own argument order. D122 keeps the kit's order, and an
+order per alias would let two programs read one call two ways. Calls that a parent reads as data,
+such as `Col` in another library's `Table`, or `TabItem` in its `Tabs`. A container sees its
+children rendered, not their props - see the tab container in D128. Both wait for an app to
+show stored content that needs them. A one-time conversion of the stored programs, outside the
+kit, may serve better.

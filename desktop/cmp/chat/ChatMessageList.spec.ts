@@ -1,5 +1,5 @@
 import {act, fireEvent, render, screen, within} from '@testing-library/react';
-import {div, fragment} from '@xh/hoist/cmp/layout';
+import {div, fragment, span} from '@xh/hoist/cmp/layout';
 import {button} from '@xh/hoist/cmp/button';
 import {creates, hoistCmp, HoistModel, type HoistProps} from '@xh/hoist/core';
 import {initTestAppAsync} from '@xh/hoist/test-support';
@@ -18,6 +18,7 @@ import {
     type ChatTranscript
 } from '../../../core';
 import {ChatUiCatalog} from '../../../genui';
+import {chatUiCalloutSpec, chatUiMarkdownSpec, chatUiStackSpec} from '../genui';
 import {ScriptedChatTransport} from '../../../transport';
 import {chatMessageList, type ChatMessageListProps} from './ChatMessageList';
 
@@ -511,6 +512,76 @@ describe('ChatMessageList', () => {
             {container} = renderList(chatModel, {markdownPlugins: {rehype: [rehypeMark]}});
 
         expect(container.querySelector('.xh-chat-message__text p.app-plugin')).toBeTruthy();
+    });
+
+    describe('markdown in generative UI', () => {
+        const SOURCE: ChatSourcePart = {
+                type: 'source',
+                id: 's1',
+                url: 'https://a.example',
+                title: 'Rate outlook',
+                marker: 1
+            },
+            DOC = {
+                root: 's',
+                elements: {
+                    s: {component: 'stack', props: {}, children: ['m', 'c']},
+                    m: {component: 'markdown', props: {text: 'Rates **rose** [1].'}},
+                    c: {component: 'callout', props: {text: 'Mind the **gap**.'}}
+                }
+            },
+            rehypeMark = () => (tree: any) => {
+                tree.children.forEach(it => {
+                    if (it.tagName === 'p') it.properties.className = ['app-plugin'];
+                });
+            };
+
+        function createUiModel() {
+            const catalog = new ChatUiCatalog({
+                components: [chatUiStackSpec(), chatUiMarkdownSpec(), chatUiCalloutSpec()]
+            });
+            return createModel({catalog}, [
+                reply([{type: 'data', id: 'd1', dataType: 'xh.chat.ui', data: DOC}, SOURCE])
+            ]);
+        }
+
+        it("renders a markdown element and a callout's text with the reply's markdown settings", () => {
+            const strong = (props: any) =>
+                    span({className: 'app-strong', children: props.children}),
+                {container} = renderList(createUiModel(), {
+                    markdownPlugins: {rehype: [rehypeMark]},
+                    markdownComponents: {strong}
+                });
+
+            expect(container.querySelectorAll('.xh-chat-ui-markdown .app-strong')).toHaveLength(1);
+            expect(container.querySelectorAll('.xh-chat-ui-callout .app-strong')).toHaveLength(1);
+            expect(container.querySelector('.xh-chat-ui-markdown .app-plugin')).toBeTruthy();
+        });
+
+        it("renders citation markers in a markdown element for the reply's sources", () => {
+            const {container} = renderList(createUiModel(), {citationMarkers: true});
+
+            expect(
+                within(container.querySelector('.xh-chat-ui-markdown')).getByRole('button', {
+                    name: 'Source 1: Rate outlook'
+                })
+            ).toBeTruthy();
+        });
+
+        it("loads an image in a markdown element only as the reply's image policy allows", () => {
+            const doc = {
+                    root: 'm',
+                    elements: {m: {component: 'markdown', props: {text: '![chart](/c.png)'}}}
+                },
+                catalog = new ChatUiCatalog({components: [chatUiMarkdownSpec()]}),
+                messages = [reply([{type: 'data', id: 'd1', dataType: 'xh.chat.ui', data: doc}])],
+                blocked = renderList(createModel({catalog}, messages));
+            expect(blocked.container.querySelector('img')).toBeNull();
+            blocked.unmount();
+
+            const allowed = renderList(createModel({catalog}, messages), {allowImages: true});
+            expect(allowed.container.querySelector('.xh-chat-ui-markdown img')).toBeTruthy();
+        });
     });
 
     describe('render errors', () => {

@@ -9,7 +9,7 @@
 | [Overview](#overview) | What the format does, and when to use it |
 | [Architecture](#architecture) | Catalog to library to parser to document, what lang-core does here, the gate and its limits, state, inline mode, streaming, the program cache |
 | [Configuration Pattern](#configuration-pattern) | Installing the peer, and wiring the format to a catalog and a `ChatModel` |
-| [Common Usage Patterns](#common-usage-patterns) | The prompt, state and forms, queries, the export, component names, slots, data parts, examples, parser findings |
+| [Common Usage Patterns](#common-usage-patterns) | The prompt, state and forms, queries, the export, component names and aliases, slots, data parts, examples, parser findings |
 | [Properties/API Reference](#propertiesapi-reference) | Format, library and adapter options, the export, actions, functions |
 | [Extension Points](#extension-points) | Names, slots, prompt text, and formats of your own |
 | [Common Pitfalls](#common-pitfalls) | Mistakes that compile but misbehave |
@@ -743,6 +743,28 @@ openUiLangFormat({
 The model writes `Table(...)`, and the kit renders the catalog's `grid`. Each name must be unique,
 start with an uppercase letter, and hold only letters, digits and `_`.
 
+### Read old names with aliases
+
+A component can have more than one OpenUI name. `componentAliases` maps more names to catalog
+components, by OpenUI name. Use it to keep stored replies readable after a component's name
+changes, or to read programs written against another library's names:
+
+```typescript
+openUiLangFormat({
+    root: 'stack',
+    componentAliases: {TextContent: 'markdown', DataTable: 'grid'}
+});
+```
+
+The kit renders `TextContent("...")` as the catalog's `markdown`. An alias takes the component's
+arguments in the same order, and goes in any slot that accepts the component. The prompt and
+the signatures show only the component's own name, so the model writes that. An alias follows the
+same naming rules. It must not be the OpenUI name of a component, or a call of OpenUI Lang itself,
+such as `Filter` or `Query`.
+
+An alias renames a call, and nothing more. It cannot reorder arguments, or turn one library's
+structure into another's, such as columns written as `Col(...)` calls.
+
 ### Narrow what a slot accepts
 
 By default, every slot accepts every catalog component. `slotAccepts` narrows a slot, by catalog
@@ -825,6 +847,7 @@ Options for `openUiLangFormat()`. Extends `OpenUiLibraryOptions`.
 |----------|------|-------------|
 | `root` | `string` | Catalog name of the root component, a container with a `default` slot. Required. |
 | `componentName` | `(spec) => string` | The OpenUI name of a catalog component. Default the catalog name with its first letter in uppercase. The catalog's `version` does not cover this function, so rebuild a server's catalog export when the names change. |
+| `componentAliases` | `Record<string, string>` | More OpenUI names that read as a catalog component, by OpenUI name, such as `{TextContent: 'markdown'}`. The parser reads them, and the prompt never shows them. Default none. |
 | `slotAccepts` | `Record<string, Record<string, string[]>>` | The components each slot accepts, by catalog name: component, then slot. Default every component, for every slot. |
 | `inline` | `boolean` | True to read fenced programs and keep the text around them as markdown. False to read the whole text as one program. Default true. |
 | `examples` | `string[]` | Programs to show the model in the prompt, in place of the kit's own. Default at most two complete programs, written from the components' `example` props. |
@@ -841,9 +864,9 @@ Options for `openUiLangFormat()`. Extends `OpenUiLibraryOptions`.
 The format has no `mutationTools` option, and throws if a config passes one. See
 [A program cannot change data](#a-program-cannot-change-data).
 
-The format's `version` covers `inline`, `examples`, `preamble`, `additionalRules`, `root` and
-`slotAccepts`, so a change to one changes `catalog.version`. It covers the state options too, once
-one of them is on. A format with none of them keeps the version it had.
+The format's `version` covers `inline`, `examples`, `preamble`, `additionalRules`, `root`,
+`componentAliases` and `slotAccepts`, so a change to one changes `catalog.version`. It covers the
+state options too, once one of them is on. A format with none of them keeps the version it had.
 
 ### OpenUiToolSpec
 
@@ -858,12 +881,13 @@ A chat tool that a program may call, as the prompt describes it. A `ChatToolSpec
 
 ### OpenUiLibraryOptions
 
-Options for `toOpenUiLibrary()`: `root`, `componentName` and `slotAccepts`, as above. `bindings`
-marks each state prop as `$binding<type>`, and `toolCalls` offers `@Run` to a prop that takes
-`state` actions. The format sets both from its own options. The library
-throws when the root is not a catalog container with a `default` slot, when a name is not a valid
-OpenUI name or is not unique, when `slotAccepts` names a slot that does not exist, and when a slot
-would replace a prop of the same name.
+Options for `toOpenUiLibrary()`: `root`, `componentName`, `componentAliases` and `slotAccepts`,
+as above. `bindings` marks each state prop as `$binding<type>`, and `toolCalls` offers `@Run` to a
+prop that takes `state` actions. The format sets both from its own options. The library throws
+when the root is not a catalog container with a `default` slot, when a name or an alias is not a
+valid OpenUI name, is not unique, or is a call of OpenUI Lang itself such as `Filter` or `Query`,
+when `slotAccepts` names a slot that does not exist, and when a slot would replace a prop of the
+same name.
 
 ### OpenUiLibrary
 
@@ -871,10 +895,10 @@ What `toOpenUiLibrary()` returns.
 
 | Property | Type | Description |
 |----------|------|-------------|
-| `schema` | `LibraryJSONSchema` | The library's JSON Schema, for lang-core's parsers and prompt generator. A definition per component, under `$defs`. |
+| `schema` | `LibraryJSONSchema` | The library's JSON Schema, for lang-core's parsers and prompt generator. A definition per component and per alias, under `$defs`. |
 | `root` | `string` | OpenUI name of the root component. |
 | `components` | `Record<string, {signature, description}>` | The prompt signature and description of each component, by OpenUI name. The description ends with a `Props:` line of prop guidance, capped at 600 characters. |
-| `toCatalogName` | `(openUiName) => string` | The catalog name of a component, by its OpenUI name. Null for an unknown name. |
+| `toCatalogName` | `(openUiName) => string` | The catalog name of a component, by its OpenUI name or an alias. Null for an unknown name. |
 | `actionSteps` | `string[]` | The action steps that some component accepts, such as `ToAssistant`. A step that is not here has no prop to go in. |
 
 ### The format's export
@@ -884,8 +908,8 @@ The format's `toExport()` is the entry under `toExport().formats.openui`.
 | Property | Type | Description |
 |----------|------|-------------|
 | `root` | `string` | OpenUI name of the root component. |
-| `schema` | `LibraryJSONSchema` | The library's JSON Schema. |
-| `components` | `Record<string, {signature, description}>` | The signature and description of each component. |
+| `schema` | `LibraryJSONSchema` | The library's JSON Schema. It lists each alias as a component, so a server that writes its own prompt reads the names from `components`. |
+| `components` | `Record<string, {signature, description}>` | The signature and description of each component, with no aliases. |
 | `prompt` | `string` | The format's prompt section, as `toPrompt()` writes it. |
 
 ### OpenUiLangAdapterOptions
@@ -980,7 +1004,8 @@ list left empty stays empty, or drops where the schema sets `minItems`.
 
 ## Extension Points
 
-- **Names** - `componentName` maps catalog names to the names a client's prompts use.
+- **Names** - `componentName` maps catalog names to the names a client's prompts use, and
+  `componentAliases` reads more names as a component.
 - **Slots** - `slotAccepts` narrows what each slot accepts, in the schema and the prompt.
 - **Prompt text** - `preamble`, `examples` and `additionalRules` change the format's section.
   The catalog's `instructions` add guidance for every mode.
