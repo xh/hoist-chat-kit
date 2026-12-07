@@ -1,4 +1,4 @@
-import type {ClipboardEvent} from 'react';
+import type {ClipboardEvent, MouseEvent} from 'react';
 import {HoistModel, managed} from '@xh/hoist/core';
 import {withDefault} from '@xh/hoist/utils/js';
 import {createObservableRef} from '@xh/hoist/utils/react';
@@ -83,6 +83,15 @@ export class ChatComposerLocalModel extends HoistModel {
         this.composerModel.addFilesAsync(files).catchDefault();
     };
 
+    // A press on the box's empty space - around the input, or in a bar with room to spare -
+    // focuses the input. Presses on items in the box, such as pills and chips, are theirs.
+    onBoxMouseDown = (e: MouseEvent) => {
+        const target = e.target as HTMLElement;
+        if (e.button !== 0 || !target.matches(BOX_SPACE_SELECTOR)) return;
+        e.preventDefault(); // Keep focus in the input, if it has it.
+        this.composerModel.focus();
+    };
+
     onFilesChosen = (fileInput: HTMLInputElement) => {
         const files = Array.from(fileInput.files ?? []);
         fileInput.value = ''; // Allow the same file to be chosen again.
@@ -93,6 +102,11 @@ export class ChatComposerLocalModel extends HoistModel {
 //------------------
 // Implementation
 //------------------
+/** The composer's own layout elements in its box, a press on which focuses the input. */
+const BOX_SPACE_SELECTOR = ['box', 'attachments', 'input-row', 'field', 'toolbar', 'left', 'right']
+    .map(it => `.xh-chat-composer__${it}`)
+    .join(', ');
+
 /** A model in context that owns a composer - in the kit, a ChatModel. */
 type ComposerOwner = HoistModel & {composerModel: ChatComposerModel};
 
