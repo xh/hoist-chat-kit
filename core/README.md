@@ -1056,6 +1056,19 @@ chatSidePanel({
 });
 ```
 
+`closeButtonProps` relabels Close in the same way, such as Restore for content the app shows as
+its card, maximized. The tooltip also names the button for assistive tech. Clicking it, or Esc,
+still closes the panel and returns focus:
+
+```typescript
+chatSidePanel({
+    model: sidePanel,
+    closeButtonProps: isMaximizedCard(sidePanel.request)
+        ? {icon: Icon.collapse(), tooltip: 'Restore'}
+        : null
+});
+```
+
 The component shows as open while the host's `request` is the request it opened. It must close
 that request when what `render` shows is destroyed. A Hoist `GridModel` backs one grid at a time,
 so a component that shows its own model in the panel draws a placeholder in its place while open.

@@ -3264,7 +3264,9 @@ room.
 
 An app that hosts the panel adds its own actions with `ChatSidePanel`'s `panelProps.headerItems`.
 They show in every frame, before the frame's own buttons and Close. The app reads the model's
-`request` as it renders, to choose them for the request open.
+`request` as it renders, to choose them for the request open. `closeButtonProps` relabels Close
+the same way, such as Restore for content the app shows as its card, maximized, and Close keeps its
+click, Esc and focus return.
 
 **Why.** An app's component in a reply needs a larger view beside the chat, with the close, Esc
 and focus return that the kit's own cards get. `ChatWorkspace`'s `sidePanel` prop shows app content

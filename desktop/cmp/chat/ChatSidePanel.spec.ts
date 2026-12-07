@@ -3,6 +3,7 @@ import {useEffect, useState} from 'react';
 import {button} from '@xh/hoist/cmp/button';
 import {div} from '@xh/hoist/cmp/layout';
 import {hoistCmp, type HoistProps} from '@xh/hoist/core';
+import {Icon} from '@xh/hoist/icon';
 import {initTestAppAsync} from '@xh/hoist/test-support';
 import {beforeAll, beforeEach, describe, expect, it, onTestFinished, vi} from 'vitest';
 import {
@@ -227,17 +228,26 @@ describe('ChatSidePanel', () => {
             expect(expand().classList).not.toContain('xh-button--active');
         });
 
-        it("shows the app's header items before Close, chosen for the request open", () => {
+        it("shows the app's header items, and labels Close, as it chooses for the request open", () => {
             const model = panel(null),
+                card = opener(),
                 content = (title: string): ChatContentRequest => ({
                     type: 'content',
                     title,
                     render: () => div(title)
                 });
-            model.open(content('Exposure'));
+            model.open(content('Exposure'), card);
             render(appHost({panelModel: model}));
 
-            expect(headerButtons()).toEqual(['Save as Report', 'Close']);
+            expect(headerButtons()).toEqual(['Save as Report', 'Restore']);
+            fireEvent.click(screen.getByRole('button', {name: 'Restore'}));
+            expect(model.request).toBeNull();
+            expect(document.activeElement).toBe(card);
+
+            act(() => model.open(content('Exposure'), card));
+            fireEvent.keyDown(screen.getByRole('button', {name: 'Restore'}), {key: 'Escape'});
+            expect(model.request).toBeNull();
+            expect(document.activeElement).toBe(card);
 
             act(() => model.open(content('Notes')));
             expect(headerButtons()).toEqual(['Close']);
@@ -323,7 +333,8 @@ const appHost = hoistCmp.factory<HoistProps & {panelModel: ChatSidePanelModel}>(
             canSave = request?.type === 'content' && request.title === 'Exposure';
         return chatSidePanel({
             model: panelModel,
-            panelProps: {headerItems: canSave ? [appButton('Save as Report')] : []}
+            panelProps: {headerItems: canSave ? [appButton('Save as Report')] : []},
+            closeButtonProps: canSave ? {icon: Icon.collapse(), tooltip: 'Restore'} : null
         });
     }
 });
