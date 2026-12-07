@@ -32,7 +32,7 @@ steps apply only to apps that use the API they name.
 Before starting, make sure:
 
 - [ ] The app runs Hoist Chat Kit v3.x.
-- [ ] The app runs `@xh/hoist` v92 or later, with the hoist-react v92 upgrade notes complete.
+- [ ] The app runs `@xh/hoist` v92, with the hoist-react v92 upgrade notes complete.
 
 ## Upgrade Steps
 
