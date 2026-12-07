@@ -63,7 +63,7 @@
   },
   "peerDependencies": {
     "@openuidev/lang-core": "1.2.1",
-    "@xh/hoist": ">=92.0.0-SNAPSHOT",
+    "@xh/hoist": "^92.0.0-SNAPSHOT",
     "react": "^19.3.0",
     "react-dom": "^19.3.0"
   },
