@@ -233,10 +233,10 @@ importers:
         version: 8.2.0(supports-color@8.1.1)
       '@xh/hoist':
         specifier: next
-        version: 92.0.0-SNAPSHOT.1796664152206(@testing-library/dom@10.4.2)(@testing-library/react@16.3.3(@testing-library/dom@10.4.2)(@types/react-dom@19.3.0(@types/react@19.3.3))(@types/react@19.3.3)(react-dom@19.3.1(react@19.3.1))(react@19.3.1))(@types/react@19.3.3)(jsdom@31.0.1(@noble/hashes@1.8.0))(msw@3.0.9(@types/node@26.6.11)(supports-color@8.1.1)(typescript@7.0.2)(vite@8.4.1(@types/node@26.6.11)(sass-embedded@1.108.2)(sass@1.108.2)(yaml@2.9.1)))(react-dom@19.3.1(react@19.3.1))(react@19.3.1)(supports-color@8.1.1)(vitest@5.1.2)
+        version: 92.0.0-SNAPSHOT.1796670784174(@testing-library/dom@10.4.2)(@testing-library/react@16.3.3(@testing-library/dom@10.4.2)(@types/react-dom@19.3.0(@types/react@19.3.3))(@types/react@19.3.3)(react-dom@19.3.1(react@19.3.1))(react@19.3.1))(@types/react@19.3.3)(jsdom@31.0.1(@noble/hashes@1.8.0))(msw@3.0.9(@types/node@26.6.11)(supports-color@8.1.1)(typescript@7.0.2)(vite@8.4.1(@types/node@26.6.11)(sass-embedded@1.108.2)(sass@1.108.2)(yaml@2.9.1)))(react-dom@19.3.1(react@19.3.1))(react@19.3.1)(supports-color@8.1.1)(vitest@5.1.2)
       '@xh/hoist-dev-utils':
-        specifier: next
-        version: 17.0.0-SNAPSHOT.1796409096604(@rspack/core@2.3.6(@swc/helpers@0.5.24))(core-js@3.51.0)(supports-color@8.1.1)
+        specifier: ^17.0.0
+        version: 17.0.0(@rspack/core@2.3.6(@swc/helpers@0.5.24))(core-js@3.51.0)(supports-color@8.1.1)
       '@xh/hoist-docs-builder':
         specifier: ^1.1.0
         version: 1.1.0
@@ -1584,13 +1584,13 @@ packages:
   '@xh/eslint-config@8.2.0':
     resolution: {integrity: sha512-P6tb/MIXHUfLveo29DJE/U4WxiNYIxHckHTo6uHZyBTN+RQHpsSX1o2/hgnLmZum/z4p/86gBl8WLcN3mrrVCg==}
 
-  '@xh/hoist-cli@17.0.0-SNAPSHOT.1796409096604':
-    resolution: {integrity: sha512-u+pj9+ICZVkrP6NBz4/QJr7J7khrh741rdJkpKBbNr6fRdUd6KmqPFjgrzZah9tiCqd5ws6x6k2tBo91uWaMLg==}
+  '@xh/hoist-cli@17.0.0':
+    resolution: {integrity: sha512-hK92AeEM0E4h07UQYq71QKJul3PN+xpse1o4UuVSTLX40CnHQ1NnGjYgVVSq93PZc02TImvjGwLMh05cBpSx9Q==}
     engines: {node: '>=22.18.0'}
     hasBin: true
 
-  '@xh/hoist-dev-utils@17.0.0-SNAPSHOT.1796409096604':
-    resolution: {integrity: sha512-ZWao/okPGflVWH16HchiUHSRGmeejG+6ybej/6g6EGCbnepUVIwlwrvwd3/n6pObmYsVqzLgbq/PZgwsTHoYvA==}
+  '@xh/hoist-dev-utils@17.0.0':
+    resolution: {integrity: sha512-rIigf0tvDA8qasimIADBMNJY90eniPOOYTFcLh9YO32EzO1wyiqcN6KqHcloJefcHnFqF0Tmf4ZvfkZ5H2PQ0w==}
     engines: {node: '>=22.18.0'}
     hasBin: true
 
@@ -1599,8 +1599,8 @@ packages:
     engines: {node: '>=20'}
     hasBin: true
 
-  '@xh/hoist@92.0.0-SNAPSHOT.1796664152206':
-    resolution: {integrity: sha512-ETXqGR9cTkOnsFypAw3QVbgJ7Bil5gCV6zKfFTTrQrnaN4kTDk0q/zgC5BS9AiCn74R0XMmcRm5F6fN42/ocug==}
+  '@xh/hoist@92.0.0-SNAPSHOT.1796670784174':
+    resolution: {integrity: sha512-eQVVH8NpSId9rjwKnqU/egoo9hJsmXlTq/pGJqSI+28UBMw8wVslaJKE9ecGcZ6xCGxfZ1clWm/JLMaC5bERkg==}
     peerDependencies:
       '@testing-library/dom': ^10.4.2
       '@testing-library/react': ^16.3.3
@@ -5023,9 +5023,9 @@ snapshots:
       - jiti
       - supports-color
 
-  '@xh/hoist-cli@17.0.0-SNAPSHOT.1796409096604': {}
+  '@xh/hoist-cli@17.0.0': {}
 
-  '@xh/hoist-dev-utils@17.0.0-SNAPSHOT.1796409096604(@rspack/core@2.3.6(@swc/helpers@0.5.24))(core-js@3.51.0)(supports-color@8.1.1)':
+  '@xh/hoist-dev-utils@17.0.0(@rspack/core@2.3.6(@swc/helpers@0.5.24))(core-js@3.51.0)(supports-color@8.1.1)':
     dependencies:
       '@rsbuild/core': 2.3.6(core-js@3.51.0)
       '@rsbuild/plugin-basic-ssl': 2.0.0(@rsbuild/core@2.3.6(core-js@3.51.0))
@@ -5035,7 +5035,7 @@ snapshots:
       '@types/react': 19.3.3
       '@types/react-dom': 19.3.0(@types/react@19.3.3)
       '@xh/eslint-config': 8.2.0(supports-color@8.1.1)
-      '@xh/hoist-cli': 17.0.0-SNAPSHOT.1796409096604
+      '@xh/hoist-cli': 17.0.0
       lodash: 4.18.1
       remove-markdown: 0.8.3
       sass-embedded: 1.108.2
@@ -5053,7 +5053,7 @@ snapshots:
     dependencies:
       ts-morph: 28.0.0
 
-  '@xh/hoist@92.0.0-SNAPSHOT.1796664152206(@testing-library/dom@10.4.2)(@testing-library/react@16.3.3(@testing-library/dom@10.4.2)(@types/react-dom@19.3.0(@types/react@19.3.3))(@types/react@19.3.3)(react-dom@19.3.1(react@19.3.1))(react@19.3.1))(@types/react@19.3.3)(jsdom@31.0.1(@noble/hashes@1.8.0))(msw@3.0.9(@types/node@26.6.11)(supports-color@8.1.1)(typescript@7.0.2)(vite@8.4.1(@types/node@26.6.11)(sass-embedded@1.108.2)(sass@1.108.2)(yaml@2.9.1)))(react-dom@19.3.1(react@19.3.1))(react@19.3.1)(supports-color@8.1.1)(vitest@5.1.2)':
+  '@xh/hoist@92.0.0-SNAPSHOT.1796670784174(@testing-library/dom@10.4.2)(@testing-library/react@16.3.3(@testing-library/dom@10.4.2)(@types/react-dom@19.3.0(@types/react@19.3.3))(@types/react@19.3.3)(react-dom@19.3.1(react@19.3.1))(react@19.3.1))(@types/react@19.3.3)(jsdom@31.0.1(@noble/hashes@1.8.0))(msw@3.0.9(@types/node@26.6.11)(supports-color@8.1.1)(typescript@7.0.2)(vite@8.4.1(@types/node@26.6.11)(sass-embedded@1.108.2)(sass@1.108.2)(yaml@2.9.1)))(react-dom@19.3.1(react@19.3.1))(react@19.3.1)(supports-color@8.1.1)(vitest@5.1.2)':
     dependencies:
       '@auth0/auth0-spa-js': 2.31.0
       '@azure/msal-browser': 5.31.0
