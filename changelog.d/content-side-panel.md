@@ -10,6 +10,7 @@
   for the body. See [Side panel](core/README.md#side-panel).
 * Made `chatUiExpandButton` public, so that an app's own card in a `chatUiFrame` shows the kit's
   Expand button.
-* `ChatSidePanel` takes the app's own `headerItems` in `panelProps`, and shows them before Close in
-  the frame of every request. Its `closeButtonProps` relabel Close, such as Restore for content the
+* Added `headerItems` to `ChatSidePanel`'s `panelProps`. They show before Close in the frame of
+  every request.
+* Added `closeButtonProps` to `ChatSidePanel`, to relabel Close, such as Restore for content the
   app shows as its card, maximized.
