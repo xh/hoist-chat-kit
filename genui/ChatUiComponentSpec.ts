@@ -130,6 +130,12 @@ export interface ChatUiComponentSpec<P = PlainObject> {
      * program. The catalog offers it to the model as no tool and no tag of its own. Default true.
      */
     standalone?: boolean;
+
+    /**
+     * True for a small component that sits beside text, such as an icon. Its fallback then takes
+     * about the space of the component: a mark, with the caption on hover. Default false.
+     */
+    compactFallback?: boolean;
 }
 
 /** A reference prop of a component, with how much of its data the component shows. */
@@ -243,6 +249,12 @@ export interface ChatUiFallbackSpec {
 
     /** What the model wrote - the element, the document, or the tag. */
     input: unknown;
+
+    /**
+     * True to draw the fallback about the size of a line of text, as the component sets
+     * `compactFallback`. The catalog sets it from the component when it is not given.
+     */
+    compact?: boolean;
 }
 
 /** Passed to {@link ChatUiCatalogConfig.placeholder}: an element still streaming in. */

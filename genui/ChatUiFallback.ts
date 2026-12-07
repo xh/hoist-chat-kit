@@ -1,15 +1,25 @@
 import type {ReactNode} from 'react';
-import {details, div, li, pre, summary, ul} from '@xh/hoist/cmp/layout';
+import {details, div, li, pre, span, summary, ul} from '@xh/hoist/cmp/layout';
+import {Icon} from '@xh/hoist/icon';
 import type {ChatUiFallbackSpec, ChatUiPlaceholderSpec} from './ChatUiComponentSpec';
 import '../styles/vars.scss';
 import './ChatUiFallback.scss';
 
 /**
  * The default fallback element: a caption, with what went wrong and the input the model wrote
- * behind a "View input" disclosure. A catalog's own `fallback` can render this for the cases it
- * does not handle itself.
+ * behind a "View input" disclosure. A compact fallback is a mark with the caption on hover. A
+ * catalog's own `fallback` can render this for the cases it does not handle itself.
  */
-export function chatUiFallback({caption, errors, input}: ChatUiFallbackSpec): ReactNode {
+export function chatUiFallback({caption, errors, input, compact}: ChatUiFallbackSpec): ReactNode {
+    if (compact) {
+        return span({
+            className: 'xh-chat-ui-fallback xh-chat-ui-fallback--compact',
+            role: 'note',
+            title: caption,
+            'aria-label': caption,
+            children: Icon.questionCircle()
+        });
+    }
     return div({
         className: 'xh-chat-ui-fallback',
         role: 'note',

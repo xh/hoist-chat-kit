@@ -16,7 +16,11 @@ import {
 import {ScriptedChatTransport, dataEvents, toolCallEvents, textEvents} from '../transport';
 import {ChatArtifactRegistry, type ChatDataHandle} from './ChatArtifactRegistry';
 import {type ChatUiAnswerRenderer, ChatUiCatalog, type ChatUiCatalogConfig} from './ChatUiCatalog';
-import type {ChatUiComponentSpec, ChatUiDocumentContext} from './ChatUiComponentSpec';
+import type {
+    ChatUiComponentSpec,
+    ChatUiDocumentContext,
+    ChatUiFallbackSpec
+} from './ChatUiComponentSpec';
 import {type ChatUiDocument, toChatUiDocument} from './ChatUiDocument';
 import {validateSchema} from '../impl/SchemaUtils';
 
@@ -517,6 +521,31 @@ describe('ChatUiCatalog documents', () => {
                     )
                 )
             ).toBe('…null');
+        });
+
+        it('tells the fallback to draw compact for a component that asks for it', () => {
+            silenceWarnings();
+            const fallback = (spec: ChatUiFallbackSpec) => `compact:${spec.compact}`,
+                broken = doc({top: {component: 'note', props: {text: 1}}}),
+                compactCatalog = createCatalog({
+                    components: [STACK, {...NOTE, compactFallback: true}],
+                    fallback
+                });
+
+            expect(markup(compactCatalog.renderDocument(broken, documentContext()))).toBe(
+                'compact:true'
+            );
+            expect(
+                markup(createCatalog({fallback}).renderDocument(broken, documentContext()))
+            ).toBe('compact:false');
+            expect(
+                markup(
+                    compactCatalog.renderFallback(
+                        {component: 'note', caption: 'x', errors: [], input: null, compact: false},
+                        documentContext()
+                    )
+                )
+            ).toBe('compact:false');
         });
 
         it('passes the element and its rendered children to the component', () => {
