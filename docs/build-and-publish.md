@@ -51,8 +51,9 @@ once the branch merges, with `npm dist-tag rm @xh/hoist-chat-kit beta`.
 Publishing authenticates with npm through OIDC trusted publishing, with no stored npm token.
 npm attaches a provenance attestation to each published tarball.
 
-After it publishes, the job polls npm until the dist-tag resolves to the new version. npm can take
-10 minutes or more to make a version available, so a green run means apps can install it. For the
+After it publishes, the job polls npm until the dist-tag resolves to the new version and its
+tarball downloads. npm can list a version before it serves the tarball, and it can take 10 minutes
+or more to make a version available. A green run means apps can install it. For the
 `next` dist-tag, the job then triggers a Toolbox snapshot build, which installs the new kit. If npm
 has not caught up within 30 minutes, the job warns and skips the trigger, but it does not fail.
 
@@ -75,6 +76,8 @@ and runs lint, type check, tests and the package check. Then it:
 4. Creates a GitHub Release. Its notes lead with the version's `CHANGELOG.md` entry, followed by
    GitHub's auto-generated notes. A hotfix is marked as not the latest release, so it does not
    supplant the most recent mainline release.
+5. Polls npm until the release resolves and its tarball downloads. A release is not done until an
+   app can install it. After 30 minutes, the run warns but does not fail.
 
 The tag points at a commit whose `package.json` still reads `-SNAPSHOT`. The workflow does not
 commit the version back, which avoids paired set-and-reset commits on every release. The
