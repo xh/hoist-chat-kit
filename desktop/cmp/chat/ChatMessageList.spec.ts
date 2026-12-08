@@ -17,7 +17,7 @@ import {
     type ChatToolCallPart,
     type ChatTranscript
 } from '../../../core';
-import {ChatUiCatalog} from '../../../genui';
+import {ChatUiCatalog, type ChatUiComponentSpec} from '../../../genui';
 import {chatUiCalloutSpec, chatUiMarkdownSpec, chatUiStackSpec} from '../genui';
 import {ScriptedChatTransport} from '../../../transport';
 import {chatMessageList, type ChatMessageListProps} from './ChatMessageList';
@@ -566,6 +566,105 @@ describe('ChatMessageList', () => {
                     name: 'Source 1: Rate outlook'
                 })
             ).toBeTruthy();
+        });
+
+        describe('with a list of sources in the document', () => {
+            const SOURCE_LIST: ChatUiComponentSpec<{items: {title: string; url: string}[]}> = {
+                    name: 'sourceList',
+                    description: 'The sources of the answer.',
+                    props: {
+                        type: 'object',
+                        required: ['items'],
+                        properties: {
+                            items: {
+                                type: 'array',
+                                items: {
+                                    type: 'object',
+                                    properties: {title: {type: 'string'}, url: {type: 'string'}}
+                                }
+                            }
+                        }
+                    },
+                    standalone: false,
+                    render: ({items}) =>
+                        span({className: 'app-source-list', children: `${items.length}`}),
+                    sources: ({items}, {messageId}) =>
+                        items.map((it, idx) => ({
+                            type: 'source',
+                            id: `${messageId}-${idx}`,
+                            title: it.title,
+                            url: it.url,
+                            snippet: `Blurb for ${it.title}`
+                        }))
+                },
+                LISTED = {
+                    root: 's',
+                    elements: {
+                        s: {component: 'stack', props: {}, children: ['m', 'c', 'list']},
+                        m: {component: 'markdown', props: {text: 'Rates rose [2].'}},
+                        c: {component: 'callout', props: {text: 'Spreads held [1].'}},
+                        list: {
+                            component: 'sourceList',
+                            props: {
+                                items: [
+                                    {title: 'Spread report', url: 'https://a.example'},
+                                    {title: 'Rate desk note', url: 'https://b.example'}
+                                ]
+                            }
+                        }
+                    }
+                };
+
+            function createListModel(parts: ChatPart[] = []) {
+                const catalog = new ChatUiCatalog({
+                    components: [
+                        chatUiStackSpec(),
+                        chatUiMarkdownSpec(),
+                        chatUiCalloutSpec(),
+                        SOURCE_LIST
+                    ]
+                });
+                return createModel({catalog}, [
+                    reply([
+                        {type: 'data', id: 'd1', dataType: 'xh.chat.ui', data: LISTED},
+                        ...parts
+                    ])
+                ]);
+            }
+
+            it('cites the sources that a list after the text holds, by position', () => {
+                const {container} = renderList(createListModel(), {citationMarkers: true});
+
+                expect(
+                    within(container.querySelector('.xh-chat-ui-markdown')).getByRole('button', {
+                        name: 'Source 2: Rate desk note'
+                    })
+                ).toBeTruthy();
+                expect(
+                    within(container.querySelector('.xh-chat-ui-callout')).getByRole('button', {
+                        name: 'Source 1: Spread report'
+                    })
+                ).toBeTruthy();
+            });
+
+            it("cites the reply's own sources in a reply that has source parts", () => {
+                const {container} = renderList(createListModel([SOURCE]), {citationMarkers: true}),
+                    callout = container.querySelector<HTMLElement>('.xh-chat-ui-callout');
+
+                expect(
+                    within(callout).getByRole('button', {name: 'Source 1: Rate outlook'})
+                ).toBeTruthy();
+                expect(within(callout).queryByRole('button', {name: /Spread report/})).toBeNull();
+            });
+
+            it('leaves markers as written with citation markers off', () => {
+                const {container} = renderList(createListModel());
+
+                expect(container.querySelector('.xh-chat-ui-markdown').textContent).toBe(
+                    'Rates rose [2].'
+                );
+                expect(container.querySelector('.xh-chat-ui-markdown button')).toBeNull();
+            });
         });
 
         it("loads an image in a markdown element only as the reply's image policy allows", () => {

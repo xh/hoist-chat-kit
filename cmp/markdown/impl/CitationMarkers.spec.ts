@@ -31,9 +31,41 @@ describe('remarkCitations', () => {
         );
     });
 
-    it('leaves a range as written, with either dash', () => {
+    it('turns a range into one citation element for each number in it, with either dash', () => {
         expect(transform(paragraph(text('All [1–3] and [1-2, 3].')), [S1, S2, S3])).toEqual(
-            paragraph(text('All [1–3] and [1-2, 3].'))
+            paragraph(
+                run(text('All '), citation('[1–3]', [1, 2, 3])),
+                text(' '),
+                run(text('and '), citation('[1-2, 3]', [1, 2, 3]), text('.'))
+            )
+        );
+        expect(transform(paragraph(text('See [2 - 3]')), [S1, S2, S3])).toEqual(
+            paragraph(run(text('See '), citation('[2 - 3]', [2, 3])))
+        );
+    });
+
+    it('cites each number of overlapping ranges once', () => {
+        expect(transform(paragraph(text('See [1-3, 2]')), [S1, S2, S3])).toEqual(
+            paragraph(run(text('See '), citation('[1-3, 2]', [1, 2, 3])))
+        );
+    });
+
+    it('leaves a range as written if it runs backward, cites no source or spans too many', () => {
+        const many = Array.from({length: 30}, (_, idx) => source(`m${idx}`));
+        expect(transform(paragraph(text('Both [3-1] and [2-4].')), [S1, S2, S3])).toEqual(
+            paragraph(text('Both [3-1] and [2-4].'))
+        );
+        expect(transform(paragraph(text('All [1-20] or [1-21]')), many)).toEqual(
+            paragraph(
+                run(
+                    text('All '),
+                    citation(
+                        '[1-20]',
+                        Array.from({length: 20}, (_, idx) => idx + 1)
+                    )
+                ),
+                text(' or [1-21]')
+            )
         );
     });
 

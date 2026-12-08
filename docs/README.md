@@ -83,6 +83,7 @@ its tools.
 | Write a catalog component of your own | [`/genui/`](../genui/README.md#write-a-component-spec) |
 | Adapt A2UI, OpenUI or another protocol's UI payload | [`/genui/`](../genui/README.md#adapt-a-protocols-ui-payload) |
 | Show grids and charts over a result set by reference | [`/genui/`](../genui/README.md#show-data-by-reference) |
+| Cite the sources that a component of the answer lists | [`/genui/`](../genui/README.md#list-the-sources-a-document-cites) |
 | Put components in a markdown answer as tags | [`/genui/`](../genui/README.md#read-tags-in-a-markdown-answer) |
 | Add a text format for a model-written UI language | [`/genui/`](../genui/README.md#add-a-text-format) |
 | Render OpenUI Lang through the catalog | [`/genui/openui/`](../genui/openui/README.md) |

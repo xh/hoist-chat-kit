@@ -68,7 +68,8 @@ open. A link needs a click, so the user sees the URL before anything loads.
 With `citations` set, a remark plugin reads the parsed markdown and replaces each marker in the
 text, such as `[1]`, `[1, 2]` or `[1][2]`, with a citation element. `[n]` cites the source with
 `marker` n. When no source has a marker, `[n]` cites the nth source, counting from 1. A range
-such as `[2-5]` stays as written.
+such as `[2-5]` or `[2–5]` cites each number in it, as `[2, 3, 4, 5]` does. A range that runs
+backward, or spans more than 20 numbers, stays as written.
 
 The plugin skips code, inline code, links and link references, so `arr[1]` and `[1](url)` stay
 as written. Footnote syntax (`[^1]`) never matches. A marker converts only if every number in it

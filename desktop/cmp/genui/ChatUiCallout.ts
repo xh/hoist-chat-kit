@@ -2,6 +2,7 @@ import {isEmpty} from 'lodash';
 import {callout} from '@xh/hoist/cmp/callout';
 import {hoistCmp, type HoistProps} from '@xh/hoist/core';
 import {chatMarkdown} from '../../../cmp/markdown';
+import type {ChatSourcePart} from '../../../core';
 import {useReplyMarkdown} from '../chat/impl/ReplyMarkdown';
 import type {ChatUiComponentSpec} from '../../../genui';
 import {chatUiSkeleton} from './ChatUiFrame';
@@ -74,7 +75,7 @@ export function chatUiCalloutSpec(
                 }
             }
         },
-        render: ({intent, title, text}, {isPartial}) => {
+        render: ({intent, title, text}, {isPartial, sources}) => {
             if (isEmpty(text) && isEmpty(title)) {
                 return isPartial ? chatUiSkeleton(SKELETON_HEIGHT) : null;
             }
@@ -84,7 +85,7 @@ export function chatUiCalloutSpec(
                 intent: toHoistIntent(intent, 'primary'),
                 title,
                 // A markdown element is never blank, so a callout with only its title has no body.
-                children: isEmpty(text) ? null : calloutText({text, isPartial})
+                children: isEmpty(text) ? null : calloutText({text, isPartial, sources})
             });
         },
         result: ({title, text}) => (title ? `${title}: ${text}` : text),
@@ -110,11 +111,12 @@ const SKELETON_HEIGHT = 34;
 interface CalloutTextProps extends HoistProps {
     text: string;
     isPartial: boolean;
+    sources: ChatSourcePart[];
 }
 
 const calloutText = hoistCmp.factory<CalloutTextProps>({
     displayName: 'ChatUiCalloutText',
     model: false,
-    render: ({text, isPartial}) =>
-        chatMarkdown({content: text, isStreaming: !!isPartial, ...useReplyMarkdown()})
+    render: ({text, isPartial, sources}) =>
+        chatMarkdown({content: text, isStreaming: !!isPartial, ...useReplyMarkdown(sources)})
 });

@@ -435,6 +435,52 @@ The model nests components with the `show_ui` tool, or a server sends a document
 `xh.chat.ui` data part. A chat with a catalog renders that part. Without one, register the data
 renderer with `createDataRenderers()`.
 
+### List the sources a document cites
+
+A model can write its sources as a component of the answer, such as a list at its end, and cite
+them in the text above with markers such as `[1]`. Give that component's spec `sources`, which
+reads the sources from its props:
+
+```typescript
+const sourceListSpec: ChatUiComponentSpec<SourceListProps> = {
+    name: 'sourceList',
+    description: 'The sources of the answer, at its end.',
+    props: SOURCE_LIST_SCHEMA,
+    // Part of a document, with the text that cites it - never a tool or tag of its own.
+    standalone: false,
+    render: props => sourceList(props),
+    sources: ({items}, {chatModel}) =>
+        items.map(it => ({
+            type: 'source',
+            id: it.url,
+            title: it.title,
+            url: it.url,
+            snippet: findBlurb(chatModel, it),
+            metadata: {meta: it.date}
+        }))
+};
+```
+
+The catalog collects the sources of every element in a document before it renders any of them,
+so a list after the text counts. Each component gets them as `context.sources`. With the chat's
+`citationMarkers` on, markers in the built-in markdown component and the callout's text cite
+them. `[n]` cites the source whose `marker` is n, or the nth
+source when none has a `marker`. A range such as `[2-3]` cites each number in it. The marker opens the source's card, which shows its `snippet` and
+its `metadata.meta` line.
+
+- **Only a complete, valid element lists sources.** A marker shows as written while its list
+  streams, and turns into a citation once the list is complete. A list that renders as a fallback,
+  such as one with an entry its schema rejects, lists none.
+- **The sources come from props.** The second argument is the document's context, with
+  `chatModel` and `messageId`, to look up data the props do not hold. The catalog calls
+  `sources` on each render, so keep it cheap. A `sources` that throws lists none, and logs a
+  warning.
+- **A document cites its own lists.** A list in another document of the same reply does not
+  count, so set `standalone: false` on the list's spec. A standalone list gets a tool or tag of
+  its own, and the model can show it as a document apart from the text. The reply's sources list shows only the reply's source parts.
+- **Source parts win.** In a reply that has source parts, markers cite those, as before, so that
+  all of its markers share one set of numbers.
+
 ### Read tags in a markdown answer
 
 A server agent can place components in its answer text, where they belong. The desktop message
@@ -983,6 +1029,7 @@ An app can give a component another name, so read `kitComponent` to know a kit c
 | `rowProps` | `ChatUiRowPropSpec[]` | Array props with a cap of their own on inline items: each a `name` and a `maxInlineRows`, in place of the catalog's. A cap above the catalog's applies only to rows from a query. Default none. |
 | `stateProps` | `string[]` | Props that hold a value the user changes. `props` holds the current value, and `context.setProp()` writes one. Default none. |
 | `standalone` | `boolean` | False for a component that shows only inside a nested answer, with no tool or tag of its own. Default true. |
+| `sources` | `(props, context) => ChatSourcePart[]` | The sources an element lists, read from its props, for citation markers in the same document. See [List the sources a document cites](#list-the-sources-a-document-cites). Default none. |
 
 ### ChatUiRenderContext
 
@@ -1002,6 +1049,7 @@ Passed to `render`. Extends the chat's `ChatPartRenderContext`, which holds `cha
 | `runActionAsync` | `(action) => Promise<unknown>` | Check and run a typed action. |
 | `setProp` | `(name, value) => void` | Write a new value for one of the spec's `stateProps`. |
 | `state` | `ChatUiState` | The state of the document, for one that has it. Null otherwise. |
+| `sources` | `ChatSourcePart[]` | The sources that the document's elements list, through their spec's `sources`. Null for none. |
 
 ### ChatUiDocument and ChatUiElement
 

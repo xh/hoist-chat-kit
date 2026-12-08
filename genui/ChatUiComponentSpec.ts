@@ -1,6 +1,12 @@
 import type {PlainObject} from '@xh/hoist/core';
 import type {ReactNode} from 'react';
-import type {ChatDataPart, ChatPartRenderContext, ChatTextPart, ChatToolCallPart} from '../core';
+import type {
+    ChatDataPart,
+    ChatPartRenderContext,
+    ChatSourcePart,
+    ChatTextPart,
+    ChatToolCallPart
+} from '../core';
 import type {ChatArtifactRegistry, ChatDataHandle} from './ChatArtifactRegistry';
 import type {ChatUiAction} from './ChatUiAction';
 import type {ChatUiCatalog} from './ChatUiCatalog';
@@ -130,6 +136,14 @@ export interface ChatUiComponentSpec<P = PlainObject> {
      * program. The catalog offers it to the model as no tool and no tag of its own. Default true.
      */
     standalone?: boolean;
+
+    /**
+     * The sources that an element lists, such as the entries of a list of sources, from its props.
+     * Citation markers in the markdown of the same document, such as `[1]`, then cite them. The
+     * catalog calls it with the props of each complete, valid element, each time the document
+     * renders, so keep it cheap. Default none.
+     */
+    sources?: (props: P, context: ChatUiDocumentContext) => ChatSourcePart[];
 }
 
 /** A reference prop of a component, with how much of its data the component shows. */
@@ -228,6 +242,13 @@ export interface ChatUiDocumentContext extends ChatPartRenderContext {
      * it renders the document, and `state` actions run against it. Null for a document with none.
      */
     state?: ChatUiState;
+
+    /**
+     * The sources that the elements of the document list, through their spec's `sources`, root
+     * first and then depth first. The catalog sets it as it renders the document. Null for a
+     * document that lists none.
+     */
+    sources?: ChatSourcePart[];
 }
 
 /** Passed to {@link ChatUiCatalogConfig.fallback}: an element that cannot render. */

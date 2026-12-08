@@ -532,9 +532,12 @@ default.
 
 In a reply, the markdown component and the callout's text render with the reply's own markdown
 settings: the chat's `markdownComponents` and `markdownPlugins`, its `allowImages` policy, and,
-with `citationMarkers` on, markers for the reply's sources. The kit's code block and table apply
-too. The caret and the citation chips stay at the end of the reply's text. Outside a reply, such
-as a document an app renders with `catalog.renderDocument()`, they use `ChatMarkdown`'s defaults.
+with `citationMarkers` on, markers for the reply's sources. In a reply with no source parts, a
+document that lists its own sources, through a spec's `sources`, cites those. See
+[List the sources a document cites](../../../genui/README.md#list-the-sources-a-document-cites).
+The kit's code block and table apply too. The caret and the citation chips stay at the end of the
+reply's text. Outside a reply, such as a document an app renders with `catalog.renderDocument()`,
+they use `ChatMarkdown`'s defaults.
 
 Add both to the catalog with the components they lay out:
 

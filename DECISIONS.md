@@ -111,7 +111,7 @@ still in force, with their amendments. Do not read the whole file.
 | [D87](#d87-choices-in-the-ag-ui-protocol-layer) | Choices in the AG-UI protocol layer | Accepted |
 | [D88](#d88-choices-in-ag-ui-interrupts) | Choices in AG-UI interrupts | Accepted |
 | [D89](#d89-the-kit-is-built-from-swappable-subsystems) | The kit is built from swappable subsystems | Accepted |
-| [D90](#d90-the-chat-ui-layer-is-cut-back-to-its-consumers) | The chat UI layer is cut back to its consumers | Accepted |
+| [D90](#d90-the-chat-ui-layer-is-cut-back-to-its-consumers) | The chat UI layer is cut back to its consumers | Amended by D144 |
 | [D91](#d91-choices-made-in-building-d90) | Choices made in building D90 | Accepted |
 | [D92](#d92-the-showcase-features-what-stays) | The showcase features: what stays | Accepted |
 | [D93](#d93-lessons-from-the-first-real-server-mode-integration) | Lessons from the first real server-mode integration | Accepted |
@@ -162,6 +162,8 @@ still in force, with their amendments. Do not read the whole file.
 | [D140](#d140-every-built-in-spec-has-the-name-of-its-hoist-component) | Every built-in spec has the name of its Hoist component | Accepted |
 | [D141](#d141-the-kit-may-use-hoist-react-preview-apis) | The kit may use hoist-react preview APIs | Accepted. Revisit by Hoist v94 |
 | [D142](#d142-an-openui-alias-renames-a-call-and-nothing-more) | An OpenUI alias renames a call, and nothing more | Accepted |
+| [D143](#d143-a-component-can-list-the-sources-its-document-cites) | A component can list the sources its document cites | Accepted |
+| [D144](#d144-citation-markers-read-ranges) | Citation markers read ranges | Accepted |
 
 ## D1. A standalone package that follows Hoist's own conventions
 
@@ -1716,7 +1718,7 @@ recency groups for each use.
 
 ## D90. The chat UI layer is cut back to its consumers
 
-**Status.** Accepted.
+**Status.** Amended by [D144](#d144-citation-markers-read-ranges): citation ranges are back.
 
 **Decision.** Anselm walked review 7 and made a call on each feature of the chat UI layer:
 
@@ -3240,3 +3242,45 @@ such as `Col` in another library's `Table`, or `TabItem` in its `Tabs`. A contai
 children rendered, not their props - see the tab container in D128. Both wait for an app to
 show stored content that needs them. A one-time conversion of the stored programs, outside the
 kit, may serve better.
+
+## D143. A component can list the sources its document cites
+
+**Status.** Accepted.
+
+**Decision.** `ChatUiComponentSpec.sources` reads the sources an element lists from its props. As
+it renders a document, the catalog collects them from each complete, valid element, root first
+and then depth first, and passes them to every component as `context.sources`. With
+`citationMarkers` on, markers in the markdown and callout components cite them, in a reply with
+no source parts. A reply with source parts cites those, as before. The function also gets the document's context, so an app can add data the
+props do not hold, such as an excerpt from an earlier tool result.
+
+**Why.** Some apps have the model write its sources as a component of the answer, with markers in
+the text above it. Their replies carry no source parts, so the markers cited nothing. Reading the
+sources from props, before any element renders, lets a list after the text count, with no
+second render.
+
+A reply has one set of citation numbers. Its markers share hover state and the side panel's
+active mark by number, so lists and source parts cannot both number markers in one reply.
+
+**Alternatives.** A list that registers its sources as it renders. The text renders first, so it
+would need a second render to cite them. A per-reply form of `markdownPlugins`, so that an app's
+own citation plugin gets each reply's sources. It gives every plugin a second shape for one case,
+and the kit's own markers, cards and source links would not apply. Feeding the listed sources into
+the reply's sources list. Nobody asked for it, and the app's list already shows them.
+
+## D144. Citation markers read ranges
+
+**Status.** Accepted. Amends D90.
+
+**Decision.** A citation marker reads a range, such as `[2-3]` or `[2–5]` with an en dash, as
+each number in it. A marker can mix ranges and numbers, as in `[1-2, 4]`. It converts only if
+every number cites a source, as any marker does. A range that runs backward, or spans more than
+20 numbers, stays as written.
+
+**Why.** D90 cut ranges when no app needed them. An app now has stored replies whose markers use
+ranges, and it lists its sources in the answer itself (D143). Without ranges, those markers would
+show as plain text. The group marker already labels consecutive numbers as "2–5".
+
+**Alternatives.** Leaving ranges to an app's own remark plugin. Its markers would not get the
+kit's buttons, cards or source links, and the kit's plugin would leave the same text alone.
+

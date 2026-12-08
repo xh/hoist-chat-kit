@@ -152,8 +152,8 @@ export interface ChatMarkdownProps extends HoistProps {
     trailingContent?: ReactNode;
 
     /**
-     * Sources for citation markers. When set, `[1]` and `[1, 2]` in the text render as compact
-     * buttons for the sources they cite, with each number in its own button. A marker with a
+     * Sources for citation markers. When set, `[1]`, `[1, 2]` and `[1-3]` in the text render as
+     * compact buttons for the sources they cite, with each number in its own button. A marker with a
      * number that cites no source stays as written, as does a marker in code or in a link.
      *
      * The text re-parses when the sources change, so keep the array stable while they stay the

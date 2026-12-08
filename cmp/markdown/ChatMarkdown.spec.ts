@@ -113,17 +113,17 @@ describe('ChatMarkdown', () => {
             expect(marker.textContent).toBe('4 sources');
         });
 
-        it('leaves a range as written', () => {
-            const sources: ChatSourcePart[] = [1, 2, 3].map(n => ({
+        it('cites each source of a range, and groups a range of four or more', () => {
+            const sources: ChatSourcePart[] = [1, 2, 3, 4, 5].map(n => ({
                 type: 'source',
                 id: `s${n}`,
                 title: `Doc ${n}`
             }));
-            const content = 'All agree [1–3].',
-                {container} = renderMarkdown({content, citations: {sources}});
+            renderMarkdown({content: 'Some agree [1-2], all agree [2–5].', citations: {sources}});
 
-            expect(container.textContent).toBe(content);
-            expect(screen.queryByRole('button')).toBeNull();
+            expect(screen.getByRole('button', {name: 'Source 1: Doc 1'})).toBeTruthy();
+            expect(screen.getByRole('button', {name: 'Source 2: Doc 2'})).toBeTruthy();
+            expect(screen.getByRole('button', {name: 'Sources 2 to 5'}).textContent).toBe('2–5');
         });
 
         it('lists every source of a group in its tooltip, and opens the first on click', () => {

@@ -221,11 +221,11 @@ part that ends in a code block, a table or a quote puts them on the last paragra
 Numbers run across the whole reply, in order of first citation, and never change once given.
 Sources that arrive after the text take the numbers of their citations.
 
-Some backends cite inline instead, as `[1]`, `[1, 3]` or `[1][3]` in the text. With
-`citationMarkers` on, each number renders as a 14 px marker for the source it cites. A marker for
-four or more sources collapses to one marker. It reads "2–5" when the numbers are consecutive,
-and "4 sources" when they are not. Its card lists each source. A range such as `[2-5]` stays as
-written. See
+Some backends cite inline instead, as `[1]`, `[1, 3]`, `[1-3]` or `[1][3]` in the text. With
+`citationMarkers` on, each number renders as a 14 px marker for the source it cites, and a range
+cites each number in it. A marker for four or more sources collapses to one marker. It reads
+"2–5" when the numbers are consecutive, and "4 sources" when they are not. Its card lists each
+source. See
 [Citation markers](../../../cmp/markdown/README.md#citation-markers) for how markers match
 sources. Sources then take the numbers that cite them: their `marker`, or their position when no
 source has a marker.

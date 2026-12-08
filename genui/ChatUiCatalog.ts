@@ -34,6 +34,7 @@ import type {
     ChatMessage,
     ChatModel,
     ChatPartRenderContext,
+    ChatSourcePart,
     ChatToolSpec
 } from '../core';
 import {ChatArtifactRegistry, type ChatDataHandle} from './ChatArtifactRegistry';
@@ -592,8 +593,57 @@ export class ChatUiCatalog {
             );
         }
         if (repaired.root == null || repaired.elements == null) return this.renderPlaceholder(null);
-        if (this.answers) return this.answers.renderDocument(this, repaired, context);
-        return this.renderElement(repaired, repaired.root, context);
+        // A nested document cites its own lists, never those of the document around it.
+        const sources = this.collectSources(repaired, context),
+            docContext = (context.sources ?? null) === sources ? context : {...context, sources};
+        if (this.answers) return this.answers.renderDocument(this, repaired, docContext);
+        return this.renderElement(repaired, repaired.root, docContext);
+    }
+
+    /**
+     * The sources that the elements of a document list, root first and then depth first, as
+     * `describeDocument()` reads them. Only a complete element that renders lists any, so a list
+     * still streaming, or one that renders as a fallback, cites nothing. Null for none.
+     */
+    private collectSources(doc: ChatUiDocument, context: ChatUiDocumentContext): ChatSourcePart[] {
+        if (!this.components.some(it => it.sources)) return null;
+
+        const {elements} = doc,
+            visited = new Set<string>(),
+            ret: ChatSourcePart[] = [];
+        const visit = (id: string) => {
+            const element = getOwn(elements, id);
+            if (!isPlainObject(element) || visited.has(id)) return;
+            visited.add(id);
+
+            const component = this.getComponent(element.component),
+                isPartial = context.isPartial && (element.isPartial ?? true);
+            if (component?.sources && !isPartial) {
+                const errors = [
+                    ...this.findElementProblems(id, element, false, true),
+                    ...(getOwn(context.elementErrors, id) ?? [])
+                ];
+                if (isEmpty(errors)) {
+                    try {
+                        const listed = castArray(
+                            component.sources(element.props ?? {}, {...context, sources: null}) ??
+                                []
+                        );
+                        ret.push(...listed.filter(isPlainObject));
+                    } catch (e) {
+                        this.warnOnce(`sources|${context.messageId}|${context.part?.id}|${id}`, [
+                            `Could not read the sources of element '${id}'`,
+                            e
+                        ]);
+                    }
+                }
+            }
+            [...values(element.slots ?? {}), element.children].forEach(ids =>
+                castArray(ids ?? []).forEach(visit)
+            );
+        };
+        visit(doc.root);
+        return isEmpty(ret) ? null : ret;
     }
 
     /**

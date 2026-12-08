@@ -1,3 +1,4 @@
+import {uniq} from 'lodash';
 import type {ChatSourcePart} from '../../../core';
 import {findCitedSource} from '../../../impl/SourceUtils';
 
@@ -18,14 +19,15 @@ export interface RemarkCitationsOptions {
 export const CITATION_RUN_CLASS = 'xh-chat-markdown__citation-run';
 
 /**
- * A remark plugin that turns citation markers in text - `[1]`, `[1, 2]` and `[1][2]` - into
- * citation elements, rendered by the component registered for {@link CITATION_TAG}.
+ * A remark plugin that turns citation markers in text - `[1]`, `[1, 2]`, `[2-4]` and `[1][2]` -
+ * into citation elements, rendered by the component registered for {@link CITATION_TAG}.
  *
- * A marker converts only if every number in it cites a source - see {@link findCitedSource}. Any
- * other bracketed text stays as written, a range such as `[2-5]` included. Markers inside code,
- * links and link references stay as written too, and footnote syntax (`[^1]`) never matches. A
- * marker still streaming in, such as a trailing `[1`, has no closing bracket yet and so stays plain
- * text until it closes.
+ * A range, with a hyphen or an en dash, cites each number from its first to its last, at most
+ * {@link MAX_RANGE} of them. A marker converts only if every number in it cites a source - see
+ * {@link findCitedSource}. Any other bracketed text stays as written, a range that runs backward or
+ * spans too many numbers included. Markers inside code, links and link references stay as written
+ * too, and footnote syntax (`[^1]`) never matches. A marker still streaming in, such as a trailing
+ * `[1`, has no closing bracket yet and so stays plain text until it closes.
  *
  * Each run of markers sits in a span with the word before it and any punctuation after it, which
  * the kit's styles keep on one line, so that a marker never starts a line.
@@ -51,9 +53,13 @@ export interface MdastNode {
 //------------------
 // Implementation
 //------------------
-// One bracketed list of numbers, such as `[1]` or `[1, 2]`. Adjacent markers - `[1][2]` - match
-// one at a time.
-const MARKER = /\[(\d{1,4}(?:\s*,\s*\d{1,4})*)\]/g;
+// One bracketed list of numbers and ranges, such as `[1]`, `[1, 2]` or `[2-4]`. Adjacent markers
+// - `[1][2]` - match one at a time.
+const ITEM = String.raw`\d{1,4}(?:\s*[-–]\s*\d{1,4})?`,
+    MARKER = new RegExp(String.raw`\[(${ITEM}(?:\s*,\s*${ITEM})*)\]`, 'g');
+
+// The most numbers one range may cite, so that a typo such as `[1-1000]` stays as written.
+const MAX_RANGE = 20;
 
 // Nodes whose text is never a citation: links show their text as written, and code has no text
 // children to visit.
@@ -76,8 +82,8 @@ function splitText(node: MdastNode, sources: ChatSourcePart[]): MdastNode[] {
         run: MdastNode = null;
 
     for (const match of text.matchAll(MARKER)) {
-        const numbers = match[1].split(',').map(it => parseInt(it, 10));
-        if (!numbers.every(it => findCitedSource(sources, it))) continue;
+        const numbers = toNumbers(match[1]);
+        if (!numbers?.every(it => findCitedSource(sources, it))) continue;
 
         const citation = createCitation(match[0], numbers);
         if (run && match.index === start) {
@@ -100,6 +106,18 @@ function splitText(node: MdastNode, sources: ChatSourcePart[]): MdastNode[] {
     const rest = takePunctuation(run, text.slice(start));
     if (rest) ret.push(textNode(rest));
     return ret;
+}
+
+// The numbers that a marker's list cites, with each range in full, each number once. Null for a
+// range that runs backward or spans more than MAX_RANGE numbers.
+function toNumbers(list: string): number[] {
+    const ret: number[] = [];
+    for (const item of list.split(',')) {
+        const [from, to = from] = item.split(/[-–]/).map(it => parseInt(it, 10));
+        if (to < from || to - from >= MAX_RANGE) return null;
+        for (let n = from; n <= to; n++) ret.push(n);
+    }
+    return uniq(ret);
 }
 
 // Move the punctuation that starts `text` into the run, so that it stays on the marker's line.
