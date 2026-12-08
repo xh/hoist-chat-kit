@@ -1,6 +1,8 @@
-import {HoistModel} from '@xh/hoist/core';
+import {HoistModel, useLocalModel} from '@xh/hoist/core';
 import {action, observableRef} from '@xh/hoist/mobx';
-import {createObservableRef} from '@xh/hoist/utils/react';
+import {throwIf} from '@xh/hoist/utils/js';
+import {createObservableRef, useOnMount} from '@xh/hoist/utils/react';
+import {useEffect} from 'react';
 import {isArray, isEmpty, isEqual, isString, omit, uniq, without} from 'lodash';
 import type {ChatArtifact, ChatArtifactRegistry} from './ChatArtifactRegistry';
 import type {ChatDataFrame} from './ChatData';
@@ -12,8 +14,52 @@ import {
     getDataSourceKind,
     planLoad
 } from './ChatLoadPlan';
+import type {ChatUiRenderContext} from './ChatUiComponentSpec';
+import {getDataProps, isMessageStreaming} from './impl/renderSupport';
 import {isAbortError} from '../impl/AbortUtils';
 import {normalizeSortBy} from '../impl/DataSortUtils';
+
+/**
+ * Load the rows behind a reference prop of a catalog component, in its `render`. Plans with the
+ * `consumer` and `maxRows` of the prop's entry in the spec's `dataProps`, and returns a model that
+ * lives as long as the component. Put its `ref` on the element that shows the rows, so that it
+ * loads once the element scrolls into view, and render by its `state`.
+ *
+ * @param context - the render context of the component.
+ * @param prop - name of the reference prop, listed in the spec's `dataProps` with a `consumer`.
+ * @param opts - the view, and what to load and keep.
+ */
+export function useChatDataLoad(
+    context: ChatUiRenderContext,
+    prop: string,
+    opts: ChatDataLoadOptions = {}
+): ChatDataLoadModel {
+    const {catalog, element, artifacts, isPartial} = context,
+        spec = catalog.getComponent(element.component),
+        entry = spec ? getDataProps(spec).find(it => it.name === prop) : null;
+    throwIf(
+        !entry?.consumer,
+        `useChatDataLoad() needs '${prop}' in the dataProps of component ` +
+            `'${element.component}', with a consumer.`
+    );
+
+    const model = useLocalModel(ChatDataLoadModel),
+        value = element.props?.[prop],
+        inputs: ChatDataLoadInputs = {
+            ...opts,
+            registry: artifacts,
+            artifactId: isString(value) && value ? value : null,
+            consumer: entry.consumer,
+            maxRows: entry.maxRows,
+            isComplete: !isPartial || element.isPartial === false,
+            isStreaming: isMessageStreaming(context)
+        };
+
+    // After each render, as a model must not change while its component renders.
+    useEffect(() => model.setInputs(inputs));
+    useOnMount(() => model.noteMounted());
+    return model;
+}
 
 /**
  * Where a {@link ChatDataLoadModel} is:

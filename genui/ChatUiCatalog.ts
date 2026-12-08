@@ -50,7 +50,6 @@ import {
 import type {ChatUiAdapter} from './ChatUiAdapter';
 import type {
     ChatUiComponentSpec,
-    ChatUiDataPropSpec,
     ChatUiDocumentContext,
     ChatUiFallbackSpec,
     ChatUiPlaceholderSpec,
@@ -97,6 +96,7 @@ import type {ChatUiCallBudget} from './ChatUiCallBudget';
 import {getCallBudget} from './impl/callBudget';
 import {isAllowedUrl, parseWebUrl} from '../impl/UrlUtils';
 import {hashJson} from './impl/hash';
+import {getDataProps, isMessageStreaming} from './impl/renderSupport';
 import {checkFormatSchema} from './impl/formatSupport';
 import {
     findSchemaProblems,
@@ -1735,10 +1735,6 @@ function getToolName(component: ChatUiComponentSpec): string {
     return component.toolName ?? `show_${component.name}`;
 }
 
-function getDataProps(component: ChatUiComponentSpec): ChatUiDataPropSpec[] {
-    return (component.dataProps ?? []).map(it => (isString(it) ? {name: it} : it));
-}
-
 /**
  * The array props of a component that hold more items inline than its cap allows, with the count
  * and the cap. A prop whose schema caps it lower is left to the schema. See `getMaxInlineRows()`
@@ -1876,13 +1872,6 @@ function withMessageVersion(doc: ChatUiDocument, context: ChatPartRenderContext)
         () => context.chatModel?.getMessage(context.messageId)?.metadata?.catalogVersion
     );
     return catalogVersion != null ? {...doc, catalogVersion} : doc;
-}
-
-// Observes only which message streams, so that an observer re-renders as a turn starts or ends,
-// not on each change to the reply.
-function isMessageStreaming(context: ChatPartRenderContext): boolean {
-    const {chatModel, messageId} = context;
-    return chatModel != null && chatModel.streamingMessageId === messageId;
 }
 
 /** The confirmation a `callTool` action needs - the tool's approval, or the action's own. */

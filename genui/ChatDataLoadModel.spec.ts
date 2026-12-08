@@ -1,3 +1,5 @@
+import {act, render, screen, waitFor} from '@testing-library/react';
+import {div, fragment} from '@xh/hoist/cmp/layout';
 import type {PlainObject} from '@xh/hoist/core';
 import {initTestAppAsync} from '@xh/hoist/test-support';
 import {orderBy, range} from 'lodash';
@@ -9,7 +11,15 @@ import {
     type ChatDataSource
 } from './ChatArtifactRegistry';
 import {CHAT_DATA_ROW_ID, type ChatDataFrame} from './ChatData';
-import {type ChatDataLoadInputs, ChatDataLoadModel} from './ChatDataLoadModel';
+import {type ChatDataLoadInputs, ChatDataLoadModel, useChatDataLoad} from './ChatDataLoadModel';
+import {chatDataViewProperties, type ChatDataView} from './ChatDataView';
+import {ChatUiCatalog} from './ChatUiCatalog';
+import type {
+    ChatUiComponentSpec,
+    ChatUiDocumentContext,
+    ChatUiRenderContext
+} from './ChatUiComponentSpec';
+import {type ChatUiDocument, toChatUiDocument} from './ChatUiDocument';
 
 /**
  * The load model is how every component that shows a result by reference gets its rows. Apps rely
@@ -478,4 +488,121 @@ function expectReleased(registry: ChatArtifactRegistry, request: PlainObject, so
         lease = registry.lease({artifactId: 'a', columns: [], offset: 0, limit: 0, ...request});
     onTestFinished(() => lease.destroy());
     expect(source.specs).toHaveLength(count + 1);
+}
+
+/**
+ * The hook is how a catalog component's `render` loads the rows behind one of its reference
+ * props, with the consumer and row limit its spec declares.
+ */
+describe('useChatDataLoad', () => {
+    beforeAll(() => initTestAppAsync());
+    beforeEach(() => vi.stubGlobal('IntersectionObserver', undefined));
+    afterEach(() => vi.unstubAllGlobals());
+
+    const RESULTS: ChatUiComponentSpec<{data: string} & ChatDataView> = {
+        name: 'results',
+        description: 'A table over a result, by reference.',
+        props: {
+            type: 'object',
+            required: ['data'],
+            properties: {data: {type: 'string'}, ...chatDataViewProperties()}
+        },
+        dataProps: [{name: 'data', consumer: 'fullGrid', maxRows: 100}],
+        render: ({data, ...view}, context) => {
+            const load = useChatDataLoad(context, 'data', {view});
+            return div({
+                ref: load.ref,
+                item:
+                    load.state === 'ready'
+                        ? `ready:${load.frame.rows.map(it => it.n).join(',')}`
+                        : `${load.state}${load.refusal ? ':' + load.refusal : ''}`
+            });
+        }
+    };
+
+    it('loads the rows of a component once it mounts, and renders them', async () => {
+        const {source, registry} = setup({deferred: true}),
+            catalog = new ChatUiCatalog({components: [RESULTS], artifacts: () => registry});
+
+        render(fragment(catalog.renderDocument(resultsDoc({top: 3}), documentContext())));
+        await waitFor(() => expect(screen.getByText('loading')).toBeTruthy());
+        expect(source.specs).toMatchObject([{artifactId: 'a', offset: 0, limit: 3}]);
+
+        await act(async () => source.release());
+        await waitFor(() => expect(screen.getByText('ready:0,1,2')).toBeTruthy());
+    });
+
+    it('waits while the document streams, and loads nothing', async () => {
+        const {source, registry} = setup(),
+            catalog = new ChatUiCatalog({components: [RESULTS], artifacts: () => registry});
+
+        render(
+            fragment(
+                catalog.renderDocument(resultsDoc({top: 3}), documentContext({isPartial: true}))
+            )
+        );
+
+        await waitFor(() => expect(screen.getByText('waiting')).toBeTruthy());
+        expect(source.specs).toHaveLength(0);
+    });
+
+    it('plans with the row limit the spec declares', async () => {
+        const {source, registry} = setup({sorts: false}),
+            catalog = new ChatUiCatalog({components: [RESULTS], artifacts: () => registry});
+
+        render(fragment(catalog.renderDocument(resultsDoc({sortBy: 'n'}), documentContext())));
+
+        await waitFor(() =>
+            expect(
+                screen.getByText(
+                    'refused:This result has 500 rows, and tables load up to 100. Its source ' +
+                        'cannot sort it.'
+                )
+            ).toBeTruthy()
+        );
+        expect(source.specs).toHaveLength(0);
+    });
+
+    it('releases its rows, and aborts a load in flight, when it unmounts', async () => {
+        const {source, registry} = setup({deferred: true}),
+            catalog = new ChatUiCatalog({components: [RESULTS], artifacts: () => registry}),
+            {unmount} = render(
+                fragment(catalog.renderDocument(resultsDoc({top: 3}), documentContext()))
+            );
+        await waitFor(() => expect(source.specs).toHaveLength(1));
+
+        unmount();
+
+        expect(source.specs[0].signal.aborted).toBe(true);
+    });
+
+    it('needs a consumer on the data prop it loads', () => {
+        const spec = {...RESULTS, dataProps: ['data']},
+            {registry} = setup(),
+            catalog = new ChatUiCatalog({components: [spec], artifacts: () => registry}),
+            context = {
+                ...documentContext(),
+                catalog,
+                element: {id: 'root', component: 'results', props: {data: 'a'}},
+                artifacts: registry
+            } as unknown as ChatUiRenderContext;
+
+        expect(() => useChatDataLoad(context, 'data')).toThrow(
+            "useChatDataLoad() needs 'data' in the dataProps of component 'results', with a " +
+                'consumer.'
+        );
+    });
+});
+
+function resultsDoc(view: ChatDataView): ChatUiDocument {
+    return toChatUiDocument('results', {data: 'a', ...view});
+}
+
+function documentContext(opts: {isPartial?: boolean} = {}): ChatUiDocumentContext {
+    return {
+        chatModel: null,
+        messageId: 'm1',
+        part: {type: 'data', id: 'd1', dataType: 'xh.chat.ui', data: null},
+        isPartial: !!opts.isPartial
+    };
 }

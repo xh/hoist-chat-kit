@@ -9,6 +9,7 @@ import type {
 } from '../core';
 import type {ChatArtifactRegistry, ChatDataHandle} from './ChatArtifactRegistry';
 import type {ChatUiAction} from './ChatUiAction';
+import type {ChatDataConsumer} from './ChatLoadPlan';
 import type {ChatUiCatalog} from './ChatUiCatalog';
 import type {ChatUiNode} from './ChatUiDocument';
 import type {ChatUiState} from './ChatUiState';
@@ -166,13 +167,24 @@ export interface ChatUiDataPropSpec {
     name: string;
 
     /**
+     * What shows the data: a grid's card, a full grid, or a chart. `useChatDataLoad()` plans its
+     * load for this consumer, and needs it.
+     */
+    consumer?: ChatDataConsumer;
+
+    /**
      * Rows in the first page. If the artifact holds those rows inline, they are ready at once.
      * Otherwise the component renders first, in the `loading` state, and the first page loads once
-     * it mounts. Default 100.
+     * it mounts. Default 100. For a handle in `context.data` only - `useChatDataLoad()` takes a
+     * page size as an option.
      */
     pageSize?: number;
 
-    /** Most rows the component can show. A larger artifact is `tooLarge`. Default no limit. */
+    /**
+     * Most rows the component loads. For `useChatDataLoad()`, default 50,000 for a grid and 5,000
+     * for a chart. For a handle in `context.data`, a larger artifact is `tooLarge`, and the default
+     * is no limit.
+     */
     maxRows?: number;
 }
 
