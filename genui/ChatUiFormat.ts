@@ -95,7 +95,7 @@ export function chatUiFormatSchema(opts: ChatUiFormatSchemaOptions = {}): PlainO
  *  - an empty value - null, undefined or blank text - shows as an empty string, whatever the
  *    format.
  *  - `compact`, to scale a large number to `K`, `M`, `B` or `T`.
- *  - a reference with no name, or none at all, takes `number`.
+ *  - no format takes `number`.
  *
  * ```ts
  * fmtChatUiValue(-1250000, {name: 'millions', precision: 1, prefix: '$', ledger: true}); // ($1.3)
