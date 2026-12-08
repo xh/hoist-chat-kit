@@ -477,8 +477,8 @@ tool gives that history. The trend has no color of its own, and needs at least t
 accessible name gives the figure and its first and last values. An `intent` colors the card's
 outline. A large value of the `number` format, from 100,000 up, shows to three significant digits
 with a `K`, `M`, `B` or `T` suffix, after any `prefix`. Its tooltip shows the full value. The
-model sends the full number. A value with a scaled format, such as `millions`, or with a `label`,
-shows as its format says.
+model sends the full number. A value with a scaled format, such as `millions`, a `label`, or
+`withCommas: false`, shows as its format says.
 
 A record card shows one record. It renders Hoist's `Card`, with the title and a muted subtitle in its
 header, and its fields in a Hoist `PropertyTable`. A numeric field takes a number `format`, and a
@@ -872,7 +872,8 @@ README, which covers presets.
 
 An empty value shows as nothing, whatever the format. A stat card, a progress bar, a slider and
 an inline chart's axis show a large value of the `number` format in a compact form, such as
-`$48.5B`.
+`$48.5B`. A `number` format with a `label`, or with `withCommas: false` for an id or a year, shows
+in full, as does a preset.
 
 ### Factory options
 

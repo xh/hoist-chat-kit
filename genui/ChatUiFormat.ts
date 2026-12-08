@@ -31,7 +31,8 @@ export interface ChatUiValueFormatOptions<O extends ChatUiFormatOutput = 'node'>
      * True to show a large value of the `number` format in a compact form, scaled to thousands,
      * millions, billions or trillions with a `K`, `M`, `B` or `T` suffix - `$48.5B` rather than
      * `$48,500,000,000`. Applies from 100,000 up, to three significant digits, in place of the
-     * format's precision. A format with a `label` of its own is not compacted. Default false.
+     * format's precision. A format with a `label` of its own, or with `withCommas: false`, is not
+     * compacted. Default false.
      */
     compact?: boolean;
 }
@@ -191,10 +192,12 @@ function getFormatNames(type: ChatUiFormatType): string[] {
 }
 
 // Only the plain `number` format compacts. A scaled, priced or labeled format already says how it
-// shows its values.
+// shows its values. A preset's options are not known, so a preset never compacts.
 function getCompactUnit(value: unknown, ref: FormatRef) {
     if (!Number.isFinite(value) || getFormatName(ref) !== 'number') return null;
-    if (isPlainObject(ref) && (ref as PlainObject).label != null) return null;
+    // A label says how the value shows, and no commas marks an id or a year, never an amount.
+    const opts = isPlainObject(ref) ? (ref as PlainObject) : {};
+    if (opts.label != null || opts.withCommas === false) return null;
     const absValue = Math.abs(value as number);
     // A value that would round up to 1000 of one unit takes the next - `1M`, not `1,000K`.
     return absValue < COMPACT_MIN ? null : find(COMPACT_UNITS, it => absValue >= it.size * 0.9995);

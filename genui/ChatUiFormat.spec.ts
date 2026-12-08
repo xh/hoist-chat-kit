@@ -200,6 +200,10 @@ describe('ChatUiFormat', () => {
                 expect(text(999800, 'number', true)).toBe('1M');
             });
 
+            it('leaves a number without commas in full, as for an id', () => {
+                expect(text(1234567, {name: 'number', withCommas: false}, true)).toBe('1234567');
+            });
+
             it('leaves small values, other formats and labeled numbers in full', () => {
                 expect(text(99500, {name: 'number', precision: 0}, true)).toBe('99,500');
                 expect(text(12.5, 'percent', true)).toBe('1,250.00%');

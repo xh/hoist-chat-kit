@@ -859,7 +859,7 @@ const catalog = new ChatUiCatalog({
 
 `fmtChatUiValue()` formats a value with a reference as the kit's components do. It shows an
 empty value as an empty string, whatever the format. With `compact`, a large value of the
-`number` format shows as `$48.5B`. Its `output` is `node`, `html` or `text`, as for
+`number` format shows as `$48.5B`, unless the format sets a `label` or `withCommas: false`. Its `output` is `node`, `html` or `text`, as for
 `Formats.format()`. Use `text` for a tooltip, an export or a result for the model.
 
 ### Run actions
