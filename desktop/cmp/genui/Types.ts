@@ -22,7 +22,9 @@ export type ChatUiIntent = 'none' | 'primary' | 'success' | 'warning' | 'danger'
 export interface ChatUiGridDefaults {
     /**
      * Most rows a table by reference loads, for its card and its full grid. A larger result shows
-     * a preview, and a full grid that pages from a source that sorts. Default 50,000.
+     * a preview, and a full grid that pages from a source that sorts. The load and the checks at
+     * `execute` read it live. The prompt and tool descriptions state it as it was when the
+     * catalog was built, so set it first. Default 50,000.
      */
     maxRows: number;
 
@@ -45,8 +47,9 @@ export interface ChatUiChartDefaults {
     /**
      * Most rows a chart by reference loads - the chart, the time series chart and the category
      * chart, in the card and expanded. A larger result takes a top within the limit, where the
-     * chart has one, or shows why it cannot be charted. Read as each chart renders, and by the
-     * prompt and the checks at `execute`. Default 5,000.
+     * chart has one, or shows why it cannot be charted. The load and the checks at `execute` read
+     * it live. The prompt and tool descriptions state it as it was when the catalog was built, so
+     * set it first. Default 5,000.
      */
     maxRows: number;
 

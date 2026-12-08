@@ -294,8 +294,8 @@ function createRefSpec(opts: ChatUiChartSpecOptions): ChatUiComponentSpec<ChatUi
 
     return {
         name,
-        // Getters, as the grid's are, so that the load, the checks and the prompt read the limit
-        // the app sets, even after it builds its catalog.
+        // Getters, as the grid's are. The load and the checks read the limit live. The catalog
+        // reads the description once, as it is built, so the prompt states the limit set then.
         get description() {
             const {maxRows} = CHAT_UI_CHART_DEFAULTS;
             return `${description.trim()} ${chartViewRule(maxRows, sourceSorts)}`;

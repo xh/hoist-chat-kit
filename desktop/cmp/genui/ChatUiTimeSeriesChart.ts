@@ -226,8 +226,8 @@ export function chatUiTimeSeriesChartSpec(
         name,
         toolName: name === 'timeSeriesChart' ? 'show_time_series_chart' : null,
         kitComponent: 'timeSeriesChart',
-        // Getters, as the grid's are, so that the load, the checks and the prompt read the limit
-        // the app sets, even after it builds its catalog.
+        // Getters, as the grid's are. The load and the checks read the limit live. The catalog
+        // reads the description once, as it is built, so the prompt states the limit set then.
         get description() {
             return `${description.trim()} ${wholeChartRule(CHAT_UI_CHART_DEFAULTS.maxRows)}`;
         },

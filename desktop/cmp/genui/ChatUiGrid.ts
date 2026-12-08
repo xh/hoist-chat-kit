@@ -335,7 +335,8 @@ function createRefSpec(opts: ChatUiGridSpecOptions): ChatUiComponentSpec<ChatUiG
 
     return {
         name,
-        // A getter, as for `dataProps`, so that the rule states the limit the load uses.
+        // A getter, as for `dataProps`. The catalog reads it once, as it is built, so the prompt
+        // states the limit set then.
         get description() {
             return `${description.trim()} ${gridViewRule(CHAT_UI_GRID_DEFAULTS.maxRows, sourceSorts)}`;
         },
@@ -354,7 +355,8 @@ function createRefSpec(opts: ChatUiGridSpecOptions): ChatUiComponentSpec<ChatUiG
                 ...chatDataViewProperties()
             }
         },
-        // Read as the catalog renders, so that defaults set after the catalog apply.
+        // Read as the catalog renders, so that the load and the checks follow a default set after
+        // the catalog is built.
         get dataProps() {
             return [
                 {

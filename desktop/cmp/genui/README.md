@@ -980,19 +980,24 @@ and `description`, the text that tells the model when to use the component.
 ### App-wide defaults
 
 Set these once at startup, in the app's `AppModel` or `Bootstrap.ts`, as for Hoist's own
-component defaults:
+component defaults. Set `ChatUiGrid.defaults.maxRows` and `ChatUiChart.defaults.maxRows` before
+you build the catalog. The catalog writes each limit into its prompt and tool descriptions once,
+as it is built. The load and the checks at `execute` read the limits live, so a later change
+would leave the prompt stating the old one.
 
 ```typescript
 ChatUiGrid.defaults.maxRows = 20_000;
+ChatUiChart.defaults.maxRows = 2_000;
+const catalog = new ChatUiCatalog({components});
 ```
 
 | Default | Value | Description |
 |---------|-------|-------------|
-| `ChatUiGrid.defaults.maxRows` | 50,000 | Most rows a table by reference loads, for its card and its full grid. A larger result previews, and pages from a source that sorts. Lower it for wide results. |
+| `ChatUiGrid.defaults.maxRows` | 50,000 | Most rows a table by reference loads, for its card and its full grid. A larger result previews, and pages from a source that sorts. Lower it for wide results. Set it before you build the catalog, which states it in its prompt. |
 | `ChatUiGrid.defaults.previewRows` | 8 | Most rows the preview shows, and all a card by reference loads |
 | `ChatUiGrid.defaults.previewColumns` | 6 | Most columns the preview shows. A card by reference loads the first this many of the view. |
 | `ChatUiGrid.defaults.pageSize` | 1,000 | Rows per page of a full grid that pages a result over `maxRows` |
-| `ChatUiChart.defaults.maxRows` | 5,000 | Most rows a chart by reference loads, for the chart, the time series chart and the category chart, in the card and expanded. The load, the prompt and the checks at `execute` all read it. |
+| `ChatUiChart.defaults.maxRows` | 5,000 | Most rows a chart by reference loads, for the chart, the time series chart and the category chart, in the card and expanded. Set it before you build the catalog, which states it in its prompt. |
 | `ChatUiChart.defaults.maxInlineSeries` | 5 | Most series an inline chart draws |
 | `ChatUiChart.defaults.maxInlinePoints` | 500 | Most points per series an inline chart draws, sampled evenly |
 

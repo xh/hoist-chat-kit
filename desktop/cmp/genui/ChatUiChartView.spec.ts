@@ -70,7 +70,7 @@ describe('ChatUiChart tiers', () => {
             expect(it.dataProps).toEqual([{name: 'data', consumer: 'chart', maxRows: 5000}])
         );
 
-        // An app may set the default after it builds its catalog.
+        // The load and the checks read the default live, even one set after the catalog is built.
         ChatUiChart.defaults.maxRows = 2000;
         for (const [idx, spec] of specs.entries()) {
             expect(spec.dataProps).toEqual([{name: 'data', consumer: 'chart', maxRows: 2000}]);

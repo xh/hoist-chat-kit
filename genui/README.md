@@ -917,7 +917,9 @@ What views a result allows follows from its size and its source:
 The model learns the rule three ways:
 
 - **The specs state it.** The built-in table and chart specs by reference put the rule in their
-  description, with their `maxRows` filled in. It travels with the prompt and the catalog's
+  description, with the limit filled in. The catalog reads it once, as it is built, so set
+  `ChatUiGrid.defaults.maxRows` and `ChatUiChart.defaults.maxRows` first, as for
+  `Formats.register()`. It travels with the prompt and the catalog's
   export, so a server agent gets it with no code. Set `sourceSorts: true` on those specs when
   the chat's data source sets `sorts: true`. The catalog builds one prompt for every chat, so it
   cannot read the source.
@@ -926,8 +928,8 @@ The model learns the rule three ways:
   allows, by `planLoad()`. For example, "Artifact 'positions-1': 85,000 rows. Columns: symbol
   (string), pnl (number). Views: sort, and top up to 50,000. No filter." The line covers one
   consumer's limit. An app that offers charts too should pass the lower limit, such as
-  `ChatUiChart.defaults.maxRows`, or return a line for each. A server tool states the row count and the columns,
-  which it knows.
+  `ChatUiChart.defaults.maxRows`, or return a line for each. A server tool states the row count
+  and the columns, which it knows.
 - **The call is checked.** At `execute`, a component or document tool call that names an artifact
   in the chat's registry is checked for unknown columns and against `planLoad()` for the consumer
   its spec declares. It reads the view only from props whose schemas came from

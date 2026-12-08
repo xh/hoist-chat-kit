@@ -16,6 +16,7 @@ import {
     toChatUiDocument
 } from '../../../genui';
 import {ScriptedChatTransport} from '../../../transport';
+import {ChatUiChart, chatUiChartSpec} from './ChatUiChart';
 import {ChatUiGrid, chatUiGrid, type ChatUiGridColumn, chatUiGridSpec} from './ChatUiGrid';
 
 /**
@@ -265,7 +266,7 @@ describe('ChatUiGrid', () => {
                 {name: 'data', consumer: 'previewGrid', maxRows: 50_000}
             ]);
 
-            // An app may set the defaults after it builds its catalog.
+            // The load reads the default live, even one set after the catalog is built.
             ChatUiGrid.defaults.maxRows = 100;
             expect(spec.dataProps).toEqual([{name: 'data', consumer: 'previewGrid', maxRows: 100}]);
             renderRef({data: 'pos', sortBy: 'qty'}, {sorts: false});
@@ -288,6 +289,29 @@ describe('ChatUiGrid', () => {
 
             ChatUiGrid.defaults.maxRows = 20_000;
             expect(sorts.description).toContain('A result of more than 20,000 rows');
+        });
+
+        it('writes the limits set before the catalog is built into its tools and prompt', () => {
+            const chartDefaults = {...ChatUiChart.defaults};
+            onTestFinished(() => {
+                Object.assign(ChatUiChart.defaults, chartDefaults);
+            });
+            ChatUiGrid.defaults.maxRows = 20_000;
+            ChatUiChart.defaults.maxRows = 2000;
+
+            const catalog = new ChatUiCatalog({
+                    components: [
+                        chatUiGridSpec({byReference: true}),
+                        chatUiChartSpec({byReference: true})
+                    ],
+                    modes: ['tools', 'tags']
+                }),
+                [grid, chart] = catalog.tools;
+
+            expect(grid.description).toContain('A result of more than 20,000 rows');
+            expect(chart.description).toContain('A result of more than 2,000 rows');
+            expect(catalog.instructions).toContain('A result of more than 20,000 rows');
+            expect(catalog.instructions).toContain('A result of more than 2,000 rows');
         });
 
         it('stays quiet when its download is aborted, as by a changed artifact', async () => {
