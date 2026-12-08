@@ -387,8 +387,8 @@ class ChatUiCategoryChartLocalModel extends ChatUiChartCardModel<CategoryChartMo
         return findCategoryRowProblems(this.props, frame);
     }
 
-    protected override toSpec(columns: ChatDataColumn[]): CategoryChartSpec {
-        return toCategoryChartSpec(omit(this.props, CHART_CARD_PROPS), {columns});
+    protected override toSpec(frame: ChatDataFrame): CategoryChartSpec {
+        return toCategoryChartSpec(omit(this.props, CHART_CARD_PROPS), {frame});
     }
 
     protected override withState(spec: CategoryChartSpec): CategoryChartSpec {
@@ -413,7 +413,7 @@ class ChatUiCategoryChartLocalModel extends ChatUiChartCardModel<CategoryChartMo
             this.withState(
                 toCategoryChartSpec(
                     {...omit(props, CHART_CARD_PROPS), type, stacking} as PlainObject,
-                    {columns: this.source.frame?.columns}
+                    {frame: this.chartInput?.frame}
                 )
             )
         );

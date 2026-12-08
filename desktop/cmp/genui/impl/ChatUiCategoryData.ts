@@ -3,6 +3,7 @@ import {
     find,
     isArray,
     isEmpty,
+    isFinite,
     isNil,
     isPlainObject,
     isString,
@@ -17,9 +18,12 @@ import {
     validateCategoryChartSpec
 } from '@xh/hoist/cmp/chart/impl/CategoryChartSpec';
 import {
+    categoryLabeler,
     resolveCategoryAxes,
     resolveCategorySeriesLayout
 } from '@xh/hoist/cmp/chart/impl/CategoryOptions';
+import type {FormatRef} from '@xh/hoist/format';
+import {toValidFormat} from '../../../../genui/impl/formatSupport';
 import {CATEGORY_CHART_TYPES} from '@xh/hoist/cmp/chart/impl/CategorySpecSupport';
 import type {ChatDataColumn, ChatDataFrame} from '../../../../genui';
 import type {ChatUiCategoryChartSpecProps, ChatUiCategorySeries} from '../ChatUiCategoryChart';
@@ -73,24 +77,26 @@ export function toCategorySeriesSpecs(
  * not valid is none. The category axis has no title, as its labels name the categories, and a
  * card has little height to spare.
  *
- * With the columns of the data, a series with no format, on an axis with none, takes its column's
- * format, and a category column of dates its column's date format.
+ * With the rows it draws, a series with no format, on an axis with none, takes its column's
+ * format. A category column of dates takes its column's date format, if that keeps each date a
+ * category of its own: Hoist keys a category on its label.
  * @internal
  */
 export function toCategoryChartSpec(
     props: Partial<ChatUiCategoryChartSpecProps>,
-    opts: {columns?: ChatDataColumn[]} = {}
+    opts: {frame?: ChatDataFrame} = {}
 ): CategoryChartSpec {
     const ret = toBaseCategoryChartSpec(props, toChartType(props.type));
-    return opts.columns ? withCategoryColumnFormats(ret, opts.columns) : ret;
+    return opts.frame ? withCategoryColumnFormats(ret, opts.frame) : ret;
 }
 
 // The spec with the formats of the columns, where it sets none - see `toCategoryChartSpec()`.
 function withCategoryColumnFormats(
     spec: CategoryChartSpec,
-    columns: ChatDataColumn[]
+    frame: ChatDataFrame
 ): CategoryChartSpec {
-    const axes = resolveCategoryAxes(spec),
+    const {columns} = frame,
+        axes = resolveCategoryAxes(spec),
         getAxisFormat = (series: CategorySeriesSpec) => {
             const {axis} = resolveCategorySeriesLayout(series, spec, axes);
             return axes.find(it => it.id === axis)?.format;
@@ -99,8 +105,7 @@ function withCategoryColumnFormats(
         {
             ...spec,
             series: withColumnFormats(spec.series, columns, getAxisFormat),
-            categoryFormat:
-                spec.categoryFormat ?? getColumnFormat(columns, spec.categoryField, 'date')
+            categoryFormat: spec.categoryFormat ?? getKeptColumnFormat(frame, spec.categoryField)
         },
         isNil
     ) as unknown as CategoryChartSpec;
@@ -188,7 +193,48 @@ export function findCategoryRowProblems(
     props: Partial<ChatUiCategoryChartSpecProps>,
     frame: ChatDataFrame
 ): string[] {
-    return findRepeatedKeyProblems(frame, props.categoryField, props.series, 'category');
+    const {categoryField} = props,
+        format =
+            toValidFormat(props.categoryFormat, 'date', null) ??
+            getKeptColumnFormat(frame, categoryField);
+    return findRepeatedKeyProblems(
+        frame,
+        categoryField,
+        props.series,
+        'category',
+        getCategoryLabeler(frame.columns, categoryField, format)
+    );
+}
+
+// The date format of the category column, if it shows each date of the rows as a label of its
+// own, else null.
+function getKeptColumnFormat(frame: ChatDataFrame, categoryField: string): FormatRef {
+    const format = getColumnFormat(frame.columns, categoryField, 'date'),
+        labeler = format ? getCategoryLabeler(frame.columns, categoryField, format) : null;
+    if (!labeler) return format;
+    const keys = new Map<string, unknown>();
+    for (const row of frame.rows) {
+        const key = row[categoryField];
+        if (key == null || key === '') continue;
+        const label = labeler(key);
+        if (keys.has(label) && keys.get(label) !== key) return null;
+        keys.set(label, key);
+    }
+    return format;
+}
+
+// The label that Hoist shows for each value of a category column of dates, which also keys its
+// category. Null for another column, whose values are their own labels.
+function getCategoryLabeler(
+    columns: ChatDataColumn[],
+    categoryField: string,
+    format: FormatRef
+): (key: unknown) => string {
+    const type = find(columns, {name: categoryField})?.type;
+    if (!TIME_TYPES.includes(type)) return null;
+    // The store reads the epoch ms of the rows as dates.
+    const label = categoryLabeler(format ?? undefined);
+    return key => (isFinite(key) ? label(new Date(key as number)) : String(key));
 }
 
 /**

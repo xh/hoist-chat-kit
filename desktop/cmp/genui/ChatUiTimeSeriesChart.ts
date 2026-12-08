@@ -490,9 +490,9 @@ class ChatUiTimeSeriesChartLocalModel extends ChatUiChartCardModel<TimeSeriesCha
     }
 
     // The definition without the state, which changes in place.
-    protected override toSpec(columns: ChatDataColumn[]): TimeSeriesChartSpec {
+    protected override toSpec(frame: ChatDataFrame): TimeSeriesChartSpec {
         return toTimeSeriesSpec(omit(this.props, [...CHART_CARD_PROPS, ...STATE_PROPS]), {
-            columns
+            columns: frame.columns
         });
     }
 

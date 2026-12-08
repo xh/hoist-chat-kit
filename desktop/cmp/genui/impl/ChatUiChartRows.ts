@@ -381,30 +381,44 @@ export const CHART_SPLIT_LIMIT = 20;
  * per category, the last, and draws repeated times as a jagged line. So rows that hold one value
  * per sector and fund, charted by sector, would show one fund's value as the sector's. A split
  * series is checked per split value. Reads the rows that pass the filter.
+ *
+ * Hoist keys a category on its label. With `labelKey`, two dates that show the same label, as a
+ * date format without the year would, are the same category too.
  * @internal
  */
 export function findRepeatedKeyProblems(
     frame: ChatDataFrame,
     keyField: string,
     series: unknown[],
-    noun: 'category' | 'time'
+    noun: 'category' | 'time',
+    labelKey: (key: unknown) => string = null
 ): string[] {
     const keyType = find(frame.columns, {name: keyField})?.type;
     return toSeriesShapes(series).flatMap(({field, splitBy, idx}) => {
-        const seen = new Set<string>();
+        // The first key of each id, by id.
+        const seen = new Map<string, unknown>();
         for (const row of frame.rows) {
             const key = row[keyField];
             if (!isFinite(row[field]) || key == null || key === '') continue;
             const split = splitBy ? toLabel(row[splitBy]) : '',
-                id = `${split}|${key}`;
+                id = `${split}|${labelKey ? labelKey(key) : key}`;
             if (!seen.has(id)) {
-                seen.add(id);
+                seen.set(id, key);
                 continue;
             }
-            const label = formatKey(key, keyType),
-                where = splitBy ? ` for ${splitBy} '${split}'` : '',
-                fix = splitBy ? 'aggregate them first' : 'aggregate them first, or set splitBy';
-            return [`series[${idx}]: rows repeat ${noun} '${label}'${where} - ${fix}`];
+            const first = seen.get(id),
+                where = splitBy ? ` for ${splitBy} '${split}'` : '';
+            if (first !== key) {
+                return [
+                    `series[${idx}]: dates '${formatKey(first, keyType)}' and ` +
+                        `'${formatKey(key, keyType)}' both show as ${noun} '${labelKey(key)}'` +
+                        `${where} - use a ${noun}Format that keeps them apart`
+                ];
+            }
+            const fix = splitBy ? 'aggregate them first' : 'aggregate them first, or set splitBy';
+            return [
+                `series[${idx}]: rows repeat ${noun} '${formatKey(key, keyType)}'${where} - ${fix}`
+            ];
         }
         return [];
     });

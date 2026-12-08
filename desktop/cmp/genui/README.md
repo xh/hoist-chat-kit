@@ -417,7 +417,7 @@ such as P&L by sector. Its props, in the order a model writes them in OpenUI Lan
 | `axes` | `{id, side, title, format, min, max}`, as for a time series chart. Default one axis, `main`. |
 | `valueLines` | Horizontal lines, as for a time series chart. |
 | `filter` | Conditions a row must meet, as in a `ChatDataView`. |
-| `categoryFormat` | A Hoist date format for a category column of dates, on the axis and in tooltips. Dates with the same label share a category. Default the format of the category column, else the ISO date. |
+| `categoryFormat` | A Hoist date format for a category column of dates, on the axis and in tooltips. Hoist keys a category on its label, so dates with the same label share a category. Default the format of the category column, if it keeps each date apart, else the ISO date. |
 | `subtitle` | Subtitle, as for a time series chart. |
 
 ```
@@ -455,13 +455,14 @@ chart = CategoryChart(pnl.rows, "sector", ["pnl", {field: "return", type: "line"
   and the props' own type. The stacking switch shows for a type that stacks, with more than one
   series.
 - **Checks.** The catalog checks the schema, and what needs no data: a series split by its own
-  field, and Hoist's own check, such as a pie with two series. A sum field on a series that is not
-  a waterfall is no problem, so that a bound `type` can move off a waterfall and back. Checks that
+  field, and Hoist's own check, such as a pie with two series. A sum field on a series that is not a
+  waterfall is no problem, so that a bound `type` can move off a waterfall and back. Checks that
   need the data run in the card: an unknown column, a series that is not numeric, a sum field that
   is not boolean, and a category that two rows of one series repeat, per split value. Hoist keeps
   one point per category, so rows per sector and fund, charted by sector, would label one fund's
-  value as the sector's. The card asks to aggregate the rows or set `splitBy`. The card then says
-  there is nothing to chart, lists each problem, and offers the table.
+  value as the sector's. The card asks to aggregate the rows or set `splitBy`. A `categoryFormat`
+  that shows two dates of the rows as one label, such as a month with no year, is a problem too. The
+  card then says there is nothing to chart, lists each problem, and offers the table.
 
 ### Show a stat card strip and a record card
 

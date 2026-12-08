@@ -6,12 +6,14 @@ import {hoistCmp, type HoistProps, type PlainObject, type HoistModel, uses} from
 import type {FormatRef} from '@xh/hoist/format';
 import {reaction} from '@xh/hoist/mobx';
 import {initTestAppAsync} from '@xh/hoist/test-support';
+import {LocalDate} from '@xh/hoist/utils/datetime';
 import {afterEach, beforeAll, beforeEach, describe, expect, it, onTestFinished, vi} from 'vitest';
 import {ChatModel, type ChatCategoryChartRequest, ChatSidePanelModel} from '../../../core';
 import {
     ChatArtifactRegistry,
     type ChatArtifact,
     type ChatDataColumn,
+    type ChatDataFrame,
     ChatUiCatalog,
     type ChatUiDocumentContext,
     type ChatUiDocumentSegment
@@ -19,6 +21,7 @@ import {
 import {openUiLangFormat} from '../../../genui/openui';
 import {ScriptedChatTransport, textEvents} from '../../../transport';
 import {
+    findCategoryRowProblems,
     getCategoryStoreTypes,
     getCategoryTypeOptions,
     getCategoryFrameFields,
@@ -268,7 +271,7 @@ describe('chatUiCategoryChartSpec', () => {
                 ],
                 spec = toCategoryChartSpec(
                     {categoryField: 'month', series: ['pnl', 'qty', {field: 'ret', axis: 'pct'}]},
-                    {columns}
+                    {frame: {columns, rows: [], totalRows: 0}}
                 );
 
             // A column format that is not valid for numbers is ignored.
@@ -290,13 +293,46 @@ describe('chatUiCategoryChartSpec', () => {
                     ],
                     categoryFormat: 'date'
                 },
-                {columns}
+                {frame: {columns, rows: [], totalRows: 0}}
             );
             expect(own.categoryFormat).toBe('date');
             expect(own.series.map(it => it.format)).toEqual([
                 undefined,
                 {name: 'percent', precision: 1}
             ]);
+        });
+
+        it('takes a date format from the category column only if it keeps each date apart', () => {
+            const base = {categoryField: 'month', series: ['pnl']};
+
+            expect(toCategoryChartSpec(base, {frame: monthFrame('MMM')})).not.toHaveProperty(
+                'categoryFormat'
+            );
+            expect(
+                toCategoryChartSpec(base, {frame: monthFrame('MMM YYYY')}).categoryFormat
+            ).toEqual({name: 'date', fmt: 'MMM YYYY'});
+        });
+
+        it('says when a date format shows two dates as one category', () => {
+            const base = {categoryField: 'month', series: ['pnl']},
+                frame = monthFrame(null);
+
+            expect(
+                findCategoryRowProblems(
+                    {...base, categoryFormat: {name: 'date', fmt: 'MMM'}},
+                    frame
+                )
+            ).toEqual([
+                "series[0]: dates '2024-01-31' and '2025-01-31' both show as category 'Jan' - " +
+                    'use a categoryFormat that keeps them apart'
+            ]);
+            expect(findCategoryRowProblems(base, frame)).toEqual([]);
+            expect(
+                findCategoryRowProblems(
+                    {...base, categoryFormat: {name: 'date', fmt: 'MMM YY'}},
+                    frame
+                )
+            ).toEqual([]);
         });
 
         it('passes the date format of the categories to Hoist as is', () => {
@@ -578,6 +614,28 @@ describe('chatUiCategoryChartSpec', () => {
                 })
             );
             expect(screen.getByRole('img', {name: 'P&L: column chart of 1 series'})).toBeTruthy();
+        });
+
+        it('says when its date format shows two dates as one category, rather than merge them', () => {
+            renderInHost(
+                chatUiCategoryChart({
+                    title: 'P&L',
+                    categoryField: 'month',
+                    series: ['pnl'],
+                    categoryFormat: {name: 'date', fmt: 'MMM'},
+                    rows: [
+                        {month: '2024-01-31', pnl: 1},
+                        {month: '2025-01-31', pnl: 2}
+                    ]
+                })
+            );
+            expect(screen.getByText('Nothing to chart')).toBeTruthy();
+            expect(
+                screen.getByText(
+                    "series[0]: dates '2024-01-31' and '2025-01-31' both show as category 'Jan' - " +
+                        'use a categoryFormat that keeps them apart'
+                )
+            ).toBeTruthy();
         });
 
         it('says when rows repeat a category for one value of a split', () => {
@@ -1050,6 +1108,21 @@ function trackViewChartModels(): {
                 );
             onTestFinished(dispose);
         }
+    };
+}
+
+// Rows of one series over the same month of two years, with a date format on the month column.
+function monthFrame(fmt: string): ChatDataFrame {
+    return {
+        columns: [
+            {name: 'month', type: 'date', format: fmt ? {name: 'date', fmt} : undefined},
+            {name: 'pnl', type: 'number'}
+        ],
+        rows: [
+            {month: LocalDate.get('2024-01-31').timestamp, pnl: 1},
+            {month: LocalDate.get('2025-01-31').timestamp, pnl: 2}
+        ],
+        totalRows: 2
     };
 }
 
