@@ -3,6 +3,7 @@ import {
     escape,
     groupBy,
     isArray,
+    isEmpty,
     isFinite,
     isPlainObject,
     isString,
@@ -248,14 +249,22 @@ export function toChartProps(frame: ChatDataFrame, view: ChatChartView): ChatUiC
 }
 
 /**
- * The view of a table that shows the data of a chart by reference: the chart view's sort, filter
- * and top rows, and every column, with the chart's format on its `y` columns.
+ * The view of a table that shows the data of a chart by reference: the chart view's columns, sort,
+ * filter and top rows. With a format of its own, the chart formats its `y` columns that set none.
+ * A chart view that names no columns takes the artifact's, so that the table shows them all. With
+ * no columns to name, the table shows all of them in their own formats.
  */
 export function toTableView(view: ChatChartView, columns: ChatDataColumn[]): ChatDataView {
-    const ret: ChatDataView = pick(view, ['sortBy', 'filter', 'top']),
-        format = toValidFormat(view?.format, 'number', null);
-    if (format == null) return ret;
-    ret.columns = columns.map(({name}) => (view.y?.includes(name) ? {name, format} : name));
+    const ret: ChatDataView = pick(view, ['columns', 'sortBy', 'filter', 'top']),
+        format = toValidFormat(view?.format, 'number', null),
+        named = ret.columns ?? (columns ?? []).map(it => it.name);
+    if (format == null || isEmpty(named)) return ret;
+    ret.columns = named.map(it => {
+        const name = isString(it) ? it : it?.name;
+        if (!view.y?.includes(name)) return it;
+        if (isString(it)) return {name, format};
+        return it.format != null ? it : {...it, format};
+    });
     return ret;
 }
 

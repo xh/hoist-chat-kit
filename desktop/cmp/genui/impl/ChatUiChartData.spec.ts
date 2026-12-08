@@ -505,6 +505,28 @@ describe('toTableView', () => {
         });
     });
 
+    it('names no columns when the artifact has none to name', () => {
+        const view: ChatChartView = {type: 'line', x: 'date', y: ['pnl'], format: 'millions'};
+        expect(toTableView(view, [])).toEqual({});
+        expect(toTableView(view, null)).toEqual({});
+    });
+
+    it("starts from the chart view's own columns, and formats only y columns with none", () => {
+        const view: ChatChartView = {
+            type: 'line',
+            x: 'date',
+            y: ['pnl', 'gross'],
+            columns: [{name: 'pnl', label: 'P&L', format: 'thousands'}, 'gross', 'date'],
+            format: 'millions'
+        };
+        expect(toTableView(view, columns).columns).toEqual([
+            {name: 'pnl', label: 'P&L', format: 'thousands'},
+            {name: 'gross', format: 'millions'},
+            'date'
+        ]);
+        expect(toTableView({...view, format: null}, columns).columns).toEqual(view.columns);
+    });
+
     it('names no columns for a chart with no format of its own', () => {
         const view: ChatChartView = {type: 'line', x: 'date', y: ['pnl'], filter: []};
         expect(toTableView(view, columns)).toEqual({filter: []});
