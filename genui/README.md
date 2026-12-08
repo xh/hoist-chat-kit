@@ -461,12 +461,12 @@ const sourceListSpec: ChatUiComponentSpec<SourceListProps> = {
 };
 ```
 
-The catalog collects the sources of every element in a document before it renders any of them,
-so a list after the text counts. Each component gets them as `context.sources`. With the chat's
-`citationMarkers` on, markers in the built-in markdown component and the callout's text cite
-them. `[n]` cites the source whose `marker` is n, or the nth
-source when none has a `marker`. A range such as `[2-3]` cites each number in it. The marker opens the source's card, which shows its `snippet` and
-its `metadata.meta` line.
+The catalog collects the sources of every element in a document before it renders any of them, so a
+list after the text counts. Each component gets them as `context.sources`. With the chat's
+`citationMarkers` on, markers in the built-in markdown component and the callout's text cite them.
+`[n]` cites the source whose `marker` is n, or the nth source when none has a `marker`. A range such
+as `[2-3]` cites each number in it. The marker opens the source's card, which shows its `snippet`
+and its `metadata.meta` line.
 
 - **Only a complete, valid element lists sources.** While the reply streams, a marker waits as a
   muted chip until its list is complete, then turns into a citation. A list that renders as a
@@ -860,10 +860,10 @@ browser, give a server-mode `ChatModel` the catalog. The chat adds the catalog's
 which render each call as the client tools do, with no `execute`, and are not sent to the model.
 
 `version` is an FNV-1a hash of the catalog's content: the names, descriptions, schemas, examples,
-slots, data props, and `standalone` and `sendToModel` flags of its components, its modes, its instructions, its tag
-prefix and its limits. It covers the names and versions of the text formats too, unless they are
-the default tag format alone. Render functions do not count. A document keeps the
-`catalogVersion` it was written against. `migrations` upgrade a stored document from an older
+slots, data props, and `standalone` and `sendToModel` flags of its components, its modes, its
+instructions, its tag prefix and its limits. It covers the names and versions of the text formats
+too, unless they are the default tag format alone. Render functions do not count. A document keeps
+the `catalogVersion` it was written against. `migrations` upgrade a stored document from an older
 version.
 
 ### Adapt a protocol's UI payload

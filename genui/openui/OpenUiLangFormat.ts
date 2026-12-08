@@ -632,7 +632,8 @@ function createKitRules(
     features: OpenUiFeatures
 ): string[] {
     const {maxElements, maxDepth, maxInlineRows} = catalog.limits,
-        // The schema defines actions for every component, so read the signatures instead.
+        // The schema defines ActionExpression for hidden components too, so read the signatures of
+        // the components sent to the model instead.
         usesActions =
             !isEmpty(library.actionSteps) ||
             Object.values(library.components).some(it => it.signature.includes('ActionExpression')),

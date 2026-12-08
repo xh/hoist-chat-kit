@@ -328,8 +328,8 @@ export class ChatUiCatalog {
 
     /**
      * A stable hash of the catalog's content - the names, descriptions, schemas, examples and
-     * limits of its components, and which of them it sends to the model, its instructions, and its text formats unless they are the
-     * default. A server that loads an export of the catalog compares it with the version the
+     * limits of its components, and which of them it sends to the model, its instructions, and its
+     * text formats unless they are the default. A server that loads an export of the catalog compares it with the version the
      * browser sends, to detect drift.
      */
     readonly version: string;

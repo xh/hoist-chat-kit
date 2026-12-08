@@ -378,6 +378,15 @@ describe('toOpenUiLibrary', () => {
         );
     });
 
+    it('throws for a slot that accepts only components hidden from the model', () => {
+        const catalog = new ChatUiCatalog({
+            components: [STACK, {...METRIC, sendToModel: false}, BUTTON]
+        });
+        expect(() =>
+            toOpenUiLibrary(catalog, {root: 'Stack', slotAccepts: {Stack: {default: ['Metric']}}})
+        ).toThrow(`'default' slot that accepts only components with sendToModel: false`);
+    });
+
     it('accepts an alias in a slot only where the slot accepts its component', () => {
         const {schema} = toOpenUiLibrary(createCatalog(), {
             root: 'Stack',

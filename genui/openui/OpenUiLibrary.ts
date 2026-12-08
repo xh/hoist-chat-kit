@@ -375,6 +375,11 @@ function toComponentDef(
                 // The signature shows each component sent to the model, by its own name.
                 itemType = shown.join(' | ');
             throwIf(
+                isEmpty(shown),
+                `OpenUI component '${name}' has a '${slot}' slot that accepts only components ` +
+                    'with sendToModel: false. Let it accept a component the model can write.'
+            );
+            throwIf(
                 Object.hasOwn(properties, key),
                 `OpenUI component '${name}' has a prop '${key}', which its '${slot}' slot would ` +
                     'replace. Rename the prop.'
