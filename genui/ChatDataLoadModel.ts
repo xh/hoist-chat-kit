@@ -361,7 +361,7 @@ export class ChatDataLoadModel extends HoistModel {
         const hasStale = this.leases.some(it => it.isStale);
         if (
             !hasStale &&
-            this.loadedInputs === inputs &&
+            isSameLoad(this.loadedInputs, inputs) &&
             (this.loadedArtifact === artifact || this.isReleased)
         ) {
             return;
@@ -598,4 +598,14 @@ function isChartView(view: ChatDataView): view is ChatChartView {
 
 function getColumnName(column: string | {name: string}): string {
     return isString(column) ? column : column?.name;
+}
+
+/**
+ * True if two configs load the same rows. `isStreaming` only decides `waiting` or `missing` for an
+ * artifact not yet known, so the end of a reply never loads again.
+ */
+function isSameLoad(a: ChatDataLoadConfig, b: ChatDataLoadConfig): boolean {
+    if (a === b) return true;
+    if (!a || !b || a.registry !== b.registry) return false;
+    return isEqual(omit(a, 'registry', 'isStreaming'), omit(b, 'registry', 'isStreaming'));
 }

@@ -90,6 +90,26 @@ describe('ChatDataLoadModel', () => {
             expect(source.specs).toHaveLength(1);
         });
 
+        it.each<[string, Partial<ChatDataLoadConfig>]>([
+            ['a card', {consumer: 'previewGrid'}],
+            ['a held grid', {consumer: 'fullGrid', hold: true}]
+        ])(
+            'makes one request for %s whose load starts while the reply streams',
+            async (_, config) => {
+                const {source, registry} = setup({deferred: true}),
+                    model = createModel({registry, ...config, isStreaming: true});
+                await vi.waitFor(() => expect(source.specs).toHaveLength(1));
+
+                model.configure(inputs({registry, ...config, isStreaming: false}));
+                source.release();
+                await settle(model);
+
+                expect(model.state).toBe('ready');
+                expect(source.specs).toHaveLength(1);
+                expect(source.specs[0].signal.aborted).toBe(false);
+            }
+        );
+
         it('waits for an artifact while the reply streams, and is missing once it ends', async () => {
             const {registry} = setup(),
                 model = createModel({registry, artifactId: 'later', isStreaming: true});
