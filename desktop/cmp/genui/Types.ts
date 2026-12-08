@@ -106,6 +106,7 @@ export interface ChatUiChartDefaults {
 
 /**
  * Colors of the values of columns, by column name and then value - see
- * `ChatUiChartDefaults.valueColors`. Key a value as it shows: a date category by its label.
+ * `ChatUiChartDefaults.valueColors`. For text values. Key a value as it shows in a category
+ * label. A split by a date column is not supported.
  */
 export type ChatUiValueColors = Record<string, Record<string, ChartColor>>;
