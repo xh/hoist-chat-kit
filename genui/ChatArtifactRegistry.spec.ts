@@ -660,38 +660,47 @@ describe('ChatArtifactRegistry', () => {
             expect((await lease.whenReadyAsync()).rows).toHaveLength(10);
         });
 
-        it('shares one artifact and its rows between messages that resolve to the same id', async () => {
+        it('keeps each reply on its own rows when two replies resolve to one app id', async () => {
             const {dataSource, resolves, calls} = resolvingSource(),
                 registry = createRegistry({dataSource});
-            registry.resolve('trades.csv', reply('m1'));
-            registry.resolve('trades.csv', reply('m2'));
-            resolves.forEach(it => it.resolve(wide('trades@v1', 50)));
+            registry.resolve('out.parquet', reply('m1'));
+            resolves[0].resolve({...wide('out.parquet', 50), metadata: {version: 1}});
             await flush();
-
-            const id = registry.getResolution('trades.csv', 'm1').artifactId;
-            expect(registry.getResolution('trades.csv', 'm2').artifactId).toBe(id);
-            take(registry, {artifactId: id});
-            take(registry, {artifactId: id});
-            expect(calls).toHaveLength(1);
-        });
-
-        it('turns leases stale when a later resolve changes the artifact under its id', async () => {
-            const {dataSource, resolves, calls} = resolvingSource(),
-                registry = createRegistry({dataSource});
-            registry.resolve('trades.csv', reply('m1'));
-            resolves[0].resolve(wide('trades@v1', 50));
-            await flush();
-            const id = registry.getResolution('trades.csv', 'm1').artifactId,
-                lease = take(registry, {artifactId: id});
+            const v1 = registry.getResolution('out.parquet', 'm1').artifactId,
+                lease = take(registry, {artifactId: v1});
             calls[0].resolve();
             await lease.whenReadyAsync();
 
-            registry.resolve('trades.csv', reply('m2'));
-            resolves[1].resolve(wide('trades@v1', 60));
+            registry.resolve('out.parquet', reply('m2'));
+            resolves[1].resolve({...wide('out.parquet', 60), metadata: {version: 2}});
+            await flush();
+            const v2 = registry.getResolution('out.parquet', 'm2').artifactId;
+
+            expect(v2).not.toBe(v1);
+            expect(lease.isStale).toBe(false);
+            expect(registry.get(v1)).toMatchObject({totalRows: 50, metadata: {version: 1}});
+            expect(registry.get(v2)).toMatchObject({totalRows: 60, metadata: {version: 2}});
+
+            take(registry, {artifactId: v2});
+            expect(calls[1].spec).toMatchObject({
+                artifactId: 'out.parquet',
+                artifact: {metadata: {version: 2}}
+            });
+        });
+
+        it('names the app id, not its own, in a lease error', async () => {
+            const {dataSource, resolves} = resolvingSource(),
+                registry = createRegistry({dataSource});
+            registry.resolve('out.parquet', reply('m1'));
+            resolves[0].resolve(wide('out.parquet', 50));
             await flush();
 
-            expect(lease.isStale).toBe(true);
-            expect(registry.get(id).totalRows).toBe(60);
+            expect(() =>
+                take(registry, {
+                    artifactId: registry.getResolution('out.parquet', 'm1').artifactId,
+                    columns: ['nope']
+                })
+            ).toThrow("Artifact 'out.parquet' has no column 'nope'.");
         });
 
         it('notes a reference that names nothing as missing', async () => {
@@ -703,6 +712,7 @@ describe('ChatArtifactRegistry', () => {
 
             expect(registry.getResolution('gone.csv', 'm1')).toEqual({
                 state: 'missing',
+                messageId: 'm1',
                 artifactId: null,
                 error: null
             });
@@ -758,6 +768,36 @@ describe('ChatArtifactRegistry', () => {
             resolves[0].resolve(wide('trades@v1', 50));
             await flush();
             expect(registry.getResolution('trades.csv', 'm1')).toBeNull();
+        });
+
+        it('keeps what the kept messages resolved, with their rows, on a clear', async () => {
+            const {dataSource, resolves, calls} = resolvingSource(),
+                registry = createRegistry({dataSource, artifacts: [wide('a', 5)]});
+            registry.resolve('trades.csv', reply('m1'));
+            registry.resolve('trades.csv', reply('m2'));
+            registry.resolve('gone.csv', reply('m1'));
+            registry.resolve('late.csv', reply('m1'));
+            resolves[0].resolve(wide('trades@v1', 50));
+            resolves[1].resolve(wide('trades@v2', 50));
+            resolves[2].resolve(null);
+            await flush();
+            const kept = registry.getResolution('trades.csv', 'm1').artifactId,
+                dropped = registry.getResolution('trades.csv', 'm2').artifactId,
+                lease = take(registry, {artifactId: kept});
+            calls[0].resolve();
+            await lease.whenReadyAsync();
+
+            registry.clear({keepResolvedIn: ['m1']});
+
+            expect(registry.get(kept).totalRows).toBe(50);
+            expect(lease.isStale).toBe(false);
+            expect(registry.getResolution('gone.csv', 'm1').state).toBe('missing');
+            expect(registry.get(dropped)).toBeNull();
+            expect(registry.getResolution('trades.csv', 'm2')).toBeNull();
+            expect(registry.get('a')).toBeNull();
+            // A resolve in flight is aborted and forgotten, to run again.
+            expect(resolves[3].spec.signal.aborted).toBe(true);
+            expect(registry.getResolution('late.csv', 'm1')).toBeNull();
         });
 
         it('aborts resolves in flight when destroyed', () => {

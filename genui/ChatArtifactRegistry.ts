@@ -2,7 +2,7 @@ import {HoistBase, type PlainObject} from '@xh/hoist/core';
 import type {ChatMessage} from '../core';
 import {action, observableRef} from '@xh/hoist/mobx';
 import {throwIf} from '@xh/hoist/utils/js';
-import {castArray, isEmpty, isEqual, keyBy} from 'lodash';
+import {castArray, isEmpty, isEqual, keyBy, pickBy} from 'lodash';
 import {CHAT_DATA_ROW_ID, type ChatDataColumn, type ChatDataFrame} from './ChatData';
 import {ChatDataLease, type ChatDataRequest} from './ChatDataLease';
 import {normalizeSortBy, sortRows} from '../impl/DataSortUtils';
@@ -39,7 +39,10 @@ export interface ChatDataLoadSpec {
     /** Id of the artifact. */
     artifactId: string;
 
-    /** The artifact, as announced or as `resolveAsync()` returned it, with its `metadata`. */
+    /**
+     * The artifact, as announced or as `resolveAsync()` returned it, with its `metadata`. Read its
+     * id and `metadata`, not its inline `rows`.
+     */
     artifact: ChatArtifact;
 
     /** The columns to return, by name. Never empty. */
@@ -87,10 +90,10 @@ export interface ChatDataSource {
      * count - or null if it names nothing.
      *
      * The kit asks once for each reference in each message, after the reply that holds it has
-     * ended, as a component that shows it first scrolls into view. Give each distinct result its
-     * own id, such as a file and its version. Resolved artifacts never meet announced ones, so an
-     * id need be unique only among resolved results. Two messages that resolve to the same id
-     * share the artifact and its loaded rows.
+     * ended, as a component that shows it first scrolls into view. It asks again after the
+     * registry is cleared, as when the chat loads another thread. The registry keeps each
+     * message's artifact apart, so the id may repeat across messages, and each message keeps its
+     * own rows. Resolved artifacts never meet announced ones.
      */
     resolveAsync?(spec: ChatDataResolveSpec): Promise<ChatArtifact>;
 }
@@ -117,6 +120,7 @@ export interface ChatDataResolveSpec {
  */
 export interface ChatDataResolution {
     state: 'resolving' | 'resolved' | 'missing' | 'failed';
+    messageId: string;
     artifactId: string;
     error: unknown;
 }
@@ -178,7 +182,7 @@ export class ChatArtifactRegistry extends HoistBase {
         if (isNoop) return;
 
         this.artifacts = next;
-        changedIds.forEach(id => this.dropLeasedRows(id));
+        if (changedIds.size) this.dropLeasedRows(id => changedIds.has(id));
     }
 
     /**
@@ -213,7 +217,12 @@ export class ChatArtifactRegistry extends HoistBase {
 
         const abortController = new AbortController();
         this.resolveControllers.add(abortController);
-        this.setResolution(key, {state: 'resolving', artifactId: null, error: null});
+        this.setResolution(key, {
+            state: 'resolving',
+            messageId: message.id,
+            artifactId: null,
+            error: null
+        });
         void this.resolveRefAsync(key, ref, message, abortController);
     }
 
@@ -239,16 +248,17 @@ export class ChatArtifactRegistry extends HoistBase {
         const artifact = this.get(request.artifactId);
         throwIf(!artifact, `Unknown artifact '${request.artifactId}'.`);
 
-        const req = normalizeRequest(artifact, request),
+        const name = this.getAppId(artifact.id),
+            req = normalizeRequest(artifact, name, request),
             served = this.serveInBrowser(artifact, req);
         throwIf(
             !served && !this.dataSource,
-            `Rows of '${artifact.id}' past its inline rows need a data source, and there is no ` +
+            `Rows of '${name}' past its inline rows need a data source, and there is no ` +
                 'data source.'
         );
         throwIf(
             !served && !isEmpty(req.sortBy) && !this.dataSource.sorts,
-            `The data source cannot sort the rows of '${artifact.id}'.`
+            `The data source cannot sort the rows of '${name}'.`
         );
 
         const lease = new ChatDataLease(req, it => this.release(it));
@@ -269,21 +279,32 @@ export class ChatArtifactRegistry extends HoistBase {
     /**
      * Remove all artifacts, resolved references and loaded rows, abort loads and resolves in
      * flight, and turn leases stale.
+     *
+     * @param opts.keepResolvedIn - ids of messages whose resolved references and artifacts stay,
+     *      with their loaded rows, as for a reload of the same thread. Default none.
      */
     @action
-    clear() {
+    clear(opts: {keepResolvedIn?: string[]} = {}) {
+        const keep = new Set(opts.keepResolvedIn ?? []),
+            isKept = (id: string) => keep.has(this.resolvedSources.get(id)?.messageId);
         this.abortResolves();
-        this.dropLeasedRows(null);
-        this.artifacts = {};
-        this.resolutions = {};
-        this.resolvedSources.clear();
+        this.dropLeasedRows(id => !isKept(id));
+        this.artifacts = pickBy(this.artifacts, (_, id) => isKept(id));
+        // A resolve in flight was aborted, and runs again.
+        this.resolutions = pickBy(
+            this.resolutions,
+            it => keep.has(it.messageId) && (it.state === 'resolved' || it.state === 'missing')
+        );
+        [...this.resolvedSources.keys()].forEach(id => {
+            if (!isKept(id)) this.resolvedSources.delete(id);
+        });
     }
 
     override destroy() {
         super.destroy();
         this.abortResolves();
         // After destroy, so that a consumer that leases again as its lease turns stale is refused.
-        this.dropLeasedRows(null);
+        this.dropLeasedRows(() => true);
     }
 
     //------------------
@@ -294,8 +315,12 @@ export class ChatArtifactRegistry extends HoistBase {
     // Resolves of references, by message and reference.
     @observableRef private accessor resolutions: Record<string, ChatDataResolution> = {};
 
-    // The artifact the data source resolved, as it returned it, by the id the registry gave it.
-    private readonly resolvedSources = new Map<string, ChatArtifact>();
+    // The artifact the data source resolved, as it returned it, and the message it resolved in,
+    // by the id the registry gave it.
+    private readonly resolvedSources = new Map<
+        string,
+        {artifact: ChatArtifact; messageId: string}
+    >();
 
     // Resolves in flight.
     private readonly resolveControllers = new Set<AbortController>();
@@ -328,7 +353,7 @@ export class ChatArtifactRegistry extends HoistBase {
     private async loadBlockAsync(artifact: ChatArtifact, block: ChatDataBlock) {
         const {request} = block,
             {signal} = block.abortController,
-            source = this.resolvedSources.get(artifact.id) ?? artifact;
+            source = this.resolvedSources.get(artifact.id)?.artifact ?? artifact;
         try {
             const loaded = await this.dataSource.loadAsync({
                 artifactId: source.id,
@@ -371,32 +396,47 @@ export class ChatArtifactRegistry extends HoistBase {
             this.setResolution(
                 key,
                 resolved
-                    ? {state: 'resolved', artifactId: this.addResolved(resolved), error: null}
-                    : {state: 'missing', artifactId: null, error: null}
+                    ? {
+                          state: 'resolved',
+                          messageId: message.id,
+                          artifactId: this.addResolved(resolved, message.id),
+                          error: null
+                      }
+                    : {state: 'missing', messageId: message.id, artifactId: null, error: null}
             );
         } catch (e) {
             if (signal.aborted) return;
-            this.setResolution(key, {state: 'failed', artifactId: null, error: e});
+            this.setResolution(key, {
+                state: 'failed',
+                messageId: message.id,
+                artifactId: null,
+                error: e
+            });
         } finally {
             this.resolveControllers.delete(abortController);
         }
     }
 
     /**
-     * Hold an artifact the data source resolved, under an id of its own that no announced
-     * artifact and no reference the model writes can take. Returns that id. A changed artifact
-     * under the same id drops the rows leased for it, as `add()` does.
+     * Hold an artifact the data source resolved in a message, under an id of its own that no
+     * announced artifact, no other message and no reference the model writes can take. Returns
+     * that id. A changed artifact under the same id drops the rows leased for it, as `add()` does.
      */
     @action
-    private addResolved(resolved: ChatArtifact): string {
-        const id = RESOLVED_ID_PREFIX + resolved.id,
+    private addResolved(resolved: ChatArtifact, messageId: string): string {
+        const id = RESOLVED_ID_PREFIX + JSON.stringify([messageId, resolved.id]),
             artifact = {...resolved, id},
             prior = getOwn(this.artifacts, id);
-        this.resolvedSources.set(id, resolved);
+        this.resolvedSources.set(id, {artifact: resolved, messageId});
         if (prior && isSameArtifact(prior, artifact)) return id;
         this.artifacts = {...this.artifacts, [id]: artifact};
-        if (prior) this.dropLeasedRows(id);
+        if (prior) this.dropLeasedRows(it => it === id);
         return id;
+    }
+
+    // The id the app knows an artifact by, for messages.
+    private getAppId(id: string): string {
+        return this.resolvedSources.get(id)?.artifact.id ?? id;
     }
 
     @action
@@ -423,17 +463,17 @@ export class ChatArtifactRegistry extends HoistBase {
     }
 
     /**
-     * Drop the blocks of an artifact, or of all with a null id, and turn their leases stale. An
-     * action, and over a copy of the leases, so that a consumer that leases again as its lease
-     * turns stale never gets its new lease turned stale too.
+     * Drop the blocks of the artifacts a test picks, and turn their leases stale. An action, and
+     * over a copy of the leases, so that a consumer that leases again as its lease turns stale
+     * never gets its new lease turned stale too.
      */
     @action
-    private dropLeasedRows(id: string) {
+    private dropLeasedRows(isDropped: (artifactId: string) => boolean) {
         [...this.blocks.values()].forEach(block => {
-            if (id == null || block.artifactId === id) this.dropBlock(block);
+            if (isDropped(block.artifactId)) this.dropBlock(block);
         });
         [...this.leases.keys()].forEach(lease => {
-            if (id == null || lease.request.artifactId === id) {
+            if (isDropped(lease.request.artifactId)) {
                 this.leases.set(lease, null);
                 lease.markStale();
             }
@@ -504,10 +544,14 @@ function isSameArtifact(a: ChatArtifact, b: ChatArtifact): boolean {
 }
 
 /** A request checked against its artifact, in the one form its block key reads. */
-function normalizeRequest(artifact: ChatArtifact, request: ChatDataRequest): ChatDataRequest {
+function normalizeRequest(
+    artifact: ChatArtifact,
+    appId: string,
+    request: ChatDataRequest
+): ChatDataRequest {
     const names = artifact.columns.map(it => it.name),
         checkColumn = (name: string) =>
-            throwIf(!names.includes(name), `Artifact '${artifact.id}' has no column '${name}'.`);
+            throwIf(!names.includes(name), `Artifact '${appId}' has no column '${name}'.`);
 
     throwIf(isEmpty(request.columns), 'A data request needs at least one column.');
     request.columns.forEach(checkColumn);

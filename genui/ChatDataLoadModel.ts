@@ -456,7 +456,11 @@ export class ChatDataLoadModel extends HoistModel {
         const {inputs, resolution} = this;
         if (!resolution) {
             this.reset('loading');
-            inputs.registry.resolve(inputs.artifactId, this.message);
+            try {
+                inputs.registry.resolve(inputs.artifactId, this.message);
+            } catch (e) {
+                this.fail(e);
+            }
             return;
         }
         switch (resolution.state) {

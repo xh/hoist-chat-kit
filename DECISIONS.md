@@ -3549,12 +3549,15 @@ by the rules of D148.
   on the server, so neither has ended. A stopped or failed reply resolves, and the app may answer
   null.
 - **Per message.** The same reference in two messages resolves twice, as a backend can fix a new
-  version of a result in each reply. Components of one message share one resolve.
-- **Own ids.** The registry keeps a resolved artifact under a prefix a model never writes. An app
-  may then return the reference itself as the id, and a later reply's reference still resolves,
-  rather than matching the earlier reply's artifact. Every lease, block and side panel request
-  uses the registry's id. Each load request carries the `artifact`, so the source reads its own
-  id and `metadata`.
+  version of a result in each reply. Components of one message share one resolve. The kit asks
+  again only after the registry is cleared for another thread.
+- **Own ids, per message.** The registry keeps a resolved artifact under an id of its own, from a
+  prefix a model never writes, the message id and the app's id. Two replies that resolve to one
+  app id keep their own artifacts and rows, so a later version never changes an earlier reply.
+  Every lease, block and side panel request uses the registry's id. Each load request carries the
+  `artifact`, so the source reads its own id and `metadata`.
+- **Reload.** A reload of the same thread keeps what its remaining messages resolved, with their
+  rows, so a side panel that shows one stays. Another thread clears them.
 - **Announced first.** A reference that names an announced artifact loads it. Apps that announce
   their artifacts see no change.
 - **When seen.** The resolve waits for the element to scroll into view, as a load does. An answer
@@ -3575,3 +3578,5 @@ in registry code of its own.
   order, so they would save a request only for an unsorted, unfiltered card.
 - Resolved artifacts in the announced id space. A reference equal to an earlier resolved id would
   then skip its own resolve and show the earlier reply's rows.
+- One artifact per app id, shared across messages. It shares loaded rows, but a later reply that
+  resolves the same id to a new version silently changes what the earlier reply shows.

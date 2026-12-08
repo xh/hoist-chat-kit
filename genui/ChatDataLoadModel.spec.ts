@@ -490,6 +490,16 @@ describe('ChatDataLoadModel', () => {
             await vi.waitFor(() => expect(model.state).toBe('ready'));
         });
 
+        it('fails, rather than throws, if its registry is destroyed before it resolves', async () => {
+            const {registry, transcript, resolves} = resolveSetup('complete'),
+                model = createModel({registry, ...resolveConfig(transcript)}, {mount: false});
+            registry.destroy();
+
+            model.noteMounted();
+            await vi.waitFor(() => expect(model.state).toBe('failed'));
+            expect(resolves).toHaveLength(0);
+        });
+
         it('shares one resolve between components of one message', async () => {
             const {registry, transcript, resolves} = resolveSetup('complete');
             createModel({registry, ...resolveConfig(transcript)});
@@ -870,6 +880,39 @@ describe('useChatDataLoad', () => {
         expect(resolves).toHaveLength(1);
         expect(resolves[0]).toMatchObject({ref: 'trades.csv', message: {metadata: {runId: 'r1'}}});
         expect(source.specs).toMatchObject([{artifactId: 'trades@v1', limit: 3}]);
+    });
+
+    it('keeps what a reply resolved when its thread reloads, and forgets it for another thread', async () => {
+        const chatModel = new ChatModel({
+                transport: new ScriptedChatTransport(),
+                dataSource: {
+                    loadAsync: spec => fakeSource({}).loadAsync(spec),
+                    resolveAsync: async () => artifact('trades@v1', 500)
+                }
+            }),
+            catalog = new ChatUiCatalog({components: [RESULTS]}),
+            history = [
+                {id: 'u1', role: 'user' as const, content: 'Show trades.'},
+                {id: 'm1', role: 'assistant' as const, content: 'Here.'}
+            ];
+        onTestFinished(() => chatModel.destroy());
+        chatModel.loadMessages(history, 't1');
+        render(
+            fragment(
+                catalog.renderDocument(toChatUiDocument('results', {data: 'trades.csv', top: 3}), {
+                    ...documentContext(),
+                    chatModel
+                })
+            )
+        );
+        await waitFor(() => expect(screen.getByText('ready:0,1,2')).toBeTruthy());
+        const id = chatModel.artifacts.getResolution('trades.csv', 'm1').artifactId;
+
+        chatModel.loadMessages(history, 't1');
+        expect(chatModel.artifacts.get(id)).not.toBeNull();
+
+        chatModel.loadMessages(history, 't2');
+        expect(chatModel.artifacts.get(id)).toBeNull();
     });
 
     it('needs a consumer and maxRows on the data prop it loads', () => {

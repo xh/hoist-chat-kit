@@ -774,7 +774,7 @@ dataSource: {
     resolveAsync: async ({ref, message, signal}) => {
         const result = await findResultAsync(ref, message.metadata.runId, signal);
         return result
-            ? {id: `${ref}@${result.version}`, columns: result.columns, totalRows: result.totalRows, metadata: {version: result.version}}
+            ? {id: ref, columns: result.columns, totalRows: result.totalRows, metadata: {version: result.version}}
             : null;
     }
 }
@@ -787,10 +787,9 @@ dataSource: {
 - **What to return.** An artifact with an id, the columns and the row count, and any
   `metadata` the source needs to load it. Return null if the reference names nothing, and the
   component shows `missing`. A rejected resolve shows `failed`, and `retry()` asks again.
-- **Ids.** Give each distinct result its own id, such as the file and its version, so two replies
-  that name one reference show their own rows. Two messages that resolve to the same id share the
-  artifact and its loaded rows. Resolved artifacts never meet announced ones, so an id need be
-  unique only among resolved results.
+- **Ids.** The registry keeps each message's artifact apart, so two replies that name one
+  reference show their own rows, even under one id. Put the version in `metadata`, or in the id.
+  Resolved artifacts never meet announced ones.
 - **Loads.** A resolved artifact then loads as an announced one does, with the same plan, row
   limits, previews, full grid and leases. Each request carries the artifact in `artifact`, with
   the `metadata` the source set.
@@ -804,8 +803,9 @@ dataSource: {
   user, with the reason, and not the model. Give the model the columns and the row count in the
   tool's result where it can.
 
-`clear()` and `loadMessages()` forget resolved references, so a reopened thread resolves each one
-again as it shows.
+`clear()` and `loadMessages()` of another thread forget resolved references, so a reopened thread
+resolves each one again as it shows. A reload of the same thread, such as the thread layer's check
+on a server turn, keeps those of the messages it still holds.
 
 #### Inline rows
 
