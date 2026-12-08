@@ -61,7 +61,8 @@ import {
     CHART_DATA_SCHEMA,
     chartAxisProperties,
     chartSeriesFormatSchema,
-    type ChatUiChartFrameFields
+    type ChatUiChartFrameFields,
+    getOfferedSeriesTypes
 } from './impl/ChatUiChartRows';
 import {expandDialog} from './impl/ChatUiExpand';
 import type {ChatUiSpecOptions, ChatUiValueColors} from './Types';
@@ -161,6 +162,15 @@ export interface ChatUiCategoryChartSpecOptions extends ChatUiSpecOptions {
     maxSeries?: number;
 
     /**
+     * Series types the model may use, as a series' `type` and as the chart's. The chart's `type`
+     * also takes `bar` and `pie`. Default the types that the page's Highcharts can draw:
+     * `waterfall` only with the `highcharts-more` module. With no Highcharts installed, as in a
+     * build script, every type. Set it where the app installs only some modules, so that the
+     * browser and a catalog export agree.
+     */
+    seriesTypes?: CategorySeriesType[];
+
+    /**
      * Colors of the values of columns, by column and then value, for this spec's charts. Replaces
      * `ChatUiChart.defaults.valueColors`. Pass `{}` for none.
      */
@@ -187,7 +197,8 @@ export interface ChatUiCategoryChartSpecOptions extends ChatUiSpecOptions {
  * drive either.
  *
  * A waterfall needs the Highcharts `highcharts-more` module, installed by the app - see Hoist's
- * `cmp/chart` README. Without it, a waterfall shows Hoist's error placeholder.
+ * `cmp/chart` README. Without it, a waterfall shows Hoist's error placeholder, so the spec offers
+ * `waterfall` only where Highcharts has the module, or as `seriesTypes` allows.
  *
  * The model's tool is `show_category_chart`, or `show_<name>` with a `name` of your own.
  */
@@ -195,13 +206,15 @@ export function chatUiCategoryChartSpec(
     opts: ChatUiCategoryChartSpecOptions = {}
 ): ChatUiComponentSpec<ChatUiCategoryChartSpecProps> {
     const {
-        name = 'categoryChart',
-        description = DESCRIPTION,
-        maxRows = 5_000,
-        maxSeries = 8,
-        height = null,
-        valueColors
-    } = opts;
+            name = 'categoryChart',
+            maxRows = 5_000,
+            maxSeries = 8,
+            height = null,
+            valueColors
+        } = opts,
+        seriesTypes = getOfferedSeriesTypes(CATEGORY_SERIES_TYPES, opts.seriesTypes),
+        hasWaterfall = seriesTypes.includes('waterfall'),
+        description = opts.description ?? getDescription(hasWaterfall);
 
     return {
         name,
@@ -228,14 +241,19 @@ export function chatUiCategoryChartSpec(
                     maxItems: maxSeries,
                     description:
                         CHART_SERIES_DESCRIPTION +
-                        ' A type and axis make a combo, such as a line on a right axis. ' +
-                        'sumField, intermediateSumField: boolean columns that mark waterfall ' +
-                        'totals and subtotals.',
-                    items: {anyOf: [CHART_FIELD_SCHEMA, seriesSchema()]}
+                        ' A type and axis make a combo, such as a line on a right axis.' +
+                        (hasWaterfall
+                            ? ' sumField, intermediateSumField: boolean columns that mark ' +
+                              'waterfall totals and subtotals.'
+                            : ''),
+                    items: {anyOf: [CHART_FIELD_SCHEMA, seriesSchema(seriesTypes)]}
                 },
                 title: {type: 'string', maxLength: 120, description: 'Short title.'},
                 type: {
-                    enum: [...CATEGORY_CHART_TYPES],
+                    // Bar and pie are no series type, and need no module.
+                    enum: CATEGORY_CHART_TYPES.filter(
+                        it => !isSeriesType(it) || seriesTypes.includes(it)
+                    ),
                     description: '"bar" is horizontal. "pie" takes one series. Default "column".'
                 },
                 stacking: {
@@ -349,11 +367,22 @@ export const [ChatUiCategoryChart, chatUiCategoryChart] =
 //------------------
 // Implementation
 //------------------
-const DESCRIPTION =
-    'Values across named categories, such as P&L by sector or exposure by fund: columns, ' +
-    'bars, lines, areas, a pie or a waterfall. The right choice for data from a tool or ' +
-    'query result. Values over dates belong in a time series chart. Name the category column ' +
-    'in `categoryField`, and a numeric column per series.';
+// The default description. It names a waterfall only where the page can draw one.
+function getDescription(hasWaterfall: boolean): string {
+    const types = hasWaterfall
+        ? 'columns, bars, lines, areas, a pie or a waterfall'
+        : 'columns, bars, lines, areas or a pie';
+    return (
+        `Values across named categories, such as P&L by sector or exposure by fund: ${types}. ` +
+        'The right choice for data from a tool or query result. Values over dates belong in a ' +
+        'time series chart. Name the category column in `categoryField`, and a numeric column ' +
+        'per series.'
+    );
+}
+
+function isSeriesType(type: string): type is CategorySeriesType {
+    return (CATEGORY_SERIES_TYPES as readonly string[]).includes(type);
+}
 
 // The card's own options, to leave the plot room in a short card: long category names cut short
 // when the axis turns them, and a legend close to the plot. Not part of the model's props.
@@ -363,7 +392,7 @@ const CARD_HIGHCHARTS_CONFIG = {
 };
 
 // A series as an object. Its format takes the format names registered when this runs.
-function seriesSchema(): PlainObject {
+function seriesSchema(types: CategorySeriesType[]): PlainObject {
     return {
         type: 'object',
         required: ['field'],
@@ -371,7 +400,7 @@ function seriesSchema(): PlainObject {
         properties: {
             field: CHART_FIELD_SCHEMA,
             name: CHART_LABEL_SCHEMA,
-            type: {enum: [...CATEGORY_SERIES_TYPES]},
+            type: {enum: types},
             splitBy: CHART_FIELD_SCHEMA,
             axis: CHART_ID_SCHEMA,
             color: CHART_COLOR_SCHEMA,

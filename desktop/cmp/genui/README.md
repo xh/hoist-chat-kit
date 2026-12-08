@@ -507,7 +507,8 @@ chart = CategoryChart(pnl.rows, "sector", ["pnl", {field: "return", type: "line"
 - **Pie.** A pie takes one series that is not split and sets no type.
 - **Waterfall.** `sumField` names a boolean column that marks a total row, and
   `intermediateSumField` one that marks a subtotal row. Hoist computes the sums, so the value of a
-  sum row is ignored. A waterfall needs the Highcharts `highcharts-more` module.
+  sum row is ignored. A waterfall needs the Highcharts `highcharts-more` module, and the spec
+  offers it only where the page has the module. See [the pitfall](#expecting-a-waterfall-or-a-bubble-without-highcharts-more).
 - **State.** `type` and `stacking` are state props. The switches of the expanded chart write them
   back to the card, and an OpenUI `$variable` can drive either, such as from a segmented control.
   A bound value that is not a type or a stacking reads as none. A chart switched away from a
@@ -563,8 +564,9 @@ chart = XyChart(funds.rows, "volatility", [{field: "return", splitBy: "strategy"
   columns keep their values as written. A series takes the format of its column, and the x axis
   the format of the x column.
 - **Series.** `scatter` is the default. `bubble` sizes each point by `sizeField`, which a bubble
-  requires, and needs the Highcharts `highcharts-more` module. `line` and `spline` join the points
-  in order of x. `splitBy` draws one series per value of a column, up to 20. `showLabels` draws
+  requires. A bubble needs the Highcharts `highcharts-more` module, and the spec offers it only
+  where the page has the module. See [the pitfall](#expecting-a-waterfall-or-a-bubble-without-highcharts-more). `line` and `spline` join the points in
+  order of x. `splitBy` draws one series per value of a column, up to 20. `showLabels` draws
   each point's label, and needs `labelField`.
 - **Expanded.** The full chart of the whole artifact, which the user can zoom on both axes.
 - **Checks.** The catalog checks the schema, and what needs no data: a bubble with no
@@ -1049,10 +1051,12 @@ and `description`, the text that tells the model when to use the component.
 | | `valueColors` | `ChatUiValueColors` | Colors by value for this spec's charts. Replaces `ChatUiChart.defaults.valueColors`. `{}` for none. |
 | `chatUiCategoryChartSpec` | `maxRows` | `number` | Most rows inline, as from a `Query()`. Rows written out stop at `limits.maxInlineRows` if lower. A chart by reference loads up to `ChatUiChart.defaults.maxRows` instead. Default 5,000. |
 | | `maxSeries` | `number` | Most series the model may declare. Default 8. |
+| | `seriesTypes` | `CategorySeriesType[]` | Series types the model may use, for a series and the chart. The chart's `type` also takes `bar` and `pie`. Default the types the page's Highcharts can draw, or every type with no Highcharts. See [Expecting a waterfall or a bubble without `highcharts-more`](#expecting-a-waterfall-or-a-bubble-without-highcharts-more). |
 | | `height` | `number` | Chart body height, in pixels. Default the `--xh-chat-chart-height` variable. |
 | | `valueColors` | `ChatUiValueColors` | Colors by value for this spec's charts. Replaces `ChatUiChart.defaults.valueColors`. `{}` for none. |
 | `chatUiXYChartSpec` | `maxRows` | `number` | Most rows inline, as from a `Query()`. Rows written out stop at `limits.maxInlineRows` if lower. A chart by reference loads up to `ChatUiChart.defaults.maxRows` instead. Default 5,000. |
 | | `maxSeries` | `number` | Most series the model may declare. Default 8. |
+| | `seriesTypes` | `XYSeriesType[]` | Series types the model may use. Default the types the page's Highcharts can draw, or every type with no Highcharts. See [Expecting a waterfall or a bubble without `highcharts-more`](#expecting-a-waterfall-or-a-bubble-without-highcharts-more). |
 | | `height` | `number` | Chart body height, in pixels. Default the `--xh-chat-chart-height` variable. |
 | | `valueColors` | `ChatUiValueColors` | Colors by value for this spec's charts. Replaces `ChatUiChart.defaults.valueColors`. `{}` for none. |
 | `chatUiStatCardStripSpec` | `maxItems` | `number` | Most figures. Default 4. |
@@ -1214,8 +1218,16 @@ the app loaded base Highcharts only, the chart shows Hoist's error placeholder. 
 ### Expecting a waterfall or a bubble without `highcharts-more`
 
 `ChatUiCategoryChart` draws a waterfall, and `ChatUiXYChart` a bubble, with the Highcharts
-`highcharts-more` module. If the app has not imported it, a waterfall or a bubble shows Hoist's
-error placeholder. Other category and XY charts draw.
+`highcharts-more` module. Without it, a waterfall or a bubble shows Hoist's error placeholder.
+
+So each spec offers the model only the series types the page can draw. It reads Highcharts'
+`seriesTypes` as the spec is built, and drops `waterfall` or `bubble` from the schema and the
+description where the module is missing. Build the catalog after `installHighcharts()`.
+
+With no Highcharts installed at all, as in a build script or a test, a spec offers every type,
+so that a catalog export matches a browser with every module. An app that installs only some
+modules should set the spec's `seriesTypes` option. It wins over the check, so the browser and
+the export agree.
 
 ### Expecting a treemap without its Highcharts modules
 

@@ -43,7 +43,8 @@ import {
     CHART_VALUE_LINES_SCHEMA,
     chartAxisProperties,
     chartSeriesFormatSchema,
-    type ChatUiChartFrameFields
+    type ChatUiChartFrameFields,
+    getOfferedSeriesTypes
 } from './impl/ChatUiChartRows';
 import {expandDialog} from './impl/ChatUiExpand';
 import {
@@ -170,6 +171,14 @@ export interface ChatUiXYChartSpecOptions extends ChatUiSpecOptions {
     maxSeries?: number;
 
     /**
+     * Series types the model may use. Default the types that the page's Highcharts can draw:
+     * `bubble` only with the `highcharts-more` module. With no Highcharts installed, as in a build
+     * script, every type. Set it where the app installs only some modules, so that the browser
+     * and a catalog export agree.
+     */
+    seriesTypes?: XYSeriesType[];
+
+    /**
      * Colors of the values of columns, by column and then value, for this spec's charts. Replaces
      * `ChatUiChart.defaults.valueColors`. Pass `{}` for none.
      */
@@ -193,21 +202,17 @@ export interface ChatUiXYChartSpecOptions extends ChatUiSpecOptions {
  * chat's side panel or a dialog, where the user can zoom on both axes.
  *
  * A bubble series needs the Highcharts `highcharts-more` module, installed by the app - see
- * Hoist's `cmp/chart` README.
+ * Hoist's `cmp/chart` README. Without it, a bubble shows Hoist's error placeholder, so the spec
+ * offers `bubble` only where Highcharts has the module, or as `seriesTypes` allows.
  *
  * The model's tool is `show_xy_chart`, or `show_<name>` with a `name` of your own.
  */
 export function chatUiXYChartSpec(
     opts: ChatUiXYChartSpecOptions = {}
 ): ChatUiComponentSpec<ChatUiXYChartSpecProps> {
-    const {
-        name = 'xyChart',
-        description = DESCRIPTION,
-        maxRows = 5_000,
-        maxSeries = 8,
-        height = null,
-        valueColors
-    } = opts;
+    const {name = 'xyChart', maxRows = 5_000, maxSeries = 8, height = null, valueColors} = opts,
+        seriesTypes = getOfferedSeriesTypes(XY_SERIES_TYPES, opts.seriesTypes),
+        description = opts.description ?? getDescription(seriesTypes);
 
     return {
         name,
@@ -235,7 +240,7 @@ export function chatUiXYChartSpec(
                     minItems: 1,
                     maxItems: maxSeries,
                     description: SERIES_DESCRIPTION,
-                    items: {anyOf: [CHART_FIELD_SCHEMA, seriesSchema()]}
+                    items: {anyOf: [CHART_FIELD_SCHEMA, seriesSchema(seriesTypes)]}
                 },
                 title: {type: 'string', maxLength: 120, description: 'Short title.'},
                 xAxis: {
@@ -367,13 +372,19 @@ export const [ChatUiXYChart, chatUiXYChart] = hoistCmp.withFactory<ChatUiXYChart
 //------------------
 // Implementation
 //------------------
-const DESCRIPTION =
-    'One point per row, one numeric column against another, such as return against ' +
-    'volatility, yield against duration, or price against volume. Use it to show how two ' +
-    'measures relate, to compare items on two measures, or to find outliers. Name the x column ' +
-    'in `xField`, and a numeric column per series. `bubble` sizes each point by `sizeField`, and ' +
-    '`line` joins the points in order of x. Values over time belong in a time series chart, ' +
-    'and one value per category in a category chart.';
+// The default description. It names `bubble` only where the page can draw one.
+function getDescription(seriesTypes: XYSeriesType[]): string {
+    const types = seriesTypes.includes('bubble')
+        ? '`bubble` sizes each point by `sizeField`, and `line` joins the points in order of x.'
+        : '`line` joins the points in order of x.';
+    return (
+        'One point per row, one numeric column against another, such as return against ' +
+        'volatility, yield against duration, or price against volume. Use it to show how two ' +
+        'measures relate, to compare items on two measures, or to find outliers. Name the x ' +
+        `column in \`xField\`, and a numeric column per series. ${types} Values over time belong ` +
+        'in a time series chart, and one value per category in a category chart.'
+    );
+}
 
 const SERIES_DESCRIPTION =
         'A numeric column, or {field, ...}. splitBy makes a series per value of a column, such ' +
@@ -382,7 +393,7 @@ const SERIES_DESCRIPTION =
     DATE_SCHEMA = {type: 'string', maxLength: 30, pattern: '^\\d{4}-\\d{2}-\\d{2}'};
 
 // A series as an object. Its format takes the format names registered when this runs.
-function seriesSchema(): PlainObject {
+function seriesSchema(types: XYSeriesType[]): PlainObject {
     return {
         type: 'object',
         required: ['field'],
@@ -390,7 +401,7 @@ function seriesSchema(): PlainObject {
         properties: {
             field: CHART_FIELD_SCHEMA,
             name: CHART_LABEL_SCHEMA,
-            type: {enum: [...XY_SERIES_TYPES]},
+            type: {enum: types},
             splitBy: CHART_FIELD_SCHEMA,
             sizeField: {
                 ...CHART_FIELD_SCHEMA,

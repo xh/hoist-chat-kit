@@ -8,6 +8,10 @@
   {Technology: '#1f77b4'}}`. The time series, category and XY charts color a series split by a
   listed column, and a pie's slices by its category column. A spec's `valueColors` option replaces
   it.
+* The category and XY chart specs offer the model a `waterfall` or a `bubble` only where the page's
+  Highcharts has the `highcharts-more` module. With no Highcharts installed, as in a build script,
+  they offer every type. A new `seriesTypes` option sets the types, for an app that installs only
+  some modules.
 
 ### ⚙️ Technical
 
