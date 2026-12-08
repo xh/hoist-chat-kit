@@ -741,7 +741,10 @@ breaks it:
 - **Sort.** Set `sorts: true` only if the source applies `sortBy`, Hoist sorter strings such as
   `pnl|desc`, first sorter first. Sort by `asc` or `desc` only, put empty values last in both
   directions, and break ties by the result's own order, so pages never repeat or skip a row.
-  Without `sorts`, the registry never sends a sort, and a large result cannot take one.
+  Without `sorts`, the registry never sends a sort, and a large result cannot take one. A source
+  and the browser can order text differently, by collation and case. A sorted preview from the
+  source and the same view sorted in the full grid can then disagree on a text column. This is a
+  known limit, which the kit does not fix.
 - **Abort.** Pass `signal` on. It aborts once no component still wants the rows.
 
 Send whole results in column form, and convert them with `fromColumnar()`. Row JSON repeats each
@@ -808,6 +811,9 @@ const resultGridSpec: ChatUiComponentSpec<{data: string} & ChatDataView> = {
     }
 };
 ```
+
+`resultTable()` and `dataNote()` stand for the app's own components. `dataNote()` shows the other
+states, such as `load.refusal` for a refused view.
 
 The hook reads the consumer and `maxRows` from the spec's `dataProps`, and throws if either is
 missing. The consumer says what shows the rows:
@@ -918,8 +924,10 @@ The model learns the rule three ways:
 - **A client tool states it per result.** `describeArtifact(artifact, {dataSource, maxRows})`
   writes the line a tool returns: the id, the row count, the columns, and the views the result
   allows, by `planLoad()`. For example, "Artifact 'positions-1': 85,000 rows. Columns: symbol
-  (string), pnl (number). Views: sort, and top up to 50,000. No filter." A server tool states the
-  row count and the columns, which it knows.
+  (string), pnl (number). Views: sort, and top up to 50,000. No filter." The line covers one
+  consumer's limit. An app that offers charts too should pass the lower limit, such as the
+  chart's 5,000, or return a line for each. A server tool states the row count and the columns,
+  which it knows.
 - **The call is checked.** At `execute`, a component or document tool call that names an artifact
   in the chat's registry is checked for unknown columns and against `planLoad()` for the consumer
   its spec declares. It reads the view only from props whose schemas came from
@@ -1497,6 +1505,7 @@ A load is in any of six states. Its `frame` is null until `ready`.
 // ✅ Do: Render by state
 render: (props, context) => {
     const load = useChatDataLoad(context, 'data');
+    // dataNote() is the app's own component for the other states.
     return load.state === 'ready' ? resultTable({frame: load.frame}) : dataNote({load});
 };
 

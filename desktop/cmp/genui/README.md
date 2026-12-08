@@ -1140,6 +1140,12 @@ result, such as a filter, works only up to the component's `maxRows`. Over it, t
 why it cannot show the view. Have the tool filter on the server and return a smaller result. Set
 `sorts` on a source that can sort, so a large result can take a sort and a top.
 
+### Expecting the source and the browser to sort text alike
+
+A source can order text by another collation or case rule than the browser. A sorted preview from
+the source can then differ from the same view sorted in the full grid, on a text column. The kit
+does not fix this known limit.
+
 ## Related Packages
 
 - [`/genui/`](../../../genui/README.md) - `ChatUiCatalog`, `ChatUiComponentSpec`, and protocol

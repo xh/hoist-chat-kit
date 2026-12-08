@@ -455,7 +455,7 @@ say why they cannot. One rule, `planLoad()`, decides every load. See
 **Find affected code:**
 
 ```bash
-grep -rnE "ChatDataHandle|getHandle|loadRangeAsync|dataHandle|context\.data|exportConfirmAbove|pageSize|loadAsync" client-app/src/
+grep -rnE "ChatDataHandle|getHandle|loadRangeAsync|dataHandle|context\.data|exportConfirmAbove|ChatDataSource|dataSource:" client-app/src/
 ```
 
 - Replace each read of `context.data` with `useChatDataLoad()`, and render by `load.state`.
@@ -467,6 +467,9 @@ grep -rnE "ChatDataHandle|getHandle|loadRangeAsync|dataHandle|context\.data|expo
 - Regenerate a catalog export for a server. The table and chart specs by reference now add the
   view rule to their description, even to one the app gives, so the catalog version changes -
   see Step 5.
+- In client mode, a component or document call whose view of an artifact cannot show now fails
+  back to the model at `execute`, with the reason, where it used to render. The model then
+  corrects the view. This covers unknown columns and views the result is too large for.
 - A client tool that returns an artifact can tell the model what views it allows with
   `describeArtifact()`.
 
@@ -494,6 +497,7 @@ const resultsSpec: ChatUiComponentSpec<{data: string} & ChatDataView> = {
         const load = useChatDataLoad(context, 'data', {view});
         return box({
             ref: load.ref,
+            // dataNote() is the app's own component for the other states.
             item: load.state === 'ready' ? resultTable({frame: load.frame}) : dataNote({load})
         });
     }
@@ -530,3 +534,5 @@ const dataSource: ChatDataSource = {
 - [ ] A table by reference over a large result previews in the model's sort. From a source that
       sorts, its full grid pages through the result, and a header sort loads again from row 1.
 - [ ] A chart by reference over a result larger than its `maxRows` says why it cannot chart it.
+- [ ] In client mode, a call that names an unknown column of an artifact fails back to the model
+      with the reason, and the model's next call renders.
