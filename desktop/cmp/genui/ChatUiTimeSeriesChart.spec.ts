@@ -87,8 +87,10 @@ describe('chatUiTimeSeriesChartSpec', () => {
                 'timeMarkers',
                 'filter',
                 'timeFormat',
-                'timeAxisFormat'
+                'timeAxisFormat',
+                'subtitle'
             ]);
+            expect(spec.props.properties.subtitle).toMatchObject({type: 'string', maxLength: 160});
             expect(spec.props.required).toEqual(['data', 'timeField', 'series']);
             expect(spec.dataProps).toEqual([{name: 'data', pageSize: 5000, maxRows: 5000}]);
             expect(spec.rowProps).toEqual([{name: 'data', maxInlineRows: 5000}]);
@@ -453,6 +455,31 @@ describe('chatUiTimeSeriesChartSpec', () => {
     });
 
     describe('card', () => {
+        it("shows a subtitle in Hoist's chart, in the card and when expanded", async () => {
+            const models = trackChartModels();
+            renderInHost(chatUiTimeSeriesChart({...inlineProps(), subtitle: 'Net of fees'}));
+            expect(models()[0].subtitle).toBe('Net of fees');
+            expect(
+                toTimeSeriesSpec({timeField: 'date', series: ['nav'], subtitle: 'Net'}).subtitle
+            ).toBe('Net');
+
+            const {modelRef, built} = trackViewChartModels();
+            render(
+                chatUiTimeSeriesChartView({
+                    modelRef,
+                    request: {
+                        type: 'timeSeriesChart',
+                        artifactId: 'nav-1',
+                        registry: navRegistry(),
+                        title: 'NAV',
+                        props: {timeField: 'date', series: ['nav'], subtitle: 'Net of fees'}
+                    }
+                })
+            );
+            await waitFor(() => expect(built.length).toBeGreaterThan(0));
+            expect(built[0].subtitle).toBe('Net of fees');
+        });
+
         it('renders a time series chart, named for screen readers', () => {
             renderInHost(chatUiTimeSeriesChart(inlineProps()));
 

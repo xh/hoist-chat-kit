@@ -70,6 +70,9 @@ export interface ChatChartRequest {
 
     /** Title for the panel - the card's title. */
     title?: string;
+
+    /** Subtitle of the chart - the card's subtitle. */
+    subtitle?: string;
 }
 
 /**

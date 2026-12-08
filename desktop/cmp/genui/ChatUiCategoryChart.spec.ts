@@ -63,8 +63,10 @@ describe('chatUiCategoryChartSpec', () => {
                 'axes',
                 'valueLines',
                 'filter',
-                'categoryFormat'
+                'categoryFormat',
+                'subtitle'
             ]);
+            expect(spec.props.properties.subtitle).toMatchObject({type: 'string', maxLength: 160});
             expect(spec.props.required).toEqual(['data', 'categoryField', 'series']);
             expect(spec.dataProps).toEqual([{name: 'data', pageSize: 5000, maxRows: 5000}]);
             expect(spec.rowProps).toEqual([{name: 'data', maxInlineRows: 5000}]);
@@ -422,6 +424,30 @@ describe('chatUiCategoryChartSpec', () => {
     });
 
     describe('card', () => {
+        it("shows a subtitle in Hoist's chart, in the card and when expanded", async () => {
+            const models = trackChartModels();
+            renderInHost(chatUiCategoryChart({...inlineProps(), subtitle: 'Month to date'}));
+            expect(models()[0].subtitle).toBe('Month to date');
+
+            const {modelRef, built} = trackViewChartModels();
+            renderInHost(
+                chatUiCategoryChartView({
+                    modelRef,
+                    request: {
+                        type: 'categoryChart',
+                        artifactId: 'pnl-1',
+                        registry: sectorRegistry(),
+                        props: {categoryField: 'sector', series: ['pnl'], subtitle: 'Month to date'}
+                    }
+                })
+            );
+            await waitFor(() => expect(built.length).toBeGreaterThan(0));
+            expect(built[0].subtitle).toBe('Month to date');
+            // A switch of type keeps it.
+            act(() => fireEvent.click(screen.getByRole('radio', {name: 'Bar'})));
+            expect(built[0].subtitle).toBe('Month to date');
+        });
+
         it('renders a category chart, named for screen readers by its type', () => {
             renderInHost(chatUiCategoryChart({...inlineProps(), type: 'bar'}));
 

@@ -149,7 +149,8 @@ export function toTimeSeriesSpec(
                 timeBands,
                 timeMarkers,
                 timeFormat: props.timeFormat,
-                timeAxisFormat: props.timeAxisFormat
+                timeAxisFormat: props.timeAxisFormat,
+                subtitle: props.subtitle
             },
             isNil
         ) as unknown as TimeSeriesChartSpec;

@@ -297,7 +297,8 @@ For a time series, set `xAxis.type` to `datetime` and send `[date, value]` pairs
 date format for the axis labels and the tooltip header. Without one, the labels change with the zoom
 level. With the `number` format, axis labels show large values in a compact form, such as `$1.25M`,
 and tooltips show them in full. A chart by reference takes a `format` in its view, which applies
-over the format of its first `y` column.
+over the format of its first `y` column. A `subtitle` shows in the chart under the title, in the
+card and in the expanded chart.
 
 A pie takes one series of `[name, value]` pairs, one per slice. The schema, the description and
 the checks all tell the model so:
@@ -340,6 +341,7 @@ Stock. Its props, in the order a model writes them in OpenUI Lang:
 | `filter` | Conditions a row must meet, as in a `ChatDataView`. |
 | `timeFormat` | A Hoist date format for the time at the head of the tooltip. Default the format of the time column, else a long date, with the time of day when any point has one. |
 | `timeAxisFormat` | A Hoist date format for the time axis labels, at every zoom level. Default labels that change with the zoom level. |
+| `subtitle` | Subtitle, shown in the chart under the title, as Hoist's `subtitle`. The expanded chart shows it too. |
 
 ```
 prices = Query("get_prices", {symbol: "AAPL"}, {rows: []})
@@ -416,6 +418,7 @@ such as P&L by sector. Its props, in the order a model writes them in OpenUI Lan
 | `valueLines` | Horizontal lines, as for a time series chart. |
 | `filter` | Conditions a row must meet, as in a `ChatDataView`. |
 | `categoryFormat` | A Hoist date format for a category column of dates, on the axis and in tooltips. Dates with the same label share a category. Default the format of the category column, else the ISO date. |
+| `subtitle` | Subtitle, as for a time series chart. |
 
 ```
 pnl = Query("get_sector_pnl", {fund: $fund}, {rows: []})
@@ -950,7 +953,7 @@ ChatUiGrid.defaults.exportConfirmAbove = 50_000;
 | Component | Props from the model | Other props |
 |-----------|----------------------|-------------|
 | `ChatUiGrid` | `title`, `columns`, `rows`, `sortBy` | `isPartial`, `dataHandle`, `registry`, `view` |
-| `ChatUiChart` | `title`, `type`, `xAxis`, `yAxis`, `series` | `isPartial`, `height`, `dataHandle`, `registry`, `view` |
+| `ChatUiChart` | `title`, `type`, `xAxis`, `yAxis`, `series`, `subtitle` | `isPartial`, `height`, `dataHandle`, `registry`, `view` |
 | `ChatUiTableView` | - | `request`, `tbarItems`, `panelProps` |
 | `ChatUiChartView` | - | `request`, `tbarItems`, `panelProps` |
 | `ChatUiTimeSeriesChart` | `timeField`, `series`, `title`, `range`, `rebase` and the rest above | `rows`, `dataHandle`, `registry`, `isPartial`, `isLoading`, `height`, `onPropChange` |

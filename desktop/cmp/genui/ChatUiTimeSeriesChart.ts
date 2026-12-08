@@ -169,6 +169,9 @@ export interface ChatUiTimeSeriesChartSpecProps {
      * zoom level. Default labels that change with the zoom level.
      */
     timeAxisFormat?: FormatRef;
+
+    /** Subtitle, shown in the chart under the title. */
+    subtitle?: string;
 }
 
 /** Options for {@link chatUiTimeSeriesChartSpec}. */
@@ -317,7 +320,12 @@ export function chatUiTimeSeriesChartSpec(
                     description:
                         'Date format of the time axis labels, at every zoom level. Default ' +
                         'labels that fit the zoom level.'
-                })
+                }),
+                subtitle: {
+                    type: 'string',
+                    maxLength: 160,
+                    description: 'Short subtitle, shown in the chart under the title.'
+                }
             }
         },
         dataProps: [{name: 'data', pageSize: maxRows, maxRows}],

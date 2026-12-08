@@ -52,9 +52,9 @@ export interface ChatUiChartLayoutProps extends Omit<ChatUiChartSpecProps, 'type
  * Highcharts decodes the entities for display.
  */
 export function toHighchartsConfig(
-    props: Pick<ChatUiChartLayoutProps, 'type' | 'xAxis' | 'yAxis' | 'stacking'>
+    props: Pick<ChatUiChartLayoutProps, 'type' | 'xAxis' | 'yAxis' | 'stacking' | 'subtitle'>
 ): PlainObject {
-    const {type = 'line', xAxis = {}, yAxis = {}, stacking} = props,
+    const {type = 'line', xAxis = {}, yAxis = {}, stacking, subtitle} = props,
         {format} = yAxis,
         fmtValue = (v: number) => fmtChatUiValue(v, format, {output: 'html'}),
         // Axis labels are short, so large values scale to K, M, B or T - tooltips show them in full.
@@ -93,6 +93,8 @@ export function toHighchartsConfig(
             events: {exportData: decodeExportData}
         },
         legend: {enabled: true},
+        // The card shows the title in its header, so the chart shows only the subtitle.
+        subtitle: {text: escapeText(subtitle) ?? null},
         xAxis: {
             type: xAxis.type ?? 'category',
             categories: isArray(xAxis.categories)

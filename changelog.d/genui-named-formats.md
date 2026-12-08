@@ -33,6 +33,8 @@
   same result does. A series with no format, on an axis with none, takes its column's format.
   `timeFormat` and `categoryFormat` default to the format of their date column. The model's own
   format wins, and a column format that is not valid is ignored.
+* Time series, category and generic charts take a `subtitle`, shown in the chart under the title,
+  in the card and in the expanded chart. `ChatChartRequest` adds `subtitle`.
 * The OpenUI prompt names the type of a format prop, such as `NumberFormat`, and defines each name
   once, ahead of the signatures. The prompt of a catalog of every built-in component drops from
   30,797 to 27,713 characters. `OpenUiLibrary` and the format's export add `types`, the

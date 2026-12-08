@@ -61,6 +61,9 @@ export interface ChatUiChartSpecProps {
     /** Title shown above the chart. */
     title?: string;
 
+    /** Subtitle, shown in the chart under the title. */
+    subtitle?: string;
+
     /** Type of chart. A `bar` chart is horizontal, a `column` chart vertical. */
     type: ChatUiChartType;
 
@@ -107,6 +110,9 @@ export interface ChatUiChartSpecProps {
 export interface ChatUiChartRefSpecProps extends ChatChartView {
     /** Title shown above the chart. */
     title?: string;
+
+    /** Subtitle, shown in the chart under the title. */
+    subtitle?: string;
 
     /** Id of the artifact to chart. */
     data: string;
@@ -255,6 +261,11 @@ function createInlineSpec(opts: ChatUiChartSpecOptions): ChatUiComponentSpec<Cha
                             }
                         }
                     }
+                },
+                subtitle: {
+                    type: 'string',
+                    maxLength: 160,
+                    description: 'Short subtitle, shown in the chart under the title.'
                 }
             }
         },
@@ -288,13 +299,19 @@ function createRefSpec(opts: ChatUiChartSpecOptions): ChatUiComponentSpec<ChatUi
                     maxLength: 200,
                     description: 'Id of the artifact to chart - a result set a tool produced.'
                 },
-                ...chatChartViewProperties()
+                ...chatChartViewProperties(),
+                subtitle: {
+                    type: 'string',
+                    maxLength: 160,
+                    description: 'Short subtitle, shown in the chart under the title.'
+                }
             }
         },
         dataProps: [{name: 'data', pageSize: maxRows, maxRows}],
         render: (props, {isPartial, data, artifacts}) =>
             chatUiChart({
                 title: props.title,
+                subtitle: props.subtitle,
                 dataHandle: data.data ?? null,
                 registry: artifacts,
                 view:
@@ -398,7 +415,10 @@ const TYPE_ICONS: Partial<Record<ChatChartType, () => ReactElement>> = {
     pie: () => Icon.chartPie()
 };
 
-type ChartLayout = Pick<ChatUiChartLayoutProps, 'type' | 'xAxis' | 'yAxis' | 'stacking'>;
+type ChartLayout = Pick<
+    ChatUiChartLayoutProps,
+    'type' | 'xAxis' | 'yAxis' | 'stacking' | 'subtitle'
+>;
 
 /** What the card can draw: props, or why not. */
 interface ChartSource {
@@ -461,7 +481,7 @@ class ChatUiChartLocalModel extends ChatUiExpandModel {
         const {props} = this.limited;
         if (!props) return null;
         const {type, xAxis, yAxis, stacking} = props;
-        return {type, xAxis, yAxis, stacking};
+        return {type, xAxis, yAxis, stacking, subtitle: this.props.subtitle};
     }
 
     @computed
@@ -524,10 +544,17 @@ class ChatUiChartLocalModel extends ChatUiExpandModel {
     }
 
     private createRequest(): ChatUiExpandRequest {
-        const {dataHandle, registry, view, title} = this.props;
+        const {dataHandle, registry, view, title, subtitle} = this.props;
         if (dataHandle) {
             return registry && view
-                ? {type: 'chart', artifactId: dataHandle.artifactId, view, registry, title}
+                ? {
+                      type: 'chart',
+                      artifactId: dataHandle.artifactId,
+                      view,
+                      registry,
+                      title,
+                      subtitle
+                  }
                 : null;
         }
 
@@ -544,7 +571,8 @@ class ChatUiChartLocalModel extends ChatUiExpandModel {
                     registry: this.setInlineRegistry(
                         new ChatArtifactRegistry({artifacts: [artifact]})
                     ),
-                    title
+                    title,
+                    subtitle
                 }
             };
         }

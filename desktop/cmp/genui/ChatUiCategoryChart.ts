@@ -140,6 +140,9 @@ export interface ChatUiCategoryChartSpecProps {
      * one category. Default the format of the category column, else the ISO date.
      */
     categoryFormat?: FormatRef;
+
+    /** Subtitle, shown in the chart under the title. */
+    subtitle?: string;
 }
 
 /** Options for {@link chatUiCategoryChartSpec}. */
@@ -248,7 +251,12 @@ export function chatUiCategoryChartSpec(
                     description:
                         'Date format of a category column of dates. Dates with the same label ' +
                         'share a category. Default the format of the column.'
-                })
+                }),
+                subtitle: {
+                    type: 'string',
+                    maxLength: 160,
+                    description: 'Short subtitle, shown in the chart under the title.'
+                }
             }
         },
         dataProps: [{name: 'data', pageSize: maxRows, maxRows}],

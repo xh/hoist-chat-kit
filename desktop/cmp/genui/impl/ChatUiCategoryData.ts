@@ -120,7 +120,8 @@ function toBaseCategoryChartSpec(
             axes: toAxisSpecs(props),
             stacking: toStacking(props.stacking),
             valueLines,
-            categoryFormat: props.categoryFormat
+            categoryFormat: props.categoryFormat,
+            subtitle: props.subtitle
         },
         isNil
     ) as unknown as CategoryChartSpec;
