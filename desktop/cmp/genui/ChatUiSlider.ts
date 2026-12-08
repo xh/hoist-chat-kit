@@ -2,6 +2,7 @@ import {slider} from '@xh/hoist/desktop/cmp/input';
 import type {FormatRef} from '@xh/hoist/format';
 import {clamp, isArray, isFinite} from 'lodash';
 import {chatUiFormatSchema, type ChatUiComponentSpec, fmtChatUiValue} from '../../../genui';
+import {toValidFormat} from '../../../genui/impl/formatSupport';
 import type {ChatUiInputSpecProps} from './ChatUiInput';
 import {chatUiField} from './impl/ChatUiField';
 import {LABEL_SCHEMA, NAME_SCHEMA} from './impl/ChatUiInputSupport';
@@ -85,7 +86,9 @@ export function chatUiSliderSpec(
         standalone: false,
         render: (props, {setProp}) => {
             const {name: field, label, format, range, value} = props,
-                {min, max, step} = toScale(props);
+                {min, max, step} = toScale(props),
+                // A format name may still be streaming in.
+                labelFormat = toValidFormat(format, 'number', null);
             if (!field) return null;
             return chatUiField({
                 // A slider of one handle and one of two hold values of different shapes.
@@ -111,7 +114,7 @@ export function chatUiSliderSpec(
                     // A label at each end only. Hoist draws one per label step.
                     labelStepSize: max - min,
                     // Compact, as $150M, so that a label of a wide range fits the slider.
-                    labelRenderer: it => fmtChatUiValue(it, format, {compact: true})
+                    labelRenderer: it => fmtChatUiValue(it, labelFormat, {compact: true})
                 })
             });
         },

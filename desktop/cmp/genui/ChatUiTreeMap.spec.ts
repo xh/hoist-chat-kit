@@ -115,6 +115,36 @@ describe('chatUiTreeMapSpec', () => {
         expect(tooltips[1]).not.toContain('Day');
     });
 
+    it('shows the tooltip in the default formats while a format name still streams', async () => {
+        const warn = vi.spyOn(console, 'warn'),
+            {loadData} = spyOnModels(),
+            processData = vi.spyOn(TreeMapModel.prototype, 'processAndSetData');
+        onTestFinished(() => {
+            warn.mockRestore();
+            processData.mockRestore();
+        });
+        render(
+            chatUiTreeMap({
+                nodes: [
+                    {label: 'Rates', value: 4200000, heat: 0.012},
+                    {label: 'FX', value: 1100000}
+                ],
+                format: 'mil',
+                heatFormat: {name: 'pe'},
+                isPartial: true
+            })
+        );
+        await vi.waitFor(() => expect(processData).toHaveBeenCalled());
+
+        const store = loadData.mock.contexts[0] as Store,
+            treeMapModel = processData.mock.contexts[0] as TreeMapModel,
+            tooltip = (treeMapModel.tooltip as TreeMapTooltipFn)(store.records[0]);
+
+        expect(tooltip).toContain('4,200,000');
+        expect(tooltip).toContain('0.012');
+        expect(warn.mock.calls.flat().join(' ')).not.toContain('not found');
+    });
+
     it('mounts the TreeMap with its data on the first render, with no empty box', () => {
         spyOnModels();
         const {container} = render(chatUiTreeMap({nodes: [{label: 'Rates', value: 42}]}));

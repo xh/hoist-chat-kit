@@ -399,6 +399,20 @@ describe('built-in form components', () => {
             expect(range()).toEqual(['20', '40', '30']);
         });
 
+        it('shows its values in the default format while its format name still streams', () => {
+            const warn = vi.spyOn(console, 'warn');
+            onTestFinished(() => warn.mockRestore());
+            const {container} = render(
+                streamed('slider')({name: 'size', min: 0, max: 150000000, format: 'pe'}, true)
+            );
+            const labels = [...container.querySelectorAll('.xh-slider__label')].map(
+                it => it.textContent
+            );
+
+            expect(labels.slice(0, 2)).toEqual(['0', '150M']);
+            expect(warn.mock.calls.flat().join(' ')).not.toContain('not found');
+        });
+
         describe('a default that streams in before the props that check it', () => {
             it('selects the default of a radio input once its choice arrives', () => {
                 const view = streamed('radioInput'),
