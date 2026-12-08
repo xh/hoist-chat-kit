@@ -233,15 +233,25 @@ export const [ChatMarkdown, chatMarkdown] = hoistCmp.withFactory<ChatMarkdownPro
         const sources = useCached(citations?.sources ?? null, isEqual),
             pending = !!citations?.pending,
             imagePolicyKey = isFunction(allowImages) ? 'fn' : !!allowImages,
-            reactMarkdownOptions = useMemo(
-                () => ({
-                    components: {
+            // Kept apart from the plugins, so that a change of sources or of `pending`, as when a
+            // reply ends, keeps each component's identity. A new identity would remount every
+            // marker and link, and close an open source card.
+            componentMap = useMemo(
+                () =>
+                    ({
                         a: createLink(linkClickRef),
                         img: createImage(imagePolicyRef),
                         [TRAILER_TAG]: createTrailer(trailingRef),
                         [CITATION_TAG]: createCitation(citationsRef),
                         ...components
-                    } as ChatMarkdownComponents,
+                    }) as ChatMarkdownComponents,
+                // The policy is read through its ref - only a change of kind needs new components.
+                // eslint-disable-next-line react-hooks/exhaustive-deps
+                [components, imagePolicyKey]
+            ),
+            reactMarkdownOptions = useMemo(
+                () => ({
+                    components: componentMap,
                     remarkPlugins: compact([
                         sources || pending
                             ? [remarkCitations, {sources: sources ?? [], pending}]
@@ -250,9 +260,7 @@ export const [ChatMarkdown, chatMarkdown] = hoistCmp.withFactory<ChatMarkdownPro
                     ]) as ChatMarkdownPluggableList,
                     rehypePlugins: markdownPlugins?.rehype ?? []
                 }),
-                // The policy is read through its ref - only a change of kind needs new options.
-                // eslint-disable-next-line react-hooks/exhaustive-deps
-                [components, imagePolicyKey, sources, pending, markdownPlugins]
+                [componentMap, sources, pending, markdownPlugins]
             ),
             blocks = useMemo(
                 () =>

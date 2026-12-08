@@ -82,8 +82,9 @@ arrive, and each number with no source yet renders as a pending chip. The chip h
 text of the live button, so the line does not reflow when the source arrives. It is muted, it is
 not a button, and screen readers name it "Source 3, loading". A marker of four or more numbers
 shows one pending chip, as the live group does. Neither `renderMarker` nor `renderGroup` applies
-to a pending chip. Once `pending` is false, a marker that still cites no source shows as written
-again. The desktop chat sets `pending` while a reply streams.
+to a pending chip. Only numbers from 1 to 99 wait, so a year such as `[2024]` stays as written.
+Once `pending` is false, a marker that still cites no source shows as written again. The desktop
+chat sets `pending` while a reply streams, through any tool calls, until the reply ends.
 
 Each run of markers sits in a span with the word before it and the punctuation after it. The span
 does not wrap, so a marker never starts a line.

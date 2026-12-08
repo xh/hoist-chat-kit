@@ -275,6 +275,28 @@ describe('ChatMarkdown', () => {
                 expect(screen.getAllByRole('button')).toHaveLength(1);
                 expect(container.textContent).toContain('unknown [3].');
             });
+
+            it('keeps a live marker mounted when its reply ends', () => {
+                const content = 'Known [1].',
+                    {rerender} = renderMarkdown({
+                        content,
+                        citations: {sources: SOURCES, pending: true}
+                    }),
+                    marker = screen.getByRole('button');
+
+                rerender({content, citations: {sources: SOURCES, pending: false}});
+                expect(screen.getByRole('button')).toBe(marker);
+            });
+
+            it('leaves a number that cannot be a source as written, such as a year or 0', () => {
+                const {container} = renderMarkdown({
+                    content: 'In [2024], index [0], and [1].',
+                    citations: {sources: [], pending: true}
+                });
+
+                expect(screen.getAllByRole('img')).toHaveLength(1);
+                expect(container.textContent).toBe('In [2024], index [0], and 1.');
+            });
         });
     });
 

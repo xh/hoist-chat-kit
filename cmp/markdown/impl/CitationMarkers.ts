@@ -90,7 +90,7 @@ function splitText(node: MdastNode, sources: ChatSourcePart[], pending: boolean)
 
     for (const match of text.matchAll(MARKER)) {
         const numbers = toNumbers(match[1]);
-        if (!numbers || (!pending && !numbers.every(it => findCitedSource(sources, it)))) {
+        if (!numbers?.every(it => findCitedSource(sources, it) || (pending && canWait(it)))) {
             continue;
         }
 
@@ -115,6 +115,14 @@ function splitText(node: MdastNode, sources: ChatSourcePart[], pending: boolean)
     const rest = takePunctuation(run, text.slice(start));
     if (rest) ret.push(textNode(rest));
     return ret;
+}
+
+// The highest number that a marker can wait for while sources are pending. A source list rarely
+// runs this long, so a year such as `[2024]`, or `[0]`, stays as written.
+const MAX_PENDING_NUMBER = 99;
+
+function canWait(number: number): boolean {
+    return number >= 1 && number <= MAX_PENDING_NUMBER;
 }
 
 // The numbers that a marker's list cites, with each range in full, each number once. Null for a
