@@ -84,6 +84,31 @@ describe('generative UI components', () => {
             expect(toolNames('kpis')).toEqual(['show_kpis']);
         });
 
+        it('shows a figure as a plain number while its format is not yet valid', () => {
+            const warn = vi.spyOn(console, 'warn');
+            onTestFinished(() => warn.mockRestore());
+            const {container} = renderStrip({
+                cards: [
+                    {
+                        label: 'Revenue',
+                        value: 1250000,
+                        format: 'pe',
+                        delta: 25000,
+                        deltaFormat: {name: 'number', precision: 'x' as any},
+                        trend: [900000, 1250000]
+                    },
+                    {label: 'Ids', value: 1234, format: 'date'}
+                ]
+            });
+            const values = [...container.querySelectorAll('.xh-stat-card__value-primary')].map(
+                it => it.textContent
+            );
+
+            expect(values).toEqual(['1.25M', '1,234']);
+            expect(container.querySelector('.xh-stat-card__sub-value').textContent).toBe('▴25,000');
+            expect(warn.mock.calls.flat().join(' ')).not.toMatch(/not found|ignoring/);
+        });
+
         it('renders a Hoist StatCard for each figure, in a StatCardStrip', () => {
             const {container} = renderStrip({
                 cards: [

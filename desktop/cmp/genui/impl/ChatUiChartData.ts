@@ -54,7 +54,7 @@ export function toHighchartsConfig(
     props: Pick<ChatUiChartLayoutProps, 'type' | 'xAxis' | 'yAxis' | 'stacking'>
 ): PlainObject {
     const {type = 'line', xAxis = {}, yAxis = {}, stacking} = props,
-        format = toValidFormat(yAxis.format, 'number', 'number'),
+        {format} = yAxis,
         fmtValue = (v: number) => fmtChatUiValue(v, format, {output: 'html'}),
         // Axis labels are short, so large values scale to K, M, B or T - tooltips show them in full.
         fmtAxisValue = (v: number) => fmtChatUiValue(v, format, {output: 'html', compact: true});

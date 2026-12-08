@@ -60,6 +60,20 @@ describe('chatUiPropertyTableSpec', () => {
         ).toHaveLength(1);
     });
 
+    it('shows a number as a plain number while its format is not yet valid', () => {
+        const warn = vi.spyOn(console, 'warn');
+        onTestFinished(() => warn.mockRestore());
+        const {container} = renderPropertyTable({
+            entries: [
+                {label: 'Exposure', value: 4200000, format: 'mil'},
+                {label: 'Id', value: 1234, format: 'dateTime'}
+            ]
+        });
+
+        expect(texts(container, 'value')).toEqual(['4,200,000', '1,234']);
+        expect(warn.mock.calls.flat().join(' ')).not.toMatch(/not found|ignoring/);
+    });
+
     it('shows a dash for a value that is missing, blank or a list, and a boolean as Yes or No', () => {
         const {container} = renderPropertyTable({
             entries: [

@@ -14,7 +14,6 @@ import {Icon} from '@xh/hoist/icon';
 import {computed} from '@xh/hoist/mobx';
 import type {FormatRef} from '@xh/hoist/format';
 import {chatUiFormatSchema, type ChatUiComponentSpec, fmtChatUiValue} from '../../../genui';
-import {toValidFormat, withFormatOptions} from '../../../genui/impl/formatSupport';
 import {chatUiFrame, chatUiSkeleton} from './ChatUiFrame';
 import type {ChatUiSpecOptions} from './Types';
 import './ChatUiTreeMap.scss';
@@ -264,10 +263,7 @@ class ChatUiTreeMapLocalModel extends HoistModel {
 
     // Hoist's own tooltip markup, with the model's label for the heat and the chat's formats.
     private renderTooltip(record: StoreRecord): string {
-        const {heatLabel} = this.props,
-            // A format still streaming in, or one not valid, shows as a plain number.
-            format = toValidFormat(this.props.format, 'number', null),
-            heatFormat = toValidFormat(this.props.heatFormat, 'number', null),
+        const {format, heatLabel, heatFormat} = this.props,
             {name, value, heat} = record.data,
             row = (label: string, html: unknown) =>
                 `<div class='xh-treemap-tooltip__row'><div>${label}:</div><div>${html}</div></div>`;
@@ -279,8 +275,9 @@ class ChatUiTreeMapLocalModel extends HoistModel {
             (isFinite(heat)
                 ? row(
                       escape(heatLabel || 'Heat'),
-                      fmtChatUiValue(heat, withFormatOptions(heatFormat, {withSignGlyph: true}), {
-                          output: 'html'
+                      fmtChatUiValue(heat, heatFormat, {
+                          output: 'html',
+                          options: {withSignGlyph: true}
                       })
                   )
                 : '') +

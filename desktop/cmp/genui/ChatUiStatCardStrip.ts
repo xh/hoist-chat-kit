@@ -5,7 +5,6 @@ import {sparkline} from '@xh/hoist/cmp/sparkline';
 import {statCard, statCardStrip} from '@xh/hoist/cmp/statcard';
 import type {ColorClassSpec, FormatRef} from '@xh/hoist/format';
 import {chatUiFormatSchema, type ChatUiComponentSpec, fmtChatUiValue} from '../../../genui';
-import {withFormatOptions} from '../../../genui/impl/formatSupport';
 import {chatUiSkeleton} from './ChatUiFrame';
 import type {ChatUiSpecOptions, ChatUiIntent} from './Types';
 import '../../../styles/vars.scss';
@@ -244,14 +243,10 @@ function toDetail({label, deltaLabel, trend, format}: ChatUiStatCard): ReactNode
  * text, as `StatCard` shows the text of a cut-off delta in its tooltip.
  */
 function fmtDelta(delta: number, format: FormatRef, invert: boolean): ReactNode {
-    const shown = fmtChatUiValue(
-            delta,
-            withFormatOptions(format, {
-                withSignGlyph: true,
-                colorSpec: invert ? INVERTED_COLOR_SPEC : true
-            }),
-            {compact: true}
-        ),
+    const shown = fmtChatUiValue(delta, format, {
+            compact: true,
+            options: {withSignGlyph: true, colorSpec: invert ? INVERTED_COLOR_SPEC : true}
+        }),
         size = fmtChatUiValue(Math.abs(delta), format, {compact: true, output: 'text'}),
         words = delta > 0 ? `up ${size}` : delta < 0 ? `down ${size}` : 'unchanged';
 

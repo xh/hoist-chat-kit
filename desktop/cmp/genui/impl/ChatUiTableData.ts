@@ -135,7 +135,7 @@ export function formatTableCell(value: unknown, column: ChatUiTableColumn): Reac
         case 'date':
         case 'datetime': {
             const date = toDate(value, column.type);
-            return date == null ? toText(value) : fmtChatUiValue(date, column.format);
+            return date == null ? toText(value) : fmtChatUiValue(date, column.format, DATE_OPTS);
         }
         case 'boolean':
             return value === true ? Icon.check() : null;
@@ -159,7 +159,7 @@ export function formatTableText(value: unknown, column: ChatUiTableColumn): stri
             const date = toDate(value, column.type);
             return date == null
                 ? toText(value)
-                : fmtChatUiValue(date, column.format, {output: 'text'});
+                : fmtChatUiValue(date, column.format, {...DATE_OPTS, output: 'text'});
         }
         case 'boolean':
             return value === true ? 'true' : '';
@@ -330,7 +330,9 @@ const NUMBER_MIN_WIDTH = 70,
     TEXT_MIN_WIDTH = 60,
     TEXT_MAX_WIDTH = 320;
 
-const DATE_RE = /^\d{4}-\d{2}-\d{2}$/;
+const DATE_RE = /^\d{4}-\d{2}-\d{2}$/,
+    // A date may be epoch millis, which would otherwise read as a number.
+    DATE_OPTS = {type: 'date'} as const;
 
 function toNumber(value: unknown): number {
     const ret = isString(value) && value.trim() !== '' ? Number(value) : value;

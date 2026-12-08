@@ -1,6 +1,6 @@
 import type {PlainObject} from '@xh/hoist/core';
 import {type FormatRef, Formats} from '@xh/hoist/format';
-import {find, isEmpty, isPlainObject, isString} from 'lodash';
+import {escape, find, isArray, isEmpty, isPlainObject, isString} from 'lodash';
 import type {ReactNode} from 'react';
 import {getFormatName, registerFormatSchema, withFormatOptions} from './impl/formatSupport';
 
@@ -35,6 +35,18 @@ export interface ChatUiValueFormatOptions<O extends ChatUiFormatOutput = 'node'>
      * compacted. Default false.
      */
     compact?: boolean;
+
+    /**
+     * The type of the value: `number`, or `date` for a date, a date string or epoch milliseconds.
+     * Default `number` for a number, and `date` for any other value.
+     */
+    type?: ChatUiFormatType;
+
+    /**
+     * Hoist format options to apply over those of the format, such as `withSignGlyph` for a
+     * change. They apply to the default format too, when the format given is not valid.
+     */
+    options?: PlainObject;
 }
 
 /** A result of {@link fmtChatUiValue}. */
@@ -95,8 +107,11 @@ export function chatUiFormatSchema(opts: ChatUiFormatSchemaOptions = {}): PlainO
  *
  *  - an empty value - null, undefined or blank text - shows as an empty string, whatever the
  *    format.
- *  - `compact`, to scale a large number to `K`, `M`, `B` or `T`.
+ *  - a format must be valid for the type of the value, as `Formats.validate()` checks it.
+ *    Otherwise a number takes `number`, and any other value shows as plain text, with no warning.
+ *    So a format still streaming in, or one of the wrong type, shows the value plainly.
  *  - no format takes `number`.
+ *  - `compact`, to scale a large number to `K`, `M`, `B` or `T`.
  *
  * ```ts
  * fmtChatUiValue(-1250000, {name: 'millions', precision: 1, prefix: '$', ledger: true}); // ($1.3)
@@ -107,7 +122,7 @@ export function chatUiFormatSchema(opts: ChatUiFormatSchemaOptions = {}): PlainO
  * @param value - the value to format: a number for a number format, and a date, a `YYYY-MM-DD`
  *      string, an ISO date-time or epoch milliseconds for a date format.
  * @param format - the format. Default `number`.
- * @param opts - the output, and `compact`.
+ * @param opts - the output, `compact`, the type of the value, and options over the format's.
  */
 export function fmtChatUiValue<O extends ChatUiFormatOutput = 'node'>(
     value: unknown,
@@ -115,9 +130,15 @@ export function fmtChatUiValue<O extends ChatUiFormatOutput = 'node'>(
     opts: ChatUiValueFormatOptions<O> = {}
 ): O extends 'node' ? ReactNode : string {
     type Ret = O extends 'node' ? ReactNode : string;
-    const {output = 'node', compact = false} = opts,
-        ref = format ?? 'number';
+    const {output = 'node', compact = false, options = null} = opts,
+        isNumber = Number.isFinite(value),
+        type = opts.type ?? (isNumber ? 'number' : 'date');
     if (value == null || (isString(value) && !value.trim())) return '' as Ret;
+
+    let ref = toUsableFormat(format, type);
+    if (type === 'number' && !isNumber) ref = null;
+    if (ref == null) return toPlainText(value, output) as Ret;
+    if (options) ref = withFormatOptions(ref, options);
 
     const unit = compact ? getCompactUnit(value, ref) : null;
     if (unit) {
@@ -189,6 +210,21 @@ function getFormatNames(type: ChatUiFormatType): string[] {
     return Formats.names.filter(name =>
         types.some(it => isEmpty(Formats.validate(name, {type: it})))
     );
+}
+
+// The format if it is valid for the type, else `number` for a number and none for a date.
+function toUsableFormat(format: FormatRef, type: ChatUiFormatType): FormatRef {
+    if (format != null && isEmpty(Formats.validate(format, {type}))) return format;
+    return type === 'number' ? 'number' : null;
+}
+
+function toPlainText(value: unknown, output: ChatUiFormatOutput): string {
+    const text = isString(value)
+        ? value
+        : isPlainObject(value) || isArray(value)
+          ? JSON.stringify(value)
+          : String(value);
+    return output === 'html' ? escape(text) : text;
 }
 
 // Only the plain `number` format compacts. A scaled, priced or labeled format already says how it

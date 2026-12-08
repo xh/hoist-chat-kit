@@ -1,7 +1,7 @@
 import type {PlainObject} from '@xh/hoist/core';
 import {Formats} from '@xh/hoist/format';
 import {formatRegistry} from '@xh/hoist/format/impl/FormatRegistry';
-import {afterEach, beforeAll, describe, expect, it} from 'vitest';
+import {afterEach, beforeAll, describe, expect, it, onTestFinished, vi} from 'vitest';
 import {initTestAppAsync} from '@xh/hoist/test-support';
 import {ChatUiCatalog} from './ChatUiCatalog';
 import type {ChatUiComponentSpec} from './ChatUiComponentSpec';
@@ -174,6 +174,27 @@ describe('ChatUiFormat', () => {
     describe('fmtChatUiValue', () => {
         const text = (value: unknown, format?: PlainObject | string, compact = false) =>
             fmtChatUiValue(value, format as any, {output: 'text', compact});
+
+        it('falls back silently for a format that is not valid for the value', () => {
+            const warn = vi.spyOn(console, 'warn');
+            onTestFinished(() => warn.mockRestore());
+
+            // Formats still streaming, or of the wrong type, as a partial prop may hold.
+            expect(text(1234.5, 'pe')).toBe('1,234.5');
+            expect(text(1234.5, {name: 'mil'})).toBe('1,234.5');
+            expect(text(1234.5, {precision: 'x'})).toBe('1,234.5');
+            expect(text(1234.5, {name: 'number', precision: 'x'})).toBe('1,234.5');
+            expect(text(1234.5, 'date')).toBe('1,234.5');
+            expect(text('A+', 'millions')).toBe('A+');
+            expect(fmtChatUiValue('<b>A</b>', 'pe', {output: 'html'})).toBe('&lt;b&gt;A&lt;/b&gt;');
+            expect(warn.mock.calls.flat().join(' ')).not.toMatch(/not found|ignoring/);
+        });
+
+        it('formats a number as a date when the caller says it is one', () => {
+            const ms = new Date(2026, 2, 31, 15, 0).getTime();
+            expect(fmtChatUiValue(ms, 'date', {type: 'date', output: 'text'})).toBe('2026-03-31');
+            expect(fmtChatUiValue(ms, 'millions', {type: 'date', output: 'text'})).toBe(String(ms));
+        });
 
         it('formats a value with a Hoist format reference', () => {
             expect(text(1234567)).toBe('1,234,567');
