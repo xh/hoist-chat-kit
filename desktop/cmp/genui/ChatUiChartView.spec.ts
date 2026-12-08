@@ -10,8 +10,11 @@ import {
     ChatArtifactRegistry,
     type ChatDataColumn,
     type ChatDataLoadSpec,
-    ChatDataLoadModel
+    ChatDataLoadModel,
+    ChatUiCatalog
 } from '../../../genui';
+import {chatUiCategoryChartSpec} from './ChatUiCategoryChart';
+import {chatUiTimeSeriesChartSpec} from './ChatUiTimeSeriesChart';
 import {ScriptedChatTransport} from '../../../transport';
 import {ChatUiChart, chatUiChart, type ChatUiChartProps, chatUiChartSpec} from './ChatUiChart';
 import {chatUiChartView} from './ChatUiChartView';
@@ -43,12 +46,53 @@ describe('ChatUiChart tiers', () => {
             'A result of more than 5,000 rows needs a top of up to 5,000, in its own order. It ' +
                 'takes no sort or filter.'
         );
-        expect(
-            chatUiChartSpec({byReference: true, maxRows: 2000, sourceSorts: true}).description
-        ).toContain(
+        ChatUiChart.defaults.maxRows = 2000;
+        expect(chatUiChartSpec({byReference: true, sourceSorts: true}).description).toContain(
             'A result of more than 2,000 rows needs a top of up to 2,000, and may take a sort. It ' +
                 'takes no filter.'
         );
+    });
+
+    it('reads ChatUiChart.defaults.maxRows in every chart spec by reference, as it is used', async () => {
+        const specs = [
+                chatUiChartSpec({byReference: true}),
+                chatUiTimeSeriesChartSpec(),
+                chatUiCategoryChartSpec()
+            ],
+            props = [
+                {data: 'big', type: 'line', x: 'n', y: ['v']},
+                {data: 'big', timeField: 'n', series: ['v']},
+                {data: 'big', categoryField: 'label', series: ['v']}
+            ],
+            {registry} = largeRegistry(3000),
+            catalog = new ChatUiCatalog({components: specs, artifacts: () => registry});
+        specs.forEach(it =>
+            expect(it.dataProps).toEqual([{name: 'data', consumer: 'chart', maxRows: 5000}])
+        );
+
+        // An app may set the default after it builds its catalog.
+        ChatUiChart.defaults.maxRows = 2000;
+        for (const [idx, spec] of specs.entries()) {
+            expect(spec.dataProps).toEqual([{name: 'data', consumer: 'chart', maxRows: 2000}]);
+            expect(spec.description).toContain('more than 2,000 rows');
+            await expect(async () =>
+                catalog.tools[idx].execute(props[idx], {
+                    chatModel: null,
+                    toolCallId: 'c1',
+                    signal: new AbortController().signal
+                })
+            ).rejects.toThrow('This result has 3,000 rows, and charts plot up to 2,000.');
+        }
+    });
+
+    it('caps inline rows only with the maxRows option of a time series or category chart', () => {
+        [
+            chatUiTimeSeriesChartSpec({maxRows: 100}),
+            chatUiCategoryChartSpec({maxRows: 100})
+        ].forEach(it => {
+            expect(it.rowProps).toEqual([{name: 'data', maxInlineRows: 100}]);
+            expect(it.dataProps).toEqual([{name: 'data', consumer: 'chart', maxRows: 5000}]);
+        });
     });
 
     it('opens a chart request for its inline series in the side panel', () => {
@@ -229,6 +273,26 @@ describe('ChatUiChart tiers', () => {
 
             expect(
                 await screen.findByText('This result has 6,000 rows, and charts plot up to 5,000.')
+            ).toBeTruthy();
+            expect(specs).toHaveLength(0);
+        });
+
+        it('bounds a request with no maxRows by ChatUiChart.defaults.maxRows', async () => {
+            ChatUiChart.defaults.maxRows = 2000;
+            const {registry, specs} = largeRegistry(3000);
+            renderInHost(
+                chatUiChartView({
+                    request: {
+                        type: 'chart',
+                        artifactId: 'big',
+                        registry,
+                        view: {type: 'line', x: 'n', y: ['v']}
+                    }
+                })
+            );
+
+            expect(
+                await screen.findByText('This result has 3,000 rows, and charts plot up to 2,000.')
             ).toBeTruthy();
             expect(specs).toHaveLength(0);
         });

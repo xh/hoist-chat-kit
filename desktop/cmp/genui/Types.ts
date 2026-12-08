@@ -42,6 +42,14 @@ export interface ChatUiGridDefaults {
 
 /** App-wide settings of the chart - see `ChatUiChart.defaults`. */
 export interface ChatUiChartDefaults {
+    /**
+     * Most rows a chart by reference loads - the chart, the time series chart and the category
+     * chart, in the card and expanded. A larger result takes a top within the limit, where the
+     * chart has one, or shows why it cannot be charted. Read as each chart renders, and by the
+     * prompt and the checks at `execute`. Default 5,000.
+     */
+    maxRows: number;
+
     /** Most series an inline chart draws. The expanded chart draws them all. Default 5. */
     maxInlineSeries: number;
 

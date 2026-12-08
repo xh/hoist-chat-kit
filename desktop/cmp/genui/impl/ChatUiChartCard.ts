@@ -58,7 +58,7 @@ export interface ChatUiChartCardProps extends HoistProps {
     /** The registry that holds the artifact of `load`, for the expanded chart. */
     registry?: ChatArtifactRegistry;
 
-    /** Most rows the chart loads - its spec's `maxRows` - for the expanded chart. */
+    /** Most rows the chart loads - `ChatUiChart.defaults.maxRows` - for the expanded chart. */
     maxRows?: number;
 
     /** True while the props stream - the card shows a placeholder until they are complete. */

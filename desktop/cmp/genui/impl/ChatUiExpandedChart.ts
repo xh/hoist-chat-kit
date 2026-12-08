@@ -10,7 +10,7 @@ import type {ChatCategoryChartRequest, ChatTimeSeriesChartRequest} from '../../.
 import {type ChatDataColumn, type ChatDataFrame, ChatDataLoadModel} from '../../../../genui';
 import type {ChatUiDeclarativeChartModel} from './ChatUiChartCard';
 import {chartMenuButton} from './ChatUiChartMenu';
-import {DEFAULT_CHART_MAX_ROWS} from './ChatUiDefaults';
+import {CHAT_UI_CHART_DEFAULTS} from './ChatUiDefaults';
 import {filterChartFrame, findSplitOverflowNotes, toEpochFrame} from './ChatUiChartRows';
 
 // The expanded tier shared by the chart components over Hoist's declarative chart models: the
@@ -92,7 +92,7 @@ export abstract class ChatUiChartViewModel<
             registry,
             artifactId: registry ? artifactId : null,
             consumer: 'chart',
-            maxRows: maxRows ?? DEFAULT_CHART_MAX_ROWS,
+            maxRows: maxRows ?? CHAT_UI_CHART_DEFAULTS.maxRows,
             view: isEmpty(filter) ? {} : {filter},
             hold: true,
             isComplete: true,

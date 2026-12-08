@@ -49,7 +49,7 @@ import {
     getChartAriaLabel,
     useChartCardLoad
 } from './impl/ChatUiChartCard';
-import {DEFAULT_CHART_MAX_ROWS} from './impl/ChatUiDefaults';
+import {CHAT_UI_CHART_DEFAULTS} from './impl/ChatUiDefaults';
 import {wholeChartRule} from './impl/ChatUiViewRule';
 import {
     CHART_COLOR_SCHEMA,
@@ -151,8 +151,9 @@ export interface ChatUiCategoryChartSpecProps {
 /** Options for {@link chatUiCategoryChartSpec}. */
 export interface ChatUiCategoryChartSpecOptions extends ChatUiSpecOptions {
     /**
-     * Most rows the chart takes - inline, or from an artifact. A larger artifact shows a notice,
-     * with the table to open instead. Default 5,000.
+     * Most rows the chart takes inline: rows the model writes, or the result of a `Query()`. Rows
+     * written out stop at the catalog's `limits.maxInlineRows` if lower. A chart by reference
+     * loads up to `ChatUiChart.defaults.maxRows` instead. Default 5,000.
      */
     maxRows?: number;
 
@@ -190,7 +191,7 @@ export function chatUiCategoryChartSpec(
     const {
         name = 'categoryChart',
         description = DESCRIPTION,
-        maxRows = DEFAULT_CHART_MAX_ROWS,
+        maxRows = 5_000,
         maxSeries = 8,
         height = null
     } = opts;
@@ -199,7 +200,11 @@ export function chatUiCategoryChartSpec(
         name,
         toolName: name === 'categoryChart' ? 'show_category_chart' : null,
         kitComponent: 'categoryChart',
-        description: `${description.trim()} ${wholeChartRule(maxRows)}`,
+        // Getters, as the grid's are, so that the load, the checks and the prompt read the limit
+        // the app sets, even after it builds its catalog.
+        get description() {
+            return `${description.trim()} ${wholeChartRule(CHAT_UI_CHART_DEFAULTS.maxRows)}`;
+        },
         props: {
             type: 'object',
             required: ['data', 'categoryField', 'series'],
@@ -262,9 +267,10 @@ export function chatUiCategoryChartSpec(
                 }
             }
         },
-        // A getter, as the grid's is, so that the load reads the spec's limit as it renders.
         get dataProps() {
-            return [{name: 'data', consumer: 'chart' as const, maxRows}];
+            return [
+                {name: 'data', consumer: 'chart' as const, maxRows: CHAT_UI_CHART_DEFAULTS.maxRows}
+            ];
         },
         rowProps: [{name: 'data', maxInlineRows: maxRows}],
         stateProps: ['type', 'stacking'],
@@ -282,7 +288,7 @@ export function chatUiCategoryChartSpec(
                 rows: isArray(data) ? data : null,
                 load,
                 registry: artifacts,
-                maxRows,
+                maxRows: CHAT_UI_CHART_DEFAULTS.maxRows,
                 isPartial,
                 isLoading,
                 height,

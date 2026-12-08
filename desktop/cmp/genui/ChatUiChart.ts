@@ -19,7 +19,7 @@ import {
     chatUiFormatSchema,
     useChatDataLoad
 } from '../../../genui';
-import {CHAT_UI_CHART_DEFAULTS, DEFAULT_CHART_MAX_ROWS} from './impl/ChatUiDefaults';
+import {CHAT_UI_CHART_DEFAULTS} from './impl/ChatUiDefaults';
 import {chartViewRule} from './impl/ChatUiViewRule';
 import {planFullGrid} from './impl/ChatUiTableExport';
 import {chartMenuButton} from './impl/ChatUiChartMenu';
@@ -129,13 +129,6 @@ export interface ChatUiChartSpecOptions extends ChatUiSpecOptions {
     maxPoints?: number;
 
     /**
-     * Most rows of an artifact the chart loads, by reference, in its card and expanded. A larger
-     * artifact takes a top within the limit. Without one, the card says why it cannot chart the
-     * result, and offers the table. Default 5,000.
-     */
-    maxRows?: number;
-
-    /**
      * Height of the chart body, in pixels. Default the `--xh-chat-chart-height` CSS variable: 220
      * px, and 160 px at compact density.
      */
@@ -151,7 +144,7 @@ export interface ChatUiChartSpecOptions extends ChatUiSpecOptions {
 
     /**
      * True if the chat's data source sorts - its `sorts` is true. A chart by reference then tells
-     * the model that a result over `maxRows` may take a sort with its top. Set both together: the
+     * the model that a result over `ChatUiChart.defaults.maxRows` may take a sort with its top. Set both together: the
      * catalog builds its prompt once for every chat, so it cannot read the source. Default false.
      */
     sourceSorts?: boolean;
@@ -295,14 +288,18 @@ function createRefSpec(opts: ChatUiChartSpecOptions): ChatUiComponentSpec<ChatUi
     const {
         name = 'chart',
         description = REF_DESCRIPTION,
-        maxRows = DEFAULT_CHART_MAX_ROWS,
         height = null,
         sourceSorts = false
     } = opts;
 
     return {
         name,
-        description: `${description.trim()} ${chartViewRule(maxRows, sourceSorts)}`,
+        // Getters, as the grid's are, so that the load, the checks and the prompt read the limit
+        // the app sets, even after it builds its catalog.
+        get description() {
+            const {maxRows} = CHAT_UI_CHART_DEFAULTS;
+            return `${description.trim()} ${chartViewRule(maxRows, sourceSorts)}`;
+        },
         props: {
             type: 'object',
             required: ['data', 'type', 'x', 'y'],
@@ -323,9 +320,10 @@ function createRefSpec(opts: ChatUiChartSpecOptions): ChatUiComponentSpec<ChatUi
                 }
             }
         },
-        // A getter, as the grid's is, so that the load reads the spec's limit as it renders.
         get dataProps() {
-            return [{name: 'data', consumer: 'chart' as const, maxRows}];
+            return [
+                {name: 'data', consumer: 'chart' as const, maxRows: CHAT_UI_CHART_DEFAULTS.maxRows}
+            ];
         },
         render: (props, context) => {
             const view =
@@ -338,7 +336,7 @@ function createRefSpec(opts: ChatUiChartSpecOptions): ChatUiComponentSpec<ChatUi
                 subtitle: props.subtitle,
                 load: isString(props.data) ? load : null,
                 registry: context.artifacts,
-                maxRows,
+                maxRows: CHAT_UI_CHART_DEFAULTS.maxRows,
                 view,
                 isPartial: context.isPartial,
                 height
@@ -375,7 +373,7 @@ export interface ChatUiChartProps extends HoistProps, Partial<ChatUiChartSpecPro
     /** The registry that holds the artifact of `load`, for the expanded chart. */
     registry?: ChatArtifactRegistry;
 
-    /** Most rows the chart loads - its spec's `maxRows` - for the expanded chart. */
+    /** Most rows the chart loads - `ChatUiChart.defaults.maxRows` - for the expanded chart. */
     maxRows?: number;
 
     /** The chart view over the artifact of `load`: its type, x column and y columns. */
