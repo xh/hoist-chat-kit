@@ -165,6 +165,7 @@ still in force, with their amendments. Do not read the whole file.
 | [D143](#d143-a-component-can-list-the-sources-its-document-cites) | A component can list the sources its document cites | Accepted |
 | [D144](#d144-citation-markers-read-ranges) | Citation markers read ranges | Accepted |
 | [D145](#d145-a-marker-waits-as-a-placeholder-while-its-reply-streams) | A marker waits as a placeholder while its reply streams | Accepted |
+| [D146](#d146-a-component-can-be-kept-from-the-model) | A component can be kept from the model | Accepted |
 
 ## D1. A standalone package that follows Hoist's own conventions
 
@@ -3304,3 +3305,27 @@ same size holds the layout, and shows the reader that a source is on its way.
 **Alternatives.** Leaving raw brackets while the reply streams. It is what the kit did, and it is
 the reflow this entry removes. Hiding unresolved markers while the reply streams. The text would
 still reflow when they appear, and a marker that never resolves would show up only at the end.
+
+## D146. A component can be kept from the model
+
+**Status.** Accepted.
+
+**Decision.** `ChatUiComponentSpec.sendToModel: false` keeps a component from the model. No
+prompt, tool schema, document tool schema or description, example, or OpenUI signature names it,
+and so neither does the export, apart from the OpenUI `schema` that the parser needs. The catalog
+still parses, checks and renders it everywhere. Its tool stays, with `sendToModel: false`, so
+that a chat renders stored calls and never sends the tool. In OpenUI, the component is read as an
+alias is (D142): the `schema` defines it and slots accept it. The flag counts in the catalog's
+version only when false. The OpenUI root cannot be hidden, and a catalog needs at least one
+component that reaches the model. Both throw.
+
+**Why.** An app that moves to the kit has stored replies that use old components. Those replies
+must keep rendering, and new replies must use only the current components. Each part of the
+prompt that names an old component invites the model to use it.
+
+**Alternatives.** The names `offered`, `includeInCatalog` and `hideFromCatalog`. The component
+stays in the catalog, which parses and renders it, so the last two say the wrong thing. And
+`ChatToolSpec.sendToModel` already means "send this spec to the model". Hiding single props,
+for a component whose old props still render. That is deferred until an app needs it. A prop's
+schema both instructs the model and checks its input, so a hidden prop needs two schemas. OpenUI
+arguments are positional, so a hidden prop must also come after every visible one.

@@ -5,7 +5,6 @@ import {
     camelCase,
     compact,
     dropRightWhile,
-    findKey,
     isArray,
     isEmpty,
     isPlainObject,
@@ -25,6 +24,7 @@ import type {ChatUiCatalog} from '../ChatUiCatalog';
 import type {ChatUiDocument, ChatUiElement} from '../ChatUiDocument';
 import type {ChatUiFormatContext, ChatUiTextFormat} from '../ChatUiTextFormat';
 import type {ChatUiDocumentSegment, ChatUiTextSegment} from '../ChatUiTextSegment';
+import {isSentToModel} from '../impl/catalogPrompt';
 import {hashJson} from '../impl/hash';
 import {findFences, type MarkdownFence} from '../impl/parseTags';
 import {openUiToDocument} from './OpenUiDocument';
@@ -38,7 +38,7 @@ import type {OpenUiToolCall} from './impl/OpenUiToolGate';
 
 export type {OpenUiToolCall};
 import {warnOnce} from './impl/warnOnce';
-import type {OpenUiLibrary, OpenUiLibraryOptions} from './OpenUiLibrary';
+import {getOpenUiName, type OpenUiLibrary, type OpenUiLibraryOptions} from './OpenUiLibrary';
 
 /** Options for {@link openUiLangFormat} and {@link openUiLangAdapter}. */
 export interface OpenUiLangFormatOptions extends OpenUiLibraryOptions {
@@ -632,7 +632,10 @@ function createKitRules(
     features: OpenUiFeatures
 ): string[] {
     const {maxElements, maxDepth, maxInlineRows} = catalog.limits,
-        usesActions = !!getOwn(library.schema.$defs as PlainObject, 'ActionExpression'),
+        // The schema defines actions for every component, so read the signatures instead.
+        usesActions =
+            !isEmpty(library.actionSteps) ||
+            Object.values(library.components).some(it => it.signature.includes('ActionExpression')),
         canSend = library.actionSteps.includes('ToAssistant');
     const {queryTools} = features.runtime;
     return compact([
@@ -664,26 +667,20 @@ function createKitRules(
 
 // A rule for each prop with a cap of its own on the items it holds - see `rowProps`.
 function createRowPropRules(catalog: ChatUiCatalog, library: OpenUiLibrary): string[] {
-    return catalog.components.flatMap(spec =>
-        (spec.rowProps ?? []).map(
-            it =>
-                `The ${it.name} argument of ${getOpenUiName(library, spec.name)} holds at ` +
-                `most ${it.maxInlineRows} items.`
-        )
-    );
-}
-
-// The OpenUI name of a catalog component, or the catalog name if the library has none.
-function getOpenUiName(library: OpenUiLibrary, component: string): string {
-    return (
-        findKey(library.components, (_, key) => library.toCatalogName(key) === component) ??
-        component
-    );
+    return catalog.components
+        .filter(isSentToModel)
+        .flatMap(spec =>
+            (spec.rowProps ?? []).map(
+                it =>
+                    `The ${it.name} argument of ${getOpenUiName(library, spec.name)} holds at ` +
+                    `most ${it.maxInlineRows} items.`
+            )
+        );
 }
 
 // A rule for a catalog that gives the user nothing to enter.
 function createCatalogRules(catalog: ChatUiCatalog): string[] {
-    const hasInputs = catalog.components.some(isInputSpec);
+    const hasInputs = catalog.components.some(it => isSentToModel(it) && isInputSpec(it));
     return hasInputs ? [] : ['This library has no inputs and no forms. Ask for input in words.'];
 }
 

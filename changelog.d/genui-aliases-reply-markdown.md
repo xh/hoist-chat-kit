@@ -3,6 +3,10 @@
 * Added `componentAliases` to the options of `openUiLangFormat()`, `openUiLangAdapter()` and
   `toOpenUiLibrary()`, to read more OpenUI names as a catalog component, such as the names in stored
   replies. The prompt shows only each component's own name.
+* Added `sendToModel` to `ChatUiComponentSpec`. Set it to false for a component that the model
+  is never told about: no prompt, tool, schema or example names it. It still parses, validates
+  and renders, so stored replies that use an old component keep rendering. An OpenUI alias may
+  name it.
 * Added `sources` to `ChatUiComponentSpec`, for a component that lists the sources of its document,
   such as a list at the end of the answer. In a reply with no source parts, citation markers in the
   document's markdown and callout text cite those sources, also when the list comes after the

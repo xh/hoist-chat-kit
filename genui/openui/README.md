@@ -762,6 +762,12 @@ the signatures show only the component's own name, so the model writes that. An 
 same naming rules. It must not be the OpenUI name of a component, or a call of OpenUI Lang itself,
 such as `Filter` or `Query`.
 
+An alias may name a component with `sendToModel: false`, which the model is never told about.
+Old replies then read both the old name and the old component, and the prompt shows neither. A
+component the model is not told about is read as an alias is: the `schema` defines it and slots
+accept it, but no signature or example shows it. The root must reach the model. See
+[Keep a component out of the prompt](../README.md#keep-a-component-out-of-the-prompt).
+
 An alias renames a call, and nothing more. It cannot reorder arguments, or turn one library's
 structure into another's, such as columns written as `Col(...)` calls.
 
@@ -895,11 +901,11 @@ What `toOpenUiLibrary()` returns.
 
 | Property | Type | Description |
 |----------|------|-------------|
-| `schema` | `LibraryJSONSchema` | The library's JSON Schema, for lang-core's parsers and prompt generator. A definition per component and per alias, under `$defs`. |
+| `schema` | `LibraryJSONSchema` | The library's JSON Schema, for lang-core's parsers and prompt generator. A definition per component and per alias, under `$defs`, including components with `sendToModel: false`. |
 | `root` | `string` | OpenUI name of the root component. |
-| `components` | `Record<string, {signature, description}>` | The prompt signature and description of each component, by OpenUI name. The description ends with a `Props:` line of prop guidance, capped at 600 characters. |
+| `components` | `Record<string, {signature, description}>` | The prompt signature and description of each component sent to the model, by OpenUI name. The description ends with a `Props:` line of prop guidance, capped at 600 characters. |
 | `toCatalogName` | `(openUiName) => string` | The catalog name of a component, by its OpenUI name or an alias. Null for an unknown name. |
-| `actionSteps` | `string[]` | The action steps that some component accepts, such as `ToAssistant`. A step that is not here has no prop to go in. |
+| `actionSteps` | `string[]` | The action steps that some component sent to the model accepts, such as `ToAssistant`. A step that is not here has no prop to go in. |
 
 ### The format's export
 
@@ -908,8 +914,8 @@ The format's `toExport()` is the entry under `toExport().formats.openui`.
 | Property | Type | Description |
 |----------|------|-------------|
 | `root` | `string` | OpenUI name of the root component. |
-| `schema` | `LibraryJSONSchema` | The library's JSON Schema. It lists each alias as a component, so a server that writes its own prompt reads the names from `components`. |
-| `components` | `Record<string, {signature, description}>` | The signature and description of each component, with no aliases. |
+| `schema` | `LibraryJSONSchema` | The library's JSON Schema. It lists each alias, and each component with `sendToModel: false`, as a component, so a server that writes its own prompt reads the names from `components`. |
+| `components` | `Record<string, {signature, description}>` | The signature and description of each component sent to the model, with no aliases. |
 | `prompt` | `string` | The format's prompt section, as `toPrompt()` writes it. |
 
 ### OpenUiLangAdapterOptions

@@ -77,6 +77,7 @@ import {
     createDocumentToolDescription,
     createPrompt,
     formatTag,
+    isSentToModel,
     isStandalone
 } from './impl/catalogPrompt';
 import {chatUiFallback, chatUiPlaceholder} from './ChatUiFallback';
@@ -133,7 +134,10 @@ export interface ChatUiToolSchema {
 
 /** Configuration for a {@link ChatUiCatalog}. */
 export interface ChatUiCatalogConfig {
-    /** Components the model can show. Names and tool names must be unique. */
+    /**
+     * Components the model can show. Names and tool names must be unique. At least one must be
+     * sent to the model - see {@link ChatUiComponentSpec.sendToModel}.
+     */
     components: ChatUiComponentSpec<any>[];
 
     /**
@@ -278,20 +282,26 @@ export class ChatUiCatalog {
     //-----------------------
     // Immutable Properties
     //-----------------------
-    /** Components the model can show. */
+    /**
+     * Components the catalog parses, checks and renders, including those it does not send to the
+     * model - see {@link ChatUiComponentSpec.sendToModel}.
+     */
     readonly components: ChatUiComponentSpec[];
 
     /**
-     * One client tool per `standalone` component, which a client-mode chat with the catalog sends
+     * One client tool per `standalone` component, which a client-mode chat with the catalog adds
      * for the `tools` mode. Each tool checks the props it is called with and confirms the render
-     * to the model, and displays its calls as the rendered component.
+     * to the model, and displays its calls as the rendered component. The tool of a component
+     * that is not sent to the model has `sendToModel: false`, so that the chat only renders its
+     * stored calls.
      */
     readonly tools: ChatToolSpec[];
 
     /**
      * The document tool, `show_ui`, whose input is a {@link ChatUiDocument} over the catalog's
-     * components - for nested answers. A client tool, as those in `tools`, which a client-mode
-     * chat with the catalog sends for the `document` mode.
+     * components - for nested answers. Its schema and description offer only the components sent
+     * to the model, and it accepts a document of any component. A client tool, as those in
+     * `tools`, which a client-mode chat with the catalog sends for the `document` mode.
      */
     readonly documentTool: ChatToolSpec;
 
@@ -318,7 +328,7 @@ export class ChatUiCatalog {
 
     /**
      * A stable hash of the catalog's content - the names, descriptions, schemas, examples and
-     * limits of its components, its instructions, and its text formats unless they are the
+     * limits of its components, and which of them it sends to the model, its instructions, and its text formats unless they are the
      * default. A server that loads an export of the catalog compares it with the version the
      * browser sends, to detect drift.
      */
@@ -355,6 +365,10 @@ export class ChatUiCatalog {
         } = config;
 
         throwIf(isEmpty(components), 'ChatUiCatalog requires at least one component.');
+        throwIf(
+            !components.some(isSentToModel),
+            'ChatUiCatalog requires at least one component that it sends to the model.'
+        );
         components.forEach(it => checkComponent(it));
         throwIf(
             uniq(components.map(it => it.name)).length !== components.length ||
@@ -416,7 +430,9 @@ export class ChatUiCatalog {
                 dataProps: it.dataProps,
                 rowProps: it.rowProps,
                 stateProps: it.stateProps,
-                standalone: it.standalone
+                standalone: it.standalone,
+                // Left out unless false, so that a catalog that hides nothing keeps its version.
+                ...(isSentToModel(it) ? {} : {sendToModel: false})
             })),
             modes: this.modes,
             ...(isEqual(formats, DEFAULT_FORMAT_NAMES) ? {} : {formats}),
@@ -1134,15 +1150,15 @@ export class ChatUiCatalog {
      * The catalog's tools as plain JSON - name, description and input schema - for a server that
      * runs the tool loop to register as display tools.
      *
-     * @param opts - `modes` selects the tools: `tools` for one per `standalone` component,
-     *      `document` for the document tool. Default the catalog's `modes`.
+     * @param opts - `modes` selects the tools: `tools` for one per `standalone` component that
+     *      is sent to the model, `document` for the document tool. Default the catalog's `modes`.
      * @throws for a mode that is not `tools`, `document` or the name of a text format.
      */
     toToolSchemas(opts: Pick<ChatUiPromptOptions, 'modes'> = {}): ChatUiToolSchema[] {
         const {modes = this.modes} = opts;
         this.checkModes(modes);
         return [
-            ...(modes.includes('tools') ? this.tools : []),
+            ...(modes.includes('tools') ? this.tools.filter(it => it.sendToModel !== false) : []),
             ...(modes.includes('document') ? [this.documentTool] : [])
         ].map(({name, description, parameters}) => ({name, description, parameters}));
     }
@@ -1152,7 +1168,7 @@ export class ChatUiCatalog {
      * UI in each mode given, then the config's `instructions`. A mode that names a text format
      * adds the format's own section - for `tags`, each `standalone` component with its description
      * and props, and the tag grammar the parser reads, so the prompt and the parser come from one
-     * source.
+     * source. No part of it names a component that is not sent to the model.
      *
      * @param opts - the delivery `modes` to explain, default the catalog's `modes`, and app
      *      `rules` to add.
@@ -1210,9 +1226,10 @@ export class ChatUiCatalog {
     // Component segments by format and source, most recent last - see `cacheSegment()`.
     private readonly segmentCache = new Map<string, ChatUiComponentSegment>();
 
+    // What the prompt and the document tool offer the model: only the components sent to it.
     private get promptSource() {
         return {
-            components: this.components,
+            components: this.components.filter(isSentToModel),
             instructions: this.configInstructions,
             tagPrefix: this.tagPrefix,
             documentToolName: this.documentToolName,
@@ -1525,6 +1542,8 @@ export class ChatUiCatalog {
     private createComponentTool(component: ChatUiComponentSpec): ChatToolSpec {
         const {name, description, result} = component;
         return {
+            // A component the model is not told about keeps its tool, to render stored calls.
+            ...(isSentToModel(component) ? {} : {sendToModel: false}),
             name: getToolName(component),
             displayName: genDisplayName(name),
             description: `${description.trim()}\n\n${TOOL_NOTE}`,

@@ -18,12 +18,13 @@ import {getOwn} from '../../impl/LangUtils';
 import {isChatUiActionSchema} from '../ChatUiAction';
 import type {ChatUiCatalog} from '../ChatUiCatalog';
 import type {ChatUiComponentSpec} from '../ChatUiComponentSpec';
+import {isSentToModel} from '../impl/catalogPrompt';
 
 /** Options for {@link toOpenUiLibrary}. */
 export interface OpenUiLibraryOptions {
     /**
      * Catalog name of the component at the root of every program - a container, whose `slots`
-     * include `default`.
+     * include `default`, and which is sent to the model.
      */
     root: string;
 
@@ -41,7 +42,7 @@ export interface OpenUiLibraryOptions {
      * `{TextContent: 'markdown'}`. For programs written against other names, such as replies
      * stored before a component was renamed. An alias takes the component's arguments in the same
      * order, and goes wherever a slot accepts the component. The prompt and the signatures never
-     * show it. Default none.
+     * show it. An alias may name a component that is not sent to the model. Default none.
      */
     componentAliases?: Record<string, string>;
 
@@ -67,15 +68,19 @@ export interface OpenUiLibraryOptions {
 
 /** A catalog as an OpenUI library - see {@link toOpenUiLibrary}. */
 export interface OpenUiLibrary {
-    /** The library's JSON Schema, for the lang-core parser and prompt. */
+    /**
+     * The library's JSON Schema, for the lang-core parser. It holds every component and alias, so
+     * it names components that are not sent to the model. Write a prompt from `components`.
+     */
     schema: LibraryJSONSchema;
 
     /** OpenUI name of the root component. */
     root: string;
 
     /**
-     * The prompt signature and description of each component, by OpenUI name. The description is
-     * the component's own, then a `Props: ` line with the first line of each prop description.
+     * The prompt signature and description of each component sent to the model, by OpenUI name.
+     * The description is the component's own, then a `Props: ` line with the first line of each
+     * prop description. A slot's type lists only the components sent to the model.
      */
     components: Record<string, {signature: string; description: string}>;
 
@@ -86,8 +91,8 @@ export interface OpenUiLibrary {
     toCatalogName: (openUiName: string) => string;
 
     /**
-     * The OpenUI action steps that some component of the library accepts, such as `ToAssistant`.
-     * A step that is not here has no prop to go in.
+     * The OpenUI action steps that some component sent to the model accepts, such as
+     * `ToAssistant`. A step that is not here has no prop to go in.
      */
     actionSteps: string[];
 }
@@ -95,6 +100,8 @@ export interface OpenUiLibrary {
 /**
  * Turn a catalog into an OpenUI library: the JSON Schema that lang-core parses OpenUI Lang
  * against, with a definition per component, and the signature of each component for the prompt.
+ * A component that is not sent to the model, as {@link ChatUiComponentSpec.sendToModel} sets,
+ * has a definition and goes in slots, as an alias does, but has no signature.
  *
  * Each component takes its `default` slot first, as `children`, as OpenUI's own components do.
  * Its props follow, in the order of its props schema, then its named slots. A prop typed with
@@ -139,7 +146,8 @@ export function toOpenUiLibrary(catalog: ChatUiCatalog, opts: OpenUiLibraryOptio
         );
         openUiNames[spec.name] = name;
     });
-    const names = Object.values(openUiNames);
+    const names = Object.values(openUiNames),
+        hidden = new Set(specs.filter(it => !isSentToModel(it)).map(it => openUiNames[it.name]));
 
     // The aliases of each OpenUI name.
     const aliases: Record<string, string[]> = {};
@@ -168,6 +176,11 @@ export function toOpenUiLibrary(catalog: ChatUiCatalog, opts: OpenUiLibraryOptio
         !rootSpec.slots?.includes('default'),
         `OpenUI root '${root}' must be a container, with a 'default' slot.`
     );
+    throwIf(
+        !isSentToModel(rootSpec),
+        `OpenUI root '${root}' must be sent to the model, as every program starts with it. ` +
+            'Remove sendToModel: false from its spec.'
+    );
 
     const toOpenUiName = (name: string) => {
         throwIf(!getOwn(openUiNames, name), `'${name}' is not a component of the catalog.`);
@@ -182,6 +195,8 @@ export function toOpenUiLibrary(catalog: ChatUiCatalog, opts: OpenUiLibraryOptio
         ...accepted,
         ...accepted.flatMap(it => aliases[it] ?? [])
     ];
+    // The names a slot shows in its signature: those it accepts that are sent to the model.
+    const getShown = (accepted: string[]) => accepted.filter(it => !hidden.has(it));
     Object.entries(slotAccepts).forEach(([name, slots]) =>
         Object.keys(slots).forEach(slot =>
             throwIf(
@@ -202,19 +217,20 @@ export function toOpenUiLibrary(catalog: ChatUiCatalog, opts: OpenUiLibraryOptio
                 name,
                 getAccepted,
                 getReadable,
+                getShown,
                 bindings,
                 offeredSteps
             );
         $defs[name] = def;
         aliases[name]?.forEach(alias => ($defs[alias] = def));
+        if (steps) usesActions = true;
+        // A component the model is not told about only parses, as an alias does.
+        if (hidden.has(name)) return;
         components[name] = {
             signature: buildSignature(name, fields),
             description: toDescription(spec)
         };
-        if (steps) {
-            usesActions = true;
-            actionSteps.push(...steps);
-        }
+        actionSteps.push(...(steps ?? []));
     });
     if (usesActions) $defs[ACTION_DEF] = ACTION_EXPRESSION;
 
@@ -233,6 +249,20 @@ export function toOpenUiLibrary(catalog: ChatUiCatalog, opts: OpenUiLibraryOptio
         toCatalogName: openUiName => getOwn(catalogNames, openUiName),
         actionSteps: uniq(actionSteps)
     };
+}
+
+/**
+ * The OpenUI name of a catalog component, also for one that is not sent to the model. The catalog
+ * name if the library has none.
+ * @internal
+ */
+export function getOpenUiName(library: OpenUiLibrary, component: string): string {
+    // The schema lists each component's own name ahead of the aliases.
+    return (
+        Object.keys(library.schema.properties ?? {}).find(
+            key => library.toCatalogName(key) === component
+        ) ?? component
+    );
 }
 
 /**
@@ -318,6 +348,7 @@ function toComponentDef(
     name: string,
     getAccepted: (spec: ChatUiComponentSpec, slot: string) => string[],
     getReadable: (accepted: string[]) => string[],
+    getShown: (accepted: string[]) => string[],
     bindings: boolean,
     offeredSteps: string[]
 ): {def: PlainObject; fields: FieldInfo[]; steps: string[]} {
@@ -339,9 +370,10 @@ function toComponentDef(
             const key = slot === 'default' ? 'children' : slot,
                 accepted = getAccepted(spec, slot),
                 readable = getReadable(accepted),
+                shown = getShown(accepted),
                 items = readable.length === 1 ? toRef(readable[0]) : {anyOf: readable.map(toRef)},
-                // The signature shows each component by its own name.
-                itemType = accepted.join(' | ');
+                // The signature shows each component sent to the model, by its own name.
+                itemType = shown.join(' | ');
             throwIf(
                 Object.hasOwn(properties, key),
                 `OpenUI component '${name}' has a prop '${key}', which its '${slot}' slot would ` +
@@ -350,7 +382,7 @@ function toComponentDef(
             add(
                 key,
                 {type: 'array', items},
-                accepted.length === 1 ? `${itemType}[]` : `(${itemType})[]`
+                shown.length === 1 ? `${itemType}[]` : `(${itemType})[]`
             );
         };
 

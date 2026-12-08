@@ -330,6 +330,54 @@ describe('toOpenUiLibrary', () => {
         });
     });
 
+    it('reads a component hidden from the model, and its alias, but shows neither in the signatures', () => {
+        const catalog = new ChatUiCatalog({
+                components: [STACK, METRIC, {...BUTTON, sendToModel: false}]
+            }),
+            library = toOpenUiLibrary(catalog, {root: 'Stack', componentAliases: {Cta: 'Button'}}),
+            {schema, components} = library;
+
+        expect(Object.keys(components)).toEqual(['Stack', 'Metric']);
+        expect(components.Stack.signature).toContain('children?: (Stack | Metric)[]');
+        expect(components.Stack.signature).not.toContain('Button');
+        expect(library.actionSteps).toEqual([]);
+
+        expect(schema.properties).toMatchObject({
+            Button: {$ref: '#/$defs/Button'},
+            Cta: {$ref: '#/$defs/Cta'}
+        });
+        expect(schema.$defs.Stack.properties.children).toEqual({
+            type: 'array',
+            items: {
+                anyOf: [
+                    {$ref: '#/$defs/Stack'},
+                    {$ref: '#/$defs/Metric'},
+                    {$ref: '#/$defs/Button'},
+                    {$ref: '#/$defs/Cta'}
+                ]
+            }
+        });
+        expect(library.toCatalogName('Cta')).toBe('Button');
+
+        const parser = createStreamingParser(schema, library.root),
+            {root, meta} = parser.set(
+                'root = Stack([b, c])\nb = Button("Go")\nc = Cta("Again")',
+                true
+            );
+        expect(meta.errors).toEqual([]);
+        expect(root.props.children).toMatchObject([
+            {typeName: 'Button', props: {label: 'Go'}},
+            {typeName: 'Cta', props: {label: 'Again'}}
+        ]);
+    });
+
+    it('throws when the root is hidden from the model', () => {
+        const catalog = new ChatUiCatalog({components: [{...STACK, sendToModel: false}, METRIC]});
+        expect(() => toOpenUiLibrary(catalog, {root: 'Stack'})).toThrow(
+            `OpenUI root 'Stack' must be sent to the model`
+        );
+    });
+
     it('accepts an alias in a slot only where the slot accepts its component', () => {
         const {schema} = toOpenUiLibrary(createCatalog(), {
             root: 'Stack',

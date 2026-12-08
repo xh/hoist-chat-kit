@@ -484,6 +484,33 @@ its `metadata.meta` line.
 - **Source parts win.** In a reply that has source parts, markers cite those, as before, so that
   all of its markers share one set of numbers.
 
+### Keep a component out of the prompt
+
+An app that replaces a component may still hold replies that use the old one. Set
+`sendToModel: false` on the old spec. Those replies keep rendering, and new replies use only the
+current components:
+
+```typescript
+const catalog = new ChatUiCatalog({
+    components: [kpiStripSpec, {...oldKpisSpec, sendToModel: false}],
+    modes: ['tools', 'tags']
+});
+```
+
+The model is never told about the component. No prompt, tool schema, document tool or example
+names it, and neither does `toExport()`. The catalog still parses, checks and renders it, in a
+tool call, a tag, a document or an OpenUI program.
+
+- **Its tool stays, with `sendToModel: false`.** A client-mode chat adds the tool, so that a
+  stored `show_<name>` call renders, but never sends it. `toToolSchemas()` leaves it out.
+- **Stored replies stay in the history.** As with a tool's `sendToModel`, the flag covers the spec
+  only. The model still sees a past reply that used the component.
+- **One component must reach the model.** The catalog throws if every component sets
+  `sendToModel: false`. The OpenUI root must reach the model too.
+- **OpenUI reads it as it reads an alias.** The format's `schema` defines it, and slots accept it,
+  but no signature or example shows it. An alias may name it - see the
+  [OpenUI README](./openui/README.md#read-old-names-with-aliases).
+
 ### Read tags in a markdown answer
 
 A server agent can place components in its answer text, where they belong. The desktop message
@@ -833,7 +860,7 @@ browser, give a server-mode `ChatModel` the catalog. The chat adds the catalog's
 which render each call as the client tools do, with no `execute`, and are not sent to the model.
 
 `version` is an FNV-1a hash of the catalog's content: the names, descriptions, schemas, examples,
-slots, data props and `standalone` flags of its components, its modes, its instructions, its tag
+slots, data props, and `standalone` and `sendToModel` flags of its components, its modes, its instructions, its tag
 prefix and its limits. It covers the names and versions of the text formats too, unless they are
 the default tag format alone. Render functions do not count. A document keeps the
 `catalogVersion` it was written against. `migrations` upgrade a stored document from an older
@@ -1032,6 +1059,7 @@ An app can give a component another name, so read `kitComponent` to know a kit c
 | `rowProps` | `ChatUiRowPropSpec[]` | Array props with a cap of their own on inline items: each a `name` and a `maxInlineRows`, in place of the catalog's. A cap above the catalog's applies only to rows from a query. Default none. |
 | `stateProps` | `string[]` | Props that hold a value the user changes. `props` holds the current value, and `context.setProp()` writes one. Default none. |
 | `standalone` | `boolean` | False for a component that shows only inside a nested answer, with no tool or tag of its own. Default true. |
+| `sendToModel` | `boolean` | False for a component that the model is never told about. It still parses, checks and renders, for stored replies. See [Keep a component out of the prompt](#keep-a-component-out-of-the-prompt). Default true. |
 | `sources` | `(props, context) => ChatSourcePart[]` | The sources an element lists, read from its props, for citation markers in the same document. See [List the sources a document cites](#list-the-sources-a-document-cites). Default none. |
 | `compactFallback` | `boolean` | True for a small component that sits beside text, such as an icon. Its fallback is then a mark with the caption on hover, about the size of the component. Default false. |
 
@@ -1091,7 +1119,7 @@ from JSON cannot, as it holds no functions.
 | `name` | `string` | Name of the format, and its delivery mode in `modes`. Required. |
 | `version` | `string` | Changes when the format's options change the prompt or the parse. Hashed into the catalog's version when set. Optional. |
 | `parse` | `(text, ctx) => ChatUiTextSegment[]` | Split text into markdown and UI segments, in order. Runs on every change while the text streams. Required. |
-| `toPrompt` | `({catalog}, opts) => string` | The prompt section for the format: its grammar and its components. Required. |
+| `toPrompt` | `({catalog}, opts) => string` | The prompt section for the format: its grammar and its components. Leave out each component with `sendToModel: false`. Required. |
 | `toExport` | `({catalog}) => PlainObject` | The format's entry in `toExport().formats`, for a server. Optional. |
 
 `ctx` is a `ChatUiFormatContext`: the `catalog`, `isStreaming`, the `messageId` and `partId` of
