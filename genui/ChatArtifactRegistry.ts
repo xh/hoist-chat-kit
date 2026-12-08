@@ -228,6 +228,7 @@ export class ChatArtifactRegistry extends HoistBase {
      *      or rows past the inline ones with no data source.
      */
     lease(request: ChatDataRequest): ChatDataLease {
+        throwIf(this.isDestroyed, 'This ChatArtifactRegistry is destroyed.');
         const artifact = this.get(request.artifactId);
         throwIf(!artifact, `Unknown artifact '${request.artifactId}'.`);
 
@@ -337,8 +338,9 @@ export class ChatArtifactRegistry extends HoistBase {
 
     override destroy() {
         this.abortController.abort();
-        this.dropLeasedRows(null);
         super.destroy();
+        // After destroy, so that a consumer that leases again as its lease turns stale is refused.
+        this.dropLeasedRows(null);
     }
 
     //------------------
@@ -421,12 +423,17 @@ export class ChatArtifactRegistry extends HoistBase {
         if (!block.isSettled) block.abortController.abort();
     }
 
-    /** Drop the blocks of an artifact, or of all with a null id, and turn their leases stale. */
+    /**
+     * Drop the blocks of an artifact, or of all with a null id, and turn their leases stale. An
+     * action, and over a copy of the leases, so that a consumer that leases again as its lease
+     * turns stale never gets its new lease turned stale too.
+     */
+    @action
     private dropLeasedRows(id: string) {
-        this.blocks.forEach(block => {
+        [...this.blocks.values()].forEach(block => {
             if (id == null || block.artifactId === id) this.dropBlock(block);
         });
-        this.leases.forEach((_, lease) => {
+        [...this.leases.keys()].forEach(lease => {
             if (id == null || lease.request.artifactId === id) {
                 this.leases.set(lease, null);
                 lease.markStale();

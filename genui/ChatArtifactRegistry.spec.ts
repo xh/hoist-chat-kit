@@ -1,4 +1,5 @@
 import type {PlainObject} from '@xh/hoist/core';
+import {reaction} from '@xh/hoist/mobx';
 import {initTestAppAsync} from '@xh/hoist/test-support';
 import {range} from 'lodash';
 import {beforeAll, describe, expect, it, onTestFinished, vi} from 'vitest';
@@ -419,6 +420,31 @@ describe('ChatArtifactRegistry', () => {
                 expect(second).toMatchObject({state: 'failed', error: {message: 'Server down'}});
                 take(registry);
                 expect(calls).toHaveLength(2);
+            });
+
+            it('marks leases stale once when destroyed, and refuses new leases', () => {
+                const {dataSource, calls} = deferredSource(),
+                    registry = createRegistry({dataSource, artifacts: [wide('a', 50)]}),
+                    lease = take(registry),
+                    errors: unknown[] = [];
+                // A consumer that leases again as soon as its lease turns stale.
+                const dispose = reaction(
+                    () => lease.isStale,
+                    () => {
+                        try {
+                            take(registry);
+                        } catch (e) {
+                            errors.push(e);
+                        }
+                    }
+                );
+                onTestFinished(dispose);
+
+                registry.destroy();
+
+                expect(calls[0].spec.signal.aborted).toBe(true);
+                expect(calls).toHaveLength(1);
+                expect(errors).toMatchObject([{message: expect.stringContaining('destroyed')}]);
             });
 
             it('aborts loads in flight, and marks leases stale, when cleared', () => {
