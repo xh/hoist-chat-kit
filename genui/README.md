@@ -707,9 +707,13 @@ execute: async ({query}, {chatModel}) => {
 #### Give the chat a data source
 
 Rows not yet in the browser load through the chat's `ChatDataSource`. Each request names the
-artifact, the columns, the range, and a sort:
+artifact, the columns, the range, and a sort. A source that sorts sets `sorts: true`, and the app
+sets `ChatKit.defaults.sourceSorts` to match, at startup, before it builds the catalog:
 
 ```typescript
+// The catalog cannot see the source, so this tells its prompt that a large result can sort.
+ChatKit.defaults.sourceSorts = true;
+
 const chatModel = new ChatModel({
     transport,
     catalog,
@@ -919,10 +923,10 @@ The model learns the rule three ways:
 - **The specs state it.** The built-in table and chart specs by reference put the rule in their
   description, with the limit filled in. The catalog reads it once, as it is built, so set
   `ChatUiGrid.defaults.maxRows` and `ChatUiChart.defaults.maxRows` first, as for
-  `Formats.register()`. It travels with the prompt and the catalog's
-  export, so a server agent gets it with no code. Set `sourceSorts: true` on those specs when
-  the chat's data source sets `sorts: true`. The catalog builds one prompt for every chat, so it
-  cannot read the source.
+  `Formats.register()`. It travels with the prompt and the catalog's export, so a server agent
+  gets it with no code. Set `ChatKit.defaults.sourceSorts` to match `sorts` on the data source,
+  also before you build the catalog. The catalog builds one prompt for every chat, so it cannot
+  read the source. A spec's own `sourceSorts` option overrides the default for that spec.
 - **A client tool states it per result.** `describeArtifact(artifact, {dataSource, maxRows})`
   writes the line a tool returns: the id, the row count, the columns, and the views the result
   allows, by `planLoad()`. For example, "Artifact 'positions-1': 85,000 rows. Columns: symbol

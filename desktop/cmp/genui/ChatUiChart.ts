@@ -8,6 +8,7 @@ import {button} from '@xh/hoist/cmp/button';
 import {Icon} from '@xh/hoist/icon';
 import {action, computed, observableRef} from '@xh/hoist/mobx';
 import type {FormatRef} from '@xh/hoist/format';
+import {ChatKit} from '../../../core';
 import {
     chatChartViewProperties,
     ChatArtifactRegistry,
@@ -144,8 +145,8 @@ export interface ChatUiChartSpecOptions extends ChatUiSpecOptions {
 
     /**
      * True if the chat's data source sorts - its `sorts` is true. A chart by reference then tells
-     * the model that a result over `ChatUiChart.defaults.maxRows` may take a sort with its top. Set both together: the
-     * catalog builds its prompt once for every chat, so it cannot read the source. Default false.
+     * the model that a result over `ChatUiChart.defaults.maxRows` may take a sort with its top.
+     * Overrides `ChatKit.defaults.sourceSorts` for this spec. Default that setting.
      */
     sourceSorts?: boolean;
 }
@@ -285,19 +286,15 @@ function createInlineSpec(opts: ChatUiChartSpecOptions): ChatUiComponentSpec<Cha
 }
 
 function createRefSpec(opts: ChatUiChartSpecOptions): ChatUiComponentSpec<ChatUiChartRefSpecProps> {
-    const {
-        name = 'chart',
-        description = REF_DESCRIPTION,
-        height = null,
-        sourceSorts = false
-    } = opts;
+    const {name = 'chart', description = REF_DESCRIPTION, height = null} = opts;
 
     return {
         name,
         // Getters, as the grid's are. The load and the checks read the limit live. The catalog
         // reads the description once, as it is built, so the prompt states the limit set then.
         get description() {
-            const {maxRows} = CHAT_UI_CHART_DEFAULTS;
+            const {maxRows} = CHAT_UI_CHART_DEFAULTS,
+                sourceSorts = opts.sourceSorts ?? ChatKit.defaults.sourceSorts;
             return `${description.trim()} ${chartViewRule(maxRows, sourceSorts)}`;
         },
         props: {

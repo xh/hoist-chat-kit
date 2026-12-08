@@ -18,6 +18,7 @@ import {action, computed, observable} from '@xh/hoist/mobx';
 import {useComposedRefs, useOnResize} from '@xh/hoist/utils/react';
 import type {FormatRef} from '@xh/hoist/format';
 import {genDisplayName} from '@xh/hoist/data';
+import {ChatKit} from '../../../core';
 import {
     ChatArtifactRegistry,
     chatDataViewProperties,
@@ -118,9 +119,8 @@ export interface ChatUiGridSpecOptions extends ChatUiSpecOptions {
 
     /**
      * True if the chat's data source sorts - its `sorts` is true. A table by reference then tells
-     * the model that a result over `ChatUiGrid.defaults.maxRows` takes a sort. Set both together:
-     * the catalog builds its prompt once for every chat, so it cannot read the source. Default
-     * false.
+     * the model that a result over `ChatUiGrid.defaults.maxRows` takes a sort. Overrides
+     * `ChatKit.defaults.sourceSorts` for this spec. Default that setting.
      */
     sourceSorts?: boolean;
 }
@@ -134,7 +134,7 @@ export interface ChatUiGridSpecOptions extends ChatUiSpecOptions {
  * By default the model declares typed columns and writes the rows, which fill in as it streams.
  * With `byReference`, the model names an artifact instead. The card loads its preview rows, and the
  * full grid loads a result within `ChatUiGrid.defaults.maxRows` whole, or pages a larger one from a
- * chat's `ChatDataSource` that sorts. Set `sourceSorts` with such a source.
+ * chat's `ChatDataSource` that sorts. Set `ChatKit.defaults.sourceSorts` with such a source.
  *
  * ```ts
  * const catalog = new ChatUiCatalog({
@@ -331,13 +331,14 @@ function createInlineSpec(opts: ChatUiGridSpecOptions): ChatUiComponentSpec<Chat
 }
 
 function createRefSpec(opts: ChatUiGridSpecOptions): ChatUiComponentSpec<ChatUiGridRefSpecProps> {
-    const {name = 'grid', description = REF_DESCRIPTION, sourceSorts = false} = opts;
+    const {name = 'grid', description = REF_DESCRIPTION} = opts;
 
     return {
         name,
         // A getter, as for `dataProps`. The catalog reads it once, as it is built, so the prompt
-        // states the limit set then.
+        // states the limit and the source's sort as set then.
         get description() {
+            const sourceSorts = opts.sourceSorts ?? ChatKit.defaults.sourceSorts;
             return `${description.trim()} ${gridViewRule(CHAT_UI_GRID_DEFAULTS.maxRows, sourceSorts)}`;
         },
         props: {

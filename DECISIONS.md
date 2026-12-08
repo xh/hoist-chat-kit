@@ -3416,6 +3416,10 @@ cannot. It never runs a view over part of a result.
 - **Paged browse.** A full grid over a result past its limit pages from a source that `sorts`. A
   header sort loads again from the first row. It stops at `maxRows` loaded rows, and has no Find,
   filter, top or export.
+- **The prompt's view of the source.** The catalog builds one prompt for every chat, so it cannot
+  see the source each chat holds. `ChatKit.defaults.sourceSorts`, set to match `sorts`, tells the
+  reference specs whether a large result can sort. It spans the grid and the charts, so it is a
+  kit-wide setting, and a spec's own `sourceSorts` overrides it.
 - **Strict responses.** A source returns exactly the rows and every column a request names, or
   the load fails. A changed artifact under the same id drops its blocks.
 

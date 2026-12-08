@@ -5,7 +5,7 @@ import {div, fragment} from '@xh/hoist/cmp/layout';
 import {hoistCmp, type HoistProps, type PlainObject, uses, XH} from '@xh/hoist/core';
 import {initTestAppAsync} from '@xh/hoist/test-support';
 import {afterEach, beforeAll, beforeEach, describe, expect, it, onTestFinished, vi} from 'vitest';
-import {ChatModel, ChatSidePanelModel, type ChatTableRequest} from '../../../core';
+import {ChatKit, ChatModel, ChatSidePanelModel, type ChatTableRequest} from '../../../core';
 import {
     type ChatArtifact,
     ChatArtifactRegistry,
@@ -289,6 +289,34 @@ describe('ChatUiGrid', () => {
 
             ChatUiGrid.defaults.maxRows = 20_000;
             expect(sorts.description).toContain('A result of more than 20,000 rows');
+        });
+
+        it('states the sort rule from ChatKit.defaults.sourceSorts, unless a spec overrides it', () => {
+            onTestFinished(() => {
+                ChatKit.defaults.sourceSorts = false;
+            });
+            const SORTS = 'takes a sort, a top of up to 50,000, or both',
+                PLAIN = 'takes only a top of up to 50,000, in its own order',
+                CHART_SORTS = 'needs a top of up to 5,000, and may take a sort',
+                CHART_PLAIN = 'needs a top of up to 5,000, in its own order',
+                grid = chatUiGridSpec({byReference: true}),
+                chart = chatUiChartSpec({byReference: true}),
+                gridOff = chatUiGridSpec({byReference: true, sourceSorts: false}),
+                chartOff = chatUiChartSpec({byReference: true, sourceSorts: false}),
+                gridOn = chatUiGridSpec({byReference: true, sourceSorts: true}),
+                chartOn = chatUiChartSpec({byReference: true, sourceSorts: true});
+
+            expect(ChatKit.defaults.sourceSorts).toBe(false);
+            expect(grid.description).toContain(PLAIN);
+            expect(chart.description).toContain(CHART_PLAIN);
+            expect(gridOn.description).toContain(SORTS);
+            expect(chartOn.description).toContain(CHART_SORTS);
+
+            ChatKit.defaults.sourceSorts = true;
+            expect(grid.description).toContain(SORTS);
+            expect(chart.description).toContain(CHART_SORTS);
+            expect(gridOff.description).toContain(PLAIN);
+            expect(chartOff.description).toContain(CHART_PLAIN);
         });
 
         it('writes the limits set before the catalog is built into its tools and prompt', () => {

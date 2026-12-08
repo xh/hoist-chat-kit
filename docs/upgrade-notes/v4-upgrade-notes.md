@@ -468,7 +468,9 @@ grep -rnE "ChatDataHandle|getHandle|loadRangeAsync|dataHandle|context\.data|expo
 - Have the data source read `columns` and `sortBy`, return the requested columns, and set
   `sorts: true` if it sorts. Return whole results in column form, through `fromColumnar()`.
 - Remove any setting of `ChatUiGrid.defaults.exportConfirmAbove`.
-- Set `sourceSorts: true` on the table and chart specs by reference when the source sorts.
+- When the source sorts, set `ChatKit.defaults.sourceSorts = true` at startup, before you build
+  the catalog. The table and chart specs by reference then tell the model that a large result
+  can take a sort. A spec's own `sourceSorts` option overrides it.
 - Regenerate a catalog export for a server. The table and chart specs by reference now add the
   view rule to their description, even to one the app gives, so the catalog version changes -
   see Step 5.

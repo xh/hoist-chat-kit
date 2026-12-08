@@ -28,7 +28,8 @@
 * Added `ChatUiGrid.defaults.maxRows`, `ChatUiChart.defaults.maxRows`, `ChatDataSource.sorts` and
   `describeDataViewProblems()`.
 * The table and chart specs by reference state the views a large result allows in their description,
-  with their `maxRows` filled in. Added the `sourceSorts` spec option, for a source that sorts.
+  with their `maxRows` filled in. Added `ChatKit.defaults.sourceSorts`, for a source that sorts,
+  and a `sourceSorts` spec option that overrides it.
 * Added `describeArtifact()`, the line a client tool returns to tell the model an artifact's
   columns, row count and the views it allows.
 * A component or document call whose view of an artifact cannot show now fails at `execute` with the

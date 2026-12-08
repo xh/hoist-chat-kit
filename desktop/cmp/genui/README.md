@@ -942,12 +942,12 @@ and `description`, the text that tells the model when to use the component.
 | `chatUiGridSpec` | `maxRows` | `number` | Most rows the model may send inline. Default 100. |
 | | `maxColumns` | `number` | Most columns inline. Default 12. |
 | | `byReference` | `boolean` | Take an artifact and a view, not rows. Default false. |
-| | `sourceSorts` | `boolean` | By reference, tell the model that a large result takes a sort. Set it when the chat's data source sets `sorts`. Default false. |
+| | `sourceSorts` | `boolean` | By reference, tell the model that a large result takes a sort. Overrides `ChatKit.defaults.sourceSorts` for this spec. Default that setting. |
 | `chatUiChartSpec` | `maxSeries` | `number` | Most series inline. Default 8. |
 | | `maxPoints` | `number` | Most points per series inline. Default 500. |
 | | `height` | `number` | Chart body height, in pixels. Default the `--xh-chat-chart-height` variable. |
 | | `byReference` | `boolean` | Take an artifact and a chart view, not series. Default false. |
-| | `sourceSorts` | `boolean` | By reference, tell the model that a large result may take a sort with its top. Set it when the chat's data source sets `sorts`. Default false. |
+| | `sourceSorts` | `boolean` | By reference, tell the model that a large result may take a sort with its top. Overrides `ChatKit.defaults.sourceSorts` for this spec. Default that setting. |
 | `chatUiTimeSeriesChartSpec` | `maxRows` | `number` | Most rows inline, as from a `Query()`. Rows written out stop at `limits.maxInlineRows` if lower. A chart by reference loads up to `ChatUiChart.defaults.maxRows` instead. Default 5,000. |
 | | `maxSeries` | `number` | Most series the model may declare. Default 8. |
 | | `height` | `number` | Chart body height, in pixels. Default the `--xh-chat-chart-height` variable. |
@@ -988,6 +988,8 @@ would leave the prompt stating the old one.
 ```typescript
 ChatUiGrid.defaults.maxRows = 20_000;
 ChatUiChart.defaults.maxRows = 2_000;
+// With a data source that sets `sorts: true`.
+ChatKit.defaults.sourceSorts = true;
 const catalog = new ChatUiCatalog({components});
 ```
 
@@ -1143,7 +1145,8 @@ take in. For larger results, use a table by reference.
 A table or chart by reference never runs a view over part of a result. A view that needs the whole
 result, such as a filter, works only up to the component's `maxRows`. Over it, the component says
 why it cannot show the view. Have the tool filter on the server and return a smaller result. Set
-`sorts` on a source that can sort, so a large result can take a sort and a top.
+`sorts` on a source that can sort, with `ChatKit.defaults.sourceSorts` to match, so a large
+result can take a sort and a top.
 
 ### Expecting the source and the browser to sort text alike
 
