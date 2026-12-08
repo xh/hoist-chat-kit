@@ -136,6 +136,19 @@ describe('ChatUiFormat', () => {
             ).toEqual([]);
         });
 
+        it('is no stricter than Hoist while a reference streams', () => {
+            const catalog = createCatalog(),
+                format = {name: 'number', precision: null, colorSpec: {pos: 'my-up'}},
+                partial = catalog.validate('figure', {value: 1, format}, {isPartial: true});
+
+            // A partial error would show a fallback until the reference completes.
+            expect(partial).toEqual([]);
+            expect(catalog.validate('figure', {value: 1, format})).toEqual([]);
+            expect(
+                catalog.validate('figure', {value: 1, format: 12}, {isPartial: true})
+            ).not.toEqual([]);
+        });
+
         it('checks a copy of the schema as plain JSON Schema', () => {
             const catalog = new ChatUiCatalog({
                 components: [

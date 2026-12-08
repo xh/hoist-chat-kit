@@ -31,11 +31,11 @@ export interface ValidateSchemaOptions {
 
     /**
      * A check that takes the place of the schema for some of its subschemas, such as Hoist's own
-     * check of a format reference. Called for each subschema of a complete value, before the
-     * schema applies. Return the problems of the value, or null to check it against the subschema
-     * as usual. Not called while `isPartial`. Default none.
+     * check of a format reference. Called for each subschema, before the schema applies, with
+     * `isPartial`. Return the problems of the value, or null to check it against the subschema as
+     * usual. Default none.
      */
-    check?: (value: unknown, schema: PlainObject, path: string) => string[];
+    check?: (value: unknown, schema: PlainObject, path: string, isPartial: boolean) => string[];
 }
 
 /**
@@ -214,7 +214,7 @@ function checkValue(
 ) {
     if (!isPlainObject(schema)) return;
     const {isPartial, check} = ctx,
-        checked = check && !isPartial ? check(value, schema, path) : null;
+        checked = check ? check(value, schema, path, isPartial) : null;
     if (checked) {
         errors.push(...checked);
         return;

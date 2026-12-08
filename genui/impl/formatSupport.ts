@@ -25,10 +25,20 @@ export function isChatUiFormatSchema(schema: unknown): boolean {
  * Hoist's check of a format reference, in place of the JSON Schema, for a schema that
  * `chatUiFormatSchema()` returned - for the `check` option of `validateSchema()`. Null for any
  * other schema.
+ *
+ * While the value streams, a name or an option may be cut short, so any name or object passes.
+ * The trimmed schema would refuse options that Hoist accepts, and a partial error shows a
+ * fallback until the value completes.
  * @internal
  */
-export function checkFormatSchema(value: unknown, schema: PlainObject, path: string): string[] {
+export function checkFormatSchema(
+    value: unknown,
+    schema: PlainObject,
+    path: string,
+    isPartial: boolean
+): string[] {
     if (!isChatUiFormatSchema(schema)) return null;
+    if (isPartial && (isString(value) || isPlainObject(value))) return [];
     const type = FORMAT_SCHEMAS.get(schema);
     return Formats.validate(value, {path, type: type ?? undefined});
 }

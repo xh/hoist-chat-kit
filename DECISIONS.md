@@ -3352,8 +3352,8 @@ and sliders. The kit's own concepts go: the `ChatUiNumberFormat` names `currency
 - Validation stays Hoist's. The catalog knows the schema by the object `chatUiFormatSchema()`
   returned, as it knows an action schema. For a complete prop, it checks the value with
   `Formats.validate()` and the schema's type, in place of the JSON Schema. So any valid Hoist
-  reference passes, including options the schema leaves out. While a prop streams, the JSON
-  Schema applies, so a name still being written passes. The object branch of the schema does not
+  reference passes, including options the schema leaves out. While a prop streams, any name or
+  object passes, so the check is never stricter than Hoist's and shows no fallback in between. The object branch of the schema does not
   set `additionalProperties: false`, so a server that checks the schema accepts the same options.
 - The schema lists the presets of its type registered when it is built. The kit's spec factories
   build their schemas as they run, so an app registers presets before it builds its catalog. The
