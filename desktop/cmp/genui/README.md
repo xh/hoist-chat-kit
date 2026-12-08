@@ -348,12 +348,12 @@ the `x` column and the numeric `y` columns, one series each, or one per value of
 `x` column makes a time axis, which shows the column's date format, if it has one. A view with no
 numeric column says so, and offers the table.
 
-A chart by reference plots up to the spec's `maxRows` rows, 5,000 by default. The card loads only
-the columns it plots, draws its series and releases the rows. A result within the limit loads
-whole, and the view runs in the browser. A larger one takes a top within the limit, in a sort the
-source applies or in the result's own order, so a chart can plot "the top 10 by sales" of any
-result. Else the card says why it
-cannot chart the result, and offers the table where the full grid can show it.
+A chart by reference plots up to `ChatUiChart.defaults.maxRows` rows, 5,000 by default, for all
+three chart specs. The card loads only the columns it plots, draws its series and releases the
+rows. A result within the limit loads whole, and the view runs in the browser. A larger one takes
+a top within the limit, in a sort the source applies or in the result's own order, so a chart can
+plot "the top 10 by sales" of any result. Else the card says why it cannot chart the result, and
+offers the table where the full grid can show it.
 
 The expanded chart loads every column, so that a switch of x or y draws from rows already in the
 browser. It holds them while it is open. A chart request with no `maxRows` takes the default
@@ -386,13 +386,13 @@ prices = Query("get_prices", {symbol: "AAPL"}, {rows: []})
 chart = TimeSeriesChart(prices.rows, "date", ["close"], "AAPL", "1y")
 ```
 
-- **Data.** A string is an artifact id. The card loads up to `maxRows` rows, 5,000 by default,
-  and shows a notice with the table for a larger artifact. It loads only the columns the chart
-  plots, and passes only its `filter` to the load. A sort or a limit the chart applies runs in
-  the browser over the whole result, so a result over `maxRows` is refused, never cut to a top.
-  A list is the rows themselves. Rows
-  from a `Query()` are capped at the same `maxRows`. Rows the model writes out, in a tool call or
-  a document, are capped at the catalog's `limits.maxInlineRows`, 500 by default, if that is
+- **Data.** A string is an artifact id. The card loads up to `ChatUiChart.defaults.maxRows`
+  rows, 5,000 by default, and shows a notice with the table for a larger artifact. It loads only
+  the columns the chart plots, and passes only its `filter` to the load. A sort or a limit the
+  chart applies runs in the browser over the whole result, so a result over the limit is refused,
+  never cut to a top. A list is the rows themselves. Rows from a `Query()` are capped at the
+  spec's `maxRows` option, 5,000 by default. Rows the model writes out, in a tool call or a
+  document, are capped at the catalog's `limits.maxInlineRows`, 500 by default, if that is
   lower. Past the cap, the card says how many rows it got and how many it takes. Rows inline may
   hold at most 50 distinct fields, and the card reads only the fields the chart uses.
 - **Inline values.** The card reads numeric strings as numbers only in a series' `field`, and
@@ -945,14 +945,13 @@ and `description`, the text that tells the model when to use the component.
 | | `sourceSorts` | `boolean` | By reference, tell the model that a large result takes a sort. Set it when the chat's data source sets `sorts`. Default false. |
 | `chatUiChartSpec` | `maxSeries` | `number` | Most series inline. Default 8. |
 | | `maxPoints` | `number` | Most points per series inline. Default 500. |
-| | `maxRows` | `number` | Most rows of an artifact to chart, by reference, in the card and expanded. The load, the prompt and the checks all read it. Default 5,000. |
 | | `height` | `number` | Chart body height, in pixels. Default the `--xh-chat-chart-height` variable. |
 | | `byReference` | `boolean` | Take an artifact and a chart view, not series. Default false. |
 | | `sourceSorts` | `boolean` | By reference, tell the model that a large result may take a sort with its top. Set it when the chat's data source sets `sorts`. Default false. |
-| `chatUiTimeSeriesChartSpec` | `maxRows` | `number` | Most rows from an artifact or a `Query()`, in the card and expanded. Rows written out stop at `limits.maxInlineRows` if lower. Default 5,000. |
+| `chatUiTimeSeriesChartSpec` | `maxRows` | `number` | Most rows inline, as from a `Query()`. Rows written out stop at `limits.maxInlineRows` if lower. A chart by reference loads up to `ChatUiChart.defaults.maxRows` instead. Default 5,000. |
 | | `maxSeries` | `number` | Most series the model may declare. Default 8. |
 | | `height` | `number` | Chart body height, in pixels. Default the `--xh-chat-chart-height` variable. |
-| `chatUiCategoryChartSpec` | `maxRows` | `number` | Most rows from an artifact or a `Query()`, in the card and expanded. Rows written out stop at `limits.maxInlineRows` if lower. Default 5,000. |
+| `chatUiCategoryChartSpec` | `maxRows` | `number` | Most rows inline, as from a `Query()`. Rows written out stop at `limits.maxInlineRows` if lower. A chart by reference loads up to `ChatUiChart.defaults.maxRows` instead. Default 5,000. |
 | | `maxSeries` | `number` | Most series the model may declare. Default 8. |
 | | `height` | `number` | Chart body height, in pixels. Default the `--xh-chat-chart-height` variable. |
 | `chatUiStatCardStripSpec` | `maxItems` | `number` | Most figures. Default 4. |
@@ -993,6 +992,7 @@ ChatUiGrid.defaults.maxRows = 20_000;
 | `ChatUiGrid.defaults.previewRows` | 8 | Most rows the preview shows, and all a card by reference loads |
 | `ChatUiGrid.defaults.previewColumns` | 6 | Most columns the preview shows. A card by reference loads the first this many of the view. |
 | `ChatUiGrid.defaults.pageSize` | 1,000 | Rows per page of a full grid that pages a result over `maxRows` |
+| `ChatUiChart.defaults.maxRows` | 5,000 | Most rows a chart by reference loads, for the chart, the time series chart and the category chart, in the card and expanded. The load, the prompt and the checks at `execute` all read it. |
 | `ChatUiChart.defaults.maxInlineSeries` | 5 | Most series an inline chart draws |
 | `ChatUiChart.defaults.maxInlinePoints` | 500 | Most points per series an inline chart draws, sampled evenly |
 

@@ -3399,7 +3399,9 @@ cannot. It never runs a view over part of a result.
   The load hook, the `execute` check and the prompt all call it.
 - **Consumers.** A `dataProps` entry names its consumer, `previewGrid`, `fullGrid` or `chart`,
   and its `maxRows`. A grid card plans with the grid's limit, as it expands into the full grid.
-  Charts keep their own limit, default 5,000, apart from the grid's 50,000.
+  Charts keep their own limit, apart from the grid's. Each is one app-wide default,
+  `ChatUiGrid.defaults.maxRows` (50,000) and `ChatUiChart.defaults.maxRows` (5,000), which the
+  specs read as they are used, so the load, the checks and the prompt agree.
 - **One hook.** `useChatDataLoad()` and `ChatDataLoadModel` own the rules for every consumer,
   built-in or the app's: wait for complete props and for the element to scroll into view, plan,
   lease, apply the view, and release.

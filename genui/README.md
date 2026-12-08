@@ -925,8 +925,8 @@ The model learns the rule three ways:
   writes the line a tool returns: the id, the row count, the columns, and the views the result
   allows, by `planLoad()`. For example, "Artifact 'positions-1': 85,000 rows. Columns: symbol
   (string), pnl (number). Views: sort, and top up to 50,000. No filter." The line covers one
-  consumer's limit. An app that offers charts too should pass the lower limit, such as the
-  chart's 5,000, or return a line for each. A server tool states the row count and the columns,
+  consumer's limit. An app that offers charts too should pass the lower limit, such as
+  `ChatUiChart.defaults.maxRows`, or return a line for each. A server tool states the row count and the columns,
   which it knows.
 - **The call is checked.** At `execute`, a component or document tool call that names an artifact
   in the chat's registry is checked for unknown columns and against `planLoad()` for the consumer

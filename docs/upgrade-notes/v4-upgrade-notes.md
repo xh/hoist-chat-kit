@@ -447,8 +447,13 @@ say why they cannot. One rule, `planLoad()`, decides every load. See
   Next shows only when it pages a larger result. `ChatUiGrid.defaults.exportConfirmAbove` is gone,
   as a whole grid is capped at `maxRows` and a paged grid does not export.
 - `chatUiGrid()` and the chart cards take `load`, a `ChatDataLoadModel`, in place of `dataHandle`.
-- The expanded chart's silent cap of 10,000 rows is gone. It plots up to the chart spec's
-  `maxRows`, default 5,000. A chart request with no `maxRows` takes that default.
+- Charts by reference load up to one app-wide limit, `ChatUiChart.defaults.maxRows`, default
+  5,000, for the chart, the time series chart and the category chart, in the card and expanded.
+  The expanded chart's silent cap of 10,000 rows is gone. A chart request with no `maxRows` takes
+  the default.
+- `chatUiChartSpec()` no longer takes `maxRows`. Set `ChatUiChart.defaults.maxRows` at startup
+  instead. The `maxRows` option of `chatUiTimeSeriesChartSpec()` and `chatUiCategoryChartSpec()`
+  now caps inline rows only, such as the rows of a `Query()`.
 - Give each version of a result its own id. A changed artifact added under the same id drops the
   rows loaded for it, and changes what every earlier reply that names it shows.
 

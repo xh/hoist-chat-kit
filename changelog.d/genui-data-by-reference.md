@@ -11,6 +11,9 @@
   rows loaded so far.
 * `chatUiGrid()` and the chart cards take `load` in place of `dataHandle`. Removed
   `ChatUiGrid.defaults.exportConfirmAbove`.
+* `chatUiChartSpec()` no longer takes `maxRows`. Set `ChatUiChart.defaults.maxRows`, which every
+  chart by reference reads. The time series and category charts' `maxRows` now caps inline rows
+  only.
 
 ### 🎁 New Features
 
@@ -20,9 +23,10 @@
   its props complete and it scrolls into view.
 * A table by reference loads its preview rows only. Its full grid loads a result within
   `ChatUiGrid.defaults.maxRows` whole, and pages a larger one from a source that `sorts`.
-* Charts by reference load only the columns they plot, up to the spec's `maxRows`, and can plot a
-  top of any result. The expanded chart drops its silent cap of 10,000 rows.
-* Added `ChatUiGrid.defaults.maxRows`, `ChatDataSource.sorts` and `describeDataViewProblems()`.
+* Charts by reference load only the columns they plot, up to `ChatUiChart.defaults.maxRows`, and
+  can plot a top of any result. The expanded chart drops its silent cap of 10,000 rows.
+* Added `ChatUiGrid.defaults.maxRows`, `ChatUiChart.defaults.maxRows`, `ChatDataSource.sorts` and
+  `describeDataViewProblems()`.
 * The table and chart specs by reference state the views a large result allows in their description,
   with their `maxRows` filled in. Added the `sourceSorts` spec option, for a source that sorts.
 * Added `describeArtifact()`, the line a client tool returns to tell the model an artifact's
