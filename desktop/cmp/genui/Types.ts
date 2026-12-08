@@ -1,4 +1,10 @@
-import type {ChartColor} from '@xh/hoist/cmp/chart';
+import type {
+    CategoryChartConfig,
+    ChartColor,
+    TimeSeriesChartConfig,
+    XYChartConfig
+} from '@xh/hoist/cmp/chart';
+import type {PlainObject} from '@xh/hoist/core';
 import type {GridConfig} from '@xh/hoist/cmp/grid';
 import type {ChatTableRequest} from '../../../core';
 import type {ChatArtifact, ChatLoadPlan} from '../../../genui';
@@ -111,7 +117,64 @@ export interface ChatUiChartDefaults {
      * as each chart draws. Default 20.
      */
     splitLimit: number;
+
+    /**
+     * Config for each time series chart's Hoist `TimeSeriesChartModel`, in the card and expanded: a
+     * partial `TimeSeriesChartConfig`, or a function of the tier and the props that returns one.
+     * The model's props win over it, and it wins over the kit's own choices, such as the navigator
+     * and range buttons of the expanded chart. Any key but `store`, such as `legend`,
+     * `showNavigator`, `rangePresets`, `seriesDefaults`, `contextMenu`, `onPointClick` or
+     * `highchartsConfig`. It goes to Hoist as it is, so `range` and `rangePresets` take Hoist's
+     * ranges, not the model's tokens such as `1y`. The state keys, `range` and `rebase`, and a
+     * category chart's `type` and `stacking`, apply from the card's tier only: the expanded chart
+     * starts from what the card shows. A spec's `chartConfig` option replaces it. Read as each
+     * chart builds its model. Default null.
+     */
+    timeSeriesChartConfig: ChatUiChartConfig<TimeSeriesChartConfig>;
+
+    /** Config for each category chart's Hoist `CategoryChartModel`, as `timeSeriesChartConfig`. */
+    categoryChartConfig: ChatUiChartConfig<CategoryChartConfig>;
+
+    /** Config for each XY chart's Hoist `XYChartModel`, as `timeSeriesChartConfig`. */
+    xyChartConfig: ChatUiChartConfig<XYChartConfig>;
+
+    /**
+     * True to show the rebase switch in the toolbar of an expanded time series chart. The model's
+     * `showRebaseSwitch` wins, then a spec's option. Default true.
+     */
+    showRebaseSwitch: boolean;
+
+    /**
+     * True to show the chart type switch in the toolbar of an expanded category chart. The model's
+     * `showTypeSwitch` wins, then a spec's option. Default true.
+     */
+    showTypeSwitch: boolean;
+
+    /**
+     * True to show the stacking switch in the toolbar of an expanded category chart, where its
+     * series can stack. The model's `showStackingSwitch` wins, then a spec's option. Default true.
+     */
+    showStackingSwitch: boolean;
 }
+
+/** Where a chart draws: in its card, or in the expanded chart. */
+export type ChatUiChartTier = 'card' | 'expanded';
+
+/** Passed to a chart config function - see `ChatUiChartDefaults.timeSeriesChartConfig`. */
+export interface ChatUiChartConfigContext {
+    /** Where the chart draws. */
+    tier: ChatUiChartTier;
+
+    /** The chart's props, as the model wrote them, without the state props the user changes. */
+    props: PlainObject;
+}
+
+/**
+ * Config for a Hoist chart model that a chart component builds, as the app sets it: a partial
+ * config, or a function of the tier and the props that returns one. The kit owns the `store`.
+ */
+export type ChatUiChartConfig<C> =
+    Partial<Omit<C, 'store'>> | ((context: ChatUiChartConfigContext) => Partial<Omit<C, 'store'>>);
 
 /**
  * Colors of the values of columns, by column name and then value - see

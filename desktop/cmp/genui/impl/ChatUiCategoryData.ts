@@ -77,8 +77,7 @@ export function toCategorySeriesSpecs(
 
 /**
  * The Hoist definition of a category chart from its props. A bound `type` or `stacking` that is
- * not valid is none. The category axis has no title, as its labels name the categories, and a
- * card has little height to spare.
+ * not valid is none. It holds only what the props set - see `getCategoryKitDefaults()`.
  *
  * With the rows it draws, a series with no format, on an axis with none, takes its column's
  * format. A category column of dates takes its column's date format, if that keeps each date a
@@ -141,7 +140,7 @@ function toBaseCategoryChartSpec(
     return omitBy(
         {
             categoryField,
-            categoryTitle: '',
+            categoryTitle: props.categoryTitle,
             type,
             categoryColors: takesCategoryColors(type, series)
                 ? getValueColors(opts.valueColors, categoryField)
@@ -151,10 +150,25 @@ function toBaseCategoryChartSpec(
             stacking: toStacking(props.stacking),
             valueLines,
             categoryFormat: props.categoryFormat,
-            subtitle: props.subtitle
+            subtitle: props.subtitle,
+            legend: props.legend,
+            tooltip: props.tooltip
         },
         isNil
     ) as unknown as CategoryChartSpec;
+}
+
+/**
+ * The kit's own choices for a category chart, under the app's config and the props. The category
+ * axis has no title, as its labels name the categories, and a card has little height to spare.
+ * The card also cuts long category names short where the axis turns them, and keeps its legend
+ * close to the plot.
+ * @internal
+ */
+export function getCategoryKitDefaults(tier: 'card' | 'expanded'): PlainObject {
+    return tier === 'card'
+        ? {categoryTitle: '', highchartsConfig: CARD_HIGHCHARTS_CONFIG}
+        : {categoryTitle: ''};
 }
 
 /**
@@ -329,8 +343,16 @@ const NO_HIGHCHARTS = {allowHighchartsConfig: false},
         'colorBy',
         'format',
         'sumField',
-        'intermediateSumField'
+        'intermediateSumField',
+        'lineWidth',
+        'dashStyle',
+        'hidden',
+        'linkedTo'
     ],
+    CARD_HIGHCHARTS_CONFIG = {
+        xAxis: {labels: {style: {width: '80px', textOverflow: 'ellipsis'}}},
+        legend: {margin: 4, padding: 4}
+    },
     TYPE_NOUNS: Record<CategoryChartType, string> = {
         column: 'column',
         bar: 'bar',

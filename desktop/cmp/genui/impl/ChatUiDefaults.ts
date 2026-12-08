@@ -22,5 +22,11 @@ export const CHAT_UI_CHART_DEFAULTS: ChatUiChartDefaults = {
     maxInlineSeries: 5,
     maxInlinePoints: 500,
     valueColors: null,
-    splitLimit: 20
+    splitLimit: 20,
+    timeSeriesChartConfig: null,
+    categoryChartConfig: null,
+    xyChartConfig: null,
+    showRebaseSwitch: true,
+    showTypeSwitch: true,
+    showStackingSwitch: true
 };

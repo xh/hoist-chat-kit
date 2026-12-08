@@ -80,6 +80,14 @@ export interface ChatChartRequest {
 }
 
 /**
+ * Config for the Hoist model of an expanded chart, as a chart request carries it: a partial
+ * config, or a function of the tier and the props that returns one. See
+ * `ChatUiChartDefaults.timeSeriesChartConfig`.
+ */
+export type ChatChartConfigSource =
+    PlainObject | ((context: {tier: 'card' | 'expanded'; props: PlainObject}) => PlainObject);
+
+/**
  * A request to show a time series chart in the side panel, with its navigator and range buttons.
  * The kit renders it - see `ChatUiTimeSeriesChartView`.
  */
@@ -108,6 +116,13 @@ export interface ChatTimeSeriesChartRequest {
      * Most series one split series draws - the card's. Default `ChatUiChart.defaults.splitLimit`.
      */
     splitLimit?: number;
+
+    /**
+     * Config for the chart's Hoist model - the card's, if its spec sets one. Default the app-wide
+     * config, `ChatUiChart.defaults.timeSeriesChartConfig`. A partial config, or a function of the tier and the props
+     * that returns one.
+     */
+    chartConfig?: ChatChartConfigSource;
 
     /** Title for the panel - the card's title. */
     title?: string;
@@ -149,6 +164,13 @@ export interface ChatCategoryChartRequest {
      */
     splitLimit?: number;
 
+    /**
+     * Config for the chart's Hoist model - the card's, if its spec sets one. Default the app-wide
+     * config, `ChatUiChart.defaults.categoryChartConfig`. A partial config, or a function of the tier and the props
+     * that returns one.
+     */
+    chartConfig?: ChatChartConfigSource;
+
     /** Title for the panel - the card's title. */
     title?: string;
 
@@ -188,6 +210,13 @@ export interface ChatXYChartRequest {
      * Most series one split series draws - the card's. Default `ChatUiChart.defaults.splitLimit`.
      */
     splitLimit?: number;
+
+    /**
+     * Config for the chart's Hoist model - the card's, if its spec sets one. Default the app-wide
+     * config, `ChatUiChart.defaults.xyChartConfig`. A partial config, or a function of the tier and the props
+     * that returns one.
+     */
+    chartConfig?: ChatChartConfigSource;
 
     /** Title for the panel - the card's title. */
     title?: string;

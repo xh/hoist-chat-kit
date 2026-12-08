@@ -2,8 +2,9 @@
 
 * Added `chatUiXYChartSpec()`, a generative UI chart over Hoist's `XYChartModel`. It draws one point
   per row as a scatter, a bubble or a line, with split series and point labels, by reference or
-  inline. Expand opens `ChatUiXYChartView`, by a new `xyChart` side panel request. An app with its
-  own `ChatSidePanelHost` must handle that request - see the v4 upgrade notes. A bubble needs the
+  inline. The model also sets Hoist's legend, tooltip and point markers. Expand opens
+  `ChatUiXYChartView`, by a new `xyChart` side panel request. An app with its own
+  `ChatSidePanelHost` must handle that request - see the v4 upgrade notes. A bubble needs the
   Highcharts `highcharts-more` module.
 * Added `ChatUiChart.defaults.valueColors`, colors of the values of columns, such as `{sector:
   {Technology: '#1f77b4'}}`. The time series, category and XY charts color a series split by a

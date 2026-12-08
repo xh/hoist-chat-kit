@@ -40,6 +40,7 @@ import {
     chatUiCategoryChartSpec
 } from './ChatUiCategoryChart';
 import {ChatUiChartCardModel} from './impl/ChatUiChartCard';
+import {CHAT_UI_CHART_DEFAULTS} from './impl/ChatUiDefaults';
 import type {ChatUiChartViewModel} from './impl/ChatUiExpandedChart';
 import {chatUiStackSpec} from './ChatUiStack';
 
@@ -70,7 +71,12 @@ describe('chatUiCategoryChartSpec', () => {
                 'valueLines',
                 'filter',
                 'categoryFormat',
-                'subtitle'
+                'subtitle',
+                'categoryTitle',
+                'legend',
+                'tooltip',
+                'showTypeSwitch',
+                'showStackingSwitch'
             ]);
             expect(spec.props.properties.subtitle).toMatchObject({type: 'string', maxLength: 160});
             expect(spec.props.required).toEqual(['data', 'categoryField', 'series']);
@@ -89,7 +95,9 @@ describe('chatUiCategoryChartSpec', () => {
                 'max'
             ]);
             expect(JSON.stringify(spec.props)).not.toContain('highchartsConfig');
-            expect(JSON.stringify(spec.props)).not.toContain('hidden');
+            expect(Object.keys(spec.props.properties.series.items.anyOf[1].properties)).toEqual(
+                expect.arrayContaining(['dashStyle', 'id', 'lineWidth', 'hidden', 'linkedTo'])
+            );
         });
 
         it('takes an artifact id or rows in data, up to its row cap', () => {
@@ -235,7 +243,6 @@ describe('chatUiCategoryChartSpec', () => {
                 })
             ).toEqual({
                 categoryField: 'sector',
-                categoryTitle: '',
                 series: [{id: 'pnl', field: 'pnl'}]
             });
             expect(
@@ -1034,6 +1041,133 @@ describe('chatUiCategoryChartSpec', () => {
         });
     });
 
+    describe("the app's config and the model's settings", () => {
+        it("passes the model's series and chart settings through, as Hoist names them", () => {
+            const props = {
+                categoryField: 'sector',
+                series: [
+                    {field: 'pnl', id: 'p'},
+                    {field: 'ret', type: 'line' as const, linkedTo: 'p', lineWidth: 3},
+                    {field: 'gross', dashStyle: 'dot' as const, hidden: true}
+                ],
+                categoryTitle: 'Sector',
+                legend: {position: 'right' as const},
+                tooltip: {mode: 'single' as const}
+            };
+            expect(toCategoryChartSpec(props)).toMatchObject({
+                categoryTitle: 'Sector',
+                legend: {position: 'right'},
+                tooltip: {mode: 'single'},
+                series: [
+                    {id: 'p', field: 'pnl'},
+                    {id: 'ret', field: 'ret', type: 'line', linkedTo: 'p', lineWidth: 3},
+                    {id: 'gross', field: 'gross', dashStyle: 'dot', hidden: true}
+                ]
+            });
+            expect(validateCategoryChartProps({data: 'pnl-1', ...props})).toEqual([]);
+        });
+
+        it("puts the app's config between the kit's choices and the props", () => {
+            setDefault('categoryChartConfig', {
+                categoryTitle: 'Sector',
+                legend: {position: 'top'},
+                highchartsConfig: {legend: {margin: 10}}
+            });
+            const models = trackChartModels();
+            renderInHost(chatUiCategoryChart({...inlineProps(), legend: {position: 'left'}}));
+
+            const [model] = models();
+            expect(model.categoryTitle).toBe('Sector');
+            expect(model.legend).toEqual({position: 'left'});
+            // The app's Highcharts options merge over the card's own.
+            expect(model.highchartsConfig).toMatchObject({
+                legend: {margin: 10, padding: 4},
+                xAxis: {labels: {style: {width: '80px'}}}
+            });
+        });
+
+        it('gives the category axis no title by default, and the title the model sets', () => {
+            const models = trackChartModels();
+            renderInHost(chatUiCategoryChart(inlineProps()));
+            renderInHost(chatUiCategoryChart({...inlineProps(), categoryTitle: 'Sector'}));
+            expect(models().map(it => it.categoryTitle)).toEqual(['', 'Sector']);
+        });
+
+        it("hides the expanded chart's switches as the app or the model says", async () => {
+            setDefault('showTypeSwitch', false);
+            const {modelRef, built} = trackViewChartModels();
+            const {unmount} = renderInHost(
+                chatUiCategoryChartView({modelRef, request: fundRequest()})
+            );
+            await waitFor(() => expect(built.length).toBeGreaterThan(0));
+            expect(screen.queryByRole('radio', {name: 'Bar'})).toBeNull();
+            expect(screen.getByRole('radio', {name: 'Stacked'})).toBeTruthy();
+            unmount();
+
+            renderInHost(
+                chatUiCategoryChartView({
+                    modelRef,
+                    request: fundRequest({showTypeSwitch: true, showStackingSwitch: false})
+                })
+            );
+            await waitFor(() => expect(screen.getByRole('radio', {name: 'Bar'})).toBeTruthy());
+            expect(screen.queryByRole('radio', {name: 'Stacked'})).toBeNull();
+        });
+
+        it("keeps a card unstacked, over the app's default, once the user picks none", () => {
+            setDefault('categoryChartConfig', {stacking: 'normal'});
+            const sidePanel = new ChatSidePanelModel(),
+                models = trackChartModels(),
+                onPropChange = vi.fn(),
+                props = {
+                    ...inlineProps(),
+                    series: [{field: 'pnl', splitBy: 'fund'}],
+                    rows: FUND_ROWS,
+                    onPropChange
+                };
+            onTestFinished(() => sidePanel.destroy());
+            const {rerender} = renderInHost(chatUiCategoryChart(props), {sidePanel});
+            expect(models()[0].stacking).toBe('normal');
+
+            fireEvent.click(screen.getByRole('button', {name: 'Expand P&L'}));
+            const request = sidePanel.request as ChatCategoryChartRequest;
+            expect(request.props.stacking).toBe('normal');
+            act(() => request.onStateChange({type: 'bar', stacking: null}));
+            expect(models()[0].stacking).toBeNull();
+            expect(onPropChange).toHaveBeenCalledWith('stacking', null);
+            expect(onPropChange).toHaveBeenCalledWith('type', 'bar');
+
+            // The props the chat writes back, then new rows, as a Query that runs again.
+            rerender(
+                inHost(chatUiCategoryChart({...props, type: 'bar', stacking: null}), sidePanel)
+            );
+            rerender(
+                inHost(
+                    chatUiCategoryChart({
+                        ...props,
+                        type: 'bar',
+                        stacking: null,
+                        rows: FUND_ROWS.map(it => ({...it, pnl: it.pnl + 1}))
+                    }),
+                    sidePanel
+                )
+            );
+            expect(models()[0].stacking).toBeNull();
+        });
+
+        it("keeps the user's stacking over the app's default stacking", async () => {
+            setDefault('categoryChartConfig', {stacking: 'normal'});
+            const {modelRef, built} = trackViewChartModels();
+            renderInHost(
+                chatUiCategoryChartView({modelRef, request: fundRequest({stacking: 'normal'})})
+            );
+            await waitFor(() => expect(built.length).toBeGreaterThan(0));
+            expect(built[0].stacking).toBe('normal');
+            act(() => fireEvent.click(screen.getByRole('radio', {name: 'Unstacked'})));
+            expect(built[0].stacking).toBeNull();
+        });
+    });
+
     describe('in OpenUI Lang', () => {
         it('parses a positional call over a Query result, which validates and renders', async () => {
             let resolveRows: (value: PlainObject) => void;
@@ -1161,6 +1295,43 @@ const SECTOR_ROWS = [
         {sector: 'Energy', fund: 'Alpha', pnl: -100_000},
         {sector: 'Energy', fund: 'Beta', pnl: -200_000}
     ];
+
+// Set an app-wide chart default for one test.
+function setDefault<K extends keyof typeof CHAT_UI_CHART_DEFAULTS>(
+    key: K,
+    value: (typeof CHAT_UI_CHART_DEFAULTS)[K]
+) {
+    const was = CHAT_UI_CHART_DEFAULTS[key];
+    CHAT_UI_CHART_DEFAULTS[key] = value;
+    onTestFinished(() => {
+        CHAT_UI_CHART_DEFAULTS[key] = was;
+    });
+}
+
+// A request for an expanded chart of P&L by sector, split by fund.
+function fundRequest(props: PlainObject = {}): ChatCategoryChartRequest {
+    const registry = new ChatArtifactRegistry({
+        artifacts: [
+            {
+                id: 'funds-1',
+                columns: [
+                    {name: 'sector', type: 'string'},
+                    {name: 'fund', type: 'string'},
+                    {name: 'pnl', type: 'number'}
+                ],
+                rows: FUND_ROWS,
+                totalRows: FUND_ROWS.length
+            }
+        ]
+    });
+    onTestFinished(() => registry.destroy());
+    return {
+        type: 'categoryChart',
+        artifactId: 'funds-1',
+        registry,
+        props: {categoryField: 'sector', series: [{field: 'pnl', splitBy: 'fund'}], ...props}
+    };
+}
 
 function inlineProps(): ChatUiCategoryChartProps {
     return {title: 'P&L', categoryField: 'sector', series: ['pnl'], rows: SECTOR_ROWS};

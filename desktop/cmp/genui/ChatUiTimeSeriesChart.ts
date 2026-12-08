@@ -3,12 +3,16 @@ import type {ReactNode} from 'react';
 import {
     type ChartColor,
     type ChartDashStyle,
+    type ChartLegendSpec,
+    type ChartTooltipSpec,
     type TimeBandSpec,
     timeSeriesChart,
     type TimeSeriesChartConfig,
     TimeSeriesChartModel,
     type TimeMarkerSpec,
+    type TimeSeriesCrosshairSpec,
     type TimeSeriesPaneSpec,
+    type TimeSeriesRange,
     type TimeSeriesRebase,
     type TimeSeriesType,
     type ValueLineSpec
@@ -48,7 +52,10 @@ import {
     CHART_FIELD_SCHEMA,
     CHART_ID_SCHEMA,
     CHART_LABEL_SCHEMA,
+    CHART_LEGEND_SCHEMA,
     CHART_SERIES_DESCRIPTION,
+    CHART_SERIES_DISPLAY_PROPERTIES,
+    CHART_TOOLTIP_SCHEMA,
     CHART_VALUE_LINES_SCHEMA,
     CHART_DATA_SCHEMA,
     chartAxisProperties,
@@ -63,12 +70,12 @@ import {
     isSameRange,
     getTimeSeriesFrameFields,
     TIME_SERIES_RANGE_TOKENS,
-    toHoistRange,
-    toRebase,
+    toStateRange,
+    toStateRebase,
     toTimeSeriesSpec,
     validateTimeSeriesChartProps
 } from './impl/ChatUiTimeSeriesData';
-import type {ChatUiSpecOptions, ChatUiValueColors} from './Types';
+import type {ChatUiChartConfig, ChatUiSpecOptions, ChatUiValueColors} from './Types';
 import './ChatUiChart.scss';
 
 /**
@@ -99,6 +106,18 @@ export interface ChatUiTimeSeriesShorthand {
 
     /** True to keep the values of this series while the chart rebases, as for a volume. */
     excludeFromRebase?: boolean;
+
+    /** Unique id, for another series' `linkedTo`. Default the field, and its `splitBy` if any. */
+    id?: string;
+
+    /** Line width in pixels. */
+    lineWidth?: number;
+
+    /** True to hide the series until the user shows it. */
+    hidden?: boolean;
+
+    /** Id of a series to show and hide with. This series has no legend item of its own. */
+    linkedTo?: string;
 }
 
 /** A value axis of a {@link ChatUiTimeSeriesChart}, as written by the model. */
@@ -175,6 +194,39 @@ export interface ChatUiTimeSeriesChartSpecProps {
 
     /** Subtitle, shown in the chart under the title. */
     subtitle?: string;
+
+    /**
+     * True to show the navigator under the chart. Default none on the card, and shown in the
+     * expanded chart.
+     */
+    showNavigator?: boolean;
+
+    /**
+     * Range buttons, as range tokens. An empty list shows none. Default none on the card, and
+     * the buttons that fit the span of the data in the expanded chart.
+     */
+    rangePresets?: string[];
+
+    /**
+     * The base of a rebase: `visibleStart`, the first visible point, or a `YYYY-MM-DD` date.
+     * Default `visibleStart`.
+     */
+    rebaseFrom?: string;
+
+    /** False for a true time scale, where gaps such as weekends show. Default true. */
+    collapseGaps?: boolean;
+
+    /** The legend, as Hoist's. */
+    legend?: ChartLegendSpec;
+
+    /** The tooltip, as Hoist's. */
+    tooltip?: ChartTooltipSpec;
+
+    /** The crosshair, as Hoist's. */
+    crosshair?: TimeSeriesCrosshairSpec;
+
+    /** False to hide the rebase switch of the expanded chart. Default true. */
+    showRebaseSwitch?: boolean;
 }
 
 /** Options for {@link chatUiTimeSeriesChartSpec}. */
@@ -202,6 +254,18 @@ export interface ChatUiTimeSeriesChartSpecOptions extends ChatUiSpecOptions {
     splitLimit?: number;
 
     /**
+     * Config for this spec's Hoist `TimeSeriesChartModel`s, in the card and expanded. Replaces
+     * `ChatUiChart.defaults.timeSeriesChartConfig` - see there.
+     */
+    chartConfig?: ChatUiChartConfig<TimeSeriesChartConfig>;
+
+    /**
+     * True to show the rebase switch of the expanded chart. The model's `showRebaseSwitch` wins.
+     * Default `ChatUiChart.defaults.showRebaseSwitch`.
+     */
+    showRebaseSwitch?: boolean;
+
+    /**
      * Height of the chart body, in pixels. Default the `--xh-chat-chart-height` CSS variable: 220
      * px, and 160 px at compact density.
      */
@@ -214,9 +278,10 @@ export interface ChatUiTimeSeriesChartSpecOptions extends ChatUiSpecOptions {
  * OpenUI `Query()`, or a short series it writes out. It picks the date column and the series,
  * and may rebase them, pick a range, and add panes, axes and annotations.
  *
- * The card is compact, with no navigator or range buttons. Expand opens the full chart, with
- * both, in the chat's side panel or a dialog. `range` and `rebase` are state props: a user's zoom
- * writes `range` back, and an OpenUI `$variable` can drive either.
+ * The card is compact, with no navigator or range buttons by default. Expand opens the full
+ * chart, with both and a rebase switch by default, in the chat's side panel or a dialog. The
+ * model can set each, and the app sets its own defaults with `chartConfig`. `range` and `rebase`
+ * are state props: a user's zoom writes `range` back, and an OpenUI `$variable` can drive either.
  *
  * Requires Highcharts Stock, installed by the app - see Hoist's `cmp/chart` README. Without it,
  * the chart shows Hoist's error placeholder.
@@ -233,7 +298,9 @@ export function chatUiTimeSeriesChartSpec(
         maxSeries = 8,
         height = null,
         valueColors,
-        splitLimit
+        splitLimit,
+        chartConfig,
+        showRebaseSwitch
     } = opts;
 
     return {
@@ -347,6 +414,38 @@ export function chatUiTimeSeriesChartSpec(
                     type: 'string',
                     maxLength: 160,
                     description: 'Short subtitle, shown in the chart under the title.'
+                },
+                showNavigator: {
+                    type: 'boolean',
+                    description: 'The navigator under the chart. Default only when expanded.'
+                },
+                rangePresets: {
+                    type: 'array',
+                    maxItems: RANGE_TOKENS.length,
+                    description:
+                        'Range buttons, as tokens. [] for none. Default only when expanded, ' +
+                        'those that fit the data.',
+                    items: {enum: RANGE_TOKENS}
+                },
+                rebaseFrom: {
+                    type: 'string',
+                    pattern: '^(visibleStart|\\d{4}-\\d{2}-\\d{2})$',
+                    description: 'Base of a rebase: "visibleStart" (default) or a date.'
+                },
+                collapseGaps: {
+                    type: 'boolean',
+                    description: 'False to show gaps such as weekends. Default true.'
+                },
+                legend: CHART_LEGEND_SCHEMA,
+                tooltip: CHART_TOOLTIP_SCHEMA,
+                crosshair: {
+                    type: 'object',
+                    additionalProperties: false,
+                    properties: {enabled: {type: 'boolean'}}
+                },
+                showRebaseSwitch: {
+                    type: 'boolean',
+                    description: 'False to hide the rebase switch when expanded.'
                 }
             }
         },
@@ -368,12 +467,14 @@ export function chatUiTimeSeriesChartSpec(
                 );
             return chatUiTimeSeriesChart({
                 ...props,
+                showRebaseSwitch: props.showRebaseSwitch ?? showRebaseSwitch,
                 rows: isArray(data) ? data : null,
                 load,
                 registry: artifacts,
                 maxRows: CHAT_UI_CHART_DEFAULTS.maxRows,
                 valueColors,
                 splitLimit,
+                chartConfig,
                 isPartial,
                 isLoading,
                 height,
@@ -466,7 +567,8 @@ function seriesSchema(): PlainObject {
             excludeFromRebase: {
                 type: 'boolean',
                 description: 'True to keep raw values while rebased, as for a volume.'
-            }
+            },
+            ...CHART_SERIES_DISPLAY_PROPERTIES
         }
     };
 }
@@ -474,6 +576,24 @@ function seriesSchema(): PlainObject {
 class ChatUiTimeSeriesChartLocalModel extends ChatUiChartCardModel<TimeSeriesChartModel> {
     override get props(): ChatUiTimeSeriesChartProps {
         return this.componentProps as ChatUiTimeSeriesChartProps;
+    }
+
+    protected override get chartKind() {
+        return 'timeSeries' as const;
+    }
+
+    /** The range the props set, else the app's config's - see `toStateRange()`. */
+    get range(): TimeSeriesRange {
+        return toStateRange(this.props.range, this.chartConfig.spec.range);
+    }
+
+    /** The rebase the props set, else the app's config's - see `toStateRebase()`. */
+    get rebase(): TimeSeriesRebase {
+        return toStateRebase(this.props.rebase, this.chartConfig.spec.rebase);
+    }
+
+    protected override get stateProps(): string[] {
+        return STATE_PROPS;
     }
 
     override onLinked() {
@@ -510,6 +630,7 @@ class ChatUiTimeSeriesChartLocalModel extends ChatUiChartCardModel<TimeSeriesCha
             maxRows: props.maxRows,
             valueColors: this.valueColors,
             splitLimit: this.splitLimit,
+            chartConfig: props.chartConfig,
             onStateChange: ({range, rebase}) =>
                 this.applyState(this.chartModel, range as ChatUiTimeSeriesRange, rebase)
         };
@@ -541,36 +662,37 @@ class ChatUiTimeSeriesChartLocalModel extends ChatUiChartCardModel<TimeSeriesCha
     }
 
     protected override withState(spec: TimeSeriesChartSpec): TimeSeriesChartSpec {
-        const {range, rebase} = this.props;
-        return {...spec, range: toHoistRange(range), rebase: toRebase(rebase)};
+        return {...spec, range: this.range, rebase: this.rebase};
     }
 
     protected override createChartModel(config: PlainObject): TimeSeriesChartModel {
         return new TimeSeriesChartModel(config as TimeSeriesChartConfig);
     }
 
+    // A range or rebase from the props, or the expanded chart, by the same rule as the getters.
     @action
     private applyState(
         chartModel: TimeSeriesChartModel,
-        range: ChatUiTimeSeriesRange,
+        range: ChatUiTimeSeriesRange | TimeSeriesRange,
         rebase: string
     ) {
         if (!chartModel) return;
-        const hoistRange = toHoistRange(range);
+        const {spec} = this.chartConfig,
+            hoistRange = toStateRange(range, spec.range);
         if (!isSameRange(chartModel.range, hoistRange)) chartModel.setRange(hoistRange);
-        const rebaseMode = toRebase(rebase);
+        const rebaseMode = toStateRebase(rebase, spec.rebase);
         if (chartModel.rebase !== rebaseMode) chartModel.setRebase(rebaseMode);
     }
 
-    // Write the chart's state back to the props, where it differs.
+    // Write the chart's state back to the props, where it differs from what they show.
     private writeState() {
         const {chartModel, props} = this,
             {onPropChange} = props;
         if (!chartModel || !onPropChange) return;
-        if (!isSameRange(toHoistRange(props.range), chartModel.range)) {
+        if (!isSameRange(this.range, chartModel.range)) {
             onPropChange('range', fromHoistRange(chartModel.range));
         }
-        if (toRebase(props.rebase) !== chartModel.rebase) {
+        if (this.rebase !== chartModel.rebase) {
             onPropChange('rebase', chartModel.rebase);
         }
     }

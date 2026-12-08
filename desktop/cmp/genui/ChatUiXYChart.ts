@@ -2,10 +2,14 @@ import {isArray, omit} from 'lodash';
 import type {ReactNode} from 'react';
 import {
     type ChartColor,
+    type ChartDashStyle,
+    type ChartLegendSpec,
+    type ChartTooltipSpec,
     type ValueLineSpec,
     xyChart,
     type XYChartConfig,
     XYChartModel,
+    type XYMarkerSpec,
     type XYSeriesType
 } from '@xh/hoist/cmp/chart';
 // Hoist preview APIs, used by design - see D141 in DECISIONS.md.
@@ -39,6 +43,8 @@ import {
     CHART_FIELD_SCHEMA,
     CHART_ID_SCHEMA,
     CHART_LABEL_SCHEMA,
+    CHART_LEGEND_SCHEMA,
+    CHART_SERIES_DISPLAY_PROPERTIES,
     CHART_VALUE_COLOR_SCHEMA,
     CHART_VALUE_LINES_SCHEMA,
     chartAxisProperties,
@@ -56,7 +62,7 @@ import {
     validateXYChartProps
 } from './impl/ChatUiXYData';
 import type {ChatDataFrame} from '../../../genui';
-import type {ChatUiSpecOptions, ChatUiValueColors} from './Types';
+import type {ChatUiChartConfig, ChatUiSpecOptions, ChatUiValueColors} from './Types';
 import './ChatUiChart.scss';
 
 /** A series of a {@link ChatUiXYChart}, as written by the model. */
@@ -80,6 +86,19 @@ export interface ChatUiXYSeries {
     format?: FormatRef;
     /** True to draw each point's label beside it. Needs the chart's `labelField`. */
     showLabels?: boolean;
+    /** Unique id, for another series' `linkedTo`. Default the field, and its `splitBy` if any. */
+    id?: string;
+    /** The point marker: its symbol and radius, as Hoist's. */
+    marker?: XYMarkerSpec;
+    /** Line width in pixels, for line and spline series. */
+    lineWidth?: number;
+    dashStyle?: ChartDashStyle;
+    /** Bubble only: how the size displays in tooltips, as a Hoist number format reference. */
+    sizeFormat?: FormatRef;
+    /** True to hide the series until the user shows it. */
+    hidden?: boolean;
+    /** Id of a series to show and hide with. This series has no legend item of its own. */
+    linkedTo?: string;
 }
 
 /** The x axis of a {@link ChatUiXYChart}, as written by the model. */
@@ -160,6 +179,12 @@ export interface ChatUiXYChartSpecProps {
 
     /** Subtitle, shown in the chart under the title. */
     subtitle?: string;
+
+    /** The legend, as Hoist's. */
+    legend?: ChartLegendSpec;
+
+    /** The tooltip, as Hoist's. An XY chart's tooltip shows one point. */
+    tooltip?: Omit<ChartTooltipSpec, 'mode'>;
 }
 
 /** Options for {@link chatUiXYChartSpec}. */
@@ -195,6 +220,12 @@ export interface ChatUiXYChartSpecOptions extends ChatUiSpecOptions {
     splitLimit?: number;
 
     /**
+     * Config for this spec's Hoist `XYChartModel`s, in the card and expanded. Replaces
+     * `ChatUiChart.defaults.xyChartConfig` - see `timeSeriesChartConfig` there.
+     */
+    chartConfig?: ChatUiChartConfig<XYChartConfig>;
+
+    /**
      * Height of the chart body, in pixels. Default the `--xh-chat-chart-height` CSS variable: 220
      * px, and 160 px at compact density.
      */
@@ -226,7 +257,8 @@ export function chatUiXYChartSpec(
             maxSeries = 8,
             height = null,
             valueColors,
-            splitLimit
+            splitLimit,
+            chartConfig
         } = opts,
         seriesTypes = getOfferedSeriesTypes(XY_SERIES_TYPES, opts.seriesTypes, 'chatUiXYChartSpec'),
         description = opts.description ?? getDescription(seriesTypes);
@@ -318,6 +350,12 @@ export function chatUiXYChartSpec(
                     type: 'string',
                     maxLength: 160,
                     description: 'Short subtitle, shown in the chart under the title.'
+                },
+                legend: CHART_LEGEND_SCHEMA,
+                tooltip: {
+                    type: 'object',
+                    additionalProperties: false,
+                    properties: {enabled: {type: 'boolean'}}
                 }
             }
         },
@@ -344,6 +382,7 @@ export function chatUiXYChartSpec(
                 maxRows: CHAT_UI_CHART_DEFAULTS.maxRows,
                 valueColors,
                 splitLimit,
+                chartConfig,
                 isPartial,
                 isLoading,
                 height
@@ -433,7 +472,21 @@ function seriesSchema(types: XYSeriesType[]): PlainObject {
             showLabels: {
                 type: 'boolean',
                 description: "True to draw each point's label beside it. Needs labelField."
-            }
+            },
+            marker: {
+                type: 'object',
+                additionalProperties: false,
+                properties: {
+                    symbol: {enum: ['circle', 'square', 'diamond', 'triangle', 'triangle-down']},
+                    radius: {type: 'number', minimum: 1, maximum: 20}
+                }
+            },
+            dashStyle: CHART_DASH_SCHEMA,
+            sizeFormat: chatUiFormatSchema({
+                type: 'number',
+                description: 'Bubble only: number format of the size in tooltips.'
+            }),
+            ...CHART_SERIES_DISPLAY_PROPERTIES
         }
     };
 }
@@ -441,6 +494,10 @@ function seriesSchema(types: XYSeriesType[]): PlainObject {
 class ChatUiXYChartLocalModel extends ChatUiChartCardModel<XYChartModel> {
     override get props(): ChatUiXYChartProps {
         return this.componentProps as ChatUiXYChartProps;
+    }
+
+    protected override get chartKind() {
+        return 'xy' as const;
     }
 
     /** Open the full chart in the side panel, or a dialog. */
@@ -455,7 +512,8 @@ class ChatUiXYChartLocalModel extends ChatUiChartCardModel<XYChartModel> {
             title: props.title,
             maxRows: props.maxRows,
             valueColors: this.valueColors,
-            splitLimit: this.splitLimit
+            splitLimit: this.splitLimit,
+            chartConfig: props.chartConfig
         };
         this.expand(request, opener);
     }

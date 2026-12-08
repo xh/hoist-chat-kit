@@ -64,6 +64,36 @@ export const CHART_ID_SCHEMA = {type: 'string', minLength: 1, maxLength: 40, pat
         'colorBy "sign" colors values by sign, as for P&L. Colors: positive, negative, neutral, ' +
         'series1 to series10.',
     /** @internal */
+    CHART_LEGEND_SCHEMA = {
+        type: 'object',
+        additionalProperties: false,
+        description: 'Default shown for two or more series, at the bottom.',
+        properties: {
+            enabled: {type: 'boolean'},
+            position: {enum: ['top', 'bottom', 'left', 'right']}
+        }
+    },
+    /** @internal */
+    CHART_TOOLTIP_SCHEMA = {
+        type: 'object',
+        additionalProperties: false,
+        description: '"shared" (default) shows every series at the point, "single" one.',
+        properties: {enabled: {type: 'boolean'}, mode: {enum: ['shared', 'single']}}
+    },
+    /** The keys a series takes in every chart, for how it shows. @internal */
+    CHART_SERIES_DISPLAY_PROPERTIES = {
+        id: {
+            ...CHART_ID_SCHEMA,
+            description: 'Unique id, for linkedTo. Default the field.'
+        },
+        lineWidth: {type: 'number', minimum: 0, maximum: 10},
+        hidden: {type: 'boolean', description: 'True to hide it until the user shows it.'},
+        linkedTo: {
+            ...CHART_ID_SCHEMA,
+            description: 'Id of a series to show and hide with, with no legend item of its own.'
+        }
+    },
+    /** @internal */
     CHART_VALUE_LINES_SCHEMA = {
         type: 'array',
         maxItems: 10,
@@ -497,7 +527,8 @@ export function toCheckFields(columns: ChatDataColumn[]): {name: string; type: s
 //------------------
 /**
  * The series of the props as Hoist series specs, with the given keys. A column name is a series
- * of that column. Each series gets an id from its field, and its `splitBy` if any, made unique.
+ * of that column. Each series takes its own `id`, else an id from its field and its `splitBy` if
+ * any, made unique.
  * @internal
  */
 export function toChartSeriesSpecs<T>(series: unknown[], keys: string[]): T[] {
@@ -505,10 +536,11 @@ export function toChartSeriesSpecs<T>(series: unknown[], keys: string[]): T[] {
     return (isArray(series) ? series : []).flatMap(it => {
         const spec = (isString(it) ? {field: it} : it) as PlainObject;
         if (!isPlainObject(spec) || !isString(spec.field)) return [];
-        const base = (spec.splitBy ? `${spec.field}-${spec.splitBy}` : spec.field).replace(
-            /\|/g,
-            '-'
-        );
+        const own = isString(spec.id) && spec.id ? spec.id : null,
+            base = (own ?? (spec.splitBy ? `${spec.field}-${spec.splitBy}` : spec.field)).replace(
+                /\|/g,
+                '-'
+            );
         let id = base;
         for (let n = 2; used.has(id); n++) id = `${base}-${n}`;
         used.add(id);

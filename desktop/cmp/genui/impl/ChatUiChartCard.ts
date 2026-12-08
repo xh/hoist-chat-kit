@@ -1,4 +1,4 @@
-import {isArray, isEmpty, isEqual, isString} from 'lodash';
+import {isArray, isEmpty, isEqual, isString, omit} from 'lodash';
 import type {ReactElement, ReactNode} from 'react';
 import type {BaseStoreChartModel} from '@xh/hoist/cmp/chart';
 import {button} from '@xh/hoist/cmp/button';
@@ -29,9 +29,16 @@ import {
     toChartStoreConfig,
     toEpochFrame
 } from './ChatUiChartRows';
+import {
+    type ChatUiChartKind,
+    type ChatUiResolvedChartConfig,
+    getChartConfigSource,
+    resolveChartConfig,
+    withChartConfig
+} from './ChatUiChartConfig';
 import {CHAT_UI_CHART_DEFAULTS} from './ChatUiDefaults';
 import {ChatUiExpandModel} from './ChatUiExpand';
-import type {ChatUiValueColors} from '../Types';
+import type {ChatUiChartConfig, ChatUiValueColors} from '../Types';
 import {planFullGrid} from './ChatUiTableExport';
 import {getMissingDataText} from './ChatUiDataText';
 
@@ -71,6 +78,12 @@ export interface ChatUiChartCardProps extends HoistProps {
      */
     splitLimit?: number;
 
+    /**
+     * Config for the chart's Hoist model, for the card and the expanded chart. Default the
+     * app-wide config for the chart's kind, such as `ChatUiChart.defaults.timeSeriesChartConfig`.
+     */
+    chartConfig?: ChatUiChartConfig<PlainObject>;
+
     /** True while the props stream - the card shows a placeholder until they are complete. */
     isPartial?: boolean;
 
@@ -98,6 +111,7 @@ export const CHART_CARD_PROPS = [
     'maxRows',
     'valueColors',
     'splitLimit',
+    'chartConfig',
     'isPartial',
     'isLoading',
     'height',
@@ -147,6 +161,34 @@ export abstract class ChatUiChartCardModel<
         return this.props.splitLimit ?? CHAT_UI_CHART_DEFAULTS.splitLimit;
     }
 
+    /** The kind of chart, for the app's config. */
+    protected abstract get chartKind(): ChatUiChartKind;
+
+    /** The props the user changes, such as a range. The app's config never sees them. */
+    protected get stateProps(): string[] {
+        return [];
+    }
+
+    /**
+     * The app's config for the card's chart model: the card's own, else the app-wide default for
+     * its kind. Resolved again only when it or the props it sees change, so that a config function
+     * that returns new functions does not rebuild the chart.
+     */
+    @computed
+    get chartConfig(): ChatUiResolvedChartConfig {
+        const source = getChartConfigSource(this.chartKind, this.props.chartConfig),
+            props = omit(this.props, [...CHART_CARD_PROPS, ...this.stateProps]),
+            cached = this.configCache;
+        if (cached?.source === source && isEqual(cached.props, props)) return cached.value;
+        const value = resolveChartConfig(this.chartKind, source, 'card', props);
+        this.configCache = {source, props, value};
+        return value;
+    }
+
+    // The last config resolved, with what it was resolved from.
+    private configCache: {source: unknown; props: PlainObject; value: ChatUiResolvedChartConfig} =
+        null;
+
     /** How the chart reads rows passed inline: the fields it reads, and how to read each. */
     protected abstract getFrameFields(): ChatUiChartFrameFields;
 
@@ -175,6 +217,16 @@ export abstract class ChatUiChartCardModel<
     /** The definition with any state of the props, for a chart made or updated with it. */
     protected withState(spec: ChatUiChartSpecOf<M>): ChatUiChartSpecOf<M> {
         return spec;
+    }
+
+    /** The kit's own choices for the card's chart, under the app's config and the props. */
+    protected getKitDefaults(): PlainObject {
+        return {};
+    }
+
+    /** A definition from the props, with the app's config and the kit's choices under it. */
+    protected withConfig(spec: ChatUiChartSpecOf<M>): ChatUiChartSpecOf<M> {
+        return withChartConfig(spec, this.chartConfig, this.getKitDefaults());
     }
 
     @computed
@@ -206,7 +258,7 @@ export abstract class ChatUiChartCardModel<
         const {state, frame} = this.source;
         if (state !== 'ready') return null;
         const filtered = filterChartFrame(frame, this.props);
-        return {spec: this.toSpec(filtered), frame: filtered};
+        return {spec: this.withConfig(this.toSpec(filtered)), frame: filtered};
     }
 
     /**
@@ -352,7 +404,11 @@ export abstract class ChatUiChartCardModel<
 
         XH.safeDestroy(chartModel);
         this.storeFields = storeConfig.fields;
-        this.chartModel = this.createChartModel({...spec, store: {...storeConfig, data}});
+        this.chartModel = this.createChartModel({
+            ...this.chartConfig.build,
+            ...spec,
+            store: {...storeConfig, data}
+        });
     }
 }
 

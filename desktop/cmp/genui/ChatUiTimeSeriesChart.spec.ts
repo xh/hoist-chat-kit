@@ -1,4 +1,4 @@
-import {fireEvent, render, screen, waitFor} from '@testing-library/react';
+import {act, fireEvent, render, screen, waitFor} from '@testing-library/react';
 import type {ReactElement} from 'react';
 import type {TimeSeriesChartModel} from '@xh/hoist/cmp/chart';
 import {div, fragment} from '@xh/hoist/cmp/layout';
@@ -42,6 +42,7 @@ import {
 import {
     fromHoistRange,
     getRangePresets,
+    getTimeSeriesKitDefaults,
     getTimeSeriesFrameFields,
     toHoistRange,
     toRebase,
@@ -49,7 +50,10 @@ import {
     toTimeSeriesSpec,
     validateTimeSeriesChartProps
 } from './impl/ChatUiTimeSeriesData';
+import {validateTimeSeriesChartSpec} from '@xh/hoist/cmp/chart/impl/TimeSeriesChartSpec';
 import {ChatUiChartCardModel} from './impl/ChatUiChartCard';
+import {CHAT_UI_CHART_DEFAULTS} from './impl/ChatUiDefaults';
+import type {ChatUiChartConfigContext} from './Types';
 import type {ChatUiChartViewModel} from './impl/ChatUiExpandedChart';
 import {chatUiStackSpec} from './ChatUiStack';
 import {chatUiTimeSeriesChartView} from './ChatUiTimeSeriesChartView';
@@ -90,7 +94,15 @@ describe('chatUiTimeSeriesChartSpec', () => {
                 'filter',
                 'timeFormat',
                 'timeAxisFormat',
-                'subtitle'
+                'subtitle',
+                'showNavigator',
+                'rangePresets',
+                'rebaseFrom',
+                'collapseGaps',
+                'legend',
+                'tooltip',
+                'crosshair',
+                'showRebaseSwitch'
             ]);
             expect(spec.props.properties.subtitle).toMatchObject({type: 'string', maxLength: 160});
             expect(spec.props.required).toEqual(['data', 'timeField', 'series']);
@@ -258,19 +270,54 @@ describe('chatUiTimeSeriesChartSpec', () => {
             expect(toRebase('index100')).toBe('index100');
         });
 
-        it('gives the card no navigator or range buttons, and the expanded chart both', () => {
+        it('maps only what the props set, with the kit choosing the navigator per tier', () => {
             const props = {timeField: 'date', series: ['nav'], range: '1y'};
 
             expect(toTimeSeriesSpec(props)).toEqual({
                 timeField: 'date',
                 series: [{id: 'nav', field: 'nav'}],
-                range: {kind: 'relative', count: 1, unit: 'years'},
-                showNavigator: false
+                range: {kind: 'relative', count: 1, unit: 'years'}
             });
-            expect(toTimeSeriesSpec(props, {isExpanded: true})).toMatchObject({
+            expect(getTimeSeriesKitDefaults('card', null, 'date')).toEqual({});
+            expect(getTimeSeriesKitDefaults('expanded', null, 'date')).toEqual({
                 showNavigator: true,
                 rangePresets: getRangePresets(null, 'date').map(it => toHoistRange(it))
             });
+        });
+
+        it("passes the model's settings for Hoist's chart through, as Hoist names them", () => {
+            const props = {
+                timeField: 'date',
+                series: [
+                    {field: 'close', id: 'px', lineWidth: 3},
+                    {field: 'volume', linkedTo: 'px', hidden: true, pane: 'vol'}
+                ],
+                panes: [{id: 'main'}, {id: 'vol'}],
+                showNavigator: true,
+                rangePresets: ['ytd', '1y', 'all'],
+                rebaseFrom: '2024-01-02',
+                collapseGaps: false,
+                legend: {enabled: false},
+                tooltip: {mode: 'single' as const},
+                crosshair: {enabled: false}
+            };
+
+            expect(toTimeSeriesSpec(props)).toMatchObject({
+                series: [
+                    {id: 'px', field: 'close', lineWidth: 3},
+                    {id: 'volume', field: 'volume', linkedTo: 'px', hidden: true, pane: 'vol'}
+                ],
+                showNavigator: true,
+                rangePresets: ['ytd', {kind: 'relative', count: 1, unit: 'years'}, 'all'],
+                rebaseFrom: '2024-01-02',
+                collapseGaps: false,
+                legend: {enabled: false},
+                tooltip: {mode: 'single'},
+                crosshair: {enabled: false}
+            });
+            expect(validateTimeSeriesChartProps({data: 'nav-1', ...props})).toEqual([]);
+            expect(toTimeSeriesSpec({...props, rangePresets: []}).rangePresets).toEqual([]);
+            expect(toTimeSeriesSpec({...props, showNavigator: false}).showNavigator).toBe(false);
         });
 
         it('offers only the range buttons that the span of the data fills', () => {
@@ -917,6 +964,144 @@ describe('chatUiTimeSeriesChartSpec', () => {
         });
     });
 
+    describe("the app's config and the model's settings", () => {
+        it("applies the app's config under the props, in the card", () => {
+            const onPointClick = vi.fn(),
+                tiers: string[] = [];
+            setDefault('timeSeriesChartConfig', ({tier}) => {
+                tiers.push(tier);
+                return {
+                    legend: {enabled: true, position: 'top'},
+                    collapseGaps: false,
+                    onPointClick,
+                    highchartsConfig: {chart: {spacingTop: 2}}
+                };
+            });
+            const models = trackChartModels();
+            renderInHost(chatUiTimeSeriesChart({...inlineProps(), collapseGaps: true}));
+
+            const [model] = models();
+            expect(tiers).toContain('card');
+            expect(model.legend).toEqual({enabled: true, position: 'top'});
+            expect(model.collapseGaps).toBe(true);
+            expect(model.highchartsConfig).toEqual({chart: {spacingTop: 2}});
+            expect(model.onPointClick).toBe(onPointClick);
+        });
+
+        it("shows the app's default range where the props set none", () => {
+            setDefault('timeSeriesChartConfig', {range: 'all', rebase: 'percent'});
+            const models = trackChartModels(),
+                onPropChange = vi.fn();
+            renderInHost(chatUiTimeSeriesChart({...inlineProps(), onPropChange}));
+
+            expect(models()[0].rebase).toBe('percent');
+            expect(onPropChange).not.toHaveBeenCalled();
+        });
+
+        it("reads a bound rebase of none as none, over the app's default", () => {
+            setDefault('timeSeriesChartConfig', {rebase: 'percent'});
+            const models = trackChartModels(),
+                onPropChange = vi.fn();
+            renderInHost(
+                chatUiTimeSeriesChart({...inlineProps(), rebase: 'none' as any, onPropChange})
+            );
+
+            const [model] = models();
+            expect(model.rebase).toBeNull();
+            act(() => model.setRange('ytd'));
+            expect(onPropChange).toHaveBeenCalledWith('range', 'ytd');
+            expect(onPropChange.mock.calls.map(it => it[0])).not.toContain('rebase');
+        });
+
+        it('runs a config function again only when the props it sees change', () => {
+            const config = vi.fn((_: ChatUiChartConfigContext) => ({
+                highchartsConfig: {tooltip: {formatter: () => 'x'}}
+            }));
+            setDefault('timeSeriesChartConfig', config);
+            const models = trackChartModels(),
+                {rerender} = renderInHost(chatUiTimeSeriesChart(inlineProps())),
+                [model] = models(),
+                setSpec = vi.spyOn(model, 'setSpec'),
+                calls = config.mock.calls.length;
+
+            // A zoom, as the chat writes it back to the props.
+            rerender(inHost(chatUiTimeSeriesChart({...inlineProps(), range: 'ytd'})));
+            expect(config.mock.calls.length).toBe(calls);
+            expect(setSpec).not.toHaveBeenCalled();
+            expect(config.mock.calls[0][0]).toMatchObject({tier: 'card'});
+            expect(config.mock.calls[0][0].props).not.toHaveProperty('range');
+
+            rerender(inHost(chatUiTimeSeriesChart({...inlineProps(), title: 'NAV 2'})));
+            expect(config.mock.calls.length).toBe(calls + 1);
+        });
+
+        it("takes Hoist's ranges, not the model's tokens, in the app's config", () => {
+            const base = {timeField: 'date', series: [{id: 'nav', field: 'nav'}]};
+            // The README's example.
+            expect(
+                validateTimeSeriesChartSpec(
+                    {
+                        ...base,
+                        showNavigator: false,
+                        rangePresets: ['ytd', {kind: 'relative', count: 1, unit: 'years'}, 'all']
+                    },
+                    {}
+                )
+            ).toEqual([]);
+            expect(validateTimeSeriesChartSpec({...base, rangePresets: ['1y']}, {})).toEqual([
+                'rangePresets[0]: invalid range preset "1y"'
+            ]);
+        });
+
+        it("lets a card's own config replace the default, as a spec option sets it", () => {
+            setDefault('timeSeriesChartConfig', {legend: {position: 'top'}});
+            const models = trackChartModels();
+            renderInHost(
+                chatUiTimeSeriesChart({...inlineProps(), chartConfig: {legend: {position: 'left'}}})
+            );
+            expect(models()[0].legend).toEqual({position: 'left'});
+        });
+
+        it("drops the expanded chart's navigator, range buttons and rebase switch as told", async () => {
+            setDefault('timeSeriesChartConfig', ({tier}) =>
+                tier === 'expanded' ? {showNavigator: false, rangePresets: ['ytd', 'all']} : {}
+            );
+            setDefault('showRebaseSwitch', false);
+            const {modelRef, built} = trackViewChartModels();
+            renderInHost(chatUiTimeSeriesChartView({modelRef, request: navRequest()}));
+            await waitFor(() => expect(built.length).toBeGreaterThan(0));
+            expect(built[0].showNavigator).toBe(false);
+            expect(built[0].rangePresets).toEqual(['ytd', 'all']);
+            expect(screen.queryByRole('radio', {name: '% Change'})).toBeNull();
+        });
+
+        it("lets the model's props win over the app's config and switch default", async () => {
+            setDefault('timeSeriesChartConfig', {showNavigator: false});
+            setDefault('showRebaseSwitch', false);
+            const {modelRef, built} = trackViewChartModels();
+            renderInHost(
+                chatUiTimeSeriesChartView({
+                    modelRef,
+                    request: navRequest({showNavigator: true, showRebaseSwitch: true})
+                })
+            );
+            await waitFor(() => expect(built.length).toBeGreaterThan(0));
+            expect(built[0].showNavigator).toBe(true);
+            expect(screen.getByRole('radio', {name: '% Change'})).toBeTruthy();
+        });
+
+        it('shows the navigator and fitted range buttons by default when expanded', async () => {
+            const {modelRef, built} = trackViewChartModels();
+            renderInHost(
+                chatUiTimeSeriesChartView({modelRef, request: navRequest({rangePresets: []})})
+            );
+            await waitFor(() => expect(built.length).toBeGreaterThan(0));
+            expect(built[0].showNavigator).toBe(true);
+            expect(built[0].rangePresets).toEqual([]);
+            expect(screen.getByRole('radio', {name: '% Change'})).toBeTruthy();
+        });
+    });
+
     describe('in a time zone west of UTC', () => {
         const priorTz = process.env.TZ;
         beforeAll(() => (process.env.TZ = 'America/New_York'));
@@ -1128,6 +1313,28 @@ const NAV_ROWS = [
 
 function toIsoRow(row: PlainObject): PlainObject {
     return {...row, date: LocalDate.from(row.date).isoString};
+}
+
+// Set an app-wide chart default for one test.
+function setDefault<K extends keyof typeof CHAT_UI_CHART_DEFAULTS>(
+    key: K,
+    value: (typeof CHAT_UI_CHART_DEFAULTS)[K]
+) {
+    const was = CHAT_UI_CHART_DEFAULTS[key];
+    CHAT_UI_CHART_DEFAULTS[key] = value;
+    onTestFinished(() => {
+        CHAT_UI_CHART_DEFAULTS[key] = was;
+    });
+}
+
+function navRequest(props: PlainObject = {}): ChatTimeSeriesChartRequest {
+    return {
+        type: 'timeSeriesChart',
+        artifactId: 'nav-1',
+        registry: navRegistry(),
+        title: 'NAV',
+        props: {timeField: 'date', series: ['nav'], ...props}
+    };
 }
 
 function inlineProps(): ChatUiTimeSeriesChartProps {

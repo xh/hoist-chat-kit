@@ -18,6 +18,7 @@ import {
 } from '../../../genui';
 import {ScriptedChatTransport} from '../../../transport';
 import {ChatUiChartCardModel} from './impl/ChatUiChartCard';
+import {CHAT_UI_CHART_DEFAULTS} from './impl/ChatUiDefaults';
 import {inferChartFrame} from './impl/ChatUiChartRows';
 import type {ChatUiChartViewModel} from './impl/ChatUiExpandedChart';
 import {getXYFrameFields, toXYChartSpec, validateXYChartProps} from './impl/ChatUiXYData';
@@ -55,7 +56,9 @@ describe('chatUiXYChartSpec', () => {
                 'valueLines',
                 'xLines',
                 'filter',
-                'subtitle'
+                'subtitle',
+                'legend',
+                'tooltip'
             ]);
             expect(spec.props.required).toEqual(['data', 'xField', 'series']);
             expect(Object.keys(spec.props.properties.series.items.anyOf[1].properties)).toEqual([
@@ -67,7 +70,14 @@ describe('chatUiXYChartSpec', () => {
                 'axis',
                 'color',
                 'format',
-                'showLabels'
+                'showLabels',
+                'marker',
+                'dashStyle',
+                'sizeFormat',
+                'id',
+                'lineWidth',
+                'hidden',
+                'linkedTo'
             ]);
             expect(spec.dataProps).toEqual([{name: 'data', consumer: 'chart', maxRows: 5000}]);
             expect(spec.rowProps).toEqual([{name: 'data', maxInlineRows: 5000}]);
@@ -363,6 +373,65 @@ describe('chatUiXYChartSpec', () => {
         });
     });
 
+    describe("the app's config and the model's settings", () => {
+        it("passes the model's series and chart settings through, as Hoist names them", () => {
+            const props = {
+                xField: 'vol',
+                series: [
+                    {field: 'ret', id: 'r', marker: {symbol: 'diamond' as const, radius: 6}},
+                    {field: 'aum', type: 'line' as const, linkedTo: 'r', dashStyle: 'dot' as const},
+                    {field: 'ret', type: 'spline' as const, hidden: true, lineWidth: 2}
+                ],
+                legend: {enabled: false},
+                tooltip: {enabled: false}
+            };
+            expect(toXYChartSpec(props)).toMatchObject({
+                legend: {enabled: false},
+                tooltip: {enabled: false},
+                series: [
+                    {id: 'r', marker: {symbol: 'diamond', radius: 6}},
+                    {id: 'aum', type: 'line', linkedTo: 'r', dashStyle: 'dot'},
+                    {id: 'ret', type: 'spline', hidden: true, lineWidth: 2}
+                ]
+            });
+            expect(validateXYChartProps({data: 'funds-1', ...props})).toEqual([]);
+        });
+
+        it("applies the app's config under the props, in the card and expanded", async () => {
+            const tiers: string[] = [];
+            setDefault('xyChartConfig', ({tier}) => {
+                tiers.push(tier);
+                return {
+                    legend: {position: 'right'},
+                    seriesDefaults: {marker: {radius: 2}},
+                    xAxis: {title: 'Volatility'}
+                };
+            });
+            const models = trackChartModels();
+            renderInHost(chatUiXYChart({...inlineProps(), xAxis: {title: 'Vol'}}));
+            const [card] = models();
+            expect(card.legend).toEqual({position: 'right'});
+            expect(card.xAxis).toMatchObject({title: 'Vol'});
+            expect(card.seriesDefaults).toMatchObject({marker: {radius: 2}});
+
+            const {modelRef, built} = trackViewChartModels();
+            renderInHost(
+                chatUiXYChartView({
+                    modelRef,
+                    request: {
+                        type: 'xyChart',
+                        artifactId: 'funds-1',
+                        registry: fundRegistry(),
+                        props: {xField: 'vol', series: ['ret']}
+                    }
+                })
+            );
+            await waitFor(() => expect(built.length).toBeGreaterThan(0));
+            expect(built[0].xAxis).toMatchObject({title: 'Volatility'});
+            expect(tiers).toEqual(expect.arrayContaining(['card', 'expanded']));
+        });
+    });
+
     describe('expanded view', () => {
         it('opens in the side panel', () => {
             const panel = new ChatSidePanelModel();
@@ -412,6 +481,18 @@ const FUND_ROWS = [
     {fund: 'Beta', strategy: 'Equity', vol: 0.1, ret: 0.07, aum: 250},
     {fund: 'Gamma', strategy: 'Macro', vol: 0.2, ret: 0.09, aum: 80}
 ];
+
+// Set an app-wide chart default for one test.
+function setDefault<K extends keyof typeof CHAT_UI_CHART_DEFAULTS>(
+    key: K,
+    value: (typeof CHAT_UI_CHART_DEFAULTS)[K]
+) {
+    const was = CHAT_UI_CHART_DEFAULTS[key];
+    CHAT_UI_CHART_DEFAULTS[key] = value;
+    onTestFinished(() => {
+        CHAT_UI_CHART_DEFAULTS[key] = was;
+    });
+}
 
 function inlineProps(): ChatUiXYChartProps {
     return {title: 'Funds', xField: 'vol', series: ['ret'], labelField: 'fund', rows: FUND_ROWS};

@@ -172,6 +172,7 @@ still in force, with their amendments. Do not read the whole file.
 | [D150](#d150-the-app-colors-values-by-column-not-the-model) | The app colors values by column, not the model | Accepted |
 | [D151](#d151-the-app-sets-the-split-limit) | The app sets the split limit | Accepted |
 | [D152](#d152-the-app-resolves-references-once-the-reply-ends) | The app resolves references once the reply ends | Accepted |
+| [D153](#d153-charts-pass-hoists-chart-config-through) | Charts pass Hoist's chart config through | Accepted |
 
 ## D1. A standalone package that follows Hoist's own conventions
 
@@ -3585,3 +3586,46 @@ in registry code of its own.
   then skip its own resolve and show the earlier reply's rows.
 - One artifact per app id, shared across messages. It shares loaded rows, but a later reply that
   resolves the same id to a new version silently changes what the earlier reply shows.
+
+## D153. Charts pass Hoist's chart config through
+
+**Status.** Accepted.
+
+**Decision.** The time series, category and XY charts open Hoist's chart config to the model and
+to the app. The kit's own choices become defaults that either can change.
+
+- **The model.** The props take Hoist's keys, with Hoist's names and shapes: `legend` and
+  `tooltip`, and series `id`, `lineWidth`, `dashStyle`, `hidden` and `linkedTo`. A time series
+  chart adds `showNavigator`, `rangePresets`, `rebaseFrom`, `collapseGaps` and `crosshair`, a
+  category chart `categoryTitle`, and an XY series `marker` and `sizeFormat`. Hoist checks them as
+  it checks any config. A series takes its own `id`, so that `linkedTo` can name it.
+- **The app.** `ChatUiChart.defaults.timeSeriesChartConfig`, `categoryChartConfig` and
+  `xyChartConfig` take a partial Hoist config, or a function of the tier and the props that
+  returns one. A spec's `chartConfig` option replaces the default, as `valueColors` does. The app
+  can set any key but `store`, such as `contextMenu`, `onPointClick`, `seriesDefaults` and
+  `highchartsConfig`. The keys a Hoist model reads only as it is built go in when the kit builds
+  it.
+- **Order.** The model's props win, then the app's config, then the kit's choices. The kit chooses
+  the navigator and the range buttons that fit the data for an expanded time series chart, and no
+  category axis title. Highcharts options merge deep, the app's over the kit's. A user's state,
+  such as a range, a rebase or a stacking the user picked, wins over the app's config, so a choice
+  of none stays none.
+- **The switches.** `showRebaseSwitch`, `showTypeSwitch` and `showStackingSwitch` hide the
+  toolbar switches of an expanded chart. Each is a model prop, a spec option and an app-wide
+  default, in that order.
+- **No Highcharts from the model.** The model still writes no `highchartsConfig`, as Highcharts
+  reads labels as markup. Only the app's config sets it.
+
+**Why.** Hoist's chart config exists so that a chart can show what its user needs. The kit fixed
+part of it: an expanded time series chart always showed a navigator, range buttons and a rebase
+switch, and dropped `legend`, `tooltip` and several series keys. Neither an app nor a model could
+change that, so an app had no way to meet a user's ask.
+
+**Alternatives.**
+
+- App config over the model's props. It lets an app forbid a setting, but the model then cannot
+  meet a user's ask for one chart. An app that must forbid a setting can ask for an option to
+  drop that prop from the schema.
+- A kit setting per Hoist key. It would repeat Hoist's config, and lag behind it.
+- Fewer model props, to keep the prompt short. The three chart schemas grow by about a fifth. The
+  app trims a component's description, and a later spec option can drop props an app never wants.

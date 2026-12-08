@@ -63,7 +63,9 @@ export function toXYChartSpec(
                 series: withSplitSettings(toXYSeriesSpecs(props.series), opts),
                 valueLines,
                 xLines,
-                subtitle
+                subtitle,
+                legend: props.legend,
+                tooltip: props.tooltip
             },
             isNil
         ) as unknown as XYChartSpec;
@@ -187,7 +189,13 @@ const NO_HIGHCHARTS = {allowHighchartsConfig: false},
         'axis',
         'color',
         'format',
-        'showLabels'
+        'showLabels',
+        'marker',
+        'lineWidth',
+        'dashStyle',
+        'sizeFormat',
+        'hidden',
+        'linkedTo'
     ],
     TYPE_NOUNS: Record<XYSeriesType, string> = {
         scatter: 'scatter',

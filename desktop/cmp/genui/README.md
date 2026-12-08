@@ -9,7 +9,7 @@
 | [Overview](#overview) | What the built-in components are, and the key features |
 | [Architecture](#architecture) | Factories, components, and how a call becomes a rendered component |
 | [Configuration Pattern](#configuration-pattern) | Adding the components to a `ChatUiCatalog` and a `ChatModel` |
-| [Common Usage Patterns](#common-usage-patterns) | Grids, charts, time series charts, category charts, stat card strips, record cards, nested answers, tab containers, cards, callouts, labeled values, progress bars, forms and inputs, and direct use |
+| [Common Usage Patterns](#common-usage-patterns) | Grids, charts, time series charts, category charts, XY charts, Hoist chart config, stat card strips, record cards, nested answers, tab containers, cards, callouts, labeled values, progress bars, forms and inputs, and direct use |
 | [Properties/API Reference](#propertiesapi-reference) | Formats, factory options and the props each component takes |
 | [Extension Points](#extension-points) | Renaming, describing, limiting, and writing your own |
 | [Common Pitfalls](#common-pitfalls) | Mistakes that compile but misbehave |
@@ -51,12 +51,15 @@ Key features:
   with the card and destroyed with it. Expand opens it with switchers for its type and axes.
 - **Time series** - `chatUiTimeSeriesChartSpec()` draws a Hoist `TimeSeriesChartModel` over an
   artifact, or over rows such as an OpenUI `Query()` result. Expand opens it with a navigator,
-  range buttons and a rebase switch.
+  range buttons and a rebase switch, by default.
 - **Categories** - `chatUiCategoryChartSpec()` draws a Hoist `CategoryChartModel`: columns, bars,
   lines, areas, a pie or a waterfall, with combos, stacking and split series. Expand opens it with
-  switches for the type and the stacking.
+  switches for the type and the stacking, by default.
 - **XY** - `chatUiXYChartSpec()` draws a Hoist `XYChartModel`: one point per row, as a scatter, a
   bubble or a line, with split series and point labels. Expand opens it with zoom on both axes.
+- **Hoist's chart config** - the model sets the legend, the tooltip, series widths, dashes and
+  links, and the navigator and range buttons, with Hoist's names. The app sets any key of Hoist's
+  chart config for every chart of a kind, and the model's props win over it.
 - **Streaming** - table rows and chart points fill in as the model writes them. A chart fills
   the same model. Nothing is rebuilt per update.
 - **Typed, formatted values** - the model declares a type and a Hoist named format, such as
@@ -151,8 +154,8 @@ A component that can show more than fits inline has two tiers:
 |------|-------------|-----------|
 | Table | A plain HTML table: at most 8 rows and 6 columns, on Hoist's compact grid tokens | `ChatUiTableView`: one Hoist `Grid` over the whole result, with find, a column chooser and export, or one that pages through a result too large to load whole |
 | Chart | A Hoist `Chart` at a fixed height: at most 5 series, each sampled down to 500 points | `ChatUiChartView`: every series in full, with switchers for the type and the axes |
-| Time series chart | A Hoist time series chart at a fixed height, with no navigator or range buttons | `ChatUiTimeSeriesChartView`: the same chart with its navigator, the range buttons that fit its data, and a rebase switch |
-| Category chart | A Hoist category chart at a fixed height | `ChatUiCategoryChartView`: the same chart of the whole artifact, with switches for the types that fit its series and for the stacking |
+| Time series chart | A Hoist time series chart at a fixed height, with no navigator or range buttons by default | `ChatUiTimeSeriesChartView`: the same chart, by default with its navigator, the range buttons that fit its data, and a rebase switch |
+| Category chart | A Hoist category chart at a fixed height | `ChatUiCategoryChartView`: the same chart of the whole artifact, by default with switches for the types that fit its series and for the stacking |
 | XY chart | A Hoist XY chart at a fixed height | `ChatUiXYChartView`: the same chart of the whole artifact, with zoom on both axes |
 
 The preview is not an ag-Grid instance, so a long thread with many tables stays light. Its cells
@@ -391,7 +394,7 @@ Stock. Its props, in the order a model writes them in OpenUI Lang:
 |------|-------|
 | `data` | The id of an artifact, or rows: the result of a `Query()`, or a short series. Required. |
 | `timeField` | The column of dates or times. Required. |
-| `series` | A numeric column name per series, or `{field, name, type, splitBy, pane, axis, color, colorBy, dashStyle, format, excludeFromRebase}`. Required. |
+| `series` | A numeric column name per series, or `{field, name, type, splitBy, pane, axis, color, colorBy, dashStyle, format, excludeFromRebase, id, lineWidth, hidden, linkedTo}`. Required. |
 | `title` | Title in the header strip. |
 | `range` | A token - `1m`, `3m`, `6m`, `mtd`, `qtd`, `ytd`, `1y`, `2y`, `3y`, `5y`, `10y`, `all` - or `{start, end}`. A state prop. |
 | `rebase` | `percent` or `index100`. A state prop. |
@@ -400,6 +403,12 @@ Stock. Its props, in the order a model writes them in OpenUI Lang:
 | `timeFormat` | A Hoist date format for the time at the head of the tooltip. Default the format of the time column, else a long date, with the time of day when any point has one. |
 | `timeAxisFormat` | A Hoist date format for the time axis labels, at every zoom level. Default labels that change with the zoom level. |
 | `subtitle` | Subtitle, shown in the chart under the title, as Hoist's `subtitle`. The expanded chart shows it too. |
+| `showNavigator` | True to show the navigator. Default none on the card, and shown in the expanded chart. |
+| `rangePresets` | Range buttons, as range tokens. `[]` for none. Default none on the card, and the buttons that fit the span of the data in the expanded chart. |
+| `rebaseFrom` | The base of a rebase: `visibleStart` (default) or a `YYYY-MM-DD` date. |
+| `collapseGaps` | False for a true time scale, where gaps such as weekends show. Default true. |
+| `legend`, `tooltip`, `crosshair` | As in Hoist's `TimeSeriesChartConfig`. |
+| `showRebaseSwitch` | False to hide the rebase switch of the expanded chart. Default `ChatUiChart.defaults.showRebaseSwitch`. |
 
 ```
 prices = Query("get_prices", {symbol: "AAPL"}, {rows: []})
@@ -425,17 +434,20 @@ chart = TimeSeriesChart(prices.rows, "date", ["close"], "AAPL", "1y")
   rows are loading, not an empty result. See `context.isLoading`.
 - **Series.** A name is a series of that column. `splitBy` draws one series per value of a column,
   up to `ChatUiChart.defaults.splitLimit`, 20 by default. Past the limit, the card draws the
-  first ones and says so in its footer. Each series gets an id
-  from its field, made unique. `excludeFromRebase` keeps a series' own
+  first ones and says so in its footer. Each series takes its own `id`, else an id from its
+  field, made unique. `linkedTo` names the id of a series to show and hide with, as a volume pane
+  follows its prices. `hidden` starts a series hidden. `excludeFromRebase` keeps a series' own
   values while the chart rebases, as for a volume pane under prices. `colorBy: 'sign'` colors
   values at or above zero positive and those below negative, as for daily P&L bars.
 - **State.** `range` and `rebase` are state props. A zoom writes `range` back, and the rebase
   switch of the expanded chart writes `rebase` back to the card. An OpenUI `$variable` can drive
   either. A relative token, such as `1y`, counts back from the last date in the data. A bound
   value that is not a range or a rebase reads as none.
-- **Expanded.** The expanded chart always shows the navigator, and the range buttons that the
-  span of its data fills: `1m`, `3m`, `6m`, `ytd`, `1y`, `3y` and `5y` where the data runs
-  longer, then `all`.
+- **Expanded.** By default, the expanded chart shows the navigator, a rebase switch, and the
+  range buttons that the span of its data fills: `1m`, `3m`, `6m`, `ytd`, `1y`, `3y` and `5y`
+  where the data runs longer, then `all`. The model's `showNavigator`, `rangePresets` and
+  `showRebaseSwitch` change each, as does the app's config. See
+  [Set Hoist chart config for the app](#set-hoist-chart-config-for-the-app).
 - **Formats.** While rebased, the chart formats values itself: a percent, or an index. Otherwise
   each axis and series takes a Hoist number format, as the kit's other components do, and Hoist
   applies it. A series with no format, on an axis with none, takes the format of its column, so a
@@ -472,7 +484,7 @@ such as P&L by sector. Its props, in the order a model writes them in OpenUI Lan
 |------|-------|
 | `data` | The id of an artifact, or rows: the result of a `Query()`, or a short list. Required. |
 | `categoryField` | The column that names each category. Required. |
-| `series` | A numeric column name per series, or `{field, name, type, splitBy, axis, color, colorBy, format, sumField, intermediateSumField}`. Required. |
+| `series` | A numeric column name per series, or `{field, name, type, splitBy, axis, color, colorBy, format, sumField, intermediateSumField, dashStyle, id, lineWidth, hidden, linkedTo}`. Required. |
 | `title` | Title in the header strip. |
 | `type` | `column` (default), `bar`, `line`, `spline`, `area`, `areaspline`, `pie` or `waterfall`. A state prop. With a `seriesTypes` option that leaves out `column`, the default is the first type allowed. |
 | `stacking` | `normal` or `percent`. A state prop. |
@@ -481,6 +493,9 @@ such as P&L by sector. Its props, in the order a model writes them in OpenUI Lan
 | `filter` | Conditions a row must meet, as in a `ChatDataView`. |
 | `categoryFormat` | A Hoist date format for a category column of dates, on the axis and in tooltips. Hoist keys a category on its label, so dates with the same label share a category. Default the format of the category column, if it keeps each date apart, else the ISO date. |
 | `subtitle` | Subtitle, as for a time series chart. |
+| `categoryTitle` | Title of the category axis. Default none, as the labels name the categories. |
+| `legend`, `tooltip` | As in Hoist's `CategoryChartConfig`. |
+| `showTypeSwitch`, `showStackingSwitch` | False to hide the type or stacking switch of the expanded chart. Default `ChatUiChart.defaults.showTypeSwitch` and `showStackingSwitch`. |
 
 ```
 pnl = Query("get_sector_pnl", {fund: $fund}, {rows: []})
@@ -502,7 +517,7 @@ chart = CategoryChart(pnl.rows, "sector", ["pnl", {field: "return", type: "line"
   up to `ChatUiChart.defaults.splitLimit`, as for a time series chart. Each series gets an id from its field, made unique. A
   series `type` draws a combo, such as a
   line over columns. Give it an `axis` on the `right` for values of another scale. `colorBy: 'sign'`
-  colors values below zero negative. `dashStyle` is left out to keep the prompt short.
+  colors values below zero negative. `linkedTo` names the `id` of a series to show and hide with.
 - **Stacking.** `normal` stacks the series of the chart's `type`, and `percent` stacks each
   category's shares. A series of another type, such as the line of a combo, does not stack.
 - **Pie.** A pie takes one series that is not split and sets no type.
@@ -516,7 +531,8 @@ chart = CategoryChart(pnl.rows, "sector", ["pnl", {field: "return", type: "line"
   waterfall drops the sum fields, and draws the other rows.
 - **Expanded.** The type switch offers column, bar, line and area, a pie where the series fit one,
   and the props' own type. The stacking switch shows for a type that stacks, with more than one
-  series.
+  series. The model's `showTypeSwitch` and `showStackingSwitch` hide either, as do the app's
+  defaults.
 - **Checks.** The catalog checks the schema, and what needs no data: a series split by its own
   field, and Hoist's own check, such as a pie with two series. A sum field on a series that is not a
   waterfall is no problem, so that a bound `type` can move off a waterfall and back. Checks that
@@ -538,7 +554,7 @@ Lang:
 |------|-------|
 | `data` | The id of an artifact, or rows: the result of a `Query()`, or a short list. Required. |
 | `xField` | The x column, of numbers or dates. Required. |
-| `series` | A numeric column name per series, or `{field, name, type, splitBy, sizeField, axis, color, format, showLabels}`. Required. |
+| `series` | A numeric column name per series, or `{field, name, type, splitBy, sizeField, axis, color, format, showLabels, marker, dashStyle, sizeFormat, id, lineWidth, hidden, linkedTo}`. Required. |
 | `title` | Title in the header strip. |
 | `xAxis` | `{title, type, format, min, max}`. `type` is `linear`, `logarithmic` or `datetime`. Default `datetime` for an x column of dates, else `linear`. `format` is a number format, or a date format for dates. Default the format of the x column. `min` and `max` take a number, or an ISO date on a date axis. |
 | `axes` | `{id, side, title, format, min, max, type}`, as for a time series chart. Default one axis, `main`. |
@@ -547,6 +563,7 @@ Lang:
 | `xLines` | Vertical lines at x values: `{value, label, color, dashStyle}`. A value is a number, or an ISO date on a date axis. |
 | `filter` | Conditions a row must meet, as in a `ChatDataView`. |
 | `subtitle` | Subtitle, as for a time series chart. |
+| `legend`, `tooltip` | As in Hoist's `XYChartConfig`. The tooltip shows one point, so it takes `enabled` only. |
 
 ```
 funds = Query("get_fund_stats", {}, {rows: []})
@@ -612,6 +629,45 @@ ChatUiChart.defaults.valueColors = {
   none.
 - **The model.** The model never writes colors. The charts read the setting as they draw, and the
   expanded chart takes the card's.
+
+### Set Hoist chart config for the app
+
+The time series, category and XY charts each build a Hoist chart model. Give that model any key
+of its Hoist config, for every chart of a kind, with `ChatUiChart.defaults.timeSeriesChartConfig`,
+`categoryChartConfig` or `xyChartConfig`. Each takes a partial config, or a function of the tier
+and the props that returns one:
+
+```typescript
+ChatUiChart.defaults.timeSeriesChartConfig = ({tier}) => ({
+    legend: {position: 'top'},
+    contextMenu: ['copyToClipboard', 'downloadPNG', '-', 'resetZoom'],
+    // A short list of range buttons, and no navigator, in the expanded chart.
+    ...(tier === 'expanded'
+        ? {showNavigator: false, rangePresets: ['ytd', {kind: 'relative', count: 1, unit: 'years'}, 'all']}
+        : {})
+});
+ChatUiChart.defaults.showRebaseSwitch = false;
+```
+
+- **Order.** The model's props win, then the app's config, then the kit's own choices: the
+  navigator and fitted range buttons of an expanded time series chart, and no category axis
+  title. A user's range, rebase or stacking wins over the config.
+- **Hoist's form.** The config goes to Hoist as it is. `range` and `rangePresets` take Hoist's
+  ranges, such as `'ytd'` or `{kind: 'relative', count: 1, unit: 'years'}`, not the model's
+  tokens, such as `1y`.
+- **State keys.** `range` and `rebase`, and a category chart's `type` and `stacking`, apply from
+  the card's tier only. The expanded chart starts from what the card shows. A config function sees
+  the props without these keys, so a zoom never runs it again.
+- **Any key but `store`.** The kit owns the store. Keys a Hoist model reads only as it is built,
+  such as `contextMenu`, `onPointClick`, `seriesDefaults` and `persistWith`, apply when the kit
+  builds it. `highchartsConfig` merges deep over the card's own.
+- **Per spec.** A spec's `chartConfig` option replaces the default for its charts. The expanded
+  chart takes the card's.
+- **Switches.** `ChatUiChart.defaults.showRebaseSwitch`, `showTypeSwitch` and
+  `showStackingSwitch` hide the switches of an expanded chart. A spec option of the same name wins
+  over the default, and the model's prop wins over both.
+- **The model.** The app's config never reaches the model and costs no tokens. The props the
+  model can set are in each chart's table above.
 
 ### Show a stat card strip and a record card
 
@@ -1060,18 +1116,23 @@ and `description`, the text that tells the model when to use the component.
 | | `height` | `number` | Chart body height, in pixels. Default the `--xh-chat-chart-height` variable. |
 | | `valueColors` | `ChatUiValueColors` | Colors by value for this spec's charts. Replaces `ChatUiChart.defaults.valueColors`. `{}` for none. |
 | | `splitLimit` | `number` | Most series one `splitBy` draws, for this spec's charts. Replaces `ChatUiChart.defaults.splitLimit`. |
+| | `chartConfig` | `ChatUiChartConfig` | Hoist config for this spec's charts. Replaces `ChatUiChart.defaults.timeSeriesChartConfig`. |
+| | `showRebaseSwitch` | `boolean` | Show the rebase switch of the expanded chart. The model's prop wins. Default `ChatUiChart.defaults.showRebaseSwitch`. |
 | `chatUiCategoryChartSpec` | `maxRows` | `number` | Most rows inline, as from a `Query()`. Rows written out stop at `limits.maxInlineRows` if lower. A chart by reference loads up to `ChatUiChart.defaults.maxRows` instead. Default 5,000. |
 | | `maxSeries` | `number` | Most series the model may declare. Default 8. |
 | | `seriesTypes` | `CategorySeriesType[]` | Series types the model may use, for a series and the chart. The chart's `type` also takes `bar` and `pie`. Without `column`, the default type is the first listed. Default the types the page's Highcharts can draw, or every type with no Highcharts. Lists at least one type, else the spec throws. See [Expecting a waterfall or a bubble without `highcharts-more`](#expecting-a-waterfall-or-a-bubble-without-highcharts-more). |
 | | `height` | `number` | Chart body height, in pixels. Default the `--xh-chat-chart-height` variable. |
 | | `valueColors` | `ChatUiValueColors` | Colors by value for this spec's charts. Replaces `ChatUiChart.defaults.valueColors`. `{}` for none. |
 | | `splitLimit` | `number` | Most series one `splitBy` draws, for this spec's charts. Replaces `ChatUiChart.defaults.splitLimit`. |
+| | `chartConfig` | `ChatUiChartConfig` | Hoist config for this spec's charts. Replaces `ChatUiChart.defaults.categoryChartConfig`. |
+| | `showTypeSwitch`, `showStackingSwitch` | `boolean` | Show the type or stacking switch of the expanded chart. The model's prop wins. Default the setting of the same name in `ChatUiChart.defaults`. |
 | `chatUiXYChartSpec` | `maxRows` | `number` | Most rows inline, as from a `Query()`. Rows written out stop at `limits.maxInlineRows` if lower. A chart by reference loads up to `ChatUiChart.defaults.maxRows` instead. Default 5,000. |
 | | `maxSeries` | `number` | Most series the model may declare. Default 8. |
 | | `seriesTypes` | `XYSeriesType[]` | Series types the model may use. Default the types the page's Highcharts can draw, or every type with no Highcharts. Lists at least one type, else the spec throws. See [Expecting a waterfall or a bubble without `highcharts-more`](#expecting-a-waterfall-or-a-bubble-without-highcharts-more). |
 | | `height` | `number` | Chart body height, in pixels. Default the `--xh-chat-chart-height` variable. |
 | | `valueColors` | `ChatUiValueColors` | Colors by value for this spec's charts. Replaces `ChatUiChart.defaults.valueColors`. `{}` for none. |
 | | `splitLimit` | `number` | Most series one `splitBy` draws, for this spec's charts. Replaces `ChatUiChart.defaults.splitLimit`. |
+| | `chartConfig` | `ChatUiChartConfig` | Hoist config for this spec's charts. Replaces `ChatUiChart.defaults.xyChartConfig`. |
 | `chatUiStatCardStripSpec` | `maxItems` | `number` | Most figures. Default 4. |
 | | `maxTrendPoints` | `number` | Most values in the trend of a figure. Default 60. |
 | `chatUiRecordCardSpec` | `maxFields` | `number` | Most fields. Default 16. |
@@ -1123,6 +1184,12 @@ const catalog = new ChatUiCatalog({components});
 | `ChatUiChart.defaults.maxInlinePoints` | 500 | Most points per series an inline chart draws, sampled evenly |
 | `ChatUiChart.defaults.splitLimit` | 20 | Most series one `splitBy` draws, for the time series, category and XY charts. The footer notes values past it. A spec's `splitLimit` option replaces it. |
 | `ChatUiChart.defaults.valueColors` | null | Colors of the values of columns, by column and then value, for the time series, category and XY charts. See [Color values the same in every chart](#color-values-the-same-in-every-chart). |
+| `ChatUiChart.defaults.timeSeriesChartConfig` | null | Hoist `TimeSeriesChartConfig` for every time series chart, or a function of the tier and the props that returns one. See [Set Hoist chart config for the app](#set-hoist-chart-config-for-the-app). |
+| `ChatUiChart.defaults.categoryChartConfig` | null | Hoist `CategoryChartConfig` for every category chart, as above. |
+| `ChatUiChart.defaults.xyChartConfig` | null | Hoist `XYChartConfig` for every XY chart, as above. |
+| `ChatUiChart.defaults.showRebaseSwitch` | true | Show the rebase switch of an expanded time series chart |
+| `ChatUiChart.defaults.showTypeSwitch` | true | Show the type switch of an expanded category chart |
+| `ChatUiChart.defaults.showStackingSwitch` | true | Show the stacking switch of an expanded category chart, where its series stack |
 
 ### Component props
 

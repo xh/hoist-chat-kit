@@ -63,6 +63,10 @@ class ChatUiXYChartViewLocalModel extends ChatUiChartViewModel<XYChartModel, Cha
         return `${this.request.title ?? 'Chart'}: ${getXYChartNoun(this.props)} of ${count} series`;
     }
 
+    protected override get chartKind() {
+        return 'xy' as const;
+    }
+
     //------------------
     // Implementation
     //------------------
@@ -72,12 +76,14 @@ class ChatUiXYChartViewLocalModel extends ChatUiChartViewModel<XYChartModel, Cha
 
     protected override createChartModel(rows: ChatDataFrame): XYChartModel {
         const {props} = this;
+        const spec = toXYChartSpec(props, {
+            frame: rows,
+            valueColors: this.valueColors,
+            splitLimit: this.splitLimit
+        });
         return new XYChartModel({
-            ...toXYChartSpec(props, {
-                frame: rows,
-                valueColors: this.valueColors,
-                splitLimit: this.splitLimit
-            }),
+            ...this.chartConfig.build,
+            ...this.withConfig(spec, rows),
             store: toChartStoreConfig(rows, getXYStoreTypes(rows.columns, props.xField))
         });
     }

@@ -1,4 +1,4 @@
-import {isEmpty} from 'lodash';
+import {isEmpty, omit} from 'lodash';
 import type {ReactElement, ReactNode} from 'react';
 import {errorMessage} from '@xh/hoist/cmp/error';
 import {div, filler, frame} from '@xh/hoist/cmp/layout';
@@ -12,7 +12,13 @@ import type {
     ChatXYChartRequest
 } from '../../../../core';
 import {type ChatDataColumn, type ChatDataFrame, ChatDataLoadModel} from '../../../../genui';
-import type {ChatUiStoreChartModel} from './ChatUiChartCard';
+import type {ChatUiChartSpecOf, ChatUiStoreChartModel} from './ChatUiChartCard';
+import {
+    type ChatUiChartKind,
+    type ChatUiResolvedChartConfig,
+    resolveChartConfig,
+    withChartConfig
+} from './ChatUiChartConfig';
 import {chartMenuButton} from './ChatUiChartMenu';
 import {CHAT_UI_CHART_DEFAULTS} from './ChatUiDefaults';
 import type {ChatUiValueColors} from '../Types';
@@ -55,6 +61,36 @@ export abstract class ChatUiChartViewModel<
     /** Most series one split series draws: the request's, else the app's default. */
     get splitLimit(): number {
         return this.request.splitLimit ?? CHAT_UI_CHART_DEFAULTS.splitLimit;
+    }
+
+    /** The kind of chart, for the app's config. */
+    protected abstract get chartKind(): ChatUiChartKind;
+
+    /** The props the user changes, such as a range. The app's config never sees them. */
+    protected get stateProps(): string[] {
+        return [];
+    }
+
+    /** The app's config for the expanded chart's model: the request's, else the app's default. */
+    @computed
+    get chartConfig(): ChatUiResolvedChartConfig {
+        const {chartConfig, props} = this.request;
+        return resolveChartConfig(
+            this.chartKind,
+            chartConfig,
+            'expanded',
+            omit(props, this.stateProps)
+        );
+    }
+
+    /** The kit's own choices for the expanded chart, under the app's config and the props. */
+    protected getKitDefaults(rows: ChatDataFrame): PlainObject {
+        return {};
+    }
+
+    /** A definition from the props, with the app's config and the kit's choices under it. */
+    protected withConfig(spec: ChatUiChartSpecOf<M>, rows: ChatDataFrame): ChatUiChartSpecOf<M> {
+        return withChartConfig(spec, this.chartConfig, this.getKitDefaults(rows));
     }
 
     /** Every loaded row, before the filter, with dates as epoch millis. Null until loaded. */

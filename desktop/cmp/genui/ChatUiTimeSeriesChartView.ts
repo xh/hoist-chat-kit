@@ -1,16 +1,18 @@
 import type {ReactNode} from 'react';
 import {timeSeriesChart, TimeSeriesChartModel} from '@xh/hoist/cmp/chart';
-import {creates, hoistCmp, type HoistProps} from '@xh/hoist/core';
+import {creates, hoistCmp, type HoistProps, type PlainObject} from '@xh/hoist/core';
 import {segmentedControl} from '@xh/hoist/desktop/cmp/input';
 import type {PanelProps} from '@xh/hoist/desktop/cmp/panel';
 import type {ChatTimeSeriesChartRequest} from '../../../core';
 import type {ChatDataColumn, ChatDataFrame} from '../../../genui';
 import {toChartStoreConfig} from './impl/ChatUiChartRows';
+import {resolveSwitch} from './impl/ChatUiChartConfig';
 import {chartViewPanel, ChatUiChartViewModel} from './impl/ChatUiExpandedChart';
 import {
     findTimeSeriesDataProblems,
     findTimeSeriesRowProblems,
     fromHoistRange,
+    getTimeSeriesKitDefaults,
     toRebase,
     toTimeSeriesSpec
 } from './impl/ChatUiTimeSeriesData';
@@ -30,10 +32,11 @@ export interface ChatUiTimeSeriesChartViewProps extends HoistProps {
 }
 
 /**
- * The expanded tier of a time series chart card: a Hoist time series chart of the whole artifact,
- * with its navigator, the range buttons that fit the span of its data, and a switch for the
- * rebase. The range and rebase start from the card's, and go back to it as the user changes
- * them. The chat's side panel shows it for a time series chart request, and a dialog shows it
+ * The expanded tier of a time series chart card: a Hoist time series chart of the whole artifact.
+ * By default it shows its navigator, the range buttons that fit the span of its data, and a
+ * switch for the rebase. The model's props and the app's `chartConfig` can change each. The range
+ * and rebase start from the card's, and go back to it as the user changes them. The chat's side
+ * panel shows it for a time series chart request, and a dialog shows it
  * where the chat has no side panel.
  */
 export const [ChatUiTimeSeriesChartView, chatUiTimeSeriesChartView] =
@@ -52,13 +55,15 @@ export const [ChatUiTimeSeriesChartView, chatUiTimeSeriesChartView] =
                 panelProps,
                 tbarItems: [
                     ...tbarItems,
-                    segmentedControl({
-                        value: chartModel?.rebase ?? NO_REBASE,
-                        onChange: v => chartModel?.setRebase(v === NO_REBASE ? null : v),
-                        options: REBASE_OPTIONS,
-                        disabled: !chartModel,
-                        domAttrs: {'aria-label': 'Rebase'}
-                    })
+                    impl.showRebaseSwitch
+                        ? segmentedControl({
+                              value: chartModel?.rebase ?? NO_REBASE,
+                              onChange: v => chartModel?.setRebase(v === NO_REBASE ? null : v),
+                              options: REBASE_OPTIONS,
+                              disabled: !chartModel,
+                              domAttrs: {'aria-label': 'Rebase'}
+                          })
+                        : null
                 ],
                 ariaLabel: impl.ariaLabel,
                 renderChart: () => timeSeriesChart({model: chartModel})
@@ -82,6 +87,19 @@ class ChatUiTimeSeriesChartViewLocalModel extends ChatUiChartViewModel<
 > {
     get props(): Partial<ChatUiTimeSeriesChartSpecProps> {
         return this.request.props as Partial<ChatUiTimeSeriesChartSpecProps>;
+    }
+
+    /** True to show the rebase switch: the props', else the app's default. */
+    get showRebaseSwitch(): boolean {
+        return resolveSwitch('showRebaseSwitch', this.props);
+    }
+
+    protected override get chartKind() {
+        return 'timeSeries' as const;
+    }
+
+    protected override get stateProps(): string[] {
+        return ['range', 'rebase'];
     }
 
     get ariaLabel(): string {
@@ -109,14 +127,21 @@ class ChatUiTimeSeriesChartViewLocalModel extends ChatUiChartViewModel<
         return findTimeSeriesRowProblems(this.props, frame);
     }
 
+    protected override getKitDefaults(rows: ChatDataFrame): PlainObject {
+        return getTimeSeriesKitDefaults('expanded', rows, this.props.timeField);
+    }
+
+    // The range and rebase are the card's, as it showed them, so they win over the app's config.
     protected override createChartModel(rows: ChatDataFrame): TimeSeriesChartModel {
+        const spec = toTimeSeriesSpec(this.props, {
+            frame: rows,
+            valueColors: this.valueColors,
+            splitLimit: this.splitLimit
+        });
         return new TimeSeriesChartModel({
-            ...toTimeSeriesSpec(this.props, {
-                isExpanded: true,
-                frame: rows,
-                valueColors: this.valueColors,
-                splitLimit: this.splitLimit
-            }),
+            ...this.chartConfig.build,
+            ...this.withConfig(spec, rows),
+            range: spec.range ?? null,
             rebase: toRebase(this.props.rebase),
             store: toChartStoreConfig(rows)
         });

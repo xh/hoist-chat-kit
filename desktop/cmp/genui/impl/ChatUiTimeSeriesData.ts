@@ -2,6 +2,7 @@ import {
     compact,
     findKey,
     isArray,
+    isBoolean,
     isEmpty,
     isEqual,
     isFinite,
@@ -85,6 +86,26 @@ export function toHoistRange(range: ChatUiTimeSeriesRange | TimeSeriesRange): Ti
         : {kind: 'window', start, end};
 }
 
+/**
+ * The range a card shows for the value of its `range` prop. Undefined is unset, and takes the
+ * app's config, in Hoist's form. Any other value is set, by the model or the user, and a value
+ * that is not a range shows all data.
+ * @internal
+ */
+export function toStateRange(value: unknown, configRange: TimeSeriesRange): TimeSeriesRange {
+    return value === undefined
+        ? (configRange ?? null)
+        : toHoistRange(value as ChatUiTimeSeriesRange);
+}
+
+/**
+ * The rebase a card shows for the value of its `rebase` prop, by the rule of `toStateRange()`.
+ * @internal
+ */
+export function toStateRebase(value: unknown, configRebase: unknown): TimeSeriesRebase {
+    return toRebase(value === undefined ? configRebase : value);
+}
+
 /** True if two Hoist ranges show the same data. None and `all` both show all of it. @internal */
 export function isSameRange(a: TimeSeriesRange, b: TimeSeriesRange): boolean {
     return isEqual(a ?? 'all', b ?? 'all');
@@ -121,8 +142,9 @@ export function toSeriesSpecs(series: ChatUiTimeSeriesChartSpecProps['series']):
 }
 
 /**
- * The Hoist definition of a chart from its props. The card draws no navigator or range buttons.
- * The expanded chart shows both, with the range buttons that fit the span of its data.
+ * The Hoist definition of a chart from its props. It holds only what the props set. The kit's
+ * own choices for each tier, such as the navigator and range buttons of the expanded chart, and
+ * the app's config go under it - see `getTimeSeriesKitDefaults()` and `withChartConfig()`.
  *
  * With the columns of the data, a series with no format, on an axis with none, takes its column's
  * format, and the tooltip's time takes the format of the time column. The time axis keeps Hoist's
@@ -133,14 +155,13 @@ export function toSeriesSpecs(series: ChatUiTimeSeriesChartSpecProps['series']):
 export function toTimeSeriesSpec(
     props: Partial<ChatUiTimeSeriesChartSpecProps>,
     opts: {
-        isExpanded?: boolean;
         frame?: ChatDataFrame;
         columns?: ChatDataColumn[];
         valueColors?: ChatUiValueColors;
         splitLimit?: number;
     } = {}
 ): TimeSeriesChartSpec {
-    const {isExpanded = false, frame = null, columns = frame?.columns ?? null} = opts,
+    const {frame = null, columns = frame?.columns ?? null} = opts,
         {timeField, series, rebase, range, panes, valueLines, timeBands, timeMarkers} = props,
         ret = omitBy(
             {
@@ -150,10 +171,13 @@ export function toTimeSeriesSpec(
                 axes: toAxisSpecs(props),
                 rebase: toRebase(rebase),
                 range: toHoistRange(range),
-                rangePresets: isExpanded
-                    ? getRangePresets(frame, timeField).map(it => toHoistRange(it))
-                    : null,
-                showNavigator: isExpanded,
+                rangePresets: toRangePresets(props.rangePresets),
+                showNavigator: isBoolean(props.showNavigator) ? props.showNavigator : null,
+                rebaseFrom: props.rebaseFrom,
+                collapseGaps: isBoolean(props.collapseGaps) ? props.collapseGaps : null,
+                legend: props.legend,
+                tooltip: props.tooltip,
+                crosshair: props.crosshair,
                 valueLines,
                 timeBands,
                 timeMarkers,
@@ -167,8 +191,27 @@ export function toTimeSeriesSpec(
 }
 
 /**
- * The range buttons of an expanded chart: each relative window shorter than the span of the
- * data, then `ytd` and `all`. All of them with no data to measure.
+ * The kit's own choices for a time series chart, under the app's config and the props. The card
+ * is compact, with Hoist's defaults: no navigator or range buttons. The expanded chart shows the
+ * navigator, and the range buttons that fit the span of its data.
+ * @internal
+ */
+export function getTimeSeriesKitDefaults(
+    tier: 'card' | 'expanded',
+    frame: ChatDataFrame,
+    timeField: string
+): PlainObject {
+    return tier === 'expanded'
+        ? {
+              showNavigator: true,
+              rangePresets: getRangePresets(frame, timeField).map(it => toHoistRange(it))
+          }
+        : {};
+}
+
+/**
+ * The range buttons the kit picks for an expanded chart: each relative window shorter than the
+ * span of the data, then `ytd` and `all`. All of them with no data to measure.
  * @internal
  */
 export function getRangePresets(frame: ChatDataFrame, timeField: string): string[] {
@@ -268,7 +311,10 @@ const NO_HIGHCHARTS = {allowHighchartsConfig: false},
         'colorBy',
         'dashStyle',
         'format',
-        'excludeFromRebase'
+        'excludeFromRebase',
+        'lineWidth',
+        'hidden',
+        'linkedTo'
     ],
     // Range buttons of the expanded chart, each kept only if the data spans longer.
     RANGE_PRESETS = ['1m', '3m', '6m', 'ytd', '1y', '3y', '5y', 'all'],
@@ -281,6 +327,13 @@ const NO_HIGHCHARTS = {allowHighchartsConfig: false},
         '3y': 3 * 366 * DAY_MS,
         '5y': 5 * 366 * DAY_MS
     };
+
+// The range buttons as the model wrote them, as Hoist ranges. An empty list is no buttons. Null
+// for none written, so that the app's config or the kit's choice applies.
+function toRangePresets(presets: unknown): TimeSeriesRange[] {
+    if (!isArray(presets)) return null;
+    return presets.map(it => toHoistRange(it as ChatUiTimeSeriesRange)).filter(it => !isNil(it));
+}
 
 // The value axes as the model wrote them, each with its format as is - Hoist takes the same
 // format references. Null for none, so that Hoist adds one per pane.
