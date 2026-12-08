@@ -355,6 +355,9 @@ format concepts are gone:
   `dateTime` as `YYYY-MM-DD HH:mm`, as before. A grid shows negatives with a minus sign unless the
   format sets `ledger: true`.
 - A chart view takes a number `format`. Category and time series chart series take one too.
+- Date axes take a date format: `timeFormat` and `timeAxisFormat` on a time series chart,
+  `categoryFormat` on a category chart, and `xAxis.format` on the inline chart. Each is new and
+  optional, so no code needs to change.
 - `ChatUiNumberFormat`, `CHAT_UI_NUMBER_FORMAT_SCHEMA`, `CHAT_UI_DECIMALS_SCHEMA`,
   `fmtChatUiNumber()`, `getNumberFormatOptions()` and `ChatDataUnits` are gone, with no aliases.
   Use `chatUiFormatSchema()` and `fmtChatUiValue()`, now in `@xh/hoist-chat-kit/genui`.

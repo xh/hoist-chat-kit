@@ -23,6 +23,7 @@ import type {FormatRef} from '@xh/hoist/format';
 import type {ChatCategoryChartRequest} from '../../../core';
 import {
     chatDataViewProperties,
+    chatUiFormatSchema,
     type ChatDataColumn,
     type ChatDataFilter,
     type ChatDataFrame,
@@ -132,6 +133,13 @@ export interface ChatUiCategoryChartSpecProps {
 
     /** Conditions a row must all meet. */
     filter?: ChatDataFilter[];
+
+    /**
+     * How a category column of dates displays, on the axis and in tooltips: a Hoist date format
+     * reference, such as `{name: 'date', fmt: 'MMM YYYY'}`. Dates that show the same label share
+     * one category. Default the ISO date.
+     */
+    categoryFormat?: FormatRef;
 }
 
 /** Options for {@link chatUiCategoryChartSpec}. */
@@ -234,7 +242,13 @@ export function chatUiCategoryChartSpec(
                     }
                 },
                 valueLines: CHART_VALUE_LINES_SCHEMA,
-                filter: chatDataViewProperties().filter
+                filter: chatDataViewProperties().filter,
+                categoryFormat: chatUiFormatSchema({
+                    type: 'date',
+                    description:
+                        'Date format of a category column of dates. Dates with the same label ' +
+                        'share a category.'
+                })
             }
         },
         dataProps: [{name: 'data', pageSize: maxRows, maxRows}],

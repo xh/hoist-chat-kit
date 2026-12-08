@@ -293,10 +293,11 @@ column the result does not have.
 ```
 
 For a time series, set `xAxis.type` to `datetime` and send `[date, value]` pairs. A date is a
-`YYYY-MM-DD` string, read at local midnight, or epoch milliseconds. With the `number` format, axis
-labels show large values in a compact form, such as `$1.25M`, and tooltips show them in full. A
-chart by reference takes a `format` in its view, which applies over the format of its first `y`
-column.
+`YYYY-MM-DD` string, read at local midnight, or epoch milliseconds. `xAxis.format` takes a Hoist
+date format for the axis labels and the tooltip header. Without one, the labels change with the zoom
+level. With the `number` format, axis labels show large values in a compact form, such as `$1.25M`,
+and tooltips show them in full. A chart by reference takes a `format` in its view, which applies
+over the format of its first `y` column.
 
 A pie takes one series of `[name, value]` pairs, one per slice. The schema, the description and
 the checks all tell the model so:
@@ -316,7 +317,8 @@ the accessible fallback for the chart's data.
 
 With `byReference: true`, the model names an artifact and a `ChatChartView` over it: the type,
 the `x` column and the numeric `y` columns, one series each, or one per value of `groupBy`. A date
-`x` column makes a time axis. A view with no numeric column says so, and offers the table.
+`x` column makes a time axis, which shows the column's date format, if it has one. A view with no
+numeric column says so, and offers the table.
 
 The expanded chart switches between line, column, bar and area, and picks its x and y columns
 from the artifact. A change of type updates the series in place, so a zoom survives it.
@@ -336,6 +338,8 @@ Stock. Its props, in the order a model writes them in OpenUI Lang:
 | `rebase` | `percent` or `index100`. A state prop. |
 | `panes`, `axes`, `valueLines`, `timeBands`, `timeMarkers` | As in Hoist's `TimeSeriesChartConfig`. An axis takes a number `format`. A value line takes a value color. Bands and markers take the neutral color. |
 | `filter` | Conditions a row must meet, as in a `ChatDataView`. |
+| `timeFormat` | A Hoist date format for the time at the head of the tooltip. Default a long date, with the time of day when any point has one. |
+| `timeAxisFormat` | A Hoist date format for the time axis labels, at every zoom level. Default labels that change with the zoom level. |
 
 ```
 prices = Query("get_prices", {symbol: "AAPL"}, {rows: []})
@@ -372,8 +376,8 @@ chart = TimeSeriesChart(prices.rows, "date", ["close"], "AAPL", "1y")
   each axis and series takes a Hoist number format, as the kit's other components do, and Hoist
   applies it. An axis with no format takes the format of its first series. A series with no
   format takes its axis' format in tooltips. So a volume pane can show `{name: 'thousands',
-  label: true}` beside prices as `price`. The time axis shows dates in Hoist's own form. See
-  [Formats](#formats).
+  label: true}` beside prices as `price`. `timeFormat` and `timeAxisFormat` take a Hoist date
+  format, which Hoist applies to the tooltip and the time axis. See [Formats](#formats).
 - **Filter.** A filter value for a date column reads as the rows do, so `2024-01-02` is that
   day in any time zone.
 - **Checks.** The catalog checks the schema, and what needs no data: a series split by its own
@@ -407,6 +411,7 @@ such as P&L by sector. Its props, in the order a model writes them in OpenUI Lan
 | `axes` | `{id, side, title, format, min, max}`, as for a time series chart. Default one axis, `main`. |
 | `valueLines` | Horizontal lines, as for a time series chart. |
 | `filter` | Conditions a row must meet, as in a `ChatDataView`. |
+| `categoryFormat` | A Hoist date format for a category column of dates, on the axis and in tooltips. Dates with the same label share a category. Default the ISO date. |
 
 ```
 pnl = Query("get_sector_pnl", {fund: $fund}, {rows: []})

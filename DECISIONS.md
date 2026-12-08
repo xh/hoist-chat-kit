@@ -3363,9 +3363,10 @@ and sliders. The kit's own concepts go: the `ChatUiNumberFormat` names `currency
 - A stat card, a progress bar, a slider and the inline chart's axis keep the kit's compact form,
   as `$48.5B`, for the `number` format alone. Hoist's `quantity` shows `m` and `b` only, from a
   million up, so it does not cover it.
-- Hoist's chart APIs take a `FormatRef` for value axes and series, so the kit passes the model's
-  reference through. Hoist takes no format for a time axis or a category axis of dates, so the
-  kit offers none there.
+- Hoist's chart APIs take a `FormatRef` for value axes and series, and a date `FormatRef` for a
+  time axis, its tooltip and a category axis of dates. The kit passes the model's reference
+  through. The inline chart, which builds its own Highcharts config, takes a date format on its
+  datetime axis and formats it as the kit's other components do.
 
 **Why.** One format concept, Hoist's, for grids, charts and chat alike. A developer who knows
 Hoist's named formats knows the kit's, an app's presets reach the model, and the kit keeps no

@@ -25,6 +25,7 @@ import {action} from '@xh/hoist/mobx';
 import type {FormatRef} from '@xh/hoist/format';
 import {
     chatDataViewProperties,
+    chatUiFormatSchema,
     type ChatDataColumn,
     type ChatDataFilter,
     type ChatDataFrame,
@@ -155,6 +156,19 @@ export interface ChatUiTimeSeriesChartSpecProps {
 
     /** Conditions a row must all meet. */
     filter?: ChatDataFilter[];
+
+    /**
+     * How the time at the head of the tooltip displays: a Hoist date format reference, such as
+     * `{name: 'date', fmt: 'D MMM YYYY'}`. Default a long date, with the time of day when any point
+     * has one.
+     */
+    timeFormat?: FormatRef;
+
+    /**
+     * How the time axis labels display: a Hoist date format reference. One format applies at every
+     * zoom level. Default labels that change with the zoom level.
+     */
+    timeAxisFormat?: FormatRef;
 }
 
 /** Options for {@link chatUiTimeSeriesChartSpec}. */
@@ -291,7 +305,17 @@ export function chatUiTimeSeriesChartSpec(
                         properties: {date: DATE_SCHEMA, label: CHART_LABEL_SCHEMA}
                     }
                 },
-                filter: chatDataViewProperties().filter
+                filter: chatDataViewProperties().filter,
+                timeFormat: chatUiFormatSchema({
+                    type: 'date',
+                    description: 'Date format of the time in tooltips. Default a long date.'
+                }),
+                timeAxisFormat: chatUiFormatSchema({
+                    type: 'date',
+                    description:
+                        'Date format of the time axis labels, at every zoom level. Default ' +
+                        'labels that fit the zoom level.'
+                })
             }
         },
         dataProps: [{name: 'data', pageSize: maxRows, maxRows}],

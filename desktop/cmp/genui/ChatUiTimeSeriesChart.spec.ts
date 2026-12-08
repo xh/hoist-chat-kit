@@ -84,7 +84,9 @@ describe('chatUiTimeSeriesChartSpec', () => {
                 'valueLines',
                 'timeBands',
                 'timeMarkers',
-                'filter'
+                'filter',
+                'timeFormat',
+                'timeAxisFormat'
             ]);
             expect(spec.props.required).toEqual(['data', 'timeField', 'series']);
             expect(spec.dataProps).toEqual([{name: 'data', pageSize: 5000, maxRows: 5000}]);
@@ -307,6 +309,32 @@ describe('chatUiTimeSeriesChartSpec', () => {
             ]);
             expect(spec.series[1]).toMatchObject({field: 'vol', format: 'quantity'});
             expect(toTimeSeriesSpec({timeField: 'd', series: ['v']}).axes).toBeUndefined();
+        });
+
+        it('passes the date formats of the tooltip and the time axis to Hoist as is', () => {
+            const base = {timeField: 'd', series: ['v']},
+                spec = toTimeSeriesSpec({
+                    ...base,
+                    timeFormat: {name: 'date', fmt: 'D MMM YYYY'},
+                    timeAxisFormat: 'compactDate'
+                });
+
+            expect(spec.timeFormat).toEqual({name: 'date', fmt: 'D MMM YYYY'});
+            expect(spec.timeAxisFormat).toBe('compactDate');
+            expect(toTimeSeriesSpec(base)).not.toHaveProperty('timeFormat');
+            expect(toTimeSeriesSpec(base)).not.toHaveProperty('timeAxisFormat');
+        });
+
+        it("reports a time format that is not a valid date format, with Hoist's check", () => {
+            const errors = validateTimeSeriesChartProps({
+                data: [{d: '2024-01-02', v: 1}],
+                timeField: 'd',
+                series: ['v'],
+                timeFormat: 'percent',
+                timeAxisFormat: {name: 'date', fmt: 5 as any}
+            });
+            expect(errors.join('\n')).toContain("timeFormat: 'percent' is not a date format");
+            expect(errors.join('\n')).toContain('timeAxisFormat.fmt');
         });
 
         it("reports a format that is not a valid number format, with Hoist's check", () => {

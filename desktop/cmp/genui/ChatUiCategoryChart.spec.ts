@@ -61,7 +61,8 @@ describe('chatUiCategoryChartSpec', () => {
                 'stacking',
                 'axes',
                 'valueLines',
-                'filter'
+                'filter',
+                'categoryFormat'
             ]);
             expect(spec.props.required).toEqual(['data', 'categoryField', 'series']);
             expect(spec.dataProps).toEqual([{name: 'data', pageSize: 5000, maxRows: 5000}]);
@@ -253,6 +254,23 @@ describe('chatUiCategoryChartSpec', () => {
                 {id: 'pct', side: 'right', format: {name: 'percent', precision: 1}}
             ]);
             expect(spec.series[1]).toMatchObject({field: 'weight', format: 'percent'});
+        });
+
+        it('passes the date format of the categories to Hoist as is', () => {
+            const base = {categoryField: 'month', series: ['pnl']};
+
+            expect(
+                toCategoryChartSpec({...base, categoryFormat: {name: 'date', fmt: 'MMM YYYY'}})
+                    .categoryFormat
+            ).toEqual({name: 'date', fmt: 'MMM YYYY'});
+            expect(toCategoryChartSpec(base)).not.toHaveProperty('categoryFormat');
+            expect(
+                validateCategoryChartProps({
+                    data: [{month: '2024-01-31', pnl: 1}],
+                    ...base,
+                    categoryFormat: 'millions'
+                }).join('\n')
+            ).toContain("categoryFormat: 'millions' is not a date format");
         });
 
         it("reports a format that is not a valid number format, with Hoist's check", () => {

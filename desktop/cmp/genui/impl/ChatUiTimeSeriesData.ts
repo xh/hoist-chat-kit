@@ -137,7 +137,9 @@ export function toTimeSeriesSpec(
             showNavigator: isExpanded,
             valueLines,
             timeBands,
-            timeMarkers
+            timeMarkers,
+            timeFormat: props.timeFormat,
+            timeAxisFormat: props.timeAxisFormat
         },
         isNil
     ) as unknown as TimeSeriesChartSpec;

@@ -81,7 +81,8 @@ export function toCategoryChartSpec(
             series: toCategorySeriesSpecs(series, type),
             axes: toAxisSpecs(props),
             stacking: toStacking(props.stacking),
-            valueLines
+            valueLines,
+            categoryFormat: props.categoryFormat
         },
         isNil
     ) as unknown as CategoryChartSpec;
