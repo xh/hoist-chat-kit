@@ -360,6 +360,26 @@ describe('ChatDataLoadModel', () => {
         });
     });
 
+    describe('retry of a paged plan', () => {
+        it('loads the first page again in the sort that failed', async () => {
+            const {source, registry} = setup(),
+                model = createModel({registry, maxRows: 250, pageSize: 100});
+            await settle(model);
+
+            source.failNext = true;
+            model.setSortBy(['n|desc']);
+            await settle(model);
+            expect(model.state).toBe('failed');
+
+            model.retry();
+            await settle(model);
+
+            expect(source.specs.at(-1)).toMatchObject({offset: 0, sortBy: ['n|desc']});
+            expect(model.sortBy).toEqual(['n|desc']);
+            expect(model.frame.rows[0].n).toBe(499);
+        });
+    });
+
     describe('lifecycle', () => {
         it('aborts a load in flight when destroyed', () => {
             const {source, registry} = setup({deferred: true}),

@@ -229,9 +229,16 @@ export class ChatDataLoadModel extends HoistModel {
         void this.loadPageAsync(0, this.plan.limit).catch(() => null);
     }
 
-    /** Load again after a failure, with a new lease. */
+    /**
+     * Load again after a failure, with a new lease. A `paged` plan loads its first page again in
+     * its current sort.
+     */
     @action
     retry() {
+        if (this.state === 'failed' && this.plan?.type === 'paged') {
+            this.setSortBy(this.sortBy);
+            return;
+        }
         this.loadedInputs = null;
         this.sync();
     }
