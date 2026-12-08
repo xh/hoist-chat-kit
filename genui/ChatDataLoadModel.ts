@@ -402,7 +402,8 @@ export class ChatDataLoadModel extends HoistModel {
                 limit: 0,
                 sortBy: [],
                 appliesView: false,
-                reason: describeDataViewProblems(problems)
+                reason: describeDataViewProblems(problems),
+                reasonCode: 'invalidView'
             });
             return;
         }

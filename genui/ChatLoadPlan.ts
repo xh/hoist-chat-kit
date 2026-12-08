@@ -34,6 +34,24 @@ export function getDataSourceKind(dataSource: ChatDataSource): ChatDataSourceKin
  */
 export type ChatLoadPlanType = 'inline' | 'preview' | 'complete' | 'top' | 'paged' | 'refused';
 
+/**
+ * Why a plan is `refused`, as a code, so that a component can word its own message. The plan's
+ * `reason` holds the kit's own words.
+ *
+ *  - `tooLarge` - the result has more rows than the consumer loads, and the view takes none of
+ *    the ways past the limit: a chart with no top, or a full grid with a source that cannot sort.
+ *  - `unavailable` - there is no data source, and the rows past the inline ones cannot load. Also
+ *    set on a grid card's preview of the inline rows, whose `reason` says only those show.
+ *  - `filterTooLarge` - the view has a filter, which needs the whole result, and the result is
+ *    over the limit.
+ *  - `topTooLarge` - the view's top is over the limit.
+ *  - `cannotSort` - the view sorts a result over the limit, and the source cannot sort.
+ *  - `invalidView` - the view names a column the result does not have, or does not fit it. Set by
+ *    `ChatDataLoadModel`, which checks the view before it plans.
+ */
+export type ChatLoadReasonCode =
+    'tooLarge' | 'unavailable' | 'filterTooLarge' | 'topTooLarge' | 'cannotSort' | 'invalidView';
+
 /** Options for {@link planLoad}. */
 export interface ChatLoadPlanOptions {
     /** What the data source can do. */
@@ -76,6 +94,9 @@ export interface ChatLoadPlan {
      * inline rows of a result whose other rows cannot load, says so. Else null.
      */
     reason: string;
+
+    /** The code of `reason`, for a component that words its own message. Null with no reason. */
+    reasonCode: ChatLoadReasonCode;
 }
 
 /**
@@ -112,7 +133,7 @@ export function planLoad(
         if (!isChart || totalRows <= maxRows || (hasTop && top <= maxRows)) {
             return plan('inline', totalRows, [], true);
         }
-        return refused(tooLarge);
+        return refused(tooLarge, 'tooLarge');
     }
 
     // 2. A top within the limit, in a sort the source applies, or in the result's own order.
@@ -136,9 +157,16 @@ export function planLoad(
             const note =
                 `Only the first ${fmtCount(inlineRows)} of ${fmtCount(totalRows)} rows ` +
                 'are available.';
-            return plan('preview', Math.min(previewRows, inlineRows), [], false, note);
+            return plan(
+                'preview',
+                Math.min(previewRows, inlineRows),
+                [],
+                false,
+                note,
+                'unavailable'
+            );
         }
-        return refused(unavailable);
+        return refused(unavailable, 'unavailable');
     }
 
     // 5 to 7. Within the limit. A card previews what it can, else loads the whole result.
@@ -153,22 +181,25 @@ export function planLoad(
     if (hasFilter) {
         return refused(
             `This result has ${fmtCount(totalRows)} rows. A filter needs the whole result, ` +
-                `and ${limitText}.`
+                `and ${limitText}.`,
+            'filterTooLarge'
         );
     }
     if (hasTop && top > maxRows) {
-        return refused(`${tooLarge} A top of ${fmtCount(top)} is over that limit.`);
+        return refused(`${tooLarge} A top of ${fmtCount(top)} is over that limit.`, 'topTooLarge');
     }
 
     // 9. Over the limit, with a sort the source cannot apply.
-    if (hasSort && source === 'plain') return refused(`${tooLarge} Its source cannot sort it.`);
+    if (hasSort && source === 'plain') {
+        return refused(`${tooLarge} Its source cannot sort it.`, 'cannotSort');
+    }
 
     // 10. Over the limit. A card previews, and a full grid pages from a source that sorts.
     if (isPreview) return plan('preview', Math.min(previewRows, totalRows), sortBy, false);
     if (consumer === 'fullGrid' && source === 'sorts') {
         return plan('paged', Math.min(pageSize, totalRows), sortBy, false);
     }
-    return refused(tooLarge);
+    return refused(tooLarge, 'tooLarge');
 }
 
 /** Options for {@link describeArtifact}. */
@@ -233,13 +264,14 @@ function plan(
     limit: number,
     sortBy: string[],
     appliesView: boolean,
-    reason: string = null
+    reason: string = null,
+    reasonCode: ChatLoadReasonCode = null
 ): ChatLoadPlan {
-    return {type, offset: 0, limit, sortBy, appliesView, reason};
+    return {type, offset: 0, limit, sortBy, appliesView, reason, reasonCode};
 }
 
-function refused(reason: string): ChatLoadPlan {
-    return plan('refused', 0, [], false, reason);
+function refused(reason: string, reasonCode: ChatLoadReasonCode): ChatLoadPlan {
+    return plan('refused', 0, [], false, reason, reasonCode);
 }
 
 function fmtCount(count: number): string {

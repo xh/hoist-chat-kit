@@ -340,6 +340,7 @@ describe('ChatDataLoadModel', () => {
                 model = createModel({registry, consumer: consumer as any, view});
 
             expect(model).toMatchObject({state: 'refused', refusal: reason});
+            expect(model.plan.reasonCode).toBe('invalidView');
             expect(source.specs).toHaveLength(0);
         });
     });

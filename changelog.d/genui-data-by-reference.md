@@ -36,3 +36,5 @@
   reason, so the model can correct it.
 * Added `ChatUiGrid.defaults.fullGridConfig`, a partial Hoist `GridConfig` or a function that
   returns one, merged over the full grid's own config, such as its context menu and export options.
+* Added `ChatLoadPlan.reasonCode`, a `ChatLoadReasonCode` beside `reason` for each refusal, so a
+  component can word its own message.

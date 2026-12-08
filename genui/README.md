@@ -872,6 +872,11 @@ sort that the source applies, a top within the limit, or both, and never a filte
 previews its first rows. A full grid pages a larger result from a source that `sorts`. A chart
 refuses it. With no data source, only the inline rows show.
 
+A refused plan carries the kit's words in `reason`, and a `ChatLoadReasonCode` in `reasonCode`, so
+a component can word its own message: `tooLarge`, `unavailable`, `filterTooLarge`, `topTooLarge`,
+`cannotSort`, or `invalidView` for a view that does not fit the result. A load's refused plan is
+in `load.plan`.
+
 #### Load outside a catalog component
 
 A host with no render context, such as a side panel view, creates the model itself. Call
@@ -1417,7 +1422,7 @@ first. A parser that keeps state per part keys it by all three.
 | `loaded` | `ChatDataFrame` | With `hold`, the rows as loaded, before the view. Else null. |
 | `totalRows` | `number` | Rows in the whole result, once the artifact is known. |
 | `matchingRows` | `number` | Rows that match the view's filter. A top the source applied counts as its rows. |
-| `refusal` | `string` | Why the plan was refused, for the user, if `refused`. |
+| `refusal` | `string` | Why the plan was refused, for the user, if `refused`. `plan.reasonCode` codes it. |
 | `error` | `unknown` | Why the load failed, if `failed`. |
 | `retry()` | `() => void` | Load again after a failure, with a new lease. |
 | `canLoadNext` | `boolean` | True if a `paged` plan has more rows to load, up to its limit. |

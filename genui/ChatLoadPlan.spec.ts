@@ -7,6 +7,7 @@ import {
     type ChatDataConsumer,
     type ChatDataSourceKind,
     type ChatLoadPlan,
+    type ChatLoadReasonCode,
     describeArtifact,
     getDataSourceKind,
     planLoad
@@ -315,6 +316,112 @@ describe('planLoad', () => {
         expect(planLoad({}, artifact(5_000, 0), {...opts, consumer: 'fullGrid'})).toMatchObject(
             paged(250)
         );
+    });
+
+    it.each<
+        [
+            string,
+            ChatArtifact,
+            ChatDataView,
+            ChatDataSourceKind,
+            ChatDataConsumer,
+            ChatLoadReasonCode
+        ]
+    >([
+        [
+            '1: a chart of every row inline, over the limit',
+            artifact(2_000, 2_000),
+            {},
+            'sorts',
+            'chart',
+            'tooLarge'
+        ],
+        [
+            '3: only some rows inline, with no source',
+            artifact(5_000, 20),
+            {},
+            'none',
+            'fullGrid',
+            'unavailable'
+        ],
+        [
+            '4: no rows inline, with no source',
+            artifact(5_000, 0),
+            {},
+            'none',
+            'previewGrid',
+            'unavailable'
+        ],
+        [
+            '8: a filter over the limit',
+            artifact(5_000, 0),
+            {filter: [{field: 'n', op: 'gt', value: 1}]},
+            'sorts',
+            'fullGrid',
+            'filterTooLarge'
+        ],
+        [
+            '8: a top over the limit',
+            artifact(5_000, 0),
+            {top: 2_000},
+            'sorts',
+            'fullGrid',
+            'topTooLarge'
+        ],
+        [
+            '9: a sort over the limit, from a plain source',
+            artifact(5_000, 0),
+            {sortBy: 'n|desc'},
+            'plain',
+            'fullGrid',
+            'cannotSort'
+        ],
+        [
+            '10: a full grid over the limit, from a plain source',
+            artifact(5_000, 0),
+            {},
+            'plain',
+            'fullGrid',
+            'tooLarge'
+        ],
+        ['10: a chart over the limit', artifact(5_000, 0), {}, 'sorts', 'chart', 'tooLarge']
+    ])('codes the refusal of case %s', (_, art, view, source, consumer, code) => {
+        expect(planLoad(view, art, {source, maxRows: M, consumer})).toMatchObject({
+            type: 'refused',
+            reasonCode: code
+        });
+    });
+
+    it('gives every refusal and every reason a code, and a plan with no reason none', () => {
+        const views: ChatDataView[] = [
+            {},
+            {filter: [{field: 'n', op: 'gt', value: 1}]},
+            {sortBy: 'n|desc'},
+            {top: 10},
+            {top: 2_000},
+            {sortBy: 'n|desc', top: 10}
+        ];
+        for (const [totalRows, inlineRows] of [
+            [50, 0],
+            [50, 50],
+            [5_000, 0],
+            [5_000, 20],
+            [5_000, 5_000]
+        ]) {
+            for (const view of views) {
+                for (const source of ['none', 'plain', 'sorts'] as ChatDataSourceKind[]) {
+                    for (const consumer of CONSUMERS) {
+                        const plan = planLoad(view, artifact(totalRows, inlineRows), {
+                            source,
+                            maxRows: M,
+                            consumer
+                        });
+                        expect(plan.reasonCode == null).toBe(plan.reason == null);
+                        if (plan.type === 'refused') expect(plan.reasonCode).toBeTruthy();
+                    }
+                }
+            }
+        }
     });
 
     it('plans no view as the empty view', () => {
