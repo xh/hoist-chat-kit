@@ -187,6 +187,9 @@ export interface ChatArtifactDescribeOptions {
  * The line a client tool returns to the model for an artifact: its id, row count and columns, and
  * the views it allows, by {@link planLoad}. For example: "Artifact 'positions-1': 85,000 rows.
  * Columns: symbol (string), pnl (number). Views: sort, and top up to 50,000. No filter."
+ *
+ * For a chart over its limit with every row inline, it errs toward "No filter", though a filter
+ * with a top within the limit would load.
  */
 export function describeArtifact(
     artifact: ChatArtifact,

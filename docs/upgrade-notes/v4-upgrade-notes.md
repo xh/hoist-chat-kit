@@ -464,6 +464,9 @@ grep -rnE "ChatDataHandle|getHandle|loadRangeAsync|dataHandle|context\.data|expo
   `sorts: true` if it sorts. Return whole results in column form, through `fromColumnar()`.
 - Remove any setting of `ChatUiGrid.defaults.exportConfirmAbove`.
 - Set `sourceSorts: true` on the table and chart specs by reference when the source sorts.
+- Regenerate a catalog export for a server. The table and chart specs by reference now add the
+  view rule to their description, even to one the app gives, so the catalog version changes -
+  see Step 5.
 - A client tool that returns an artifact can tell the model what views it allows with
   `describeArtifact()`.
 
