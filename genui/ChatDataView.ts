@@ -190,9 +190,9 @@ export function describeDataViewProblems(problems: string[]): string {
  * Apply a view to a frame: filter, then sort, then keep the top rows, then select the columns,
  * with their labels and formats. A pure function - the frame is left as it was.
  *
- * A view sees only the rows of the frame it is given. Apply it to a complete frame - one whose
- * rows are all of the artifact's, as {@link ChatDataHandle.isComplete} reports - or the filter,
- * the sort and `top` work on a part of the data, and `totalRows` counts only that part.
+ * A view sees only the rows of the frame it is given. Apply it to a complete frame - one that
+ * holds all of the artifact's rows - or the filter, the sort and `top` work on a part of the
+ * data, and `totalRows` counts only that part.
  *
  * @returns a new frame. Its `totalRows` counts the rows that pass the filter, before `top`.
  * @throws if the view does not fit the frame - see {@link findDataViewProblems}.

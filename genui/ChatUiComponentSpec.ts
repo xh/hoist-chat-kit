@@ -7,7 +7,7 @@ import type {
     ChatTextPart,
     ChatToolCallPart
 } from '../core';
-import type {ChatArtifactRegistry, ChatDataHandle} from './ChatArtifactRegistry';
+import type {ChatArtifactRegistry} from './ChatArtifactRegistry';
 import type {ChatUiAction} from './ChatUiAction';
 import type {ChatDataConsumer} from './ChatLoadPlan';
 import type {ChatUiCatalog} from './ChatUiCatalog';
@@ -106,9 +106,7 @@ export interface ChatUiComponentSpec<P = PlainObject> {
      * Props that name data by reference - an artifact a tool produced - rather than hold it. Type
      * each as a string in `props`. For a prop that may also hold the rows themselves, use an
      * `anyOf` with a string branch. Give each a spec with its `consumer` and `maxRows`, and load
-     * its rows in `render` with `useChatDataLoad()`. A prop with no consumer gets a
-     * {@link ChatDataHandle} in `context.data`, which reads the registry, and whose component
-     * loads its rows with `loadRangeAsync()`.
+     * its rows in `render` with `useChatDataLoad()`.
      */
     dataProps?: (string | ChatUiDataPropSpec)[];
 
@@ -173,11 +171,7 @@ export interface ChatUiDataPropSpec {
      */
     consumer?: ChatDataConsumer;
 
-    /**
-     * Most rows the component loads. `useChatDataLoad()` needs it. For a handle in `context.data`,
-     * it is the first page, and a larger artifact is `tooLarge`. There it defaults to no limit,
-     * and a first page of 100 rows.
-     */
+    /** Most rows the component loads. `useChatDataLoad()` needs it. */
     maxRows?: number;
 }
 
@@ -208,9 +202,6 @@ export interface ChatUiRenderContext extends ChatUiDocumentContext {
     /** The rendered elements of each named slot, for a component that takes them. */
     slots: Record<string, ReactNode[]>;
 
-    /** The data behind each reference prop that has a value, by prop name - see `dataProps`. */
-    data: Record<string, ChatDataHandle>;
-
     /**
      * True while data that the props read is still loading, so that they hold placeholders, such
      * as the defaults of an OpenUI `Query()` that has no result yet. A component that shows data
@@ -220,8 +211,8 @@ export interface ChatUiRenderContext extends ChatUiDocumentContext {
     isLoading: boolean;
 
     /**
-     * The registry that holds the artifacts of the chat - the one `data` reads. A component that
-     * opens its data in the side panel names it in the request.
+     * The registry that holds the artifacts of the chat - the one `useChatDataLoad()` reads. A
+     * component that opens its data in the side panel names it in the request.
      */
     artifacts: ChatArtifactRegistry;
 

@@ -522,8 +522,7 @@ describe('ChatUiCatalog', () => {
                     isPartial,
                     element: {id: 'root', component: 'metrics', props: part.input},
                     children: [],
-                    slots: {},
-                    data: {}
+                    slots: {}
                 })
             );
         });

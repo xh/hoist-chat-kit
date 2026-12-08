@@ -37,7 +37,7 @@ import type {
     ChatSourcePart,
     ChatToolSpec
 } from '../core';
-import {ChatArtifactRegistry, type ChatDataHandle} from './ChatArtifactRegistry';
+import {ChatArtifactRegistry} from './ChatArtifactRegistry';
 import {
     CHAT_UI_ACTION_TYPES,
     CHAT_UI_MAX_CONTEXT_ENTRIES,
@@ -1661,24 +1661,7 @@ const chatUiComponent = hoistCmp.factory<ChatUiComponentProps>({
             bindings = isChatUiBindings(node.bindings) ? node.bindings : {},
             props = localProps
                 ? {...node.props, ...omit(localProps, Object.keys(bindings))}
-                : node.props,
-            // A reference prop with a consumer loads through `useChatDataLoad()`, so has no handle.
-            dataProps = getDataProps(spec).filter(
-                it => !it.consumer && isString(props[it.name]) && props[it.name]
-            ),
-            handles: Record<string, ChatDataHandle> = {};
-
-        // A handle only reads the registry. The component loads its rows, as it alone knows when
-        // it shows them. Its first page is its whole limit.
-        dataProps.forEach(({name, maxRows}) => {
-            const id = props[name],
-                isStreaming = !registry.get(id) && isMessageStreaming(context);
-            handles[name] = registry.getHandle(id, {
-                pageSize: maxRows ?? DEFAULT_PAGE_SIZE,
-                maxRows,
-                isStreaming
-            });
-        });
+                : node.props;
 
         const renderContext: ChatUiRenderContext = {
             ...context,
@@ -1686,7 +1669,6 @@ const chatUiComponent = hoistCmp.factory<ChatUiComponentProps>({
             element: node,
             children: childNodes,
             slots,
-            data: handles,
             isLoading: node.isLoading === true,
             artifacts: registry,
             runActionAsync: action => catalog.runActionAsync(action, context),
@@ -1716,7 +1698,6 @@ const DEFAULT_LIMITS: Required<ChatUiLimits> = {
     DEFAULT_FORMAT_NAMES = ['tags'],
     BUILT_IN_MODES: ChatUiDeliveryMode[] = ['tools', 'document'],
     TAG_FORMAT = chatUiTagFormat(),
-    DEFAULT_PAGE_SIZE = 100,
     MAX_MIGRATIONS = 20,
     MAX_CACHED_SEGMENTS = 200,
     MAX_LOGGED_FALLBACKS = 1000,

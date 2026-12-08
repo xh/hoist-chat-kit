@@ -233,7 +233,7 @@ describe('ChatModel catalog', () => {
 
         it('loads rows through the configured data source', async () => {
             const loadAsync = vi.fn(async ({offset, limit}) => ({
-                    columns: [],
+                    columns: [{name: 'n', type: 'number' as const}],
                     rows: Array.from({length: limit}, (_, idx) => ({n: offset + idx})),
                     totalRows: 50
                 })),
@@ -244,7 +244,14 @@ describe('ChatModel catalog', () => {
                     ]
                 });
 
-            const frame = await model.artifacts.loadRangeAsync('big', 10, 2);
+            const lease = model.artifacts.lease({
+                artifactId: 'big',
+                columns: ['n'],
+                offset: 10,
+                limit: 2
+            });
+            onTestFinished(() => lease.destroy());
+            const frame = await lease.whenReadyAsync();
 
             expect(frame.rows.map(it => it.n)).toEqual([10, 11]);
             expect(loadAsync).toHaveBeenCalledExactlyOnceWith(
