@@ -73,6 +73,9 @@ export interface ChatChartRequest {
 
     /** Subtitle of the chart - the card's subtitle. */
     subtitle?: string;
+
+    /** Most rows the chart loads - the card's limit. Default `ChatUiChart.defaults.maxRows`. */
+    maxRows?: number;
 }
 
 /**
@@ -90,6 +93,9 @@ export interface ChatTimeSeriesChartRequest {
 
     /** The registry that holds the artifact - see {@link ChatTableRequest.registry}. */
     registry?: ChatArtifactRegistry;
+
+    /** Most rows the chart loads - the card's limit. Default `ChatUiChart.defaults.maxRows`. */
+    maxRows?: number;
 
     /** Title for the panel - the card's title. */
     title?: string;
@@ -116,6 +122,9 @@ export interface ChatCategoryChartRequest {
 
     /** The registry that holds the artifact - see {@link ChatTableRequest.registry}. */
     registry?: ChatArtifactRegistry;
+
+    /** Most rows the chart loads - the card's limit. Default `ChatUiChart.defaults.maxRows`. */
+    maxRows?: number;
 
     /** Title for the panel - the card's title. */
     title?: string;

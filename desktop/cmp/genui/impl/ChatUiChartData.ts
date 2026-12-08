@@ -222,12 +222,12 @@ export function toChartProps(frame: ChatDataFrame, view: ChatChartView): ChatUiC
         timeFormat = isDatetime ? toValidFormat(xCol.format, 'date', null) : null,
         first = yCols[0],
         yAxis = {
-            title: yCols.length === 1 && !groupField ? getLabel(first) : null,
+            title: yCols.length === 1 && !groupField ? getChartColumnLabel(first) : null,
             format: toValidFormat(view.format, 'number', null) ?? toNumberFormat(first.format)
         },
         xAxis = {
             type: isDatetime ? 'datetime' : 'category',
-            title: getLabel(xCol),
+            title: getChartColumnLabel(xCol),
             ...(timeFormat ? {format: timeFormat} : {})
         } as const;
 
@@ -237,7 +237,7 @@ export function toChartProps(frame: ChatDataFrame, view: ChatChartView): ChatUiC
             yAxis,
             series: [
                 {
-                    name: getLabel(first),
+                    name: getChartColumnLabel(first),
                     data: rows.map(row => [toText(row[xCol.name]), toNumber(row[first.name])])
                 }
             ]
@@ -281,7 +281,7 @@ export function toChartProps(frame: ChatDataFrame, view: ChatChartView): ChatUiC
         stacking,
         colorBySign,
         series: yCols.map(col => ({
-            name: getLabel(col),
+            name: getChartColumnLabel(col),
             data: isPairs ? pairs(rows, col.name) : rows.map(row => toNumber(row[col.name]))
         }))
     };
@@ -458,6 +458,15 @@ export function toTimestamp(value: unknown): number {
     return isNaN(ret) ? null : ret;
 }
 
+/**
+ * The name a chart shows for a column - its label, or its name, humanized. The axis titles and the
+ * expanded chart's pickers use it, as the grid's headers do.
+ * @internal
+ */
+export function getChartColumnLabel(column: ChatDataColumn): string {
+    return column.label ?? genDisplayName(column.name);
+}
+
 //------------------
 // Implementation
 //------------------
@@ -465,10 +474,6 @@ const DATE_RE = /^\d{4}-\d{2}-\d{2}$/,
     LINE_TYPES: ChatChartType[] = ['line', 'area'],
     PIE_SHARE_FORMAT: FormatRef = {name: 'percent', precision: 1},
     INLINE_CHART_ID = 'xh-inline-chart';
-
-function getLabel(column: ChatDataColumn): string {
-    return column.label ?? genDisplayName(column.name);
-}
 
 // The format of a column, if it suits numbers. A column of an artifact may carry any format.
 function toNumberFormat(format: FormatRef): FormatRef {

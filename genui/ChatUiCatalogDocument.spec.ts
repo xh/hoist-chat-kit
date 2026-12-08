@@ -1,11 +1,11 @@
-import {act, render, screen, waitFor} from '@testing-library/react';
+import {render, screen, waitFor} from '@testing-library/react';
 import {fragment} from '@xh/hoist/cmp/layout';
 import type {PlainObject} from '@xh/hoist/core';
 import {initTestAppAsync} from '@xh/hoist/test-support';
-import {isEmpty} from 'lodash';
+import {isEmpty, isString} from 'lodash';
 import type {ReactNode} from 'react';
 import {renderToStaticMarkup} from 'react-dom/server';
-import {beforeAll, describe, expect, it, onTestFinished, vi} from 'vitest';
+import {afterEach, beforeAll, beforeEach, describe, expect, it, onTestFinished, vi} from 'vitest';
 import {
     ChatModel,
     type ChatDataPart,
@@ -15,7 +15,8 @@ import {
     type ChatToolCallPart
 } from '../core';
 import {ScriptedChatTransport, dataEvents, toolCallEvents, textEvents} from '../transport';
-import {ChatArtifactRegistry, type ChatDataHandle} from './ChatArtifactRegistry';
+import {ChatArtifactRegistry} from './ChatArtifactRegistry';
+import {type ChatDataLoadModel, useChatDataLoad} from './ChatDataLoadModel';
 import {type ChatUiAnswerRenderer, ChatUiCatalog, type ChatUiCatalogConfig} from './ChatUiCatalog';
 import type {
     ChatUiComponentSpec,
@@ -949,15 +950,19 @@ describe('ChatUiCatalog documents', () => {
     });
 
     describe('reference props', () => {
+        // With no IntersectionObserver, a component loads as it mounts.
+        beforeEach(() => vi.stubGlobal('IntersectionObserver', undefined));
+        afterEach(() => vi.unstubAllGlobals());
+
         const TABLE: ChatUiComponentSpec<{data: string}> = {
             name: 'table',
             description: 'A table over an artifact.',
             props: {type: 'object', required: ['data'], properties: {data: {type: 'string'}}},
-            dataProps: [{name: 'data', pageSize: 2}],
-            render: (_, {data}) => describeHandle(data.data)
+            dataProps: [{name: 'data', consumer: 'fullGrid', maxRows: 100}],
+            render: (_, context) => describeLoad(useChatDataLoad(context, 'data'))
         };
 
-        it('resolves a reference prop to a handle with the first page of inline rows', () => {
+        it("loads a reference prop's rows from the catalog's registry", async () => {
             const registry = new ChatArtifactRegistry({
                     artifacts: [
                         {
@@ -969,13 +974,14 @@ describe('ChatUiCatalog documents', () => {
                     ]
                 }),
                 catalog = createCatalog({components: [TABLE], artifacts: () => registry});
+            onTestFinished(() => registry.destroy());
 
-            expect(markup(catalog.renderDocument(tableDoc('sales'), documentContext()))).toBe(
-                'ready:A,B of 3'
-            );
+            render(fragment(catalog.renderDocument(tableDoc('sales'), documentContext())));
+
+            await waitFor(() => expect(screen.getByText('ready:A,B,C of 3')).toBeTruthy());
         });
 
-        it("reads the chat's own registry when the catalog has no artifacts config", () => {
+        it("reads the chat's own registry when the catalog has no artifacts config", async () => {
             const catalog = createCatalog({components: [TABLE]}),
                 chatModel = new ChatModel({
                     transport: new ScriptedChatTransport(),
@@ -993,30 +999,35 @@ describe('ChatUiCatalog documents', () => {
                 });
             onTestFinished(() => chatModel.destroy());
 
-            expect(
-                markup(catalog.renderDocument(tableDoc('sales'), {...documentContext(), chatModel}))
-            ).toBe('ready:A of 1');
+            render(
+                fragment(
+                    catalog.renderDocument(tableDoc('sales'), {...documentContext(), chatModel})
+                )
+            );
+
+            await waitFor(() => expect(screen.getByText('ready:A of 1')).toBeTruthy());
         });
 
-        it('resolves a reference to a missing artifact as missing, or waiting while streaming', () => {
+        it('shows a reference to a missing artifact as missing, or waiting while streaming', async () => {
             const catalog = createCatalog({components: [TABLE]}),
                 chatModel = {streamingMessageId: 'm1', getMessage: () => null} as any;
 
-            expect(markup(catalog.renderDocument(tableDoc('sales'), documentContext()))).toBe(
-                'missing'
-            );
-            expect(
-                markup(
+            render(fragment(catalog.renderDocument(tableDoc('sales'), documentContext())));
+            await waitFor(() => expect(screen.getByText('missing')).toBeTruthy());
+
+            render(
+                fragment(
                     catalog.renderDocument(tableDoc('sales'), {
                         ...documentContext(),
                         chatModel,
                         messageId: 'm1'
                     })
                 )
-            ).toBe('waiting');
+            );
+            await waitFor(() => expect(screen.getByText('waiting')).toBeTruthy());
         });
 
-        it('takes a data prop that is an id or the rows themselves, and resolves only an id', () => {
+        it('takes a data prop that is an id or the rows themselves', async () => {
             const DUAL: ChatUiComponentSpec<{data: string | PlainObject[]}> = {
                     ...TABLE,
                     props: {
@@ -1028,21 +1039,25 @@ describe('ChatUiCatalog documents', () => {
                             }
                         }
                     },
-                    render: ({data}, {data: handles}) =>
-                        handles.data
-                            ? describeHandle(handles.data)
-                            : `rows:${(data as PlainObject[]).map(it => it.r).join(',')}`
+                    render: ({data}, context) => {
+                        const load = useChatDataLoad(context, 'data');
+                        return isString(data)
+                            ? describeLoad(load)
+                            : `rows:${data.map(it => it.r).join(',')}`;
+                    }
                 },
                 registry = new ChatArtifactRegistry({
                     artifacts: [{id: 'sales', columns: COLUMNS, rows: [{r: 'A'}], totalRows: 1}]
                 }),
                 catalog = createCatalog({components: [DUAL], artifacts: () => registry}),
                 rowsDoc = doc({t: {component: 'table', props: {data: [{r: 'X'}, {r: 'Y'}]}}}, 't');
+            onTestFinished(() => registry.destroy());
 
-            expect(markup(catalog.renderDocument(tableDoc('sales'), documentContext()))).toBe(
-                'ready:A of 1'
-            );
-            expect(markup(catalog.renderDocument(rowsDoc, documentContext()))).toBe('rows:X,Y');
+            render(fragment(catalog.renderDocument(tableDoc('sales'), documentContext())));
+            render(fragment(catalog.renderDocument(rowsDoc, documentContext())));
+
+            await waitFor(() => expect(screen.getByText('ready:A of 1')).toBeTruthy());
+            expect(screen.getByText('rows:X,Y')).toBeTruthy();
         });
 
         it('refuses a data prop that its schema does not type as a string, alone or in a branch', () => {
@@ -1062,33 +1077,6 @@ describe('ChatUiCatalog documents', () => {
             ].forEach(it =>
                 expect(withData(it)).toThrow("declares data prop 'data', which its props schema")
             );
-        });
-
-        it('loads the first page from the data source, and renders again once it arrives', async () => {
-            let resolveLoad: (rows: PlainObject[]) => void;
-            const loadAsync = vi.fn(
-                    () =>
-                        new Promise<any>(
-                            resolve =>
-                                (resolveLoad = rows =>
-                                    resolve({columns: COLUMNS, rows, totalRows: 9}))
-                        )
-                ),
-                registry = new ChatArtifactRegistry({
-                    dataSource: {loadAsync},
-                    artifacts: [{id: 'sales', columns: COLUMNS, totalRows: 9}]
-                }),
-                catalog = createCatalog({components: [TABLE], artifacts: () => registry});
-
-            render(fragment(catalog.renderDocument(tableDoc('sales'), documentContext())));
-            expect(screen.getByText('loading')).toBeTruthy();
-            expect(loadAsync).toHaveBeenCalledExactlyOnceWith(
-                expect.objectContaining({artifactId: 'sales', offset: 0, limit: 2})
-            );
-
-            await act(async () => resolveLoad([{r: 'X'}, {r: 'Y'}]));
-            await waitFor(() => expect(screen.getByText('ready:X,Y of 9')).toBeTruthy());
-            expect(loadAsync).toHaveBeenCalledTimes(1);
         });
     });
 });
@@ -1330,10 +1318,10 @@ function renameNotes(d: ChatUiDocument, from: string, to: string) {
     };
 }
 
-function describeHandle(handle: ChatDataHandle): string {
-    const {state, frame, totalRows} = handle;
+function describeLoad(load: ChatDataLoadModel): string {
+    const {state, frame} = load;
     return state === 'ready'
-        ? `ready:${frame.rows.map(it => it.r).join(',')} of ${totalRows}`
+        ? `ready:${frame.rows.map(it => it.r).join(',')} of ${frame.totalRows}`
         : state;
 }
 

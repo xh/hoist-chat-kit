@@ -7,6 +7,7 @@ import {
     chatDataViewProperties,
     type ChatChartView,
     type ChatDataView,
+    describeDataViewProblems,
     findDataViewProblems
 } from './ChatDataView';
 import {checkFormatSchema} from './impl/formatSupport';
@@ -201,12 +202,12 @@ describe('applyDataView', () => {
             [
                 'in without a list',
                 {filter: [{field: 'region', op: 'in', value: 'EMEA'}]},
-                ["filter[0].value: expected a list of values for 'in'"]
+                ["filter[0].value: filter on column 'region' needs a list of values for 'in'"]
             ],
             [
                 'a range without a value',
                 {filter: [{field: 'sales', op: 'gt'}]},
-                ["filter[0].value: required for 'gt'"]
+                ["filter[0].value: filter on column 'sales' needs a value for 'gt'"]
             ],
             [
                 'a chart over unknown and text columns',
@@ -219,6 +220,26 @@ describe('applyDataView', () => {
             ]
         ])('reports %s', (_, view, problems) => {
             expect(findDataViewProblems(view as ChatDataView, FRAME.columns)).toEqual(problems);
+        });
+
+        it('describes problems for the user and the model, with no paths', () => {
+            const problems = findDataViewProblems(
+                {
+                    type: 'bar',
+                    x: 'month',
+                    y: ['sales', 'region'],
+                    filter: [
+                        {field: 'month', op: 'eq', value: 'Jan'},
+                        {field: 'sales', op: 'gt'}
+                    ]
+                },
+                FRAME.columns
+            );
+
+            expect(describeDataViewProblems(problems)).toBe(
+                "Unknown column 'month'. Filter on column 'sales' needs a value for 'gt'. " +
+                    "Column 'region' is not numeric."
+            );
         });
 
         it('makes applyDataView throw, naming each problem', () => {

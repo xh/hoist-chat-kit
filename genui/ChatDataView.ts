@@ -1,6 +1,6 @@
 import type {PlainObject} from '@xh/hoist/core';
 import type {FormatRef} from '@xh/hoist/format';
-import {isArray, isEmpty, isString, keyBy, pick, uniq} from 'lodash';
+import {isArray, isEmpty, isString, keyBy, pick, uniq, upperFirst} from 'lodash';
 import {
     CHAT_DATA_ROW_ID,
     type ChatDataColumn,
@@ -8,7 +8,9 @@ import {
     type ChatDataFrame
 } from './ChatData';
 import {chatUiFormatSchema} from './ChatUiFormat';
+import {compareValues, normalizeValue, parseSortBy} from '../impl/DataSortUtils';
 import {formatError} from '../impl/SchemaUtils';
+import {registerViewSchemas} from './impl/viewSchemaSupport';
 
 /** An operator of a {@link ChatDataFilter} - a closed set, so the kit never evaluates code. */
 export type ChatDataFilterOp = 'eq' | 'neq' | 'gt' | 'gte' | 'lt' | 'lte' | 'in' | 'notNull';
@@ -91,7 +93,7 @@ export interface ChatChartView extends ChatDataView {
  * registered when this runs - see `chatUiFormatSchema()`.
  */
 export function chatDataViewProperties(): PlainObject {
-    return {
+    return registerViewSchemas({
         columns: {
             type: 'array',
             maxItems: 50,
@@ -113,7 +115,7 @@ export function chatDataViewProperties(): PlainObject {
             }
         },
         ...DATA_VIEW_PROPERTIES
-    };
+    });
 }
 
 /**
@@ -122,7 +124,7 @@ export function chatDataViewProperties(): PlainObject {
  * format names registered when this runs - see `chatUiFormatSchema()`.
  */
 export function chatChartViewProperties(): PlainObject {
-    return {
+    return registerViewSchemas({
         ...chatDataViewProperties(),
         ...CHART_VIEW_PROPERTIES,
         format: chatUiFormatSchema({
@@ -131,7 +133,7 @@ export function chatChartViewProperties(): PlainObject {
                 'Number format of the values, on the axis and in tooltips. ' +
                 'thousands, millions and billions scale them. percent takes fractions.'
         })
-    };
+    });
 }
 
 /**
@@ -157,9 +159,19 @@ export function findDataViewProblems(
         const path = `filter[${idx}]`;
         checkColumn(field, `${path}.field`);
         if (op === 'in' && !isArray(value)) {
-            ret.push(formatError(`${path}.value`, "expected a list of values for 'in'"));
+            ret.push(
+                formatError(
+                    `${path}.value`,
+                    `filter on column '${field}' needs a list of values for 'in'`
+                )
+            );
         } else if (RANGE_OPS.includes(op) && value == null) {
-            ret.push(formatError(`${path}.value`, `required for '${op}'`));
+            ret.push(
+                formatError(
+                    `${path}.value`,
+                    `filter on column '${field}' needs a value for '${op}'`
+                )
+            );
         }
     });
 
@@ -178,12 +190,21 @@ export function findDataViewProblems(
 }
 
 /**
+ * The message for a view that does not fit its data, from {@link findDataViewProblems}, for the
+ * user and the model alike: "Column 'region' is not numeric." It drops the paths, which mean
+ * nothing to a user. The column names say what to fix.
+ */
+export function describeDataViewProblems(problems: string[]): string {
+    return uniq(problems.map(it => upperFirst(it.replace(PATH_RE, '')) + '.')).join(' ');
+}
+
+/**
  * Apply a view to a frame: filter, then sort, then keep the top rows, then select the columns,
  * with their labels and formats. A pure function - the frame is left as it was.
  *
- * A view sees only the rows of the frame it is given. Apply it to a complete frame - one whose
- * rows are all of the artifact's, as {@link ChatDataHandle.isComplete} reports - or the filter,
- * the sort and `top` work on a part of the data, and `totalRows` counts only that part.
+ * A view sees only the rows of the frame it is given. Apply it to a complete frame - one that
+ * holds all of the artifact's rows - or the filter, the sort and `top` work on a part of the
+ * data, and `totalRows` counts only that part.
  *
  * @returns a new frame. Its `totalRows` counts the rows that pass the filter, before `top`.
  * @throws if the view does not fit the frame - see {@link findDataViewProblems}.
@@ -289,6 +310,9 @@ const CHART_VIEW_PROPERTIES: PlainObject = {
 
 const RANGE_OPS: ChatDataFilterOp[] = ['gt', 'gte', 'lt', 'lte'];
 
+// The path that leads a problem from findDataViewProblems(), such as 'filter[0].field: '.
+const PATH_RE = /^[\w.[\]]+: /;
+
 function isChartView(view: ChatDataView): view is ChatChartView {
     return isArray((view as ChatChartView).y);
 }
@@ -297,40 +321,13 @@ function getViewColumnName(column: string | ChatDataViewColumn): string {
     return isString(column) ? column : column?.name;
 }
 
-function parseSortBy(sortBy: string): {field: string; isDesc: boolean} {
-    const [field, dir] = sortBy.split('|');
-    return {field, isDesc: dir === 'desc'};
-}
-
 function isNumericType(type: ChatDataColumnType): boolean {
     return type === 'number' || type === 'integer';
 }
 
-/** A value converted to its column's type, for comparison - or null if empty. */
-function normalize(value: unknown, type: ChatDataColumnType): any {
-    if (value == null || value === '') return null;
-    switch (type) {
-        case 'number':
-        case 'integer': {
-            const num = isString(value) ? Number(value) : value;
-            return Number.isNaN(num) ? value : num;
-        }
-        case 'date':
-        case 'datetime': {
-            if (!isString(value)) return value;
-            const ms = Date.parse(value);
-            return Number.isNaN(ms) ? value : ms;
-        }
-        case 'boolean':
-            return value === 'true' ? true : value === 'false' ? false : value;
-        default:
-            return value;
-    }
-}
-
 function matchesFilter(value: unknown, filter: ChatDataFilter, type: ChatDataColumnType): boolean {
-    const actual = normalize(value, type),
-        expected = filter.op === 'in' ? null : normalize(filter.value, type);
+    const actual = normalizeValue(value, type),
+        expected = filter.op === 'in' ? null : normalizeValue(filter.value, type);
 
     switch (filter.op) {
         case 'eq':
@@ -338,7 +335,7 @@ function matchesFilter(value: unknown, filter: ChatDataFilter, type: ChatDataCol
         case 'neq':
             return actual !== expected;
         case 'in':
-            return (filter.value as unknown[]).some(it => actual === normalize(it, type));
+            return (filter.value as unknown[]).some(it => actual === normalizeValue(it, type));
         case 'notNull':
             return actual != null;
         default: {
@@ -349,21 +346,4 @@ function matchesFilter(value: unknown, filter: ChatDataFilter, type: ChatDataCol
             return {gt: cmp > 0, gte: cmp >= 0, lt: cmp < 0, lte: cmp <= 0}[filter.op];
         }
     }
-}
-
-/** Compare two values for sorting. Empty values sort last in either direction. */
-function compareValues(a: unknown, b: unknown, type: ChatDataColumnType, isDesc: boolean): number {
-    const left = normalize(a, type),
-        right = normalize(b, type);
-    if (left == null || right == null) return left == null ? (right == null ? 0 : 1) : -1;
-
-    const cmp =
-        isString(left) && isString(right)
-            ? left.localeCompare(right)
-            : left < right
-              ? -1
-              : left > right
-                ? 1
-                : 0;
-    return isDesc ? -cmp : cmp;
 }

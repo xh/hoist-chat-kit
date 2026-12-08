@@ -14,7 +14,10 @@ import {
     type ChatArtifact,
     type ChatDataColumn,
     type ChatDataFrame,
+    type ChatDataLoadSpec,
+    ChatDataLoadModel,
     ChatUiCatalog,
+    toChatUiDocument,
     type ChatUiDocumentContext,
     type ChatUiDocumentSegment
 } from '../../../genui';
@@ -71,7 +74,10 @@ describe('chatUiCategoryChartSpec', () => {
             ]);
             expect(spec.props.properties.subtitle).toMatchObject({type: 'string', maxLength: 160});
             expect(spec.props.required).toEqual(['data', 'categoryField', 'series']);
-            expect(spec.dataProps).toEqual([{name: 'data', pageSize: 5000, maxRows: 5000}]);
+            expect(spec.dataProps).toEqual([{name: 'data', consumer: 'chart', maxRows: 5000}]);
+            expect(spec.description).toContain(
+                'A result by reference of more than 5,000 rows cannot be charted.'
+            );
             expect(spec.rowProps).toEqual([{name: 'data', maxInlineRows: 5000}]);
             expect(spec.stateProps).toEqual(['type', 'stacking']);
             expect(Object.keys(spec.props.properties.axes.items.properties)).toEqual([
@@ -449,12 +455,10 @@ describe('chatUiCategoryChartSpec', () => {
         });
 
         it('draws the same store from an artifact and from the same rows inline', async () => {
-            const registry = sectorRegistry(),
-                handle = registry.getHandle('pnl-1', {pageSize: 100});
-            await handle.loadRangeAsync(0, 100);
+            const registry = sectorRegistry();
 
             expect(toChartStoreConfig(inferChartFrame(SECTOR_ROWS))).toEqual(
-                toChartStoreConfig(toEpochFrame(handle.frame))
+                toChartStoreConfig(toEpochFrame(wholeFrame(registry, 'pnl-1')))
             );
         });
     });
@@ -700,13 +704,60 @@ describe('chatUiCategoryChartSpec', () => {
                     title: 'P&L',
                     categoryField: 'sector',
                     series: ['pnl'],
-                    dataHandle: registry.getHandle('pnl-1', {maxRows: 2}),
+                    load: loadFor(registry, 'pnl-1', {maxRows: 2}),
                     registry
                 })
             );
 
-            expect(screen.getByText('Too many rows to chart here')).toBeTruthy();
+            expect(
+                screen.getByText(
+                    `This result has ${SECTOR_ROWS.length} rows, and charts plot up to 2.`
+                )
+            ).toBeTruthy();
             expect(screen.getByRole('button', {name: 'Show as Table'})).toBeTruthy();
+        });
+
+        it('loads only the columns it plots, from a catalog, and draws them', async () => {
+            const specs: ChatDataLoadSpec[] = [],
+                artifact = {...sectorRegistry().get('pnl-1'), rows: undefined},
+                registry = new ChatArtifactRegistry({
+                    dataSource: {
+                        loadAsync: async spec => {
+                            specs.push(spec);
+                            return {columns: artifact.columns, rows: SECTOR_ROWS, totalRows: 0};
+                        }
+                    },
+                    artifacts: [artifact]
+                }),
+                catalog = new ChatUiCatalog({
+                    components: [chatUiCategoryChartSpec()],
+                    artifacts: () => registry
+                }),
+                models = trackChartModels();
+            onTestFinished(() => registry.destroy());
+            renderInHost(
+                fragment(
+                    catalog.renderDocument(
+                        toChatUiDocument('categoryChart', {
+                            title: 'P&L',
+                            data: 'pnl-1',
+                            categoryField: 'sector',
+                            series: ['pnl']
+                        }),
+                        {
+                            chatModel: null,
+                            messageId: 'm1',
+                            part: {type: 'data', id: 'd1', dataType: 'xh.chat.ui', data: null},
+                            isPartial: false
+                        }
+                    )
+                )
+            );
+
+            await vi.waitFor(() => expect(models()).toHaveLength(1));
+            expect(specs).toMatchObject([
+                {columns: ['sector', 'pnl'], offset: 0, limit: SECTOR_ROWS.length, sortBy: []}
+            ]);
         });
 
         it('shows rows as loading while they are placeholders', () => {
@@ -849,14 +900,12 @@ describe('chatUiCategoryChartSpec', () => {
             act(() => fireEvent.click(screen.getByRole('radio', {name: 'Bar'})));
             expect(built[0].series[0].format).toBe('millions');
 
-            const models = trackChartModels(),
-                handle = registry.getHandle('pnl-1', {pageSize: 100});
-            await handle.loadRangeAsync(0, 100);
+            const models = trackChartModels();
             renderInHost(
                 chatUiCategoryChart({
                     categoryField: 'sector',
                     series: ['pnl'],
-                    dataHandle: handle,
+                    load: loadFor(registry, 'pnl-1'),
                     registry
                 })
             );
@@ -1191,4 +1240,38 @@ function renderInHost(content: ReactElement, opts: {sidePanel?: ChatSidePanelMod
     const model = hostModel;
     onTestFinished(() => model.destroy());
     return render(inHost(content, opts.sidePanel));
+}
+
+/** A chart's load of an artifact, as the spec's render takes it with `useChatDataLoad()`. */
+function loadFor(
+    registry: ChatArtifactRegistry,
+    artifactId: string,
+    opts: {maxRows?: number; view?: PlainObject} = {}
+): ChatDataLoadModel {
+    const ret = new ChatDataLoadModel();
+    onTestFinished(() => ret.destroy());
+    ret.configure({
+        registry,
+        artifactId,
+        consumer: 'chart',
+        maxRows: opts.maxRows ?? 5000,
+        view: opts.view ?? {},
+        isComplete: true,
+        isStreaming: false
+    });
+    ret.noteMounted();
+    return ret;
+}
+
+/** Every row of an artifact, as a frame. */
+function wholeFrame(registry: ChatArtifactRegistry, artifactId: string): ChatDataFrame {
+    const {columns, totalRows} = registry.get(artifactId),
+        lease = registry.lease({
+            artifactId,
+            columns: columns.map(it => it.name),
+            offset: 0,
+            limit: totalRows
+        });
+    onTestFinished(() => lease.destroy());
+    return lease.frame;
 }

@@ -7,8 +7,9 @@ import type {
     ChatTextPart,
     ChatToolCallPart
 } from '../core';
-import type {ChatArtifactRegistry, ChatDataHandle} from './ChatArtifactRegistry';
+import type {ChatArtifactRegistry} from './ChatArtifactRegistry';
 import type {ChatUiAction} from './ChatUiAction';
+import type {ChatDataConsumer} from './ChatLoadPlan';
 import type {ChatUiCatalog} from './ChatUiCatalog';
 import type {ChatUiNode} from './ChatUiDocument';
 import type {ChatUiState} from './ChatUiState';
@@ -104,9 +105,14 @@ export interface ChatUiComponentSpec<P = PlainObject> {
     /**
      * Props that name data by reference - an artifact a tool produced - rather than hold it. Type
      * each as a string in `props`. For a prop that may also hold the rows themselves, use an
-     * `anyOf` with a string branch. The catalog resolves each string value to a
-     * {@link ChatDataHandle} in `context.data`, and loads its first page of rows. Give a name, or
-     * a spec with the page size and row limit of the component.
+     * `anyOf` with a string branch. Give each a spec with its `consumer` and `maxRows`, and load
+     * its rows in `render` with `useChatDataLoad()`.
+     *
+     * At `execute`, the catalog checks the view of each artifact in the chat's registry: its
+     * columns, and the load plan for the consumer. It reads the view only from props whose schemas
+     * came from `chatDataViewProperties()` or `chatChartViewProperties()`. A component with view
+     * props of its own gets the size check alone, with an empty view. A view that cannot show
+     * fails the call with the reason, so the model can correct it.
      */
     dataProps?: (string | ChatUiDataPropSpec)[];
 
@@ -166,13 +172,16 @@ export interface ChatUiDataPropSpec {
     name: string;
 
     /**
-     * Rows in the first page. If the artifact holds those rows inline, they are ready at once.
-     * Otherwise the component renders first, in the `loading` state, and the first page loads once
-     * it mounts. Default 100.
+     * What shows the data: a grid's card, a full grid, or a chart. `useChatDataLoad()` needs it,
+     * and plans its load for this consumer, as does the check at `execute`.
      */
-    pageSize?: number;
+    consumer?: ChatDataConsumer;
 
-    /** Most rows the component can show. A larger artifact is `tooLarge`. Default no limit. */
+    /**
+     * Most rows the component loads. `useChatDataLoad()` needs it. A larger result takes only the
+     * views that `planLoad()` allows. Read it through a getter to follow a setting the app may
+     * change after it builds its catalog.
+     */
     maxRows?: number;
 }
 
@@ -203,9 +212,6 @@ export interface ChatUiRenderContext extends ChatUiDocumentContext {
     /** The rendered elements of each named slot, for a component that takes them. */
     slots: Record<string, ReactNode[]>;
 
-    /** The data behind each reference prop that has a value, by prop name - see `dataProps`. */
-    data: Record<string, ChatDataHandle>;
-
     /**
      * True while data that the props read is still loading, so that they hold placeholders, such
      * as the defaults of an OpenUI `Query()` that has no result yet. A component that shows data
@@ -215,8 +221,8 @@ export interface ChatUiRenderContext extends ChatUiDocumentContext {
     isLoading: boolean;
 
     /**
-     * The registry that holds the artifacts of the chat - the one `data` reads. A component that
-     * opens its data in the side panel names it in the request.
+     * The registry that holds the artifacts of the chat - the one `useChatDataLoad()` reads. A
+     * component that opens its data in the side panel names it in the request.
      */
     artifacts: ChatArtifactRegistry;
 

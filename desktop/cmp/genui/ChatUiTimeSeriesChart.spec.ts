@@ -24,6 +24,8 @@ import {
     ChatArtifactRegistry,
     type ChatArtifact,
     type ChatDataColumn,
+    type ChatDataFrame,
+    ChatDataLoadModel,
     ChatUiCatalog,
     type ChatUiDocumentContext,
     type ChatUiDocumentSegment
@@ -92,7 +94,10 @@ describe('chatUiTimeSeriesChartSpec', () => {
             ]);
             expect(spec.props.properties.subtitle).toMatchObject({type: 'string', maxLength: 160});
             expect(spec.props.required).toEqual(['data', 'timeField', 'series']);
-            expect(spec.dataProps).toEqual([{name: 'data', pageSize: 5000, maxRows: 5000}]);
+            expect(spec.dataProps).toEqual([{name: 'data', consumer: 'chart', maxRows: 5000}]);
+            expect(spec.description).toContain(
+                'A result by reference of more than 5,000 rows cannot be charted.'
+            );
             expect(spec.rowProps).toEqual([{name: 'data', maxInlineRows: 5000}]);
             expect(spec.stateProps).toEqual(['range', 'rebase']);
             expect(JSON.stringify(spec.props)).not.toContain('highchartsConfig');
@@ -442,9 +447,7 @@ describe('chatUiTimeSeriesChartSpec', () => {
 
         it('draws the same store from an artifact and from the same rows inline', async () => {
             const registry = navRegistry(),
-                handle = registry.getHandle('nav-1', {pageSize: 100});
-            await handle.loadRangeAsync(0, 100);
-            const fromArtifact = registry.getHandle('nav-1', {pageSize: 100}).frame,
+                fromArtifact = wholeFrame(registry, 'nav-1'),
                 fromRows = inferChartFrame(
                     NAV_ROWS.map(it => ({...it, date: LocalDate.from(it.date).isoString})),
                     {epochField: 'date'}
@@ -577,12 +580,16 @@ describe('chatUiTimeSeriesChartSpec', () => {
                     title: 'NAV',
                     timeField: 'date',
                     series: ['nav'],
-                    dataHandle: registry.getHandle('nav-1', {maxRows: 2}),
+                    load: loadFor(registry, 'nav-1', {maxRows: 2}),
                     registry
                 })
             );
 
-            expect(screen.getByText('Too many rows to chart here')).toBeTruthy();
+            expect(
+                screen.getByText(
+                    `This result has ${NAV_ROWS.length} rows, and charts plot up to 2.`
+                )
+            ).toBeTruthy();
             expect(screen.getByRole('button', {name: 'Show as Table'})).toBeTruthy();
         });
 
@@ -806,19 +813,41 @@ describe('chatUiTimeSeriesChartSpec', () => {
             expect(built[0].series[0].format).toEqual({name: 'number', prefix: '$'});
             expect(built[0].timeFormat).toEqual({name: 'date', fmt: 'MMM D'});
 
-            const models = trackChartModels(),
-                handle = registry.getHandle('nav-1', {pageSize: 100});
-            await handle.loadRangeAsync(0, 100);
+            const models = trackChartModels();
             renderInHost(
                 chatUiTimeSeriesChart({
                     timeField: 'date',
                     series: ['nav'],
-                    dataHandle: handle,
+                    load: loadFor(registry, 'nav-1'),
                     registry
                 })
             );
             expect(models()[0].series[0].format).toEqual({name: 'number', prefix: '$'});
             expect(models()[0].timeFormat).toEqual({name: 'date', fmt: 'MMM D'});
+        });
+
+        it('bounds a request with no maxRows by the default chart limit', async () => {
+            const loadAsync = vi.fn(),
+                registry = new ChatArtifactRegistry({
+                    dataSource: {loadAsync},
+                    artifacts: [{...navRegistry().get('nav-1'), rows: undefined, totalRows: 6000}]
+                });
+            onTestFinished(() => registry.destroy());
+            renderInHost(
+                chatUiTimeSeriesChartView({
+                    request: {
+                        type: 'timeSeriesChart',
+                        artifactId: 'nav-1',
+                        registry,
+                        props: {timeField: 'date', series: ['nav']}
+                    }
+                })
+            );
+
+            expect(
+                await screen.findByText('This result has 6,000 rows, and charts plot up to 5,000.')
+            ).toBeTruthy();
+            expect(loadAsync).not.toHaveBeenCalled();
         });
 
         it('loads the artifact, and destroys its chart when it unmounts', async () => {
@@ -1197,4 +1226,38 @@ function trackViewChartModels(): {
             onTestFinished(dispose);
         }
     };
+}
+
+/** A chart's load of an artifact, as the spec's render takes it with `useChatDataLoad()`. */
+function loadFor(
+    registry: ChatArtifactRegistry,
+    artifactId: string,
+    opts: {maxRows?: number; view?: PlainObject} = {}
+): ChatDataLoadModel {
+    const ret = new ChatDataLoadModel();
+    onTestFinished(() => ret.destroy());
+    ret.configure({
+        registry,
+        artifactId,
+        consumer: 'chart',
+        maxRows: opts.maxRows ?? 5000,
+        view: opts.view ?? {},
+        isComplete: true,
+        isStreaming: false
+    });
+    ret.noteMounted();
+    return ret;
+}
+
+/** Every row of an artifact, as a frame. */
+function wholeFrame(registry: ChatArtifactRegistry, artifactId: string): ChatDataFrame {
+    const {columns, totalRows} = registry.get(artifactId),
+        lease = registry.lease({
+            artifactId,
+            columns: columns.map(it => it.name),
+            offset: 0,
+            limit: totalRows
+        });
+    onTestFinished(() => lease.destroy());
+    return lease.frame;
 }

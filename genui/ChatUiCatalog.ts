@@ -28,7 +28,7 @@ import {
     values,
     without
 } from 'lodash';
-import {type ReactNode, useEffect, useState} from 'react';
+import {type ReactNode, useState} from 'react';
 import type {
     ChatDataRenderer,
     ChatMessage,
@@ -37,7 +37,14 @@ import type {
     ChatSourcePart,
     ChatToolSpec
 } from '../core';
-import {ChatArtifactRegistry, type ChatDataHandle} from './ChatArtifactRegistry';
+import {ChatArtifactRegistry} from './ChatArtifactRegistry';
+import {
+    type ChatChartView,
+    type ChatDataView,
+    describeDataViewProblems,
+    findDataViewProblems
+} from './ChatDataView';
+import {getDataSourceKind, planLoad} from './ChatLoadPlan';
 import {
     CHAT_UI_ACTION_TYPES,
     CHAT_UI_MAX_CONTEXT_ENTRIES,
@@ -50,7 +57,6 @@ import {
 import type {ChatUiAdapter} from './ChatUiAdapter';
 import type {
     ChatUiComponentSpec,
-    ChatUiDataPropSpec,
     ChatUiDocumentContext,
     ChatUiFallbackSpec,
     ChatUiPlaceholderSpec,
@@ -97,6 +103,8 @@ import type {ChatUiCallBudget} from './ChatUiCallBudget';
 import {getCallBudget} from './impl/callBudget';
 import {isAllowedUrl, parseWebUrl} from '../impl/UrlUtils';
 import {hashJson} from './impl/hash';
+import {getDataProps, isMessageStreaming} from './impl/renderSupport';
+import {isViewSchema} from './impl/viewSchemaSupport';
 import {checkFormatSchema} from './impl/formatSupport';
 import {
     findSchemaProblems,
@@ -1553,9 +1561,15 @@ export class ChatUiCatalog {
             description: `${description.trim()}\n\n${TOOL_NOTE}`,
             parameters: component.props,
             display: 'inline',
-            execute: input => {
+            execute: (input, context) => {
                 const errors = this.validate(name, input);
                 if (!isEmpty(errors)) throw invalidInputError('props', errors);
+                const dataErrors = findDataProblems(
+                    component,
+                    input,
+                    this.artifactsOf(context?.chatModel)
+                );
+                if (!isEmpty(dataErrors)) throw invalidInputError('props', dataErrors);
                 return result ? result(input) : `Rendered ${name} for the user.`;
             },
             renderer: (part, context) => {
@@ -1603,10 +1617,20 @@ export class ChatUiCatalog {
             description: `${createDocumentToolDescription(this.promptSource)}\n\n${TOOL_NOTE}`,
             parameters: createDocumentSchema(this.promptSource),
             display: 'inline',
-            execute: input => {
+            execute: (input, context) => {
                 const doc = this.repairDocument(input as ChatUiDocument),
                     errors = this.validateDocument(doc);
                 if (!isEmpty(errors)) throw invalidInputError('document', errors);
+                const registry = this.artifactsOf(context?.chatModel),
+                    dataErrors = Object.entries(doc.elements).flatMap(([id, it]) =>
+                        findDataProblems(
+                            this.getComponent(it.component),
+                            it.props ?? {},
+                            registry,
+                            propPath(elementPath(id), 'props')
+                        )
+                    );
+                if (!isEmpty(dataErrors)) throw invalidInputError('document', dataErrors);
                 const names = uniq(values(doc.elements).map(it => it.component));
                 return `Rendered ${pluralizeElements(doc)} for the user: ${names.join(', ')}.`;
             },
@@ -1661,26 +1685,7 @@ const chatUiComponent = hoistCmp.factory<ChatUiComponentProps>({
             bindings = isChatUiBindings(node.bindings) ? node.bindings : {},
             props = localProps
                 ? {...node.props, ...omit(localProps, Object.keys(bindings))}
-                : node.props,
-            dataProps = getDataProps(spec).filter(it => isString(props[it.name]) && props[it.name]),
-            handles: Record<string, ChatDataHandle> = {};
-
-        dataProps.forEach(({name, pageSize = DEFAULT_PAGE_SIZE, maxRows}) => {
-            const id = props[name],
-                isStreaming = !registry.get(id) && isMessageStreaming(context);
-            handles[name] = registry.getHandle(id, {pageSize, maxRows, isStreaming});
-        });
-
-        // Load the first page of each reference whose artifact has arrived. Loads are shared
-        // and cached by the registry, so this is cheap on every render. A failed load is
-        // recorded on the handle.
-        useEffect(() => {
-            dataProps.forEach(({name, pageSize = DEFAULT_PAGE_SIZE}) => {
-                const handle = handles[name];
-                if (handle.state !== 'loading') return;
-                handle.loadRangeAsync(0, pageSize).catch(() => null);
-            });
-        });
+                : node.props;
 
         const renderContext: ChatUiRenderContext = {
             ...context,
@@ -1688,7 +1693,6 @@ const chatUiComponent = hoistCmp.factory<ChatUiComponentProps>({
             element: node,
             children: childNodes,
             slots,
-            data: handles,
             isLoading: node.isLoading === true,
             artifacts: registry,
             runActionAsync: action => catalog.runActionAsync(action, context),
@@ -1718,7 +1722,6 @@ const DEFAULT_LIMITS: Required<ChatUiLimits> = {
     DEFAULT_FORMAT_NAMES = ['tags'],
     BUILT_IN_MODES: ChatUiDeliveryMode[] = ['tools', 'document'],
     TAG_FORMAT = chatUiTagFormat(),
-    DEFAULT_PAGE_SIZE = 100,
     MAX_MIGRATIONS = 20,
     MAX_CACHED_SEGMENTS = 200,
     MAX_LOGGED_FALLBACKS = 1000,
@@ -1731,12 +1734,42 @@ const DEFAULT_LIMITS: Required<ChatUiLimits> = {
 // missing.
 const NO_ARTIFACTS = new ChatArtifactRegistry();
 
-function getToolName(component: ChatUiComponentSpec): string {
-    return component.toolName ?? `show_${component.name}`;
+// The props of a component that make up its view of the data it shows by reference.
+const VIEW_PROPS = ['columns', 'sortBy', 'filter', 'top', 'type', 'x', 'y', 'groupBy'];
+
+/**
+ * Why a component's view of each artifact it names cannot show, as the model reads it at
+ * `execute`: a column the result does not have, or a plan refused for the prop's consumer. A
+ * reference to an artifact not in the registry, as in server mode, is not checked.
+ */
+function findDataProblems(
+    component: ChatUiComponentSpec,
+    props: PlainObject,
+    registry: ChatArtifactRegistry,
+    path: string = null
+): string[] {
+    if (!component) return [];
+    // Only props whose schema came from the view grammar are a view. A component's own prop of the
+    // same name is not, so its view is empty and only the size is checked.
+    const schemas = component.props?.properties ?? {},
+        viewProps = VIEW_PROPS.filter(it => isViewSchema(schemas[it])),
+        view = pick(props, viewProps) as ChatDataView | ChatChartView,
+        source = getDataSourceKind(registry.dataSource);
+    return getDataProps(component).flatMap(({name, consumer, maxRows}) => {
+        const id = props[name],
+            artifact = isString(id) && id ? registry.get(id) : null;
+        if (!artifact || !consumer || maxRows == null) return [];
+
+        const at = path ? propPath(path, name) : name,
+            problems = findDataViewProblems(view, artifact.columns);
+        if (!isEmpty(problems)) return [formatError(at, describeDataViewProblems(problems))];
+        const plan = planLoad(view, artifact, {source, maxRows, consumer});
+        return plan.type === 'refused' ? [formatError(at, plan.reason)] : [];
+    });
 }
 
-function getDataProps(component: ChatUiComponentSpec): ChatUiDataPropSpec[] {
-    return (component.dataProps ?? []).map(it => (isString(it) ? {name: it} : it));
+function getToolName(component: ChatUiComponentSpec): string {
+    return component.toolName ?? `show_${component.name}`;
 }
 
 /**
@@ -1876,13 +1909,6 @@ function withMessageVersion(doc: ChatUiDocument, context: ChatPartRenderContext)
         () => context.chatModel?.getMessage(context.messageId)?.metadata?.catalogVersion
     );
     return catalogVersion != null ? {...doc, catalogVersion} : doc;
-}
-
-// Observes only which message streams, so that an observer re-renders as a turn starts or ends,
-// not on each change to the reply.
-function isMessageStreaming(context: ChatPartRenderContext): boolean {
-    const {chatModel, messageId} = context;
-    return chatModel != null && chatModel.streamingMessageId === messageId;
 }
 
 /** The confirmation a `callTool` action needs - the tool's approval, or the action's own. */

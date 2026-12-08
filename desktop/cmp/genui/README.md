@@ -45,7 +45,8 @@ Key features:
   columns, with a footer that says what it leaves out. Expand opens one Hoist `Grid` over the
   whole result, in the chat's side panel or in a dialog.
 - **Data inline or by reference** - the model writes the rows or points, or names an artifact
-  that a tool produced. A table by reference pages through the chat's `ChatDataSource`.
+  that a tool produced. A component by reference loads only what it shows, through the chat's
+  `ChatDataSource`, and shows an exact result or says why it cannot.
 - **Hoist components inside** - the chart is a Hoist `Chart` with its own `ChartModel`, created
   with the card and destroyed with it. Expand opens it with switchers for its type and axes.
 - **Time series** - `chatUiTimeSeriesChartSpec()` draws a Hoist `TimeSeriesChartModel` over an
@@ -146,7 +147,7 @@ A component that can show more than fits inline has two tiers:
 
 | Card | Inline tier | Full tier |
 |------|-------------|-----------|
-| Table | A plain HTML table: at most 8 rows and 6 columns, on Hoist's compact grid tokens | `ChatUiTableView`: one Hoist `Grid` that pages through the result, with find, a column chooser and export |
+| Table | A plain HTML table: at most 8 rows and 6 columns, on Hoist's compact grid tokens | `ChatUiTableView`: one Hoist `Grid` over the whole result, with find, a column chooser and export, or one that pages through a result too large to load whole |
 | Chart | A Hoist `Chart` at a fixed height: at most 5 series, each sampled down to 500 points | `ChatUiChartView`: every series in full, with switchers for the type and the axes |
 | Time series chart | A Hoist time series chart at a fixed height, with no navigator or range buttons | `ChatUiTimeSeriesChartView`: the same chart with its navigator, the range buttons that fit its data, and a rebase switch |
 | Category chart | A Hoist category chart at a fixed height | `ChatUiCategoryChartView`: the same chart of the whole artifact, with switches for the types that fit its series and for the stacking |
@@ -244,10 +245,10 @@ and 3 at compact density. The footer always states what the preview leaves out, 
 tooltip.
 
 The download in the footer exports every row of the result, not just the preview, with Hoist's grid
-export. The full grid's Export does the same for the rows its view shows, and waits for Load Next to
-finish. An export keeps each number as a value, and each date in the full default form of its type,
-such as `YYYY-MM-DD`, whatever format the column shows. Above `exportConfirmAbove` rows, either one
-asks the user first, as it loads every row into the browser.
+export. The full grid's Export does the same for the rows its view shows. An export keeps each
+number as a value, and each date in the full default form of its type, such as `YYYY-MM-DD`,
+whatever format the column shows. A table by reference exports only a result it can load whole,
+up to `ChatUiGrid.defaults.maxRows` rows.
 
 ### Show a table by reference
 
@@ -269,16 +270,59 @@ and never copies the rows:
 }
 ```
 
-The catalog resolves `data` through the chat's artifact registry, and loads its first page of
-`pageSize` rows. The preview applies the view to that page. The full grid starts from the same
-page, and Load Next loads the next one from the chat's `ChatDataSource`. It never loads more on
-scroll. Its sort and Find cover the rows loaded so far, and the status bar says so. Its count
-says how many loaded rows the view's filter and `top` keep, as "Loaded 1,000 of 2,500 rows · 40
-shown". The view's columns show in its order, and the rest start hidden in the column chooser.
+The card loads only what it shows: the first `previewRows` rows, in the view's sort, and the first
+`previewColumns` columns of the view. It loads after its props complete, and once it first scrolls
+into view. Rows the artifact holds inline load nothing. A view the card cannot preview cheaply, such
+as a filter, loads the whole result, then keeps only the preview rows. The footer states exact
+counts and what the view did, as "Showing 8 of 1,240 rows", "Showing 8 of 37 matching rows",
+"Top 20 by P&L" or "Sorted by P&L".
+
+Expand opens the full grid, which loads every column of the result. The view's columns show in its
+order, and the rest start hidden in the column chooser. What it loads depends on the size of the
+result, against `ChatUiGrid.defaults.maxRows`:
+
+- **Within the limit.** The grid loads the whole result in one request. Sort, Find, the column
+  chooser and export cover every row. The view's filter and top show as a chip the user can
+  clear. The status bar says what a top keeps, as "Top 20 by P&L of 85,000 rows".
+- **A top within the limit.** The grid loads just the top rows: in the view's sort from a source
+  that sorts, or in the result's own order. Those rows are the whole answer, so the grid works as
+  above, at any result size.
+- **Over the limit, from a source that sorts.** The grid pages through the result. A header sort
+  loads again from the first row, in the new order. Load Next loads the next page of
+  `pageSize` rows, up to `maxRows`, then says "Loaded the first 50,000 of 85,000. Narrow the result
+  to see more." A paged grid has no Find, filter, top or export, as each would cover only the rows
+  loaded. Absolute value sort is off.
+- **Anything else.** The view needs the whole result and the result is too large, so the plan is
+  refused. The card says why, and has no Expand.
+
+The full grid's column widths fit the rows on screen. A longer value further down shows cut off,
+with its full value in a tooltip, and the column menu's autosize widens the column.
+
+To change the full grid, set `ChatUiGrid.defaults.fullGridConfig` to a partial Hoist
+`GridConfig`, or to a function of the request, the artifact and the plan that returns one. The kit
+merges it over its own config:
+
+```typescript
+ChatUiGrid.defaults.fullGridConfig = ({request}) => ({
+    contextMenu: ['copyCell', openTradeAction, '-', 'colChooser', 'autosizeColumns'],
+    exportOptions: {filename: `${request.title ?? 'Positions'} export`}
+});
+```
+
+The app can set any key, such as `contextMenu`, `colChooserModel`, `autosizeOptions`, `emptyText`,
+`selModel` or `exportOptions`. Its `exportOptions` merge over the kit's, which keep the table's
+title as the filename. The kit keeps the keys the load rule owns: `store`, `columns`, `sortBy` and
+`externalSort`. A grid that pages never exports, whatever the config says. Set `enableExport:
+false` to hide Export on every full grid.
+
+The model's view must fit the result. Over the limit, it takes a sort from a source that sorts, a
+top within the limit, or both, and never a filter. See
+[Tell the model what a result allows](../../../genui/README.md#tell-the-model-what-a-result-allows).
 
 A preview that cannot show keeps its height and says why, with only the actions that can work:
-Retry for rows that failed to load, nothing for an artifact that is gone or a view that names a
-column the result does not have.
+Retry for rows that failed to load, and nothing for an artifact that is gone, a view that names a
+column the result does not have, or a view the result is too large for. The reason names the row
+count and the limit, as "This result has 85,000 rows, and tables load up to 50,000."
 
 ### Show a chart
 
@@ -321,6 +365,17 @@ the `x` column and the numeric `y` columns, one series each, or one per value of
 `x` column makes a time axis, which shows the column's date format, if it has one. A view with no
 numeric column says so, and offers the table.
 
+A chart by reference plots up to `ChatUiChart.defaults.maxRows` rows, 5,000 by default, for all
+three chart specs. The card loads only the columns it plots, draws its series and releases the
+rows. A result within the limit loads whole, and the view runs in the browser. A larger one takes
+a top within the limit, in a sort the source applies or in the result's own order, so a chart can
+plot "the top 10 by sales" of any result. Else the card says why it cannot chart the result, and
+offers the table where the full grid can show it.
+
+The expanded chart loads every column, so that a switch of x or y draws from rows already in the
+browser. It holds them while it is open. A chart request with no `maxRows` takes the default
+limit.
+
 The expanded chart switches between line, column, bar and area, and picks its x and y columns
 from the artifact. A change of type updates the series in place, so a zoom survives it.
 
@@ -348,10 +403,13 @@ prices = Query("get_prices", {symbol: "AAPL"}, {rows: []})
 chart = TimeSeriesChart(prices.rows, "date", ["close"], "AAPL", "1y")
 ```
 
-- **Data.** A string is an artifact id. The card loads up to `maxRows` rows, 5,000 by default,
-  and shows a notice with the table for a larger artifact. A list is the rows themselves. Rows
-  from a `Query()` are capped at the same `maxRows`. Rows the model writes out, in a tool call or
-  a document, are capped at the catalog's `limits.maxInlineRows`, 500 by default, if that is
+- **Data.** A string is an artifact id. The card loads up to `ChatUiChart.defaults.maxRows`
+  rows, 5,000 by default, and shows a notice with the table for a larger artifact. It loads only
+  the columns the chart plots, and passes only its `filter` to the load. A sort or a limit the
+  chart applies runs in the browser over the whole result, so a result over the limit is refused,
+  never cut to a top. A list is the rows themselves. Rows from a `Query()` are capped at the
+  spec's `maxRows` option, 5,000 by default. Rows the model writes out, in a tool call or a
+  document, are capped at the catalog's `limits.maxInlineRows`, 500 by default, if that is
   lower. Past the cap, the card says how many rows it got and how many it takes. Rows inline may
   hold at most 50 distinct fields, and the card reads only the fields the chart uses.
 - **Inline values.** The card reads numeric strings as numbers only in a series' `field`, and
@@ -831,13 +889,16 @@ does not fall back to sending its label.
 ### Render a component directly
 
 The components also work outside a catalog, for example in a data renderer or a custom tool
-renderer. Pass the props the model would write. A table by reference takes a `ChatDataHandle`,
-which the catalog loads for its own components. For a stat card strip, render Hoist's `statCardStrip()`
-and `statCard()` from `@xh/hoist/cmp/statcard`:
+renderer. Pass the props the model would write. A table or chart by reference takes a
+`ChatDataLoadModel` as `load`: from `useChatDataLoad()` in a catalog component, or one the host
+configures itself. See
+[Load the rows of a reference prop](../../../genui/README.md#load-the-rows-of-a-reference-prop).
+For a stat card strip, render Hoist's `statCardStrip()` and `statCard()` from
+`@xh/hoist/cmp/statcard`:
 
 ```typescript
 chatUiGrid({columns, rows});
-chatUiGrid({dataHandle: registry.getHandle(artifactId), registry, view});
+chatUiGrid({load: useChatDataLoad(context, 'data', {view}), registry: context.artifacts, view});
 chatUiRecordCard({
     title,
     fields,
@@ -898,15 +959,16 @@ and `description`, the text that tells the model when to use the component.
 | `chatUiGridSpec` | `maxRows` | `number` | Most rows the model may send inline. Default 100. |
 | | `maxColumns` | `number` | Most columns inline. Default 12. |
 | | `byReference` | `boolean` | Take an artifact and a view, not rows. Default false. |
+| | `sourceSorts` | `boolean` | By reference, tell the model that a large result takes a sort. Overrides `ChatKit.defaults.sourceSorts` for this spec. Default that setting. |
 | `chatUiChartSpec` | `maxSeries` | `number` | Most series inline. Default 8. |
 | | `maxPoints` | `number` | Most points per series inline. Default 500. |
-| | `maxRows` | `number` | Most rows of an artifact to chart, by reference. Default 5,000. |
 | | `height` | `number` | Chart body height, in pixels. Default the `--xh-chat-chart-height` variable. |
 | | `byReference` | `boolean` | Take an artifact and a chart view, not series. Default false. |
-| `chatUiTimeSeriesChartSpec` | `maxRows` | `number` | Most rows from an artifact or a `Query()`. Rows written out stop at `limits.maxInlineRows` if lower. Default 5,000. |
+| | `sourceSorts` | `boolean` | By reference, tell the model that a large result may take a sort with its top. Overrides `ChatKit.defaults.sourceSorts` for this spec. Default that setting. |
+| `chatUiTimeSeriesChartSpec` | `maxRows` | `number` | Most rows inline, as from a `Query()`. Rows written out stop at `limits.maxInlineRows` if lower. A chart by reference loads up to `ChatUiChart.defaults.maxRows` instead. Default 5,000. |
 | | `maxSeries` | `number` | Most series the model may declare. Default 8. |
 | | `height` | `number` | Chart body height, in pixels. Default the `--xh-chat-chart-height` variable. |
-| `chatUiCategoryChartSpec` | `maxRows` | `number` | Most rows from an artifact or a `Query()`. Rows written out stop at `limits.maxInlineRows` if lower. Default 5,000. |
+| `chatUiCategoryChartSpec` | `maxRows` | `number` | Most rows inline, as from a `Query()`. Rows written out stop at `limits.maxInlineRows` if lower. A chart by reference loads up to `ChatUiChart.defaults.maxRows` instead. Default 5,000. |
 | | `maxSeries` | `number` | Most series the model may declare. Default 8. |
 | | `height` | `number` | Chart body height, in pixels. Default the `--xh-chat-chart-height` variable. |
 | `chatUiStatCardStripSpec` | `maxItems` | `number` | Most figures. Default 4. |
@@ -935,18 +997,27 @@ and `description`, the text that tells the model when to use the component.
 ### App-wide defaults
 
 Set these once at startup, in the app's `AppModel` or `Bootstrap.ts`, as for Hoist's own
-component defaults:
+component defaults. Set `ChatUiGrid.defaults.maxRows` and `ChatUiChart.defaults.maxRows` before
+you build the catalog. The catalog writes each limit into its prompt and tool descriptions once,
+as it is built. The load and the checks at `execute` read the limits live, so a later change
+would leave the prompt stating the old one.
 
 ```typescript
-ChatUiGrid.defaults.exportConfirmAbove = 50_000;
+ChatUiGrid.defaults.maxRows = 20_000;
+ChatUiChart.defaults.maxRows = 2_000;
+// With a data source that sets `sorts: true`.
+ChatKit.defaults.sourceSorts = true;
+const catalog = new ChatUiCatalog({components});
 ```
 
 | Default | Value | Description |
 |---------|-------|-------------|
-| `ChatUiGrid.defaults.previewRows` | 8 | Most rows the preview shows |
-| `ChatUiGrid.defaults.previewColumns` | 6 | Most columns the preview shows |
-| `ChatUiGrid.defaults.pageSize` | 1,000 | Rows per page of the full grid, and the first page of a table by reference. Read as each table renders. |
-| `ChatUiGrid.defaults.exportConfirmAbove` | 10,000 | Rows above which an export asks first |
+| `ChatUiGrid.defaults.maxRows` | 50,000 | Most rows a table by reference loads, for its card and its full grid. A larger result previews, and pages from a source that sorts. Lower it for wide results. Set it before you build the catalog, which states it in its prompt. |
+| `ChatUiGrid.defaults.previewRows` | 8 | Most rows the preview shows, and all a card by reference loads |
+| `ChatUiGrid.defaults.previewColumns` | 6 | Most columns the preview shows. A card by reference loads the first this many of the view. |
+| `ChatUiGrid.defaults.pageSize` | 1,000 | Rows per page of a full grid that pages a result over `maxRows` |
+| `ChatUiGrid.defaults.fullGridConfig` | null | A partial Hoist `GridConfig` for the full grid, or a function of the request, the artifact and the plan that returns one, merged over the kit's own. See [Show a table by reference](#show-a-table-by-reference). |
+| `ChatUiChart.defaults.maxRows` | 5,000 | Most rows a chart by reference loads, for the chart, the time series chart and the category chart, in the card and expanded. Set it before you build the catalog, which states it in its prompt. |
 | `ChatUiChart.defaults.maxInlineSeries` | 5 | Most series an inline chart draws |
 | `ChatUiChart.defaults.maxInlinePoints` | 500 | Most points per series an inline chart draws, sampled evenly |
 
@@ -1087,13 +1158,19 @@ Every later step of a turn resends a component's props with the history. A grid 
 costs those tokens on each step after it. Lower `maxRows` and `maxPoints` to what a reader can
 take in. For larger results, use a table by reference.
 
-### Expecting a sort over a page
+### Writing a filter over a large result
 
-A view applies only to the rows at hand. For a table by reference, those are the first
-`pageSize` rows. Over a larger artifact, its sort and filter work on that page, and the footer
-does not claim a total it cannot know. A sort adds "sorted within the first 1,000" to the
-footer, and the full grid stays on offer. Have the tool sort and filter on the server, or raise
-`ChatUiGrid.defaults.pageSize`.
+A table or chart by reference never runs a view over part of a result. A view that needs the whole
+result, such as a filter, works only up to the component's `maxRows`. Over it, the component says
+why it cannot show the view. Have the tool filter on the server and return a smaller result. Set
+`sorts` on a source that can sort, with `ChatKit.defaults.sourceSorts` to match, so a large
+result can take a sort and a top.
+
+### Expecting the source and the browser to sort text alike
+
+A source can order text by another collation or case rule than the browser. A sorted preview from
+the source can then differ from the same view sorted in the full grid, on a text column. The kit
+does not fix this known limit.
 
 ## Related Packages
 

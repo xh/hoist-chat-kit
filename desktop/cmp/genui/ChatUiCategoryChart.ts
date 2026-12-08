@@ -46,8 +46,11 @@ import {
     ChatUiChartCardModel,
     type ChatUiChartCardProps,
     chartCardFrame,
-    getChartAriaLabel
+    getChartAriaLabel,
+    useChartCardLoad
 } from './impl/ChatUiChartCard';
+import {CHAT_UI_CHART_DEFAULTS} from './impl/ChatUiDefaults';
+import {wholeChartRule} from './impl/ChatUiViewRule';
 import {
     CHART_COLOR_SCHEMA,
     CHART_FIELD_SCHEMA,
@@ -148,8 +151,9 @@ export interface ChatUiCategoryChartSpecProps {
 /** Options for {@link chatUiCategoryChartSpec}. */
 export interface ChatUiCategoryChartSpecOptions extends ChatUiSpecOptions {
     /**
-     * Most rows the chart takes - inline, or from an artifact. A larger artifact shows a notice,
-     * with the table to open instead. Default 5,000.
+     * Most rows the chart takes inline: rows the model writes, or the result of a `Query()`. Rows
+     * written out stop at the catalog's `limits.maxInlineRows` if lower. A chart by reference
+     * loads up to `ChatUiChart.defaults.maxRows` instead. Default 5,000.
      */
     maxRows?: number;
 
@@ -196,7 +200,11 @@ export function chatUiCategoryChartSpec(
         name,
         toolName: name === 'categoryChart' ? 'show_category_chart' : null,
         kitComponent: 'categoryChart',
-        description,
+        // Getters, as the grid's are. The load and the checks read the limit live. The catalog
+        // reads the description once, as it is built, so the prompt states the limit set then.
+        get description() {
+            return `${description.trim()} ${wholeChartRule(CHAT_UI_CHART_DEFAULTS.maxRows)}`;
+        },
         props: {
             type: 'object',
             required: ['data', 'categoryField', 'series'],
@@ -259,21 +267,34 @@ export function chatUiCategoryChartSpec(
                 }
             }
         },
-        dataProps: [{name: 'data', pageSize: maxRows, maxRows}],
+        get dataProps() {
+            return [
+                {name: 'data', consumer: 'chart' as const, maxRows: CHAT_UI_CHART_DEFAULTS.maxRows}
+            ];
+        },
         rowProps: [{name: 'data', maxInlineRows: maxRows}],
         stateProps: ['type', 'stacking'],
         validate: validateCategoryChartProps,
-        render: ({data, ...props}, {isPartial, isLoading, data: handles, artifacts, setProp}) =>
-            chatUiCategoryChart({
+        render: ({data, ...props}, context) => {
+            const {isPartial, isLoading, artifacts, setProp} = context,
+                load = useChartCardLoad(
+                    context,
+                    data,
+                    props.filter,
+                    getCategoryFrameFields(props).fields
+                );
+            return chatUiCategoryChart({
                 ...props,
                 rows: isArray(data) ? data : null,
-                dataHandle: handles.data ?? null,
+                load,
                 registry: artifacts,
+                maxRows: CHAT_UI_CHART_DEFAULTS.maxRows,
                 isPartial,
                 isLoading,
                 height,
                 onPropChange: setProp
-            }),
+            });
+        },
         example: {
             data: 'pnl-1',
             categoryField: 'sector',
@@ -308,6 +329,8 @@ export const [ChatUiCategoryChart, chatUiCategoryChart] =
         render({className, title, height}) {
             const impl = useLocalModel(ChatUiCategoryChartLocalModel);
             return div({
+                // A chart by reference loads once this element first scrolls into view.
+                ref: impl.props.load?.ref,
                 // The chart card's own classes, for its body and plot.
                 className: `${className} xh-chat-ui-chart`,
                 children: [cardFrame(impl, title, height), expandDialog(impl)]
@@ -367,6 +390,7 @@ class ChatUiCategoryChartLocalModel extends ChatUiChartCardModel<CategoryChartMo
             ...target,
             props: omit(props, CHART_CARD_PROPS),
             title: props.title,
+            maxRows: props.maxRows,
             onStateChange: ({type, stacking}) => this.applyState(type, stacking)
         };
         this.expand(request, opener);

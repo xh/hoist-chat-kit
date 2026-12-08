@@ -1,3 +1,7 @@
+import type {GridConfig} from '@xh/hoist/cmp/grid';
+import type {ChatTableRequest} from '../../../core';
+import type {ChatArtifact, ChatLoadPlan} from '../../../genui';
+
 /** Options shared by the factories of the built-in generative UI components. */
 export interface ChatUiSpecOptions {
     /**
@@ -20,24 +24,63 @@ export type ChatUiIntent = 'none' | 'primary' | 'success' | 'warning' | 'danger'
 
 /** App-wide settings of the result table - see `ChatUiGrid.defaults`. */
 export interface ChatUiGridDefaults {
+    /**
+     * Most rows a table by reference loads, for its card and its full grid. A larger result shows
+     * a preview, and a full grid that pages from a source that sorts. The load and the checks at
+     * `execute` read it live. The prompt and tool descriptions state it as it was when the
+     * catalog was built, so set it first. Default 50,000.
+     */
+    maxRows: number;
+
     /** Most rows the inline preview shows. Default 8. */
     previewRows: number;
 
     /**
-     * Most columns the inline preview shows. It shows fewer where they do not fit at 110 px each,
-     * and 3 at compact density. The first column always shows. Default 6.
+     * Most columns the inline preview shows: the first of the view's columns, which are all a
+     * card by reference loads. It shows fewer where they do not fit at 110 px each, and 3 at
+     * compact density. The first column always shows. Default 6.
      */
     previewColumns: number;
 
-    /** Rows the full grid loads per page, and the first page a table by reference loads. Default 1,000. */
+    /** Rows per page of a full grid that pages a result over `maxRows`. Default 1,000. */
     pageSize: number;
 
-    /** Rows above which an export asks the user to confirm before it loads them all. Default 10,000. */
-    exportConfirmAbove: number;
+    /**
+     * Config for the full grid's Hoist `GridModel`, merged over the kit's own: a partial
+     * `GridConfig`, or a function of the request, the artifact and the plan that returns one. Read
+     * as each full grid builds its model. Default null.
+     *
+     * The app can set any key, such as `contextMenu`, `colChooserModel`, `autosizeOptions`,
+     * `emptyText`, `selModel` or `exportOptions`, which merge over the kit's, so its filename
+     * stays unless the app sets one. The kit keeps the keys the load rule owns: `store`,
+     * `columns`, `sortBy` and `externalSort`, and `enableExport` false for a grid that pages.
+     */
+    fullGridConfig: Partial<GridConfig> | ((context: ChatUiFullGridContext) => Partial<GridConfig>);
+}
+
+/** Passed to a `ChatUiGrid.defaults.fullGridConfig` function. */
+export interface ChatUiFullGridContext {
+    /** The table request the full grid shows. */
+    request: ChatTableRequest;
+
+    /** The artifact it shows. */
+    artifact: ChatArtifact;
+
+    /** The plan of its load - `paged` for a grid that pages. */
+    plan: ChatLoadPlan;
 }
 
 /** App-wide settings of the chart - see `ChatUiChart.defaults`. */
 export interface ChatUiChartDefaults {
+    /**
+     * Most rows a chart by reference loads - the chart, the time series chart and the category
+     * chart, in the card and expanded. A larger result takes a top within the limit, where the
+     * chart has one, or shows why it cannot be charted. The load and the checks at `execute` read
+     * it live. The prompt and tool descriptions state it as it was when the catalog was built, so
+     * set it first. Default 5,000.
+     */
+    maxRows: number;
+
     /** Most series an inline chart draws. The expanded chart draws them all. Default 5. */
     maxInlineSeries: number;
 

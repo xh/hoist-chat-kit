@@ -1,6 +1,9 @@
 export * from './ChatArtifactRegistry';
 export * from './ChatData';
+export * from './ChatDataLease';
+export * from './ChatDataLoadModel';
 export * from './ChatDataView';
+export * from './ChatLoadPlan';
 export * from './ChatUiAction';
 export type * from './ChatUiAdapter';
 export * from './ChatUiCatalog';

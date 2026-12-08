@@ -1,4 +1,4 @@
-import {isArray, isEmpty, isEqual} from 'lodash';
+import {isArray, isEmpty, isEqual, isString} from 'lodash';
 import type {ReactElement, ReactNode} from 'react';
 import {type CategoryChartModel, TimeSeriesChartModel} from '@xh/hoist/cmp/chart';
 // Hoist preview APIs, used by design - see D141 in DECISIONS.md.
@@ -16,7 +16,9 @@ import {
     type ChatDataColumn,
     type ChatDataFilter,
     type ChatDataFrame,
-    type ChatDataHandle
+    type ChatDataLoadModel,
+    type ChatUiRenderContext,
+    useChatDataLoad
 } from '../../../../genui';
 import {chatUiExpandButton, chatUiFrame, chatUiSkeleton} from '../ChatUiFrame';
 import {chartMenuButton} from './ChatUiChartMenu';
@@ -31,6 +33,7 @@ import {
     toEpochFrame
 } from './ChatUiChartRows';
 import {ChatUiExpandModel} from './ChatUiExpand';
+import {planFullGrid} from './ChatUiTableExport';
 
 // The card tier shared by the chart components over Hoist's declarative chart models: a compact
 // chart in the message. See `ChatUiExpandedChart` for the expanded tier.
@@ -46,14 +49,17 @@ export interface ChatUiChartCardProps extends HoistProps {
     title?: string;
     filter?: ChatDataFilter[];
 
-    /** Rows passed inline. Takes the place of `dataHandle`. */
+    /** Rows passed inline. Takes the place of `load`. */
     rows?: PlainObject[];
 
-    /** The data of a chart by reference, from the catalog's `context.data`. */
-    dataHandle?: ChatDataHandle;
+    /** The load of a chart by reference - see `useChartCardLoad()`. */
+    load?: ChatDataLoadModel;
 
-    /** The registry that holds the artifact of `dataHandle`, for the expanded chart. */
+    /** The registry that holds the artifact of `load`, for the expanded chart. */
     registry?: ChatArtifactRegistry;
+
+    /** Most rows the chart loads - `ChatUiChart.defaults.maxRows` - for the expanded chart. */
+    maxRows?: number;
 
     /** True while the props stream - the card shows a placeholder until they are complete. */
     isPartial?: boolean;
@@ -77,8 +83,9 @@ export interface ChatUiChartCardProps extends HoistProps {
 /** Props of a chart card that are not the chart's definition. @internal */
 export const CHART_CARD_PROPS = [
     'rows',
-    'dataHandle',
+    'load',
     'registry',
+    'maxRows',
     'isPartial',
     'isLoading',
     'height',
@@ -92,7 +99,7 @@ export interface ChatUiChartSource {
         | 'waiting'
         | 'loading'
         | 'missing'
-        | 'tooLarge'
+        | 'refused'
         | 'failed'
         | 'empty'
         | 'invalid'
@@ -150,13 +157,12 @@ export abstract class ChatUiChartCardModel<
 
     @computed
     get source(): ChatUiChartSource {
-        const {rows, dataHandle, isPartial, isLoading} = this.props;
+        const {rows, load, isPartial, isLoading} = this.props;
         if (isPartial) return {state: 'building', frame: null, error: null};
-        if (dataHandle) {
-            const {state, frame, error} = dataHandle;
-            return state === 'ready'
-                ? this.checkFrame(toEpochFrame(frame))
-                : {state, frame: null, error};
+        if (load) {
+            const {state, frame, error} = load;
+            if (state === 'ready') return this.checkFrame(toEpochFrame(frame));
+            return {state, frame: null, error: state === 'refused' ? load.refusal : error};
         }
         // Placeholder rows, such as the defaults of a Query that has no result yet.
         if (isLoading) return {state: 'loading', frame: null, error: null};
@@ -219,8 +225,15 @@ export abstract class ChatUiChartCardModel<
 
     /** Load the rows again, after they failed. */
     retry() {
-        const {dataHandle} = this.props;
-        dataHandle?.loadRangeAsync(0, dataHandle.artifact?.totalRows ?? 0).catch(() => null);
+        this.props.load?.retry();
+    }
+
+    /** True if the rows can open as a table: inline, or a result the full grid can show. */
+    get canShowTable(): boolean {
+        const {load, registry} = this.props;
+        if (!load) return true;
+        const artifactId = load.artifact?.id;
+        return !!artifactId && planFullGrid(registry, artifactId, {})?.type !== 'refused';
     }
 
     //------------------
@@ -242,9 +255,12 @@ export abstract class ChatUiChartCardModel<
      * for the rows passed inline.
      */
     protected getTarget(): {artifactId: string; registry: ChatArtifactRegistry} {
-        const {dataHandle, registry} = this.props,
+        const {load, registry} = this.props,
             {frame} = this.source;
-        if (dataHandle) return registry ? {artifactId: dataHandle.artifactId, registry} : null;
+        if (load) {
+            const artifactId = load.artifact?.id;
+            return registry && artifactId ? {artifactId, registry} : null;
+        }
         if (!frame) return null;
         if (this.inlineRegistry?.frame !== frame) {
             this.inlineRegistry = {
@@ -378,7 +394,7 @@ export function chartCardFrame(
         });
     }
 
-    if (state === 'empty' || state === 'tooLarge' || state === 'invalid') {
+    if (state === 'empty' || state === 'refused' || state === 'invalid') {
         return chatUiFrame({title, icon, children: body(nothingToChart(impl, state, error))});
     }
 
@@ -448,6 +464,29 @@ export function chartCardFrame(
     });
 }
 
+/**
+ * The load of a chart card's rows by reference, in its spec's `render`: only the columns it
+ * plots, through the filter of its props. Null for rows passed inline. A hook, so call it on
+ * every render.
+ * @internal
+ */
+export function useChartCardLoad(
+    context: ChatUiRenderContext,
+    data: unknown,
+    filter: ChatDataFilter[],
+    fields: string[]
+): ChatDataLoadModel {
+    const artifact = isString(data) ? context.artifacts.get(data) : null,
+        names = artifact?.columns.map(it => it.name),
+        // Fields the result lacks are left out, so that the card can name them.
+        plotted = fields && names ? fields.filter(it => names.includes(it)) : null,
+        load = useChatDataLoad(context, 'data', {
+            view: isEmpty(filter) ? {} : {filter},
+            columns: isEmpty(plotted) ? undefined : plotted
+        });
+    return isString(data) ? load : null;
+}
+
 /** The label of a chart for screen readers: `<title>: <noun> of <n> series`. @internal */
 export function getChartAriaLabel(title: string, noun: string, seriesCount: number): string {
     const series = seriesCount === 1 ? '1 series' : `${seriesCount} series`;
@@ -461,23 +500,22 @@ export function getChartAriaLabel(title: string, noun: string, seriesCount: numb
 //------------------
 const INLINE_ID = 'xh-inline-chart';
 
-// Nothing to chart: say why, and offer the table where there are rows.
+// Nothing to chart: say why, and offer the table where there are rows it can show.
 function nothingToChart(
     impl: ChatUiChartCardModel<ChatUiDeclarativeChartModel>,
-    state: 'empty' | 'tooLarge' | 'invalid',
+    state: 'empty' | 'refused' | 'invalid',
     error: unknown
 ): ReactNode {
-    const {dataHandle} = impl.props,
-        hasRows =
-            state === 'tooLarge' || (state === 'invalid' && !isEmpty(impl.source.frame?.rows)),
+    const hasRows =
+            state === 'refused' || (state === 'invalid' && !isEmpty(impl.source.frame?.rows)),
         titles = {
             empty: 'No rows to chart',
-            tooLarge: 'Too many rows to chart here',
+            refused: 'Chart unavailable',
             invalid: 'Nothing to chart'
         },
         detail =
-            state === 'tooLarge'
-                ? `The result has ${dataHandle?.totalRows} rows.`
+            state === 'refused' && isString(error)
+                ? error
                 : state === 'invalid' && isArray(error)
                   ? error.map((it, idx) => div({key: idx, children: it}))
                   : null;
@@ -489,7 +527,7 @@ function nothingToChart(
             Icon.chartLine({className: 'xh-chat-ui-chart__empty-icon'}),
             div({className: 'xh-chat-ui-center__title', children: titles[state]}),
             ...(isArray(detail) ? detail : [detail]),
-            hasRows && (impl.props.registry || !dataHandle)
+            hasRows && impl.canShowTable && (impl.props.registry || !impl.props.load)
                 ? button({
                       icon: Icon.grid(),
                       text: 'Show as Table',
