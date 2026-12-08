@@ -315,11 +315,7 @@ describe('ChatUiGrid', () => {
         it('says so when the view names a column the result does not have', async () => {
             const {source} = renderRef({data: 'pos', columns: ['nope']});
 
-            expect(
-                await screen.findByText(
-                    "The view does not fit its result: columns[0]: unknown column 'nope'."
-                )
-            ).toBeTruthy();
+            expect(await screen.findByText("Unknown column 'nope'.")).toBeTruthy();
             expect(screen.queryByRole('button', {name: 'Retry'})).toBeNull();
             expect(source.specs).toHaveLength(0);
         });

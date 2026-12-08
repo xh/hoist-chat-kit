@@ -1,6 +1,6 @@
 import type {PlainObject} from '@xh/hoist/core';
 import type {FormatRef} from '@xh/hoist/format';
-import {isArray, isEmpty, isString, keyBy, pick, uniq} from 'lodash';
+import {isArray, isEmpty, isString, keyBy, pick, uniq, upperFirst} from 'lodash';
 import {
     CHAT_DATA_ROW_ID,
     type ChatDataColumn,
@@ -158,9 +158,19 @@ export function findDataViewProblems(
         const path = `filter[${idx}]`;
         checkColumn(field, `${path}.field`);
         if (op === 'in' && !isArray(value)) {
-            ret.push(formatError(`${path}.value`, "expected a list of values for 'in'"));
+            ret.push(
+                formatError(
+                    `${path}.value`,
+                    `filter on column '${field}' needs a list of values for 'in'`
+                )
+            );
         } else if (RANGE_OPS.includes(op) && value == null) {
-            ret.push(formatError(`${path}.value`, `required for '${op}'`));
+            ret.push(
+                formatError(
+                    `${path}.value`,
+                    `filter on column '${field}' needs a value for '${op}'`
+                )
+            );
         }
     });
 
@@ -180,10 +190,11 @@ export function findDataViewProblems(
 
 /**
  * The message for a view that does not fit its data, from {@link findDataViewProblems}, for the
- * user and the model alike: "The view does not fit its result: columns[0]: unknown column 'x'."
+ * user and the model alike: "Column 'region' is not numeric." It drops the paths, which mean
+ * nothing to a user. The column names say what to fix.
  */
 export function describeDataViewProblems(problems: string[]): string {
-    return `The view does not fit its result: ${problems.join('; ')}.`;
+    return uniq(problems.map(it => upperFirst(it.replace(PATH_RE, '')) + '.')).join(' ');
 }
 
 /**
@@ -297,6 +308,9 @@ const CHART_VIEW_PROPERTIES: PlainObject = {
 };
 
 const RANGE_OPS: ChatDataFilterOp[] = ['gt', 'gte', 'lt', 'lte'];
+
+// The path that leads a problem from findDataViewProblems(), such as 'filter[0].field: '.
+const PATH_RE = /^[\w.[\]]+: /;
 
 function isChartView(view: ChatDataView): view is ChatChartView {
     return isArray((view as ChatChartView).y);

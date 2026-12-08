@@ -301,19 +301,19 @@ describe('ChatDataLoadModel', () => {
                 'a view column the artifact lacks',
                 'previewGrid',
                 {columns: ['nope'], top: 2},
-                "The view does not fit its result: columns[0]: unknown column 'nope'."
+                "Unknown column 'nope'."
             ],
             [
                 'a filter column a full grid lacks',
                 'fullGrid',
                 {filter: [{field: 'nope', op: 'notNull'}]},
-                "The view does not fit its result: filter[0].field: unknown column 'nope'."
+                "Unknown column 'nope'."
             ],
             [
                 'a chart of a column that is not numeric',
                 'chart',
                 {type: 'line', x: 'n', y: ['s']},
-                "The view does not fit its result: y[0]: column 's' is not numeric."
+                "Column 's' is not numeric."
             ]
         ])('refuses %s, naming the problem, and loads nothing', (_, consumer, view, reason) => {
             const {source, registry} = setup(),

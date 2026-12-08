@@ -152,11 +152,7 @@ describe('ChatUiChart tiers', () => {
                 sidePanel
             });
 
-            expect(
-                screen.getByText(
-                    "The view does not fit its result: y[0]: column 'desk' is not numeric."
-                )
-            ).toBeTruthy();
+            expect(screen.getByText("Column 'desk' is not numeric.")).toBeTruthy();
             fireEvent.click(screen.getByRole('button', {name: 'Show as Table'}));
             expect(sidePanel.request).toMatchObject({type: 'table', artifactId: 'traders'});
         });
