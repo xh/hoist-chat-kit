@@ -6,10 +6,10 @@ import type {ChatUiChartDefaults, ChatUiGridDefaults} from '../Types';
  * @internal
  */
 export const CHAT_UI_GRID_DEFAULTS: ChatUiGridDefaults = {
+    maxRows: 50_000,
     previewRows: 8,
     previewColumns: 6,
-    pageSize: 1_000,
-    exportConfirmAbove: 10_000
+    pageSize: 1_000
 };
 
 /**

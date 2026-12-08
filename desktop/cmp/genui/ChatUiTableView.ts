@@ -1,4 +1,4 @@
-import {omit} from 'lodash';
+import {isEmpty, isEqual, isString, keyBy, omit} from 'lodash';
 import type {ReactNode} from 'react';
 import {errorMessage} from '@xh/hoist/cmp/error';
 import {grid, GridModel, type GridSorterSpec} from '@xh/hoist/cmp/grid';
@@ -13,6 +13,7 @@ import {
     TaskObserver,
     XH
 } from '@xh/hoist/core';
+import {genDisplayName} from '@xh/hoist/data';
 import {button} from '@xh/hoist/cmp/button';
 import {colChooserButton, exportButton} from '@xh/hoist/desktop/cmp/button';
 import {gridFindField} from '@xh/hoist/desktop/cmp/grid';
@@ -20,7 +21,15 @@ import {panel, type PanelProps} from '@xh/hoist/desktop/cmp/panel';
 import {Icon} from '@xh/hoist/icon';
 import {action, computed, observable, observableRef} from '@xh/hoist/mobx';
 import type {ChatTableRequest} from '../../../core';
-import {applyDataView, CHAT_DATA_ROW_ID, type ChatDataColumn} from '../../../genui';
+import {
+    applyDataView,
+    type ChatArtifact,
+    CHAT_DATA_ROW_ID,
+    type ChatDataColumn,
+    type ChatDataFilter,
+    ChatDataLoadModel,
+    type ChatDataView
+} from '../../../genui';
 import {CHAT_UI_GRID_DEFAULTS} from './impl/ChatUiDefaults';
 import {
     type ChatUiTableColumn,
@@ -32,7 +41,6 @@ import {
     toTableColumns,
     toTableRecords
 } from './impl/ChatUiTableData';
-import {confirmExportAsync, loadRowsAsync} from './impl/ChatUiTableExport';
 import './ChatUiTableView.scss';
 
 /** Props for {@link ChatUiTableView}. */
@@ -48,16 +56,15 @@ export interface ChatUiTableViewProps extends HoistProps {
 }
 
 /**
- * The full tier of a result table: one Hoist `Grid` over the whole artifact, which loads a page of
- * `ChatUiGrid.defaults.pageSize` rows at a time from the chat's `ChatDataSource` - or shows the
- * rows a model wrote inline. The chat's side panel shows it for a table request, and a dialog
- * shows it where the chat has no side panel.
+ * The full tier of a result table: one Hoist `Grid` over the whole result. The chat's side panel
+ * shows it for a table request, and a dialog shows it where the chat has no side panel.
  *
- * It keeps the card's view: its filter, formats, sort and column order. Columns the card left out
- * start hidden, in the column chooser. Sort and Find cover the rows loaded so far, and the status
- * bar says so. Load Next loads the next page - the grid never loads more on scroll. Export loads
- * every row first, and asks above `ChatUiGrid.defaults.exportConfirmAbove` rows. Each waits for
- * the other to finish.
+ * It keeps the card's view: its formats, sort and column order. Columns the card left out start
+ * hidden, in the column chooser. A result within `ChatUiGrid.defaults.maxRows` loads whole, so
+ * that sort, Find and export cover every row, and the view's filter shows as a chip the user can
+ * clear. A larger result pages from a data source that sorts: a header sort loads again from the
+ * first row, and Load Next loads the next page, up to `maxRows`. A paged grid has no Find and no
+ * export, as both would cover only the rows loaded.
  */
 export const [ChatUiTableView, chatUiTableView] = hoistCmp.withFactory<ChatUiTableViewProps>({
     displayName: 'ChatUiTableView',
@@ -67,14 +74,24 @@ export const [ChatUiTableView, chatUiTableView] = hoistCmp.withFactory<ChatUiTab
 
     render({model, className, tbarItems = [], panelProps}) {
         const impl = model as ChatUiTableViewLocalModel,
-            {gridModel, loadError} = impl;
+            {gridModel, load, isPaged} = impl;
 
         return panel({
             className,
             ...panelProps,
             tbar: [
                 ...tbarItems,
-                gridModel ? gridFindField({gridModel, width: 180}) : null,
+                gridModel && !isPaged ? gridFindField({gridModel, width: 180}) : null,
+                impl.filterText
+                    ? button({
+                          icon: Icon.filter(),
+                          rightIcon: Icon.x(),
+                          text: `Filter: ${impl.filterText}`,
+                          tooltip: 'Clear the filter',
+                          'aria-label': `Clear filter: ${impl.filterText}`,
+                          onClick: () => impl.clearFilter()
+                      })
+                    : null,
                 filler(),
                 gridModel
                     ? colChooserButton({
@@ -82,43 +99,33 @@ export const [ChatUiTableView, chatUiTableView] = hoistCmp.withFactory<ChatUiTab
                           text: `Columns ${impl.visibleColumnCount} of ${impl.columns.length}`
                       })
                     : null,
-                exportButton({
-                    text: 'Export',
-                    // A page that loads meanwhile would not join the export's rows.
-                    disabled: !gridModel || impl.isExporting || impl.loadTask.isPending,
-                    loading: impl.isExporting,
-                    onClick: () => impl.exportAsync()
-                })
+                gridModel && !isPaged
+                    ? exportButton({
+                          text: 'Export',
+                          disabled: load.state !== 'ready',
+                          loading: impl.exportTask,
+                          onClick: () => impl.exportAsync()
+                      })
+                    : null
             ],
             bbar: [
                 span({className: 'xh-chat-ui-table-view__count', children: impl.countText}),
-                impl.hasMoreRows
+                load.canLoadNext
                     ? button({
                           text: `Load Next ${fmtCount(impl.nextPageSize)}`,
-                          disabled: impl.loadTask.isPending || impl.isExporting,
+                          loading: impl.loadNextTask,
                           onClick: () => impl.loadNextAsync()
                       })
                     : null,
+                impl.limitText
+                    ? span({className: 'xh-chat-ui-table-view__note', children: impl.limitText})
+                    : null,
                 filler(),
-                span({className: 'xh-chat-ui-table-view__note', children: impl.noteText})
+                span({className: 'xh-chat-ui-table-view__note', children: impl.sortText})
             ],
-            mask: impl.isLoaded ? null : impl.loadTask,
-            children:
-                loadError && !impl.isLoaded
-                    ? errorMessage({
-                          error: loadError,
-                          title: 'Rows unavailable',
-                          message: "The table's rows could not be loaded.",
-                          actionFn: () => impl.loadNextAsync(),
-                          actionButtonProps: {text: 'Retry', icon: Icon.refresh()}
-                      })
-                    : gridModel
-                      ? grid({model: gridModel})
-                      : errorMessage({
-                            error: {},
-                            title: 'Table unavailable',
-                            message: 'The data for this table is no longer available.'
-                        })
+            // Masked while rows load, as the rows shown meanwhile are of the last sort.
+            mask: load.state === 'loading',
+            children: body(impl)
         });
     }
 });
@@ -126,142 +133,194 @@ export const [ChatUiTableView, chatUiTableView] = hoistCmp.withFactory<ChatUiTab
 //------------------
 // Implementation
 //------------------
+function body(impl: ChatUiTableViewLocalModel): ReactNode {
+    const {load, gridModel} = impl;
+    switch (load.state) {
+        case 'missing':
+            return errorMessage({
+                error: {},
+                title: 'Table unavailable',
+                message: 'The data for this table is no longer available.'
+            });
+        case 'refused':
+            return errorMessage({error: {}, title: 'Table unavailable', message: load.refusal});
+        case 'failed':
+            return errorMessage({
+                error: load.error,
+                title: 'Rows unavailable',
+                message: "The table's rows could not be loaded.",
+                actionFn: () => load.retry(),
+                actionButtonProps: {text: 'Retry', icon: Icon.refresh()}
+            });
+        default:
+            return gridModel ? grid({model: gridModel}) : null;
+    }
+}
+
 class ChatUiTableViewLocalModel extends HoistModel {
     override xhImpl = true;
 
-    /** The grid - null if the registry has no such artifact. */
+    /** Loads the rows, by the full grid's plan. */
+    @managed readonly load = new ChatDataLoadModel();
+
+    /** The grid - null until the artifact is known. */
     @managed @observableRef accessor gridModel: GridModel = null;
 
-    @managed readonly loadTask = TaskObserver.trackLast();
+    @managed readonly exportTask = TaskObserver.trackLast();
+    @managed readonly loadNextTask = TaskObserver.trackLast();
 
-    /** The rows loaded so far, as the registry returns them. */
-    @observableRef accessor loadedRows: PlainObject[] = [];
-
-    @observable accessor isLoaded = false;
-    @observable accessor isExporting = false;
-    @observableRef accessor loadError: unknown = null;
-
-    /** Every column of the result, with the view's labels and formats, in the view's order. */
-    columns: ChatUiTableColumn[] = [];
+    /** True once the user cleared the view's filter. */
+    @observable accessor isFilterCleared = false;
 
     get request(): ChatTableRequest {
         return (this.componentProps as ChatUiTableViewProps).request;
     }
 
-    get pageSize(): number {
-        return CHAT_UI_GRID_DEFAULTS.pageSize;
-    }
-
-    get totalRows(): number {
+    get artifact(): ChatArtifact {
         const {registry, artifactId} = this.request;
-        return registry?.get(artifactId)?.totalRows ?? 0;
+        return registry?.get(artifactId) ?? null;
     }
 
-    get hasMoreRows(): boolean {
-        return this.isLoaded && this.loadedRows.length < this.totalRows;
+    get view(): ChatDataView {
+        return this.request.view ?? {};
     }
 
-    get nextPageSize(): number {
-        return Math.min(this.pageSize, this.totalRows - this.loadedRows.length);
+    /** True for a result over the limit, which pages in a sort the source applies. */
+    get isPaged(): boolean {
+        return this.load.plan?.type === 'paged';
+    }
+
+    /** Every column of the result, with the view's labels and formats, in the view's order. */
+    @computed
+    get columns(): ChatUiTableColumn[] {
+        const {artifact, view} = this;
+        if (!artifact) return [];
+        const visible = getViewColumns(artifact.columns, view),
+            hidden = artifact.columns.filter(it => !visible.some(col => col.name === it.name));
+        return toTableColumns([...visible, ...hidden] as ChatDataColumn[]);
     }
 
     get visibleColumnCount(): number {
         return this.gridModel?.getVisibleLeafColumns().length ?? 0;
     }
 
-    /** The loaded rows through the view's filter and limit - its sort is the grid's. */
+    /** The view's filter, as text, while it applies. Else null. */
+    get filterText(): string {
+        const {filter} = this.view;
+        if (isEmpty(filter) || this.isFilterCleared || this.isPaged) return null;
+        return filter.map(it => describeFilter(it, this.columns)).join(', ');
+    }
+
+    /** The rows to show: as loaded for a paged grid, else through the view, but its columns. */
     @computed
     get records(): PlainObject[] {
-        const {registry, artifactId, view} = this.request,
-            artifact = registry?.get(artifactId),
-            rows = this.loadedRows;
-        if (!artifact) return [];
-        const applied = applyDataView(
-            {columns: artifact.columns, rows, totalRows: rows.length},
-            omit(view ?? {}, 'columns')
-        );
-        return toTableRecords(applied.rows, this.columns);
+        const {loaded} = this.load;
+        if (!loaded) return [];
+        if (this.isPaged) return toTableRecords(loaded.rows, this.columns);
+
+        const view = omit(this.view, this.isFilterCleared ? ['columns', 'filter'] : ['columns']);
+        return toTableRecords(applyDataView(loaded, view).rows, this.columns);
     }
 
-    /** Rows loaded of the result, and how many the view's filter and limit keep, if fewer. */
+    /** The rows of the result, and how many the view's filter keeps. */
     get countText(): string {
-        if (!this.isLoaded) return 'Loading rows…';
-        const {totalRows} = this,
-            loaded = this.loadedRows.length,
-            shown = this.records.length,
-            rows =
-                loaded < totalRows
-                    ? `Loaded ${fmtCount(loaded)} of ${fmtRows(totalRows)}`
-                    : fmtRows(totalRows),
-            kept = shown < loaded ? ` · ${fmtCount(shown)} shown` : '';
-        return `${rows}${kept}`;
+        const {load, artifact} = this;
+        if (!artifact || load.state === 'loading' || !load.loaded) return 'Loading rows…';
+        const {totalRows} = artifact;
+        if (this.isPaged) {
+            return `Browsing ${fmtRows(totalRows)} · Loaded ${fmtCount(load.loaded.rows.length)}`;
+        }
+        const shown = this.records.length;
+        return this.filterText ? `${fmtCount(shown)} of ${fmtRows(totalRows)}` : fmtRows(shown);
     }
 
-    /** The sort, and what Sort and Find cover - only the rows loaded so far. */
+    /** For a paged grid that loaded all it may, why it stops. Else null. */
+    get limitText(): string {
+        const {load, artifact, isPaged} = this;
+        if (!isPaged || !load.loaded || load.canLoadNext) return null;
+        const loaded = load.loaded.rows.length;
+        if (loaded >= artifact.totalRows) return null;
+        return (
+            `Loaded the first ${fmtCount(loaded)} of ${fmtCount(artifact.totalRows)}. ` +
+            'Narrow the result to see more.'
+        );
+    }
+
+    /** The grid's sort, as text. */
     @computed
-    get noteText(): string {
-        const {gridModel, hasMoreRows} = this,
+    get sortText(): string {
+        const {gridModel} = this,
             sorter = gridModel?.sortBy[0],
-            column = sorter ? gridModel.getColumn(sorter.colId) : null,
-            sortText = column
-                ? `Sorted by ${column.headerName}, ${sorter.sort === 'desc' ? 'descending' : 'ascending'}`
-                : null,
-            scopeText = hasMoreRows
-                ? column
-                    ? 'Sort and Find cover loaded rows'
-                    : 'Find searches loaded rows'
-                : null;
-        return [sortText, scopeText].filter(Boolean).join(' · ');
+            column = sorter ? gridModel.getColumn(sorter.colId) : null;
+        if (!column) return null;
+        return `Sorted by ${column.headerName}, ${sorter.sort === 'desc' ? 'descending' : 'ascending'}`;
+    }
+
+    get nextPageSize(): number {
+        const loaded = this.load.loaded?.rows.length ?? 0,
+            cap = Math.min(CHAT_UI_GRID_DEFAULTS.maxRows, this.artifact?.totalRows ?? 0);
+        return Math.min(CHAT_UI_GRID_DEFAULTS.pageSize, cap - loaded);
     }
 
     override onLinked() {
-        this.createGridModel();
-        if (!this.gridModel) return;
-        this.addReaction({
-            track: () => this.records,
-            run: records => this.gridModel.loadData(records)
+        const {registry, artifactId} = this.request,
+            {maxRows, pageSize} = CHAT_UI_GRID_DEFAULTS;
+        this.load.configure({
+            registry,
+            artifactId: registry ? artifactId : null,
+            consumer: 'fullGrid',
+            maxRows,
+            pageSize,
+            view: this.request.view,
+            isComplete: true,
+            isStreaming: false
         });
+
+        this.addReaction(
+            {
+                // A new artifact, or a plan that pages where it did not, needs a new grid.
+                track: () => [this.artifact, this.load.plan != null, this.isPaged],
+                run: () => this.createGridModel(),
+                fireImmediately: true
+            },
+            {
+                track: () => this.records,
+                run: records => this.gridModel?.loadData(records)
+            },
+            {
+                track: () => this.gridModel?.sortBy,
+                run: () => this.onGridSort()
+            }
+        );
     }
 
     override afterLinked() {
-        if (this.gridModel) this.loadNextAsync();
+        this.load.noteMounted();
     }
 
-    /** Load the next page of rows. */
+    @action
+    clearFilter() {
+        this.isFilterCleared = true;
+    }
+
+    /** Load the next page of a paged grid. */
     async loadNextAsync() {
-        const {registry, artifactId} = this.request,
-            offset = this.loadedRows.length;
         try {
-            this.setLoadError(null);
-            const frame = await registry
-                .loadRangeAsync(artifactId, offset, this.pageSize)
-                .linkTo(this.loadTask);
-            this.appendRows(frame.rows, offset);
+            await this.load.loadNextAsync().linkTo(this.loadNextTask);
         } catch (e) {
-            this.setLoadError(e);
-            if (this.isLoaded) XH.handleException(e, {showAlert: false});
+            XH.handleException(e, {title: 'Rows unavailable'});
         }
     }
 
-    /** Export the grid's rows - all of them, loading the rest first, and asking for many. */
+    /** Export the grid's rows, which are the whole result for a grid that does not page. */
     async exportAsync() {
-        const {gridModel, totalRows} = this,
-            {registry, artifactId, title} = this.request,
-            {exportConfirmAbove} = CHAT_UI_GRID_DEFAULTS;
-        if (!(await confirmExportAsync(totalRows, exportConfirmAbove))) return;
-
-        this.setExporting(true);
+        const {gridModel, request} = this;
         try {
-            const offset = this.loadedRows.length;
-            if (offset < totalRows) {
-                const rows = await loadRowsAsync(registry, artifactId, offset, this.pageSize);
-                this.appendRows(rows, offset);
-            }
-            await gridModel.exportAsync({filename: title || 'Chat data', type: 'excelTable'});
+            await gridModel
+                .exportAsync({filename: request.title || 'Chat data'})
+                .linkTo(this.exportTask);
         } catch (e) {
             XH.handleException(e, {title: 'Export failed'});
-        } finally {
-            this.setExporting(false);
         }
     }
 
@@ -270,62 +329,80 @@ class ChatUiTableViewLocalModel extends HoistModel {
     //------------------
     @action
     private createGridModel() {
-        const {registry, artifactId, view, title} = this.request,
-            artifact = registry?.get(artifactId);
-        if (!artifact) return;
+        XH.safeDestroy(this.gridModel);
+        this.gridModel = null;
 
-        // The view's labels and formats, from the view applied to no rows.
-        const applied = applyDataView(
-                {columns: artifact.columns, rows: [], totalRows: 0},
-                omit(view ?? {}, 'columns')
-            ),
-            visible = getViewColumns(applied.columns, view),
-            hidden = applied.columns.filter(it => !visible.some(col => col.name === it.name)),
-            columns = toTableColumns([...visible, ...hidden] as ChatDataColumn[]),
-            visibleKeys = columns.slice(0, visible.length).map(it => it.key);
+        // Wait for the plan, which says whether the grid pages.
+        const {artifact, columns, isPaged, request} = this;
+        if (!artifact || !this.load.plan) return;
 
-        this.columns = columns;
+        const visibleCount = getViewColumns(artifact.columns, this.view).length,
+            visibleKeys = columns.slice(0, visibleCount).map(it => it.key);
         this.gridModel = new GridModel({
             xhImpl: true,
             store: {idSpec: CHAT_DATA_ROW_ID, fields: toGridFieldSpecs(columns)},
-            columns: toGridColumnSpecs(columns, visibleKeys),
+            columns: toGridColumnSpecs(columns, visibleKeys).map(it =>
+                // A source sorts by value only.
+                isPaged ? {...it, absSort: false} : it
+            ),
             sortBy: this.getSorter(),
-            sizingMode: 'compact',
-            stripeRows: true,
-            showHover: true,
+            externalSort: isPaged,
             colChooserModel: true,
-            enableExport: true,
-            exportOptions: {filename: title || 'Chat data'},
+            enableExport: !isPaged,
+            exportOptions: {filename: request.title || 'Chat data'},
+            // An empty result must say so, as nothing else in the chat would.
             emptyText: 'No rows.',
-            autosizeOptions: {mode: 'managed', showMask: false, bufferPx: 10},
+            // Columns have no set widths, so the grid sizes them to their content as rows arrive.
+            autosizeOptions: {mode: 'managed'},
+            // No export in the menu, as a paged grid's export would skip the pages not loaded.
             contextMenu: ['copyCell', '-', 'colChooser', 'autosizeColumns']
         });
+        this.gridModel.loadData(this.records);
     }
 
-    // The view's sort, as the grid's sort - so that the user can change it.
+    // The load's sort, as the grid's sort - so that the user can change it.
     private getSorter(): GridSorterSpec {
-        const sortBy = this.request.view?.sortBy;
+        const sortBy = this.isPaged ? this.load.sortBy[0] : this.view.sortBy;
         if (!sortBy) return null;
         const [name, dir] = sortBy.split('|'),
             column = this.columns.find(it => it.name === name);
         return column ? {colId: column.key, sort: dir === 'desc' ? 'desc' : 'asc'} : null;
     }
 
-    @action
-    private appendRows(rows: PlainObject[], offset: number) {
-        // A page that loaded after another, such as during an export, is not added twice.
-        if (offset !== this.loadedRows.length) return;
-        this.loadedRows = [...this.loadedRows, ...rows];
-        this.isLoaded = true;
+    // A header sort of a paged grid loads again from the first row, in the new sort.
+    private onGridSort() {
+        const {gridModel, isPaged, load} = this;
+        if (!isPaged || !gridModel) return;
+        const byKey = keyBy(this.columns, 'key'),
+            sortBy = gridModel.sortBy
+                .filter(it => byKey[it.colId])
+                .map(it => `${byKey[it.colId].name}|${it.sort}`);
+        if (isEqual(sortBy, load.sortBy)) return;
+        gridModel.clearSelection();
+        load.setSortBy(sortBy);
     }
+}
 
-    @action
-    private setLoadError(e: unknown) {
-        this.loadError = e;
-    }
+const FILTER_OPS: Record<string, string> = {
+    eq: '=',
+    neq: '≠',
+    gt: '>',
+    gte: '≥',
+    lt: '<',
+    lte: '≤'
+};
 
-    @action
-    private setExporting(isExporting: boolean) {
-        this.isExporting = isExporting;
+function describeFilter(filter: ChatDataFilter, columns: ChatUiTableColumn[]): string {
+    const {field, op, value} = filter,
+        label = columns.find(it => it.name === field)?.label ?? genDisplayName(field),
+        text = (v: unknown) => (isString(v) ? v : String(v));
+    switch (op) {
+        case 'notNull':
+            return `${label} is not empty`;
+        case 'in':
+            return `${label} in ${(value as unknown[]).map(text).join(', ')}`;
+        default:
+            if (value == null) return `${label} ${op === 'eq' ? 'is empty' : 'is not empty'}`;
+            return `${label} ${FILTER_OPS[op]} ${text(value)}`;
     }
 }

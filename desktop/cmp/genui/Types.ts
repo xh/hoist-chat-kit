@@ -20,20 +20,24 @@ export type ChatUiIntent = 'none' | 'primary' | 'success' | 'warning' | 'danger'
 
 /** App-wide settings of the result table - see `ChatUiGrid.defaults`. */
 export interface ChatUiGridDefaults {
+    /**
+     * Most rows a table by reference loads, for its card and its full grid. A larger result shows
+     * a preview, and a full grid that pages from a source that sorts. Default 50,000.
+     */
+    maxRows: number;
+
     /** Most rows the inline preview shows. Default 8. */
     previewRows: number;
 
     /**
-     * Most columns the inline preview shows. It shows fewer where they do not fit at 110 px each,
-     * and 3 at compact density. The first column always shows. Default 6.
+     * Most columns the inline preview shows: the first of the view's columns, which are all a
+     * card by reference loads. It shows fewer where they do not fit at 110 px each, and 3 at
+     * compact density. The first column always shows. Default 6.
      */
     previewColumns: number;
 
-    /** Rows the full grid loads per page, and the first page a table by reference loads. Default 1,000. */
+    /** Rows per page of a full grid that pages a result over `maxRows`. Default 1,000. */
     pageSize: number;
-
-    /** Rows above which an export asks the user to confirm before it loads them all. Default 10,000. */
-    exportConfirmAbove: number;
 }
 
 /** App-wide settings of the chart - see `ChatUiChart.defaults`. */

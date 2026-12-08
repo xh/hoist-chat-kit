@@ -475,11 +475,8 @@ class ChatUiGridLocalModel extends ChatUiExpandModel {
     async downloadAsync() {
         const request = this.createRequest();
         if (!request) return;
-        const {pageSize, exportConfirmAbove} = this.defaults;
         try {
-            await exportResultAsync({...request, pageSize, exportConfirmAbove}).linkTo(
-                this.downloadTask
-            );
+            await exportResultAsync(request).linkTo(this.downloadTask);
         } catch (e) {
             XH.handleException(e, {title: 'Download failed'});
         }
