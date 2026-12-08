@@ -8,7 +8,7 @@ import {Icon} from '@xh/hoist/icon';
 import {action, computed, observableRef} from '@xh/hoist/mobx';
 import type {ChatCategoryChartRequest, ChatTimeSeriesChartRequest} from '../../../../core';
 import {type ChatDataColumn, type ChatDataFrame, ChatDataLoadModel} from '../../../../genui';
-import type {ChatUiDeclarativeChartModel} from './ChatUiChartCard';
+import type {ChatUiStoreChartModel} from './ChatUiChartCard';
 import {chartMenuButton} from './ChatUiChartMenu';
 import {CHAT_UI_CHART_DEFAULTS} from './ChatUiDefaults';
 import {filterChartFrame, findSplitOverflowNotes, toEpochFrame} from './ChatUiChartRows';
@@ -26,7 +26,7 @@ export type ChatUiChartViewRequest = ChatTimeSeriesChartRequest | ChatCategoryCh
  * @internal
  */
 export abstract class ChatUiChartViewModel<
-    M extends ChatUiDeclarativeChartModel,
+    M extends ChatUiStoreChartModel,
     R extends ChatUiChartViewRequest
 > extends HoistModel {
     override xhImpl = true;
@@ -139,7 +139,7 @@ export interface ChatUiChartViewPanelConfig {
  * @internal
  */
 export function chartViewPanel(
-    impl: ChatUiChartViewModel<ChatUiDeclarativeChartModel, ChatUiChartViewRequest>,
+    impl: ChatUiChartViewModel<ChatUiStoreChartModel, ChatUiChartViewRequest>,
     config: ChatUiChartViewPanelConfig
 ): ReactElement {
     const {className, panelProps, tbarItems, ariaLabel, renderChart} = config,
