@@ -27,6 +27,7 @@ import {
     CHAT_DATA_ROW_ID,
     type ChatDataColumn,
     type ChatDataFilter,
+    type ChatDataFrame,
     ChatDataLoadModel,
     type ChatDataView
 } from '../../../genui';
@@ -61,10 +62,11 @@ export interface ChatUiTableViewProps extends HoistProps {
  *
  * It keeps the card's view: its formats, sort and column order. Columns the card left out start
  * hidden, in the column chooser. A result within `ChatUiGrid.defaults.maxRows` loads whole, so
- * that sort, Find and export cover every row, and the view's filter shows as a chip the user can
- * clear. A larger result pages from a data source that sorts: a header sort loads again from the
- * first row, and Load Next loads the next page, up to `maxRows`. A paged grid has no Find and no
- * export, as both would cover only the rows loaded.
+ * that sort, Find and export cover every row, and the view's filter and top show as a chip the
+ * user can clear. The status bar says what a top keeps, as "Top 20 by P&L of 85,000 rows", even
+ * of a larger result whose source loads only the top. A larger result pages from a data source
+ * that sorts: a header sort loads again from the first row, and Load Next loads the next page, up
+ * to `maxRows`. A paged grid has no Find and no export, as both would cover only the rows loaded.
  */
 export const [ChatUiTableView, chatUiTableView] = hoistCmp.withFactory<ChatUiTableViewProps>({
     displayName: 'ChatUiTableView',
@@ -89,7 +91,7 @@ export const [ChatUiTableView, chatUiTableView] = hoistCmp.withFactory<ChatUiTab
                           text: `Filter: ${impl.filterText}`,
                           tooltip: 'Clear the filter',
                           'aria-label': `Clear filter: ${impl.filterText}`,
-                          onClick: () => impl.clearFilter()
+                          onClick: () => impl.clearView()
                       })
                     : null,
                 filler(),
@@ -169,8 +171,8 @@ class ChatUiTableViewLocalModel extends HoistModel {
     @managed readonly exportTask = TaskObserver.trackLast();
     @managed readonly loadNextTask = TaskObserver.trackLast();
 
-    /** True once the user cleared the view's filter. */
-    @observable accessor isFilterCleared = false;
+    /** True once the user cleared the view's filter and top, to show every row. */
+    @observable accessor isViewCleared = false;
 
     get request(): ChatTableRequest {
         return (this.componentProps as ChatUiTableViewProps).request;
@@ -204,34 +206,61 @@ class ChatUiTableViewLocalModel extends HoistModel {
         return this.gridModel?.getVisibleLeafColumns().length ?? 0;
     }
 
-    /** The view's filter, as text, while it applies. Else null. */
+    /**
+     * The view's filter and top, as text for the chip that clears them. Null unless the grid holds
+     * the whole result, as rows past a top the source applied were never loaded.
+     */
     get filterText(): string {
-        const {filter} = this.view;
-        if (isEmpty(filter) || this.isFilterCleared || this.isPaged) return null;
-        return filter.map(it => describeFilter(it, this.columns)).join(', ');
+        const {filter, top} = this.view,
+            type = this.load.plan?.type,
+            isWhole = type === 'inline' || type === 'complete';
+        if (!isWhole || this.isViewCleared || (isEmpty(filter) && top == null)) return null;
+        return [
+            ...(filter ?? []).map(it => describeFilter(it, this.columns)),
+            top != null ? `Top ${fmtCount(top)}` : null
+        ]
+            .filter(Boolean)
+            .join(' · ');
     }
 
-    /** The rows to show: as loaded for a paged grid, else through the view, but its columns. */
+    /** The loaded rows through the view, but its columns. A paged grid's rows are as loaded. */
+    @computed
+    get applied(): ChatDataFrame {
+        const {loaded} = this.load;
+        if (!loaded || this.isPaged) return loaded;
+        const omitted = this.isViewCleared ? ['columns', 'filter', 'top'] : ['columns'];
+        return applyDataView(loaded, omit(this.view, omitted));
+    }
+
+    /** The rows to show. */
     @computed
     get records(): PlainObject[] {
-        const {loaded} = this.load;
-        if (!loaded) return [];
-        if (this.isPaged) return toTableRecords(loaded.rows, this.columns);
-
-        const view = omit(this.view, this.isFilterCleared ? ['columns', 'filter'] : ['columns']);
-        return toTableRecords(applyDataView(loaded, view).rows, this.columns);
+        const {applied} = this;
+        return applied ? toTableRecords(applied.rows, this.columns) : [];
     }
 
-    /** The rows of the result, and how many the view's filter keeps. */
+    /** The rows of the result, and what the view's filter and top keep of them. */
     get countText(): string {
-        const {load, artifact} = this;
-        if (!artifact || load.state === 'loading' || !load.loaded) return 'Loading rows…';
+        const {load, artifact, applied, view} = this;
+        if (!artifact || load.state === 'loading' || !applied) return 'Loading rows…';
         const {totalRows} = artifact;
         if (this.isPaged) {
-            return `Browsing ${fmtRows(totalRows)} · Loaded ${fmtCount(load.loaded.rows.length)}`;
+            return `Browsing ${fmtRows(totalRows)} · Loaded ${fmtCount(applied.rows.length)}`;
         }
-        const shown = this.records.length;
-        return this.filterText ? `${fmtCount(shown)} of ${fmtRows(totalRows)}` : fmtRows(shown);
+
+        const isCleared = this.isViewCleared,
+            hasFilter = !isEmpty(view.filter) && !isCleared,
+            hasTop = view.top != null && !isCleared,
+            shown = applied.rows.length;
+        if (hasTop) {
+            // Rows that pass the filter, before the top. A top the source applied had no filter.
+            const matching = applied.totalRows,
+                of = hasFilter
+                    ? `${fmtCount(matching)} matching ${matching === 1 ? 'row' : 'rows'}`
+                    : fmtRows(totalRows);
+            return `${this.getTopText()} of ${of}`;
+        }
+        return hasFilter ? `${fmtCount(shown)} of ${fmtRows(totalRows)}` : fmtRows(shown);
     }
 
     /** For a paged grid that loaded all it may, why it stops. Else null. */
@@ -246,14 +275,16 @@ class ChatUiTableViewLocalModel extends HoistModel {
         );
     }
 
-    /** The grid's sort, as text. */
+    /** The grid's sort, as text, naming each sorter. */
     @computed
     get sortText(): string {
         const {gridModel} = this,
-            sorter = gridModel?.sortBy[0],
-            column = sorter ? gridModel.getColumn(sorter.colId) : null;
-        if (!column) return null;
-        return `Sorted by ${column.headerName}, ${sorter.sort === 'desc' ? 'descending' : 'ascending'}`;
+            parts = (gridModel?.sortBy ?? []).flatMap(sorter => {
+                const column = gridModel.getColumn(sorter.colId);
+                if (!column) return [];
+                return `${column.headerName}, ${sorter.sort === 'desc' ? 'descending' : 'ascending'}`;
+            });
+        return isEmpty(parts) ? null : `Sorted by ${parts.join(', then ')}`;
     }
 
     get nextPageSize(): number {
@@ -278,8 +309,8 @@ class ChatUiTableViewLocalModel extends HoistModel {
 
         this.addReaction(
             {
-                // A new artifact, or a plan that pages where it did not, needs a new grid.
-                track: () => [this.artifact, this.load.plan != null, this.isPaged],
+                // A new plan, as for a changed artifact, needs a new grid in its sort.
+                track: () => [this.artifact, this.load.plan],
                 run: () => this.createGridModel(),
                 fireImmediately: true
             },
@@ -299,8 +330,8 @@ class ChatUiTableViewLocalModel extends HoistModel {
     }
 
     @action
-    clearFilter() {
-        this.isFilterCleared = true;
+    clearView() {
+        this.isViewCleared = true;
     }
 
     /** Load the next page of a paged grid. */
@@ -358,6 +389,14 @@ class ChatUiTableViewLocalModel extends HoistModel {
             contextMenu: ['copyCell', '-', 'colChooser', 'autosizeColumns']
         });
         this.gridModel.loadData(this.records);
+    }
+
+    // "Top 20 by P&L", or "First 20" for a top in the result's own order.
+    private getTopText(): string {
+        const {top, sortBy} = this.view,
+            name = sortBy?.split('|')[0],
+            label = name ? (this.columns.find(it => it.name === name)?.label ?? name) : null;
+        return label ? `Top ${fmtCount(top)} by ${label}` : `First ${fmtCount(top)}`;
     }
 
     // The load's sort, as the grid's sort - so that the user can change it.

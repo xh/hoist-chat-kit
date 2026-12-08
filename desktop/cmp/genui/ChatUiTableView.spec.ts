@@ -79,20 +79,54 @@ describe('ChatUiTableView', () => {
             expect(screen.queryByRole('button', {name: /Clear filter/})).toBeNull();
         });
 
-        it('shows a top of a larger result as its rows', async () => {
-            const {loadAsync, request} = setup(
-                85_000,
-                {sortBy: 'qty|desc', top: 20},
-                {sorts: true}
-            );
+        it('says that a top of a larger result applies, whatever the header sort', async () => {
+            const loadData = spyOnLoadData(),
+                {loadAsync, request} = setup(85_000, {sortBy: 'qty|desc', top: 20}, {sorts: true});
             renderInHost(chatUiTableView({request}));
 
-            await screen.findByText('20 rows');
+            await screen.findByText('Top 20 by Qty of 85,000 rows');
             expect(loadAsync.mock.calls[0][0]).toMatchObject({
                 offset: 0,
                 limit: 20,
                 sortBy: ['qty|desc']
             });
+            // The rows past the top were never loaded, so there is nothing to clear.
+            expect(screen.queryByRole('button', {name: /Clear filter/})).toBeNull();
+
+            act(() => (loadData.mock.contexts.at(-1) as GridModel).setSortBy('col2'));
+            await screen.findByText('Sorted by Desk, ascending');
+            expect(screen.getByText('Top 20 by Qty of 85,000 rows')).toBeTruthy();
+        });
+
+        it('shows a filter and a top of the whole result as one chip, which clears both', async () => {
+            const loadData = spyOnLoadData(),
+                {request} = setup(100, {
+                    filter: [{field: 'qty', op: 'lt', value: 50}],
+                    sortBy: 'qty|desc',
+                    top: 10
+                });
+            renderInHost(chatUiTableView({request}));
+
+            await screen.findByText('Top 10 by Qty of 50 matching rows');
+            expect(loadData.mock.calls.at(-1)[0]).toHaveLength(10);
+
+            fireEvent.click(screen.getByRole('button', {name: 'Clear filter: Qty < 50 · Top 10'}));
+
+            await screen.findByText('100 rows');
+            expect(loadData.mock.calls.at(-1)[0]).toHaveLength(100);
+        });
+
+        it('names each sorter of the header sort', async () => {
+            const loadData = spyOnLoadData(),
+                {request} = setup(10);
+            renderInHost(chatUiTableView({request}));
+            await screen.findByText('10 rows');
+
+            act(() =>
+                (loadData.mock.contexts.at(-1) as GridModel).setSortBy(['col2', 'col1|desc'])
+            );
+
+            await screen.findByText('Sorted by Desk, ascending, then Qty, descending');
         });
 
         it('exports the rows it holds, in the format the app sets', async () => {
@@ -178,6 +212,26 @@ describe('ChatUiTableView', () => {
             });
             expect(clearSelection).toHaveBeenCalled();
             expect(loadData.mock.calls.at(-1)[0][0]).toMatchObject({col1: 2499});
+        });
+    });
+
+    describe('a paged grid that plans again', () => {
+        beforeEach(() => Object.assign(ChatUiGrid.defaults, {maxRows: 2000, pageSize: 1000}));
+
+        it('takes the sort of the new plan, not the old header sort', async () => {
+            const loadData = spyOnLoadData(),
+                {request, registry} = setup(2500, {}, {sorts: true});
+            renderInHost(chatUiTableView({request}));
+            await screen.findByText('Browsing 2,500 rows · Loaded 1,000');
+
+            act(() => (loadData.mock.contexts.at(-1) as GridModel).setSortBy('col1|desc'));
+            await screen.findByText('Sorted by Qty, descending');
+
+            act(() => registry.add({...registry.get('pos'), metadata: {v: 2}}));
+
+            await vi.waitFor(() => expect(screen.queryByText(/Sorted by/)).toBeNull());
+            await screen.findByText('Browsing 2,500 rows · Loaded 1,000');
+            expect((loadData.mock.contexts.at(-1) as GridModel).sortBy).toEqual([]);
         });
     });
 
