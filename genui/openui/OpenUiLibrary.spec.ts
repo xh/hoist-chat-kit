@@ -191,7 +191,8 @@ describe('toOpenUiLibrary', () => {
         );
         expect(components.StatCardStrip.signature).toContain('; trend?: number[]}[])');
         expect(components.Chart.signature).toContain(
-            'xAxis?: {type?: "category" | "datetime"; categories?: string[]; title?: string}'
+            'xAxis?: {type?: "category" | "datetime"; categories?: string[]; title?: string; ' +
+                'format?: "date" | "dateTime"'
         );
         expect(components.Chart.signature).toContain(
             'series: {name: string; data: (number | (number | string)[])[]}[]'

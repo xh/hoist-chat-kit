@@ -74,6 +74,13 @@ export interface ChatUiChartSpecProps {
 
         /** Axis title. */
         title?: string;
+
+        /**
+         * How a `datetime` axis shows its dates, on the axis and at the head of the tooltip: a
+         * Hoist date format reference, such as `{name: 'date', fmt: 'MMM D'}`. Default labels that
+         * change with the zoom level.
+         */
+        format?: FormatRef;
     };
 
     /** The y-axis. */
@@ -202,7 +209,11 @@ function createInlineSpec(opts: ChatUiChartSpecOptions): ChatUiComponentSpec<Cha
                             description:
                                 'Names of the points, in order, for a category axis or a pie.'
                         },
-                        title: {type: 'string', maxLength: 60}
+                        title: {type: 'string', maxLength: 60},
+                        format: chatUiFormatSchema({
+                            type: 'date',
+                            description: 'Date format of a datetime axis and its tooltips.'
+                        })
                     }
                 },
                 yAxis: {

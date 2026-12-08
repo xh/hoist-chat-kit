@@ -58,7 +58,27 @@ export function toHighchartsConfig(
         {format} = yAxis,
         fmtValue = (v: number) => fmtChatUiValue(v, format, {output: 'html'}),
         // Axis labels are short, so large values scale to K, M, B or T - tooltips show them in full.
-        fmtAxisValue = (v: number) => fmtChatUiValue(v, format, {output: 'html', compact: true});
+        fmtAxisValue = (v: number) => fmtChatUiValue(v, format, {output: 'html', compact: true}),
+        // A date format of a datetime axis. Without one, Highcharts labels the axis and the
+        // tooltip by the zoom level.
+        timeFormat = xAxis.type === 'datetime' ? toValidFormat(xAxis.format, 'date', null) : null,
+        fmtTime = (ms: number) => fmtChatUiValue(ms, timeFormat, {type: 'date', output: 'html'}),
+        // A line of the tooltip: the point's series and value. The header over the points names
+        // the category, the time or the slice. The name reaches Highcharts escaped - see
+        // `toSeries()`.
+        pointLine = (point: any) => {
+            const name = point.series?.name,
+                label = name ? `${name}: ` : '',
+                // A slice also shows its share of the pie, as its data label does.
+                share =
+                    type === 'pie' && isFinite(point.percentage)
+                        ? ` (${fmtChatUiValue(point.percentage / 100, PIE_SHARE_FORMAT, {output: 'html'})})`
+                        : '';
+            return (
+                `<span style="color:${point.color}">●</span> ${label}` +
+                `<b>${fmtValue(point.y)}</b>${share}<br/>`
+            );
+        };
 
     return {
         // The card behind the chart supplies the surface.
@@ -75,7 +95,16 @@ export function toHighchartsConfig(
             categories: isArray(xAxis.categories)
                 ? xAxis.categories.map(escapeText)
                 : xAxis.categories,
-            title: {text: escapeText(xAxis.title) ?? null}
+            title: {text: escapeText(xAxis.title) ?? null},
+            ...(timeFormat
+                ? {
+                      labels: {
+                          formatter: function (this: any) {
+                              return fmtTime(this.value);
+                          }
+                      }
+                  }
+                : {})
         },
         yAxis: {
             title: {text: escapeText(yAxis.title) ?? null},
@@ -87,21 +116,21 @@ export function toHighchartsConfig(
         },
         tooltip: {
             shared: type !== 'pie',
-            // The header over the points names the category or the slice, so each line names
-            // the series. The name reaches Highcharts escaped - see `toSeries()`.
             pointFormatter: function (this: any) {
-                const name = this.series?.name,
-                    label = name ? `${name}: ` : '',
-                    // A slice also shows its share of the pie, as its data label does.
-                    share =
-                        type === 'pie' && isFinite(this.percentage)
-                            ? ` (${fmtChatUiValue(this.percentage / 100, PIE_SHARE_FORMAT, {output: 'html'})})`
-                            : '';
-                return (
-                    `<span style="color:${this.color}">●</span> ${label}` +
-                    `<b>${fmtValue(this.y)}</b>${share}<br/>`
-                );
-            }
+                return pointLine(this);
+            },
+            // A date format heads the tooltip with the time in that format.
+            ...(timeFormat
+                ? {
+                      formatter: function (this: any) {
+                          const points: any[] = this.points ?? [this];
+                          return (
+                              `<span>${fmtTime(this.x)}</span><br/>` +
+                              points.map(pointLine).join('')
+                          );
+                      }
+                  }
+                : {})
         },
         plotOptions: {
             // Markers only where points are far enough apart to read - not on a dense series.
@@ -185,12 +214,17 @@ export function toChartProps(frame: ChatDataFrame, view: ChatChartView): ChatUiC
         isPie = type === 'pie',
         isDatetime = !isPie && (xCol.type === 'date' || xCol.type === 'datetime'),
         isPairs = isDatetime || type === 'scatter',
+        timeFormat = isDatetime ? toValidFormat(xCol.format, 'date', null) : null,
         first = yCols[0],
         yAxis = {
             title: yCols.length === 1 && !groupField ? getLabel(first) : null,
             format: toValidFormat(view.format, 'number', null) ?? toNumberFormat(first.format)
         },
-        xAxis = {type: isDatetime ? 'datetime' : 'category', title: getLabel(xCol)} as const;
+        xAxis = {
+            type: isDatetime ? 'datetime' : 'category',
+            title: getLabel(xCol),
+            ...(timeFormat ? {format: timeFormat} : {})
+        } as const;
 
     if (isPie) {
         return {
@@ -286,7 +320,8 @@ export function toChartArtifact(props: ChatUiChartSpecProps): {
             {
                 name: 'x',
                 type: isDatetime ? 'datetime' : 'string',
-                label: xAxis.title ?? (isPie ? 'Name' : isDatetime ? 'Date' : 'Category')
+                label: xAxis.title ?? (isPie ? 'Name' : isDatetime ? 'Date' : 'Category'),
+                ...(isDatetime && xAxis.format ? {format: xAxis.format} : {})
             },
             ...series.map((it, idx) => ({
                 name: `s${idx}`,

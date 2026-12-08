@@ -114,6 +114,32 @@ describe('toHighchartsConfig', () => {
         expect(toHighchartsConfig({type: 'line'}).tooltip.shared).toBe(true);
         expect(toHighchartsConfig({type: 'pie'}).tooltip.shared).toBe(false);
     });
+
+    it('shows the dates of a datetime axis in its format, on the axis and in the tooltip', () => {
+        const ms = new Date(2026, 9, 1).getTime(),
+            config = toHighchartsConfig({
+                type: 'line',
+                xAxis: {type: 'datetime', format: {name: 'date', fmt: 'MMM D'}},
+                yAxis: {format: {name: 'number', precision: 0}}
+            });
+        expect(config.xAxis.labels.formatter.call({value: ms})).toBe('Oct 1');
+
+        const point = {color: '#123', y: 42, series: {name: 'NAV'}};
+        expect(config.tooltip.formatter.call({x: ms, points: [point]})).toBe(
+            '<span>Oct 1</span><br/><span style="color:#123">●</span> NAV: <b>42</b><br/>'
+        );
+    });
+
+    it('leaves the dates to Highcharts with no format, or a format that is not a date', () => {
+        const check = (xAxis: ChatUiChartSpecProps['xAxis']) => {
+            const config = toHighchartsConfig({type: 'line', xAxis});
+            expect(config.xAxis.labels).toBeUndefined();
+            expect(config.tooltip.formatter).toBeUndefined();
+        };
+        check({type: 'datetime'});
+        check({type: 'datetime', format: 'percent'});
+        check({type: 'category', format: 'date'});
+    });
 });
 
 describe('toSeries', () => {
@@ -381,6 +407,22 @@ describe('toChartProps', () => {
         });
     });
 
+    it("formats a datetime axis as its x column's dates", () => {
+        const dated: ChatDataFrame = {
+            ...frame,
+            columns: frame.columns.map(it =>
+                it.name === 'date' ? {...it, format: {name: 'date', fmt: 'MMM D'}} : it
+            )
+        };
+        expect(toChartProps(dated, {type: 'line', x: 'date', y: ['pnl']}).xAxis.format).toEqual({
+            name: 'date',
+            fmt: 'MMM D'
+        });
+        expect(toChartProps(frame, {type: 'line', x: 'date', y: ['pnl']}).xAxis).not.toHaveProperty(
+            'format'
+        );
+    });
+
     it('charts a text x column as categories, and one series per value of groupBy', () => {
         const props = toChartProps(frame, {type: 'column', x: 'desk', y: ['pnl'], groupBy: 'date'});
         expect(props.xAxis.categories).toEqual(['Rates', 'FX']);
@@ -447,6 +489,15 @@ describe('toChartArtifact', () => {
         });
         expect(artifact.columns[0].type).toBe('datetime');
         expect(artifact.rows.map(it => it.s0)).toEqual([1, 2]);
+    });
+
+    it('keeps the date format of a datetime axis on its x column', () => {
+        const {artifact} = toChartArtifact({
+            type: 'line',
+            xAxis: {type: 'datetime', format: 'date'},
+            series: [{name: 'NAV', data: [['2026-10-01', 1]]}]
+        });
+        expect(artifact.columns[0]).toMatchObject({type: 'datetime', format: 'date'});
     });
 });
 
