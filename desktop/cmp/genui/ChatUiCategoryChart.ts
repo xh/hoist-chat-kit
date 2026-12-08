@@ -167,6 +167,7 @@ export interface ChatUiCategoryChartSpecOptions extends ChatUiSpecOptions {
      * `waterfall` only with the `highcharts-more` module. With no Highcharts installed, as in a
      * build script, every type. Set it where the app installs only some modules, so that the
      * browser and a catalog export agree. It must list at least one type, else the spec throws.
+     * Without `column`, the chart's default type is the first type listed.
      */
     seriesTypes?: CategorySeriesType[];
 
@@ -218,6 +219,8 @@ export function chatUiCategoryChartSpec(
             'chatUiCategoryChartSpec'
         ),
         hasWaterfall = seriesTypes.includes('waterfall'),
+        // Column where allowed, as it comes first, else the first type allowed.
+        defaultType = seriesTypes[0],
         description = opts.description ?? getDescription(hasWaterfall);
 
     return {
@@ -258,7 +261,7 @@ export function chatUiCategoryChartSpec(
                     enum: CATEGORY_CHART_TYPES.filter(
                         it => !isSeriesType(it) || seriesTypes.includes(it)
                     ),
-                    description: '"bar" is horizontal. "pie" takes one series. Default "column".'
+                    description: `"bar" is horizontal. "pie" takes one series. Default "${defaultType}".`
                 },
                 stacking: {
                     enum: ['normal', 'percent'],
@@ -314,6 +317,7 @@ export function chatUiCategoryChartSpec(
                 );
             return chatUiCategoryChart({
                 ...props,
+                type: props.type ?? defaultType,
                 rows: isArray(data) ? data : null,
                 load,
                 registry: artifacts,
