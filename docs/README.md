@@ -84,6 +84,7 @@ its tools.
 | Adapt A2UI, OpenUI or another protocol's UI payload | [`/genui/`](../genui/README.md#adapt-a-protocols-ui-payload) |
 | Show grids and charts over a result set by reference | [`/genui/`](../genui/README.md#show-data-by-reference) |
 | Format numbers and dates in a component, or offer the app's format presets | [`/genui/`](../genui/README.md#format-numbers-and-dates) |
+| Cite the sources that a component of the answer lists | [`/genui/`](../genui/README.md#list-the-sources-a-document-cites) |
 | Put components in a markdown answer as tags | [`/genui/`](../genui/README.md#read-tags-in-a-markdown-answer) |
 | Add a text format for a model-written UI language | [`/genui/`](../genui/README.md#add-a-text-format) |
 | Render OpenUI Lang through the catalog | [`/genui/openui/`](../genui/openui/README.md) |

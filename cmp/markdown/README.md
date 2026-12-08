@@ -68,12 +68,23 @@ open. A link needs a click, so the user sees the URL before anything loads.
 With `citations` set, a remark plugin reads the parsed markdown and replaces each marker in the
 text, such as `[1]`, `[1, 2]` or `[1][2]`, with a citation element. `[n]` cites the source with
 `marker` n. When no source has a marker, `[n]` cites the nth source, counting from 1. A range
-such as `[2-5]` stays as written.
+such as `[2-5]` or `[2–5]` cites each number in it, as `[2, 3, 4, 5]` does. A range that runs
+backward, or spans more than 20 numbers, stays as written.
 
 The plugin skips code, inline code, links and link references, so `arr[1]` and `[1](url)` stay
 as written. Footnote syntax (`[^1]`) never matches. A marker converts only if every number in it
 cites a source. So `[3]` with two sources, and `[1, 3]`, stay plain text. While text streams, a
 partial marker such as a trailing `[1` stays plain text until its closing bracket arrives.
+
+Sources often arrive after the text that cites them, as at the end of a reply. Set
+`citations.pending` while more sources may arrive. A marker then converts even before its sources
+arrive, and each number with no source yet renders as a pending chip. The chip has the size and
+text of the live button, so the line does not reflow when the source arrives. It is muted, it is
+not a button, and screen readers name it "Source 3, loading". A marker of four or more numbers
+shows one pending chip, as the live group does. Neither `renderMarker` nor `renderGroup` applies
+to a pending chip. Only numbers from 1 to 99 wait, so a year such as `[2024]` stays as written.
+Once `pending` is false, a marker that still cites no source shows as written again. The desktop
+chat sets `pending` while a reply streams, through any tool calls, until the reply ends.
 
 Each run of markers sits in a span with the word before it and the punctuation after it. The span
 does not wrap, so a marker never starts a line.
@@ -167,7 +178,8 @@ Memoize the content. A new value re-renders the block that holds it.
 ### Render citation markers
 
 Pass the sources the text may cite. Give each source a `marker` when the model numbers its
-sources itself. Without markers, `[n]` cites the nth source.
+sources itself. Without markers, `[n]` cites the nth source. Set `pending` while the reply
+streams, so that markers hold their place until their sources arrive.
 
 ```typescript
 chatMarkdown({
@@ -175,6 +187,7 @@ chatMarkdown({
     isStreaming,
     citations: {
         sources: message.parts.filter(it => it.type === 'source'),
+        pending: message.isStreaming,
         onClick: source => this.openDocument(source.metadata.documentId)
     }
 });
@@ -223,6 +236,7 @@ See `ChatMarkdown.ts` for the full doc comments.
 | Field | Type | Description |
 |-------|------|-------------|
 | `sources` | `ChatSourcePart[]` | Sources the text may cite, in the order reported. |
+| `pending` | `boolean` | True while more sources may arrive, as while the reply streams. A number with no source yet shows as a muted chip, not as written. Default false. |
 | `onClick` | `(source) => void` | Called when the user clicks a marker. Default opens the source's `url` in a new tab. |
 | `renderMarker` | `(marker, source, number) => ReactNode` | Replaces the button of each cited source, for example to wrap it in a card. Replaces the native tooltip. |
 | `renderGroup` | `(marker, cited) => ReactNode` | Replaces the one button for a marker of four or more sources, whose click opens only the first. `cited` holds each `{number, source}`. |

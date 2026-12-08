@@ -222,6 +222,14 @@
     @include citation-chip-states;
 
     vertical-align: 0;
+
+    // A marker whose source has not arrived yet: muted, and not a button.
+    &--pending,
+    &--pending:hover {
+      background-color: var(--xh-chat-citation-pending-bg);
+      color: var(--xh-chat-citation-pending-text-color);
+      cursor: default;
+    }
   }
 
   a.xh-chat-markdown__blocked-image {

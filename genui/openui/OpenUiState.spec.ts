@@ -56,6 +56,19 @@ describe('OpenUI Lang state', () => {
             expect(text('note')).toBe('Hi Ann!');
         });
 
+        it('binds a state prop of a component written by an alias', () => {
+            renderProgram(
+                'root = Stack([field, note])\n' +
+                    '$name = "Ann"\n' +
+                    'field = TextField("name", $name)\n' +
+                    'note = Note("Hi " + $name)',
+                {componentAliases: {TextField: 'field'}}
+            );
+            fireEvent.click(screen.getByTestId('field'));
+            expect(text('field')).toBe('name=Ann!');
+            expect(text('note')).toBe('Hi Ann!');
+        });
+
         it('auto-declares a variable as null, and drops the prop until it has a value', () => {
             renderProgram('root = Stack([field])\nfield = Field("name", $name)');
             expect(text('field')).toBe('name=undefined');
@@ -176,6 +189,20 @@ describe('OpenUI Lang state', () => {
 
             await clickAsync(reset);
             expect(text('note')).toBe('Count 1');
+        });
+
+        it('runs the action of a component written by an alias', async () => {
+            renderProgram(
+                'root = Stack([note, inc])\n' +
+                    '$count = 1\n' +
+                    'note = Note("Count " + $count)\n' +
+                    'inc = Btn("Add", @Set($count, $count + 1))',
+                {componentAliases: {Btn: 'trigger'}}
+            );
+            expect(screen.getByTestId('trigger').title).toBe('Sets $count to 2');
+
+            await clickAsync('trigger');
+            expect(text('note')).toBe('Count 2');
         });
 
         it('sends a @ToAssistant with the values the state holds, as its button shows them', async () => {

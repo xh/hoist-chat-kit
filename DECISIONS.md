@@ -111,7 +111,7 @@ still in force, with their amendments. Do not read the whole file.
 | [D87](#d87-choices-in-the-ag-ui-protocol-layer) | Choices in the AG-UI protocol layer | Accepted |
 | [D88](#d88-choices-in-ag-ui-interrupts) | Choices in AG-UI interrupts | Accepted |
 | [D89](#d89-the-kit-is-built-from-swappable-subsystems) | The kit is built from swappable subsystems | Accepted |
-| [D90](#d90-the-chat-ui-layer-is-cut-back-to-its-consumers) | The chat UI layer is cut back to its consumers | Accepted |
+| [D90](#d90-the-chat-ui-layer-is-cut-back-to-its-consumers) | The chat UI layer is cut back to its consumers | Amended by D144 |
 | [D91](#d91-choices-made-in-building-d90) | Choices made in building D90 | Accepted |
 | [D92](#d92-the-showcase-features-what-stays) | The showcase features: what stays | Accepted |
 | [D93](#d93-lessons-from-the-first-real-server-mode-integration) | Lessons from the first real server-mode integration | Accepted |
@@ -143,7 +143,7 @@ still in force, with their amendments. Do not read the whole file.
 | [D119](#d119-the-thread-layer-asks-the-app-to-title-a-new-thread) | The thread layer asks the app to title a new thread | Accepted |
 | [D120](#d120-a-replayed-failure-reads-as-the-same-failure-live) | A replayed failure reads as the same failure live | Accepted |
 | [D121](#d121-reply-text-reaches-the-catalog-through-ui-formats) | Reply text reaches the catalog through UI formats | Accepted |
-| [D122](#d122-openui-lang-runs-on-thesyss-headless-core-with-the-kits-catalog) | OpenUI Lang runs on Thesys's headless core, with the kit's catalog | Amended by D127 |
+| [D122](#d122-openui-lang-runs-on-thesyss-headless-core-with-the-kits-catalog) | OpenUI Lang runs on Thesys's headless core, with the kit's catalog | Amended by D127, D142 |
 | [D123](#d123-adapters-render-partial-documents) | Adapters render partial documents | Amended by D126 |
 | [D124](#d124-built-in-generative-ui-components-render-hoist-components) | Built-in generative UI components render Hoist components | Amended by D132 |
 | [D125](#d125-the-chat-holds-the-agents-shared-state-and-the-backend-owns-it) | The chat holds the agent's shared state, and the backend owns it | Accepted |
@@ -161,6 +161,11 @@ still in force, with their amendments. Do not read the whole file.
 | [D139](#d139-an-answer-renderer-lays-out-a-catalogs-documents) | An answer renderer lays out a catalog's documents | Accepted |
 | [D140](#d140-every-built-in-spec-has-the-name-of-its-hoist-component) | Every built-in spec has the name of its Hoist component | Accepted |
 | [D141](#d141-the-kit-may-use-hoist-react-preview-apis) | The kit may use hoist-react preview APIs | Accepted. Revisit by Hoist v94 |
+| [D142](#d142-an-openui-alias-renames-a-call-and-nothing-more) | An OpenUI alias renames a call, and nothing more | Accepted |
+| [D143](#d143-a-component-can-list-the-sources-its-document-cites) | A component can list the sources its document cites | Accepted |
+| [D144](#d144-citation-markers-read-ranges) | Citation markers read ranges | Accepted |
+| [D145](#d145-a-marker-waits-as-a-placeholder-while-its-reply-streams) | A marker waits as a placeholder while its reply streams | Accepted |
+| [D146](#d146-a-component-can-be-kept-from-the-model) | A component can be kept from the model | Accepted |
 | [D147](#d147-generative-ui-formats-values-with-hoists-named-formats) | Generative UI formats values with Hoist's named formats | Accepted |
 
 ## D1. A standalone package that follows Hoist's own conventions
@@ -1719,7 +1724,7 @@ recency groups for each use.
 
 ## D90. The chat UI layer is cut back to its consumers
 
-**Status.** Accepted.
+**Status.** Amended by [D144](#d144-citation-markers-read-ranges): citation ranges are back.
 
 **Decision.** Anselm walked review 7 and made a call on each feature of the chat UI layer:
 
@@ -2563,7 +2568,8 @@ adapter folds its protocol's operations into one document on each call instead.
 
 ## D122. OpenUI Lang runs on Thesys's headless core, with the kit's catalog
 
-**Status.** Amended by
+**Status.** Amended by [D142](#d142-an-openui-alias-renames-a-call-and-nothing-more): an
+alias reads as its component. Amended by
 [D127](#d127-openui-lang-state-and-queries-run-on-lang-cores-runtime-and-a-program-cannot-change-data): an app can turn on
 `$state`, `@Set`, `@Reset`, `@Run` and `Query()`, which run on lang-core's store, evaluator and
 query manager. lang-core writes only the grammar of the prompt, and the kit writes each section
@@ -3220,6 +3226,113 @@ takes it.
 
 **Revisit.** By Hoist v94 at the latest. By then, hoist-react should make each preview API the
 kit uses public, or the kit should stop using it.
+
+## D142. An OpenUI alias renames a call, and nothing more
+
+**Status.** Accepted. Amends D122.
+
+**Decision.** `componentAliases` on the OpenUI library options maps more OpenUI names to catalog
+components. The parser reads an alias as its component, with the same arguments in the same
+order, in any slot that accepts the component. The prompt and the signatures show only the
+component's own name. The gate counts a component written by an alias, and the state and actions
+treat it as the component.
+
+**Why.** An app that moves to the kit has stored replies written with other names: its own older
+names, or those of another OpenUI library. Old threads must keep rendering. An alias that the
+model never sees adds nothing to the prompt, which is why D132 rejected alias names for catalog
+specs.
+
+**Alternatives.** An alias with its own argument order. D122 keeps the kit's order, and an
+order per alias would let two programs read one call two ways. Calls that a parent reads as data,
+such as `Col` in another library's `Table`, or `TabItem` in its `Tabs`. A container sees its
+children rendered, not their props - see the tab container in D128. Both wait for an app to
+show stored content that needs them. A one-time conversion of the stored programs, outside the
+kit, may serve better.
+
+## D143. A component can list the sources its document cites
+
+**Status.** Accepted.
+
+**Decision.** `ChatUiComponentSpec.sources` reads the sources an element lists from its props. As
+it renders a document, the catalog collects them from each complete, valid element, root first
+and then depth first, and passes them to every component as `context.sources`. With
+`citationMarkers` on, markers in the markdown and callout components cite them, in a reply with
+no source parts. A reply with source parts cites those, as before. The function also gets the document's context, so an app can add data the
+props do not hold, such as an excerpt from an earlier tool result.
+
+**Why.** Some apps have the model write its sources as a component of the answer, with markers in
+the text above it. Their replies carry no source parts, so the markers cited nothing. Reading the
+sources from props, before any element renders, lets a list after the text count, with no
+second render.
+
+A reply has one set of citation numbers. Its markers share hover state and the side panel's
+active mark by number, so lists and source parts cannot both number markers in one reply.
+
+**Alternatives.** A list that registers its sources as it renders. The text renders first, so it
+would need a second render to cite them. A per-reply form of `markdownPlugins`, so that an app's
+own citation plugin gets each reply's sources. It gives every plugin a second shape for one case,
+and the kit's own markers, cards and source links would not apply. Feeding the listed sources into
+the reply's sources list. Nobody asked for it, and the app's list already shows them.
+
+## D144. Citation markers read ranges
+
+**Status.** Accepted. Amends D90.
+
+**Decision.** A citation marker reads a range, such as `[2-3]` or `[2–5]` with an en dash, as
+each number in it. A marker can mix ranges and numbers, as in `[1-2, 4]`. It converts only if
+every number cites a source, as any marker does. A range that runs backward, or spans more than
+20 numbers, stays as written.
+
+**Why.** D90 cut ranges when no app needed them. An app now has stored replies whose markers use
+ranges, and it lists its sources in the answer itself (D143). Without ranges, those markers would
+show as plain text. The group marker already labels consecutive numbers as "2–5".
+
+**Alternatives.** Leaving ranges to an app's own remark plugin. Its markers would not get the
+kit's buttons, cards or source links, and the kit's plugin would leave the same text alone.
+
+## D145. A marker waits as a placeholder while its reply streams
+
+**Status.** Accepted.
+
+**Decision.** While a reply streams, a citation marker whose number cites no source yet renders
+as a pending chip. It has the size and text of the live marker, but it is muted and is not a
+button. When the source arrives, the live marker replaces it. Once the reply ends, a marker that
+still cites no source shows as written, as before. `ChatMarkdownCitations.pending` turns this on,
+and the desktop chat sets it while the reply streams. The marker rules do not change: code, links
+and footnotes stay as written, and a pending marker of four or more numbers shows one chip.
+
+**Why.** Sources often arrive after the text. They come as source parts at the end of a reply,
+or as a list at the end of a document (D143). Markers showed as raw brackets until then, and all
+of them turned into chips at the end. Each line reflowed as its brackets shrank to chips. A chip of the
+same size holds the layout, and shows the reader that a source is on its way.
+
+**Alternatives.** Leaving raw brackets while the reply streams. It is what the kit did, and it is
+the reflow this entry removes. Hiding unresolved markers while the reply streams. The text would
+still reflow when they appear, and a marker that never resolves would show up only at the end.
+
+## D146. A component can be kept from the model
+
+**Status.** Accepted.
+
+**Decision.** `ChatUiComponentSpec.sendToModel: false` keeps a component from the model. No
+prompt, tool schema, document tool schema or description, example, or OpenUI signature names it,
+and so neither does the export, apart from the OpenUI `schema` that the parser needs. The catalog
+still parses, checks and renders it everywhere. Its tool stays, with `sendToModel: false`, so
+that a chat renders stored calls and never sends the tool. In OpenUI, the component is read as an
+alias is (D142): the `schema` defines it and slots accept it. The flag counts in the catalog's
+version only when false. The OpenUI root cannot be hidden, and a catalog needs at least one
+component that reaches the model. Both throw.
+
+**Why.** An app that moves to the kit has stored replies that use old components. Those replies
+must keep rendering, and new replies must use only the current components. Each part of the
+prompt that names an old component invites the model to use it.
+
+**Alternatives.** The names `offered`, `includeInCatalog` and `hideFromCatalog`. The component
+stays in the catalog, which parses and renders it, so the last two say the wrong thing. And
+`ChatToolSpec.sendToModel` already means "send this spec to the model". Hiding single props,
+for a component whose old props still render. That is deferred until an app needs it. A prop's
+schema both instructs the model and checks its input, so a hidden prop needs two schemas. OpenUI
+arguments are positional, so a hidden prop must also come after every visible one.
 
 ## D147. Generative UI formats values with Hoist's named formats
 

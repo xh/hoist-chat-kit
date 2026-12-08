@@ -59,6 +59,14 @@ export interface ChatMarkdownCitations {
     sources: ChatSourcePart[];
 
     /**
+     * True while more sources may arrive, as while the reply streams. A marker number that cites
+     * no source yet then renders as a muted chip of the same size, which is not a button, so that
+     * the text does not reflow when the source arrives. Once false, such a marker shows as written.
+     * Default false.
+     */
+    pending?: boolean;
+
+    /**
      * Called when the user clicks a citation marker. Default opens the source's `url` in a new
      * tab. Read on each click, so it need not be stable.
      */
@@ -152,9 +160,10 @@ export interface ChatMarkdownProps extends HoistProps {
     trailingContent?: ReactNode;
 
     /**
-     * Sources for citation markers. When set, `[1]` and `[1, 2]` in the text render as compact
-     * buttons for the sources they cite, with each number in its own button. A marker with a
-     * number that cites no source stays as written, as does a marker in code or in a link.
+     * Sources for citation markers. When set, `[1]`, `[1, 2]` and `[1-3]` in the text render as
+     * compact buttons for the sources they cite, with each number in its own button. A marker with a
+     * number that cites no source stays as written, as does a marker in code or in a link. With
+     * `pending` set, such a number waits as a muted chip instead.
      *
      * The text re-parses when the sources change, so keep the array stable while they stay the
      * same. A new array of the same sources is fine.
@@ -222,25 +231,36 @@ export const [ChatMarkdown, chatMarkdown] = hoistCmp.withFactory<ChatMarkdownPro
         // Kept stable while the sources stay the same, so that the blocks re-parse only when the
         // sources change - not on every streamed flush.
         const sources = useCached(citations?.sources ?? null, isEqual),
+            pending = !!citations?.pending,
             imagePolicyKey = isFunction(allowImages) ? 'fn' : !!allowImages,
-            reactMarkdownOptions = useMemo(
-                () => ({
-                    components: {
+            // Kept apart from the plugins, so that a change of sources or of `pending`, as when a
+            // reply ends, keeps each component's identity. A new identity would remount every
+            // marker and link, and close an open source card.
+            componentMap = useMemo(
+                () =>
+                    ({
                         a: createLink(linkClickRef),
                         img: createImage(imagePolicyRef),
                         [TRAILER_TAG]: createTrailer(trailingRef),
                         [CITATION_TAG]: createCitation(citationsRef),
                         ...components
-                    } as ChatMarkdownComponents,
+                    }) as ChatMarkdownComponents,
+                // The policy is read through its ref - only a change of kind needs new components.
+                // eslint-disable-next-line react-hooks/exhaustive-deps
+                [components, imagePolicyKey]
+            ),
+            reactMarkdownOptions = useMemo(
+                () => ({
+                    components: componentMap,
                     remarkPlugins: compact([
-                        sources ? [remarkCitations, {sources}] : null,
+                        sources || pending
+                            ? [remarkCitations, {sources: sources ?? [], pending}]
+                            : null,
                         ...(markdownPlugins?.remark ?? [])
                     ]) as ChatMarkdownPluggableList,
                     rehypePlugins: markdownPlugins?.rehype ?? []
                 }),
-                // The policy is read through its ref - only a change of kind needs new options.
-                // eslint-disable-next-line react-hooks/exhaustive-deps
-                [components, imagePolicyKey, sources, markdownPlugins]
+                [componentMap, sources, pending, markdownPlugins]
             ),
             blocks = useMemo(
                 () =>
@@ -400,26 +420,31 @@ function isList(node: HastNode): boolean {
 }
 
 // Renders the element that the citation plugin puts in place of a marker, as a button per number -
-// or one button for four or more.
+// or one button for four or more. While sources are pending, a number with no source yet renders
+// as a pending chip, and a group with any as one pending chip.
 function createCitation(citationsRef: {current: ChatMarkdownCitations}) {
     return ({'data-markers': markers}: {'data-markers'?: string}): ReactNode => {
-        const {sources, onClick, renderMarker, renderGroup} = citationsRef.current ?? NO_CITATIONS,
+        const {sources, pending, onClick, renderMarker, renderGroup} =
+                citationsRef.current ?? NO_CITATIONS,
             numbers: number[] = String(markers ?? '')
                 .split(' ')
                 .map(it => parseInt(it, 10)),
-            cited = numbers.map(number => ({number, source: findCitedSource(sources, number)}));
+            cited = numbers.map(number => ({number, source: findCitedSource(sources, number)})),
+            isCited = cited.every(it => it.source);
 
-        if (cited.length >= GROUP_MIN && cited.every(it => it.source)) {
+        if (cited.length >= GROUP_MIN && (isCited || pending)) {
             return span({
                 className: CITATION_CLS,
-                children: groupMarker(cited, onClick, renderGroup)
+                children: isCited
+                    ? groupMarker(cited, onClick, renderGroup)
+                    : pendingMarker(numbers)
             });
         }
 
         return span({
             className: CITATION_CLS,
             children: cited.map(({number, source}) => {
-                if (!source) return `[${number}]`;
+                if (!source) return pending ? pendingMarker([number]) : `[${number}]`;
 
                 const label = getSourceLabel(source),
                     excerpt = getExcerpt(source),
@@ -462,6 +487,25 @@ function groupMarker(
             children: text
         });
     return renderGroup ? renderGroup(marker, cited) : marker;
+}
+
+// A marker whose source has not arrived yet - one number, or the numbers of a group: a muted chip
+// with the live marker's size and text, which is not a button. Neither `renderMarker` nor
+// `renderGroup` applies, as there is no source to pass them.
+function pendingMarker(numbers: number[]): ReactNode {
+    const isGroup = numbers.length > 1,
+        {text, label} = isGroup
+            ? getCitationGroupLabels(numbers)
+            : {text: String(numbers[0]), label: `Source ${numbers[0]}`};
+    return span({
+        key: numbers.join(' '),
+        className: classNames(`${CITATION_CLS}-marker`, `${CITATION_CLS}-marker--pending`, {
+            [`${CITATION_CLS}-marker--group`]: isGroup
+        }),
+        role: 'img',
+        'aria-label': `${label}, loading`,
+        children: text
+    });
 }
 
 function getSourceLabel({title, url}: ChatSourcePart): string {

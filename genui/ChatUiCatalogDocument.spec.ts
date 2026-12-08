@@ -11,6 +11,7 @@ import {
     type ChatDataPart,
     type ChatMessage,
     type ChatPartRenderContext,
+    type ChatSourcePart,
     type ChatToolCallPart
 } from '../core';
 import {ScriptedChatTransport, dataEvents, toolCallEvents, textEvents} from '../transport';
@@ -521,6 +522,163 @@ describe('ChatUiCatalog documents', () => {
                     )
                 )
             ).toBe('…null');
+        });
+
+        describe('sources that elements list', () => {
+            const SOURCES: ChatUiComponentSpec<{items: string[]}> = {
+                    name: 'sources',
+                    description: 'A list of sources.',
+                    props: {
+                        type: 'object',
+                        required: ['items'],
+                        properties: {items: {type: 'array', items: {type: 'string'}}}
+                    },
+                    validate: ({items}) => (items.includes('bad') ? ['items: bad'] : []),
+                    render: () => null,
+                    sources: ({items}) => items.map(it => ({type: 'source', id: it, title: it}))
+                },
+                PROBE: ChatUiComponentSpec = {
+                    name: 'probe',
+                    description: 'Shows the sources it can cite.',
+                    props: {type: 'object', properties: {}},
+                    render: (_, {sources}) => `<${sources?.map(it => it.id).join(',') ?? 'none'}>`
+                },
+                sourcesEl = (items: string[], isPartial?: boolean) => ({
+                    component: 'sources',
+                    props: {items},
+                    ...(isPartial != null ? {isPartial} : {})
+                }),
+                render = (elements: Record<string, PlainObject>, isPartial = false) =>
+                    markup(
+                        createCatalog({components: [STACK, SOURCES, PROBE]}).renderDocument(
+                            doc(elements),
+                            documentContext({isPartial})
+                        )
+                    );
+
+            it('gives each element the sources of its whole document, from a list after it too', () => {
+                // The inner stack renders its own brackets, around lists that show nothing.
+                expect(
+                    render({
+                        top: stack(['p', 'inner', 'a']),
+                        p: {component: 'probe', props: {}},
+                        inner: {...stack(['b']), slots: {header: ['h']}},
+                        h: sourcesEl(['h1']),
+                        b: sourcesEl(['b1', 'b2']),
+                        a: sourcesEl(['a1'])
+                    })
+                ).toBe('[<h1,b1,b2,a1>[]]');
+            });
+
+            it('lists none for a document with no list, or a catalog with no list component', () => {
+                expect(render({top: stack(['p']), p: {component: 'probe', props: {}}})).toBe(
+                    '[<none>]'
+                );
+                expect(
+                    markup(
+                        createCatalog({components: [STACK, PROBE]}).renderDocument(
+                            doc({top: stack(['p']), p: {component: 'probe', props: {}}}),
+                            documentContext()
+                        )
+                    )
+                ).toBe('[<none>]');
+            });
+
+            it('reads a list only once it is complete and valid', () => {
+                silenceWarnings();
+                const probe = {component: 'probe', props: {}, isPartial: false};
+                expect(render({top: stack(['p', 's']), p: probe, s: sourcesEl(['x'])}, true)).toBe(
+                    '[<none>]'
+                );
+                expect(
+                    render({top: stack(['p', 's']), p: probe, s: sourcesEl(['x'], false)}, true)
+                ).toBe('[<x>]');
+                expect(render({top: stack(['p', 's']), p: probe, s: sourcesEl(['bad'])})).toContain(
+                    '<none>'
+                );
+            });
+
+            it('skips a list whose sources throw, and logs it', () => {
+                const warn = silenceWarnings(),
+                    catalog = createCatalog({
+                        components: [
+                            STACK,
+                            PROBE,
+                            {
+                                ...SOURCES,
+                                sources: () => {
+                                    throw new Error('Boom');
+                                }
+                            }
+                        ]
+                    });
+                expect(
+                    markup(
+                        catalog.renderDocument(
+                            doc({
+                                top: stack(['p', 's']),
+                                p: {component: 'probe', props: {}},
+                                s: sourcesEl(['x'])
+                            }),
+                            documentContext()
+                        )
+                    )
+                ).toBe('[<none>]');
+                expect(warn).toHaveBeenCalled();
+            });
+
+            it('keeps only the objects a list returns', () => {
+                const catalog = createCatalog({
+                    components: [
+                        STACK,
+                        PROBE,
+                        {
+                            ...SOURCES,
+                            sources: () => [null, false, {type: 'source', id: 'ok'}] as any
+                        }
+                    ]
+                });
+                expect(
+                    markup(
+                        catalog.renderDocument(
+                            doc({
+                                top: stack(['p', 's']),
+                                p: {component: 'probe', props: {}},
+                                s: sourcesEl(['x'])
+                            }),
+                            documentContext()
+                        )
+                    )
+                ).toBe('[<ok>]');
+            });
+
+            it('gives a nested document only its own lists', () => {
+                const outer = [{type: 'source', id: 'outer'}] as ChatSourcePart[],
+                    catalog = createCatalog({components: [STACK, SOURCES, PROBE]});
+                expect(
+                    markup(
+                        catalog.renderDocument(
+                            doc({top: stack(['p']), p: {component: 'probe', props: {}}}),
+                            {...documentContext(), sources: outer}
+                        )
+                    )
+                ).toBe('[<none>]');
+            });
+
+            it('reads a list with the context of its document', () => {
+                const read = vi.fn(() => []),
+                    catalog = createCatalog({components: [STACK, {...SOURCES, sources: read}]});
+                markup(
+                    catalog.renderDocument(
+                        doc({top: stack(['s']), s: sourcesEl(['x'])}),
+                        documentContext()
+                    )
+                );
+                expect(read).toHaveBeenCalledWith(
+                    {items: ['x']},
+                    expect.objectContaining({messageId: 'm1', isPartial: false})
+                );
+            });
         });
 
         it('tells the fallback to draw compact for a component that asks for it', () => {

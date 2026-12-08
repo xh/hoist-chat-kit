@@ -6,6 +6,7 @@ import type {ChatUiLimits} from '../ChatUiDocument';
 
 /** What the prompt and the document tool need from their catalog. */
 export interface CatalogPromptSource {
+    /** The components the model is told about. */
     components: ChatUiComponentSpec[];
     instructions: string;
     tagPrefix: string;
@@ -162,8 +163,8 @@ export function formatTag(prefix: string, name: string, props: PlainObject): str
 }
 
 /**
- * The prompt section of the tag format: the tag grammar, and each `standalone` component with its
- * props and an example tag.
+ * The prompt section of the tag format: the tag grammar, and each `standalone` component that the
+ * model is told about, with its props and an example tag.
  * @internal
  */
 export function createTagsSection(
@@ -179,19 +180,21 @@ export function createTagsSection(
         '- Write text values in double quotes. Write numbers, booleans, lists and objects as ' +
             'JSON in single quotes.',
         '- Close every tag with `/>`. Never put a tag in a code block.',
-        ...source.components.filter(isStandalone).map(it => {
-            const {properties = {}, required = []} = it.props;
-            return compact([
-                '',
-                `#### ${prefix}${it.name}`,
-                it.description.trim(),
-                isEmpty(properties) ? null : 'Props:',
-                ...Object.entries(properties).map(([key, schema]: [string, PlainObject]) =>
-                    describeProp(key, schema, required.includes(key))
-                ),
-                it.example ? `Example: ${formatTag(prefix, it.name, it.example)}` : null
-            ]).join('\n');
-        })
+        ...source.components
+            .filter(it => isStandalone(it) && isSentToModel(it))
+            .map(it => {
+                const {properties = {}, required = []} = it.props;
+                return compact([
+                    '',
+                    `#### ${prefix}${it.name}`,
+                    it.description.trim(),
+                    isEmpty(properties) ? null : 'Props:',
+                    ...Object.entries(properties).map(([key, schema]: [string, PlainObject]) =>
+                        describeProp(key, schema, required.includes(key))
+                    ),
+                    it.example ? `Example: ${formatTag(prefix, it.name, it.example)}` : null
+                ]).join('\n');
+            })
     ].join('\n');
 }
 
@@ -202,6 +205,14 @@ export function createTagsSection(
  */
 export function isStandalone(component: ChatUiComponentSpec): boolean {
     return component.standalone !== false;
+}
+
+/**
+ * True for a component that the model is told about - see {@link ChatUiComponentSpec.sendToModel}.
+ * @internal
+ */
+export function isSentToModel(component: ChatUiComponentSpec): boolean {
+    return component.sendToModel !== false;
 }
 
 //------------------

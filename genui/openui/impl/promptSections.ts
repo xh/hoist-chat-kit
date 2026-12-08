@@ -21,7 +21,8 @@ import type {ChatUiCatalog} from '../../ChatUiCatalog';
 import type {ChatUiComponentSpec, ChatUiDataPropSpec} from '../../ChatUiComponentSpec';
 import type {ChatUiDocument, ChatUiElement} from '../../ChatUiDocument';
 import {takesArray} from '../../../impl/SchemaUtils';
-import type {OpenUiLibrary} from '../OpenUiLibrary';
+import {isSentToModel} from '../../impl/catalogPrompt';
+import {getOpenUiName, type OpenUiLibrary} from '../OpenUiLibrary';
 
 /** What {@link rewritePromptSections} needs to know of the format. */
 export interface PromptSectionOptions {
@@ -58,7 +59,8 @@ export interface PromptSections {
 }
 
 /**
- * lang-core's prompt, with each part that names components written again by the kit.
+ * lang-core's prompt, with each part that names components written again by the kit, from the
+ * components that the catalog sends to the model.
  *
  * lang-core writes the grammar, which holds for any library. Its sections on actions, filters,
  * forms and data name the components of Thesys's own library, such as `FormControl` and
@@ -286,6 +288,9 @@ const ACTION_MARK = '__xhAction__',
 class SectionWriter {
     private readonly opts: PromptSectionOptions;
 
+    // The components the model is told about, which alone may show in the prompt.
+    private readonly components: ChatUiComponentSpec[];
+
     // A component with one action prop, and an example to write it from.
     private readonly button: ChatUiComponentSpec;
     private readonly actionProp: string;
@@ -303,11 +308,12 @@ class SectionWriter {
     readonly takesActions: boolean;
 
     constructor(opts: PromptSectionOptions) {
-        const {components} = opts.catalog,
+        const components = opts.catalog.components.filter(isSentToModel),
             others = components.filter(it => it.example && it.name !== opts.root),
             inputs = opts.bindings ? others.filter(isInputSpec) : [],
             signatures = Object.values(opts.library.components).map(it => it.signature ?? '');
         this.opts = opts;
+        this.components = components;
         this.button = others.find(it => getActionProp(it) != null) ?? null;
         this.actionProp = this.button ? getActionProp(this.button) : null;
         this.input = inputs[0] ?? null;
@@ -461,7 +467,7 @@ class SectionWriter {
 
         // The arguments that take data by reference, such as `data` of Grid. Some of them also
         // take the rows themselves, and so the rows of a Query result.
-        const {components} = this.opts.catalog,
+        const {components} = this,
             refs = components.flatMap(spec =>
                 getDataPropNames(spec).map(name => ({
                     label: `\`${name}\` of ${this.openUiName(spec)}`,
@@ -526,7 +532,7 @@ class SectionWriter {
             isPlain = (it: unknown) => isString(it) || isNumber(it) || isBoolean(it),
             closing = 'an argument written by name is NOT supported, and breaks its component';
 
-        for (const spec of [catalog.getComponent(root), ...catalog.components]) {
+        for (const spec of [catalog.getComponent(root), ...this.components]) {
             const example: PlainObject = spec?.example ?? {};
             if (size(example) < 2 || !Object.values(example).every(isPlain)) continue;
 
@@ -565,8 +571,8 @@ class SectionWriter {
     // The template of an `@Each` in lang-core's text: the simplest component that shows a
     // string, with the expression as that string. The expression alone if there is none.
     eachTemplate(expression: string): string {
-        const {catalog, root} = this.opts,
-            leaf = findTextLeaf(catalog.components.filter(it => it.name !== root));
+        const {root} = this.opts,
+            leaf = findTextLeaf(this.components.filter(it => it.name !== root));
         return leaf
             ? this.callOf(leaf.spec, {...leaf.spec.example, [leaf.prop]: asExpression(expression)})
             : expression;
@@ -612,11 +618,7 @@ class SectionWriter {
 
     // The name of a component in a program.
     private openUiName(spec: ChatUiComponentSpec): string {
-        const {library} = this.opts;
-        return (
-            findKey(library.components, (_, key) => library.toCatalogName(key) === spec.name) ??
-            spec.name
-        );
+        return getOpenUiName(this.opts.library, spec.name);
     }
 
     // A component as a call, with its arguments in the order of its signature. Each child is a
