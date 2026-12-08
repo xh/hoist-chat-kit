@@ -38,5 +38,6 @@ describe('isPercentFormat', () => {
             false,
             false
         ]);
+        expect([{name: 5}, {}, 42].map(isPercentFormat)).toEqual([false, false, false]);
     });
 });
