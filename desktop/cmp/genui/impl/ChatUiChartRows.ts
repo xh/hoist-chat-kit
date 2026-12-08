@@ -408,7 +408,8 @@ export function findRepeatedKeyProblems(
             }
             const first = seen.get(id),
                 where = splitBy ? ` for ${splitBy} '${split}'` : '';
-            if (first !== key) {
+            // Keys that differ but print the same, such as 2024 and '2024', are repeats.
+            if (labelKey && first !== key) {
                 return [
                     `series[${idx}]: dates '${formatKey(first, keyType)}' and ` +
                         `'${formatKey(key, keyType)}' both show as ${noun} '${labelKey(key)}'` +

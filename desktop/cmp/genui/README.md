@@ -461,8 +461,9 @@ chart = CategoryChart(pnl.rows, "sector", ["pnl", {field: "return", type: "line"
   is not boolean, and a category that two rows of one series repeat, per split value. Hoist keeps
   one point per category, so rows per sector and fund, charted by sector, would label one fund's
   value as the sector's. The card asks to aggregate the rows or set `splitBy`. A `categoryFormat`
-  that shows two dates of the rows as one label, such as a month with no year, is a problem too. The
-  card then says there is nothing to chart, lists each problem, and offers the table.
+  that shows two dates of one series as one label, such as a month with no year, is a problem too.
+  Different series and split values share the categories, so `splitBy: 'year'` with a month format
+  overlays the years, as a year-over-year chart wants. The card then says there is nothing to chart, lists each problem, and offers the table.
 
 ### Show a stat card strip and a record card
 

@@ -638,6 +638,25 @@ describe('chatUiCategoryChartSpec', () => {
             ).toBeTruthy();
         });
 
+        it('says rows repeat a category whose values differ only in type', () => {
+            renderInHost(
+                chatUiCategoryChart({
+                    ...inlineProps(),
+                    categoryField: 'year',
+                    rows: [
+                        {year: 2024, pnl: 1},
+                        {year: '2024', pnl: 2}
+                    ]
+                })
+            );
+            expect(screen.getByText('Nothing to chart')).toBeTruthy();
+            expect(
+                screen.getByText(
+                    "series[0]: rows repeat category '2024' - aggregate them first, or set splitBy"
+                )
+            ).toBeTruthy();
+        });
+
         it('says when rows repeat a category for one value of a split', () => {
             renderInHost(
                 chatUiCategoryChart({
