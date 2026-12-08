@@ -235,20 +235,11 @@
     overflow: visible;
   }
 
-  // A quiet meta row under an inline call - plain muted text, with no button chrome.
   &__caption {
-    align-items: center;
-    color: var(--xh-chat-meta-text-color);
-    display: flex;
-    flex-wrap: wrap;
-    font-size: var(--xh-chat-meta-font-size);
-    gap: var(--xh-spacing);
-    line-height: normal;
-    min-height: 18px;
-    transition: opacity var(--xh-chat-motion-reveal) var(--xh-chat-motion-ease);
+    @include chat-caption;
   }
 
-  // With no status to show, the row holds only the input toggle, shown on hover or focus.
+  // With no status to show, the row shows on hover or focus.
   &__caption--quiet {
     opacity: 0;
   }

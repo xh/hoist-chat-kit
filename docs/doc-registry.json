@@ -221,6 +221,7 @@
         "ChatToolCallPart",
         "ChatDataPart",
         "ChatToolSpec",
+        "captionItems",
         "ChatActivitySpec",
         "getActivitySpec",
         "ChatFeedbackHost",
@@ -497,6 +498,8 @@
         "state action",
         "ChatUiAnswerRenderer",
         "answers",
+        "captionItems",
+        "ChatUiCaptionAnswer",
         "documentsOf",
         "callBudgetOf",
         "ChatUiCallBudget"

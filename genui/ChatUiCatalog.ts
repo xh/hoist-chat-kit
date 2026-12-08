@@ -34,6 +34,8 @@ import type {
     ChatMessage,
     ChatModel,
     ChatPartRenderContext,
+    ChatTextPart,
+    ChatToolCallPart,
     ChatToolSpec
 } from '../core';
 import {ChatArtifactRegistry, type ChatDataHandle} from './ChatArtifactRegistry';
@@ -67,6 +69,7 @@ import {type ChatUiState, isChatUiBindings, isChatUiStateSpec} from './ChatUiSta
 import type {ChatUiFormatContext, ChatUiTextFormat} from './ChatUiTextFormat';
 import type {
     ChatUiComponentSegment,
+    ChatUiDocumentSegment,
     ChatUiParseTagsOptions,
     ChatUiParseTextOptions,
     ChatUiTextSegment
@@ -218,7 +221,32 @@ export interface ChatUiAnswerRenderer {
         doc: ChatUiDocument,
         context: ChatUiDocumentContext
     ): ReactNode;
+    /**
+     * Items for the quiet caption row under each answer, such as a minimal button that acts on it.
+     * The catalog sets them as `captionItems` on every tool it makes, unless the document tool has
+     * its own. A message list draws them under each component or document of a reply's text too,
+     * in a row that shows on hover or focus, and draws no row for no items. Called as the answer
+     * renders, so the items follow the observables they read.
+     */
+    captionItems?(
+        catalog: ChatUiCatalog,
+        answer: ChatUiCaptionAnswer,
+        context: ChatPartRenderContext
+    ): ReactNode[];
 }
+
+/**
+ * An answer whose caption row is drawn - see {@link ChatUiAnswerRenderer.captionItems}. A tool call,
+ * or a component or document of a text part. Its `index` counts the text part's components and
+ * documents only, in order, as {@link ChatUiCatalog.documentsOf} does.
+ */
+export type ChatUiCaptionAnswer =
+    | {part: ChatToolCallPart}
+    | {
+          part: ChatTextPart;
+          segment: ChatUiComponentSegment | ChatUiDocumentSegment;
+          index: number;
+      };
 
 /** A document in a reply, from {@link ChatUiCatalog.documentsOf}. */
 export interface ChatUiDocumentOf {
@@ -393,8 +421,10 @@ export class ChatUiCatalog {
         this.fallbackRenderer = fallback;
         this.placeholderRenderer = placeholder;
 
-        this.tools = components.filter(isStandalone).map(it => this.createComponentTool(it));
-        this.documentTool = this.createDocumentTool();
+        this.tools = components
+            .filter(isStandalone)
+            .map(it => this.withCaptionItems(this.createComponentTool(it)));
+        this.documentTool = this.withCaptionItems(this.createDocumentTool());
         this.displayTools = [...this.tools, this.documentTool].map(toDisplayTool);
         this.instructions = this.toPrompt();
 
@@ -1507,6 +1537,15 @@ export class ChatUiCatalog {
                 }
                 return this.renderDocument(doc, renderContext);
             }
+        };
+    }
+
+    private withCaptionItems(tool: ChatToolSpec): ChatToolSpec {
+        const {answers} = this;
+        if (!answers?.captionItems || tool.captionItems) return tool;
+        return {
+            ...tool,
+            captionItems: (part, context) => answers.captionItems(this, {part}, context)
         };
     }
 

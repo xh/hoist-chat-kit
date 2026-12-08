@@ -949,6 +949,19 @@ with the reason as its tooltip.
 |--------|---------|-------------|
 | `documentTool(catalog, defaultTool)` | `ChatToolSpec` | The catalog's document tool. It gets the catalog's own, to wrap or replace. |
 | `renderDocument(catalog, doc, context)` | `ReactNode` | Render a document. The catalog first migrates and repairs it, and checks its structure. A document that fails shows the catalog's fallback, and never reaches the renderer. |
+| `captionItems(catalog, answer, context)` | `ReactNode[]` | Optional. Items for a quiet caption row under each answer, shown on hover or focus. See below. |
+
+`captionItems` puts the same items under every answer in a reply, whatever its form:
+
+- **A tool call** - the catalog sets them as `captionItems` on every tool it makes, its component
+  tools and its document tool, unless `documentTool()` returns one with its own. They show before
+  the call's View input. `answer` is `{part}`.
+- **UI in the text** - the message list draws a row of them under each component or document of a
+  text part, and no row for no items. `answer` is `{part, segment, index}`, where `index` counts
+  the part's components and documents only, in order, as `documentsOf()` does. UI still streaming
+  in as a placeholder, and UI that fell back, get no row.
+
+The function runs as the answer renders, so its items follow the observables they read.
 
 A renderer draws and reads with these methods of the catalog:
 

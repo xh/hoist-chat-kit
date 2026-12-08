@@ -270,6 +270,17 @@
     min-width: 0;
   }
 
+  // The answer renderer's caption items under UI in the text, shown on hover or focus.
+  &__ui-caption {
+    @include chat-caption;
+    opacity: 0;
+  }
+
+  &__ui:hover &__ui-caption,
+  &__ui:focus-within &__ui-caption {
+    opacity: 1;
+  }
+
   &__data {
     min-width: 0;
 

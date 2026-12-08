@@ -158,9 +158,10 @@ still in force, with their amendments. Do not read the whole file.
 | [D136](#d136-chat-colors-read-hoists-theme-roles) | Chat colors read Hoist's theme roles | Accepted |
 | [D137](#d137-an-allow-list-entry-matches-by-origin-and-path-prefix) | An allow list entry matches by origin and path prefix | Accepted |
 | [D138](#d138-a-tool-can-refuse-calls-from-ui-actions) | A tool can refuse calls from UI actions | Accepted |
-| [D139](#d139-an-answer-renderer-lays-out-a-catalogs-documents) | An answer renderer lays out a catalog's documents | Accepted |
+| [D139](#d139-an-answer-renderer-lays-out-a-catalogs-documents) | An answer renderer lays out a catalog's documents | Amended by D153 |
 | [D140](#d140-every-built-in-spec-has-the-name-of-its-hoist-component) | Every built-in spec has the name of its Hoist component | Accepted |
 | [D141](#d141-the-kit-may-use-hoist-react-preview-apis) | The kit may use hoist-react preview APIs | Accepted. Revisit by Hoist v94 |
+| [D153](#d153-an-answers-caption-row-takes-the-apps-items) | An answer's caption row takes the app's items | Accepted. Amends D139 |
 
 ## D1. A standalone package that follows Hoist's own conventions
 
@@ -3130,7 +3131,7 @@ run a tool whose approval is routine.
 
 ## D139. An answer renderer lays out a catalog's documents
 
-**Status.** Accepted.
+**Status.** Accepted. Amended by D153.
 
 **Decision.** `ChatUiCatalogConfig.answers` takes a `ChatUiAnswerRenderer`. Its `documentTool()`
 returns the catalog's document tool, given the catalog's own. Its `renderDocument()` renders each
@@ -3216,3 +3217,28 @@ takes it.
 
 **Revisit.** By Hoist v94 at the latest. By then, hoist-react should make each preview API the
 kit uses public, or the kit should stop using it.
+
+## D153. An answer's caption row takes the app's items
+
+**Status.** Accepted. Amends D139.
+
+**Decision.** `ChatToolSpec.captionItems(part, context)` adds the app's items to the quiet caption
+row under an inline call, before View input. `ChatUiAnswerRenderer` takes an optional
+`captionItems(catalog, answer, context)`. The catalog sets it on every tool it makes, unless the
+document tool has its own. The message list draws the same items in a quiet row under each
+component or document of a text part, with the segment and its index among those, as
+`documentsOf()` counts them. A text answer with no items gets no row.
+
+**Why.** An app that acts on each answer, such as adding it to a dashboard, needs its action beside
+the answer, with the same hover behavior wherever the answer came from. An answer reaches a reply as
+a document tool call, a component tool call or UI in the text. The app owns only the document
+tool. The chat adds the catalog's component tools itself, and UI in the text has no tool call at
+all, so a spec option alone reaches one of the three.
+
+**Alternatives.**
+- The spec option alone. Component and text answers would need a second placement, such as the
+  message's action row.
+- The spec option and the answer renderer's hook, with no row under text answers. Text answers
+  would need a second placement, and they are common in a chat that writes OpenUI Lang.
+- Caption items on card and timeline display. Add them when an app needs them.
+
