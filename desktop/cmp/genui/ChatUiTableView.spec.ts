@@ -161,6 +161,18 @@ describe('ChatUiTableView', () => {
             await vi.waitFor(() => expect(exportButton().getAttribute('aria-busy')).toBeNull());
         });
 
+        it('sizes its columns from the rows on screen, so that a large result sizes fast', async () => {
+            const loadData = spyOnLoadData(),
+                {request} = setup(10);
+            renderInHost(chatUiTableView({request}));
+            await screen.findByText('10 rows');
+
+            expect((loadData.mock.contexts.at(-1) as GridModel).autosizeOptions).toMatchObject({
+                mode: 'managed',
+                renderedRowsOnly: true
+            });
+        });
+
         it('masks the grid while its rows load', async () => {
             const {request, source} = setup(10, {}, {deferred: true}),
                 {container} = renderInHost(chatUiTableView({request}));

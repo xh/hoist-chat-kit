@@ -384,7 +384,8 @@ class ChatUiTableViewLocalModel extends HoistModel {
             // An empty result must say so, as nothing else in the chat would.
             emptyText: 'No rows.',
             // Columns have no set widths, so the grid sizes them to their content as rows arrive.
-            autosizeOptions: {mode: 'managed'},
+            // Only the rows on screen, as sizing every row of a large result takes seconds.
+            autosizeOptions: {mode: 'managed', renderedRowsOnly: true},
             // No export in the menu, as a paged grid's export would skip the pages not loaded.
             contextMenu: ['copyCell', '-', 'colChooser', 'autosizeColumns']
         });
