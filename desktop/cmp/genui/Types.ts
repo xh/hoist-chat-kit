@@ -97,10 +97,10 @@ export interface ChatUiChartDefaults {
      * time series, category and XY chart applies them: a series split by a listed column colors
      * each split by its value. A pie colors each slice, and a chart with one series of columns
      * or bars each column, by the value of its category column. A chart with more series, a
-     * split, sign colors or another series type does not color its categories. The legacy chart of `chatUiChartSpec()`
-     * takes none. A value not listed takes a palette color, or the series' color for a column.
-     * A spec's `valueColors` option overrides it. The model never writes colors. Read as each
-     * chart draws. Default null, for none.
+     * split, sign colors or another series type does not color its categories. The legacy chart
+     * of `chatUiChartSpec()` takes none. A value not listed takes a palette color, or the series'
+     * color for a column. A spec's `valueColors` option overrides it. The model never writes
+     * colors. Read as each chart draws. Default null, for none.
      */
     valueColors: ChatUiValueColors;
 
