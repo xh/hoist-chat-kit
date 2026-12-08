@@ -6,6 +6,7 @@ import {
     type ChatDataConsumer,
     type ChatDataSourceKind,
     type ChatLoadPlan,
+    getDataSourceKind,
     planLoad
 } from './ChatLoadPlan';
 
@@ -318,6 +319,16 @@ describe('planLoad', () => {
         expect(
             planLoad(null, artifact(500, 0), {source: 'plain', maxRows: M, consumer: 'fullGrid'})
         ).toMatchObject(complete(500));
+    });
+});
+
+describe('getDataSourceKind', () => {
+    it('reads none with no source, sorts for a source that sorts, and plain for any other', () => {
+        const loadAsync = async () => null;
+        expect(getDataSourceKind(null)).toBe('none');
+        expect(getDataSourceKind({loadAsync, sorts: true})).toBe('sorts');
+        expect(getDataSourceKind({loadAsync, sorts: false})).toBe('plain');
+        expect(getDataSourceKind({loadAsync})).toBe('plain');
     });
 });
 

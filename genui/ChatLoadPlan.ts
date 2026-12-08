@@ -1,6 +1,6 @@
 import {fmtNumber} from '@xh/hoist/format';
 import {isEmpty} from 'lodash';
-import type {ChatArtifact} from './ChatArtifactRegistry';
+import type {ChatArtifact, ChatDataSource} from './ChatArtifactRegistry';
 import type {ChatDataView} from './ChatDataView';
 import {normalizeSortBy} from '../impl/DataSortUtils';
 
@@ -15,6 +15,12 @@ export type ChatDataConsumer = 'previewGrid' | 'fullGrid' | 'chart';
  * sort, or `sorts` if it honors `ChatDataLoadSpec.sortBy`.
  */
 export type ChatDataSourceKind = 'none' | 'plain' | 'sorts';
+
+/** What a data source can do, for {@link planLoad}. Null for no source. */
+export function getDataSourceKind(dataSource: ChatDataSource): ChatDataSourceKind {
+    if (!dataSource) return 'none';
+    return dataSource.sorts === true ? 'sorts' : 'plain';
+}
 
 /**
  * How a consumer loads a result:
