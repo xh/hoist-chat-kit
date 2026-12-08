@@ -29,6 +29,8 @@ steps apply only to apps that use the API they name.
 - **Number formats (required if used)** - `format`, `decimals` and `units` give way to Hoist's
   format reference, `FormatRef`, for numbers and dates. Stored replies with the old props show as
   fallbacks - see Step 11.
+- **Data by reference (required if used)** - components load their rows with `useChatDataLoad()`,
+  the data source takes columns and a sort, and the handle API is gone - see Step 12.
 
 ## Prerequisites
 
@@ -417,6 +419,87 @@ Stored v1 to v3 replies that use `currency`, `none`, `decimals` or `units` fail 
 show as fallbacks. To show them, add a migration that rewrites the old props into references, as
 in [Render stored v3 replies](#render-stored-v3-replies).
 
+### 12. Load Data by Reference with `useChatDataLoad()`
+
+Components that show an artifact now load only the rows they show, and show an exact result or
+say why they cannot. One rule, `planLoad()`, decides every load. See
+[Show data by reference](../../genui/README.md#show-data-by-reference) and
+[Load the rows of a reference prop](../../genui/README.md#load-the-rows-of-a-reference-prop).
+
+- `ChatDataHandle`, `ChatDataHandleState`, `ChatDataHandleOptions`, `registry.getHandle()`,
+  `registry.loadRangeAsync()` and `ChatUiRenderContext.data` are gone. A component calls
+  `useChatDataLoad(context, prop, opts)` in `render`. Lower-level code takes rows with
+  `registry.lease(request)`.
+- A `dataProps` entry takes a `consumer` (`previewGrid`, `fullGrid` or `chart`) and a `maxRows`,
+  which `useChatDataLoad()` requires. `pageSize` is gone.
+- A host with no render context, such as a side panel view, creates a `ChatDataLoadModel`, calls
+  `configure()`, then calls `noteMounted()` in `afterLinked()`.
+- The catalog no longer loads a reference itself.
+- `ChatDataLoadSpec` adds `columns` and `sortBy`. A source must return every requested column, in
+  a frame that lists its columns. A missing column fails the load, and the registry drops any
+  other. A source must return exactly the rows requested. A different count fails the load.
+- A source that applies `sortBy` sets `sorts: true`. A source that ignores both new fields still
+  loads, but a result over the limit then takes no sort, and the full grid never pages it.
+- A view that its plan refuses now fails with the reason, where it used to run over the rows
+  loaded so far. Over the limit, a view takes a sort from a source that sorts, a top within the
+  limit, or both, and never a filter.
+- The full grid loads a result within `ChatUiGrid.defaults.maxRows`, default 50,000, whole. Load
+  Next shows only when it pages a larger result. `ChatUiGrid.defaults.exportConfirmAbove` is gone,
+  as a whole grid is capped at `maxRows` and a paged grid does not export.
+- `chatUiGrid()` and the chart cards take `load`, a `ChatDataLoadModel`, in place of `dataHandle`.
+- The expanded chart's silent cap of 10,000 rows is gone. It plots up to the chart spec's
+  `maxRows`, default 5,000. A chart request with no `maxRows` takes that default.
+- Give each version of a result its own id. A changed artifact added under the same id drops the
+  rows loaded for it, and changes what every earlier reply that names it shows.
+
+**Find affected code:**
+
+```bash
+grep -rnE "ChatDataHandle|getHandle|loadRangeAsync|dataHandle|context\.data|exportConfirmAbove|pageSize|loadAsync" client-app/src/
+```
+
+- Replace each read of `context.data` with `useChatDataLoad()`, and render by `load.state`.
+- Give each `dataProps` entry a `consumer` and a `maxRows`, and drop its `pageSize`.
+- Have the data source read `columns` and `sortBy`, return the requested columns, and set
+  `sorts: true` if it sorts. Return whole results in column form, through `fromColumnar()`.
+- Remove any setting of `ChatUiGrid.defaults.exportConfirmAbove`.
+
+**Before:**
+
+```typescript
+const resultsSpec: ChatUiComponentSpec<{data: string} & ChatDataView> = {
+    // ...
+    dataProps: [{name: 'data', pageSize: 200, maxRows: 100_000}],
+    render: ({data, ...view}, {data: handles}) => resultTable({handle: handles.data, view})
+};
+
+const dataSource: ChatDataSource = {
+    loadAsync: ({artifactId, offset, limit, signal}) => loadRowsAsync({artifactId, offset, limit, signal})
+};
+```
+
+**After:**
+
+```typescript
+const resultsSpec: ChatUiComponentSpec<{data: string} & ChatDataView> = {
+    // ...
+    dataProps: [{name: 'data', consumer: 'fullGrid', maxRows: 5_000}],
+    render: ({data, ...view}, context) => {
+        const load = useChatDataLoad(context, 'data', {view});
+        return box({
+            ref: load.ref,
+            item: load.state === 'ready' ? resultTable({frame: load.frame}) : dataNote({load})
+        });
+    }
+};
+
+const dataSource: ChatDataSource = {
+    sorts: true,
+    loadAsync: async ({artifactId, columns, offset, limit, sortBy, signal}) =>
+        fromColumnar(await loadColumnsAsync({artifactId, columns, offset, limit, sortBy, signal}))
+};
+```
+
 ## Verification Checklist
 
 - [ ] The chat shows its usual spacing, frames and colors in light and dark themes.
@@ -436,3 +519,8 @@ in [Render stored v3 replies](#render-stored-v3-replies).
 - [ ] A search finds no `decimals`, `units`, `currency` or `none` format left in the app's
       components, prompts or examples.
 - [ ] Grids, stat cards and charts show numbers and dates in the formats the model chose.
+- [ ] A search finds no `ChatDataHandle`, `getHandle`, `loadRangeAsync`, `dataHandle` or
+      `context.data` left in the app.
+- [ ] A table by reference over a large result previews in the model's sort. From a source that
+      sorts, its full grid pages through the result, and a header sort loads again from row 1.
+- [ ] A chart by reference over a result larger than its `maxRows` says why it cannot chart it.

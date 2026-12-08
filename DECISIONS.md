@@ -43,7 +43,7 @@ still in force, with their amendments. Do not read the whole file.
 | [D19](#d19-two-conversation-shapes-both-first-class) | Two conversation shapes, both first-class | Amended by D85 |
 | [D20](#d20-a-thread-layer-in-the-kit) | A thread layer in the kit | Accepted |
 | [D21](#d21-a-workspace-shell) | A workspace shell | Accepted |
-| [D22](#d22-generative-ui-binds-data-by-reference-through-four-delivery-modes) | Generative UI binds data by reference, through four delivery modes | Amended by D121 |
+| [D22](#d22-generative-ui-binds-data-by-reference-through-four-delivery-modes) | Generative UI binds data by reference, through four delivery modes | Amended by D121 and D148 |
 | [D23](#d23-an-activity-timeline-and-one-tool-display-setting) | An activity timeline, and one tool display setting | Amended by D92 |
 | [D24](#d24-bring-your-own-llm) | Bring your own LLM | Accepted |
 | [D25](#d25-the-hoist-core-streaming-companion-belongs-to-hoist-core) | The hoist-core streaming companion belongs to hoist-core | Accepted |
@@ -77,7 +77,7 @@ still in force, with their amendments. Do not read the whole file.
 | [D53](#d53-preview-replaces-approvalpreview) | `preview` replaces `approvalPreview` | Superseded |
 | [D54](#d54-choices-in-the-generative-ui-wiring-of-chatmodel) | Choices in the generative UI wiring of `ChatModel` | Accepted |
 | [D55](#d55-fixes-from-review-5-of-server-mode) | Fixes from review 5 of server mode | Accepted |
-| [D56](#d56-fixes-from-review-5-of-generative-ui) | Fixes from review 5 of generative UI | Amended by D147 |
+| [D56](#d56-fixes-from-review-5-of-generative-ui) | Fixes from review 5 of generative UI | Amended by D147 and D148 |
 | [D57](#d57-the-kit-is-usable-in-layers) | The kit is usable in layers | Accepted |
 | [D58](#d58-design-tokens-replace-the-kits-theme-variables) | Design tokens replace the kit's theme variables | Amended by D136 |
 | [D59](#d59-kit-wide-settings-live-in-chatkitdefaults) | Kit-wide settings live in `ChatKit.defaults` | Accepted |
@@ -167,6 +167,7 @@ still in force, with their amendments. Do not read the whole file.
 | [D145](#d145-a-marker-waits-as-a-placeholder-while-its-reply-streams) | A marker waits as a placeholder while its reply streams | Accepted |
 | [D146](#d146-a-component-can-be-kept-from-the-model) | A component can be kept from the model | Accepted |
 | [D147](#d147-generative-ui-formats-values-with-hoists-named-formats) | Generative UI formats values with Hoist's named formats | Accepted |
+| [D148](#d148-one-rule-plans-every-load-by-reference) | One rule plans every load by reference | Accepted |
 
 ## D1. A standalone package that follows Hoist's own conventions
 
@@ -497,7 +498,8 @@ observers and a rebuilt composer. Another built the same layout on Hoist `Panel`
 ## D22. Generative UI binds data by reference, through four delivery modes
 
 **Status.** Amended by [D121](#d121-reply-text-reaches-the-catalog-through-ui-formats): component
-tags in markdown are one text format of several, and a delivery mode can name any format.
+tags in markdown are one text format of several, and a delivery mode can name any format. Amended
+by [D148](#d148-one-rule-plans-every-load-by-reference): a component loads the rows it shows by one rule, not by page.
 
 **Decision.** One catalog, delivered four ways: display tools that the server answers, client
 tools (built), component tags in markdown, and a UI document in the text stream. A `ref` prop
@@ -1061,7 +1063,8 @@ system message after the first.
 ## D56. Fixes from review 5 of generative UI
 
 **Status.** Amended by [D147](#d147-generative-ui-formats-values-with-hoists-named-formats): a
-view has no `units`, so it scales no column.
+view has no `units`, so it scales no column. Amended by [D148](#d148-one-rule-plans-every-load-by-reference): a view runs only over a
+whole result, and `ChatDataHandle` is gone.
 
 **Decision.** Review 5 of generative UI led to these changes:
 
@@ -3381,3 +3384,55 @@ and Hoist has a preset for that: an app registers the names it needs. Offer Hois
 the model. About 16 options in each format prop would bloat the prompt. Check the format props in
 each component's `validate`. Every component, and every app component, would repeat the same
 walk over its props, and the JSON Schema would refuse a valid reference before `validate` ran.
+
+## D148. One rule plans every load by reference
+
+**Status.** Accepted.
+
+**Decision.** A component that shows an artifact shows an exact result, or says plainly that it
+cannot. It never runs a view over part of a result.
+
+- **One rule.** `planLoad()`, a pure function, decides every load from the view, the artifact,
+  the source and the consumer: `inline`, `preview`, `complete`, `top`, `paged` or `refused`. A
+  result within the consumer's `maxRows` loads whole, and the view runs in the browser. A larger
+  one takes a sort that the source applies, a top within the limit, or both, and never a filter.
+  The load hook, the `execute` check and the prompt all call it.
+- **Consumers.** A `dataProps` entry names its consumer, `previewGrid`, `fullGrid` or `chart`,
+  and its `maxRows`. A grid card plans with the grid's limit, as it expands into the full grid.
+  Charts keep their own limit, default 5,000, apart from the grid's 50,000.
+- **One hook.** `useChatDataLoad()` and `ChatDataLoadModel` own the rules for every consumer,
+  built-in or the app's: wait for complete props and for the element to scroll into view, plan,
+  lease, apply the view, and release.
+- **Leases.** A consumer takes rows with `registry.lease()`. The registry keeps a block while any
+  lease on it lives, shares a block in flight, aborts a load when its last lease goes, and drops a
+  block with no lease. Cards keep only what they show and release at once, as the message list
+  keeps every reply mounted.
+- **Exact keys.** A block is the rows of one artifact, column set, sort, offset and limit. Only a
+  block with the same key serves a request. Three sources serve one in the browser: inline rows
+  that hold the whole result, inline rows in their own order for a request within them, and a
+  loaded complete block of every column.
+- **Paged browse.** A full grid over a result past its limit pages from a source that `sorts`. A
+  header sort loads again from the first row. It stops at `maxRows` loaded rows, and has no Find,
+  filter, top or export.
+- **Strict responses.** A source returns exactly the rows and every column a request names, or
+  the load fails. A changed artifact under the same id drops its blocks.
+
+**Why.** A card loaded 1,000 rows to show 8, and ran the model's sort, filter and top over that
+first page, so a large result's view was silently wrong. Loaded rows were never released. Grids and
+charts followed different rules, and an app's own component had to rebuild them. One rule in one
+hook fixes all three, and lets the model learn in advance which views a result allows.
+
+**Alternatives.**
+
+- An LRU cache of released blocks. It keeps rows nobody shows, and needs a size nobody can pick.
+  Release on the last lease is simpler, and a reopened grid loads again.
+- An app-wide row bound. `maxRows` per consumer and release already bound what the browser holds,
+  to the open views times their limits.
+- Covering a request with a loaded superset or range. It mixes column sets and sorts, and makes
+  every key check a search. Exact keys, with the three browser sources, cover the cases that
+  matter.
+- A server-side filter. It needs a filter grammar in the source contract, and a server that runs
+  it. A tool filters on the server before it returns the result.
+- Paged export. A file of the pages loaded so far is a partial result without its caveat.
+- References the app resolves, for apps whose backend announces no artifact. Parked until an app
+  needs it. Announced artifacts cover the apps today.

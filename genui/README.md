@@ -42,7 +42,8 @@ Key features:
 - **Errors the model can fix** - invalid props fail the call with a list of problems, each with
   the path of the prop at fault. The model corrects the props and calls again.
 - **Data by reference** - the model names a result set that a tool produced, and never writes
-  its rows. The kit loads the rows through the app's `ChatDataSource`.
+  its rows. Each component loads only the rows it shows, through the app's `ChatDataSource`, and
+  shows an exact result or says why it cannot.
 - **Typed actions** - buttons run checked actions, such as sending a message or opening an
   allowed URL, never code.
 - **State** - a component can hold a value that the user changes, such as the text of an input.
@@ -670,34 +671,13 @@ element with the catalog's components. To write one, see
 ### Show data by reference
 
 A server tool stores its result and returns an artifact: an id, the columns, the total row count,
-and perhaps the first rows. The model names the artifact in a reference prop. The kit resolves the
-prop to a `ChatDataHandle`, loads its first page, and re-renders as the rows arrive.
+and perhaps the first rows. The model names the artifact in a reference prop, and never copies
+the rows. The component loads the rows it shows, from the browser or from the app's data source.
 
-```typescript
-const resultGridSpec: ChatUiComponentSpec<{data: string} & ChatDataView> = {
-    name: 'results',
-    description: 'A table over a result a tool returned. Pass its id as data.',
-    props: {
-        type: 'object',
-        required: ['data'],
-        additionalProperties: false,
-        properties: {data: {type: 'string', maxLength: 64}, ...chatDataViewProperties()}
-    },
-    dataProps: [{name: 'data', pageSize: 200, maxRows: 100000}],
-    render: ({data, ...view}, {data: handles}) => resultTable({handle: handles.data, view})
-};
-```
-
-The built-in table and chart take data this way with `byReference: true`, and need no spec of
-their own: `chatUiGridSpec({byReference: true})` and `chatUiChartSpec({byReference: true})`. See
+The built-in table and charts take data this way, and need no spec of their own:
+`chatUiGridSpec({byReference: true})`, `chatUiChartSpec({byReference: true})`,
+`chatUiTimeSeriesChartSpec()` and `chatUiCategoryChartSpec()`. See
 [`/desktop/cmp/genui/`](../desktop/cmp/genui/README.md#show-a-table-by-reference).
-
-Render by the handle's `state`:
-
-- `waiting` - no artifact has that id yet, and the reply still streams.
-- `loading` - the first page is loading.
-- `ready` - the first page is in `frame`. Page through the rest with `loadRangeAsync()`.
-- `missing`, `tooLarge` or `failed` - show a short note in place of the data.
 
 Each `ChatModel` keeps the artifacts of its thread in `chatModel.artifacts`. The chat adds them
 as they arrive:
@@ -707,19 +687,10 @@ as they arrive:
 - A client tool that returns `chatToolResult(output, {artifacts})`.
 - Stored messages, which keep the artifacts of each reply in `metadata.artifacts`.
 
-`clear()` and `loadMessages()` empty the registry. Give the chat a data source for rows not yet
-in the browser:
-
-```typescript
-const chatModel = new ChatModel({
-    transport,
-    catalog,
-    dataSource: {
-        loadAsync: async ({artifactId, offset, limit, signal}) =>
-            fromColumnar(await XH.fetchJson({url: 'results/page', params: {artifactId, offset, limit}, signal}))
-    }
-});
-```
+`clear()` and `loadMessages()` empty the registry. Give each version of a result its own id. An
+artifact added again under the same id replaces the old one, and changes what every earlier reply
+that names it shows. An equal artifact added again, as a stored message restores it, changes
+nothing.
 
 A client tool tells the model the id of each artifact it returns:
 
@@ -732,10 +703,56 @@ execute: async ({query}) => {
 }
 ```
 
-The registry loads each range once. A second request for a range in flight shares the first, and
-a loaded range is cached for the life of the registry. Each row gets a synthetic id in
-`CHAT_DATA_ROW_ID`, the row's index in the whole result. Use it as a store's `idSpec`, so a result
-with duplicate values in its own `id` column cannot break the store.
+#### Give the chat a data source
+
+Rows not yet in the browser load through the chat's `ChatDataSource`. Each request names the
+artifact, the columns, the range, and a sort:
+
+```typescript
+const chatModel = new ChatModel({
+    transport,
+    catalog,
+    dataSource: {
+        sorts: true,
+        loadAsync: async ({artifactId, columns, offset, limit, sortBy, signal}) =>
+            fromColumnar(
+                await XH.fetchJson({
+                    url: 'results/rows',
+                    params: {artifactId, columns: columns.join(','), offset, limit, sortBy: sortBy.join(',')},
+                    signal
+                })
+            )
+    }
+});
+```
+
+The source must keep to this contract. The registry checks each response, and fails a load that
+breaks it:
+
+- **Columns.** Return every column the request names. A missing column fails the load. The
+  registry drops any other column. A frame must list its columns, so a frame with rows and no
+  columns fails.
+- **Rows.** Return exactly `limit` rows, or fewer only at the end of the result. Any other count
+  fails the load, as the result has changed. The frame's own `totalRows` is ignored, as the
+  artifact's count stands.
+- **Whole results.** A load of a whole result is one request. The source may split it for its
+  backend.
+- **Sort.** Set `sorts: true` only if the source applies `sortBy`, Hoist sorter strings such as
+  `pnl|desc`, first sorter first. Sort by `asc` or `desc` only, put empty values last in both
+  directions, and break ties by the result's own order, so pages never repeat or skip a row.
+  Without `sorts`, the registry never sends a sort, and a large result cannot take one.
+- **Abort.** Pass `signal` on. It aborts once no component still wants the rows.
+
+Send whole results in column form, and convert them with `fromColumnar()`. Row JSON repeats each
+column name in every row. On one Mac, a result of 50,000 rows by 30 columns took 25.1 MB raw and
+4.87 MB gzipped as row JSON, and 11.3 MB raw and 2.96 MB gzipped in column form. The full grid
+loads every column, so a wide result costs more. An app can lower `ChatUiGrid.defaults.maxRows`.
+
+Each row gets a synthetic id in `CHAT_DATA_ROW_ID`: its position in the order its rows were
+requested in. Use it as a store's `idSpec`, so a result with duplicate values in its own `id`
+column cannot break the store.
+
+#### Inline rows
 
 Inline data stays fine for small components, such as stat card strips and record cards, under schema
 `maxItems`. The catalog caps every array prop at `limits.maxInlineRows`, 500 by default. A prop
@@ -761,9 +778,137 @@ path and its cap, as in `rows: expected at most 500 items inline, got 520`. `val
 cap in full. Rendering applies each prop's own cap, as rows may come from a query.
 
 One prop can take either form. Type it as an `anyOf` with a string branch and a list branch,
-and list it in both `dataProps` and `rowProps`. The catalog resolves a string to a handle in
-`context.data`, and passes a list to `render` as it is. The OpenUI Lang prompt tells the model
-that such a prop takes the rows of a `Query()` result.
+and list it in both `dataProps` and `rowProps`. Call `useChatDataLoad()` for it on every render.
+A list loads nothing, so use the list as it is. The OpenUI Lang prompt tells the model that such
+a prop takes the rows of a `Query()` result.
+
+### Load the rows of a reference prop
+
+A component loads the rows behind a reference prop with `useChatDataLoad()`. Declare the prop in
+`dataProps`, with its consumer and its row limit:
+
+```typescript
+const resultGridSpec: ChatUiComponentSpec<{data: string} & ChatDataView> = {
+    name: 'results',
+    description: 'A table over a result a tool returned. Pass its id as data.',
+    props: {
+        type: 'object',
+        required: ['data'],
+        additionalProperties: false,
+        properties: {data: {type: 'string', maxLength: 64}, ...chatDataViewProperties()}
+    },
+    dataProps: [{name: 'data', consumer: 'fullGrid', maxRows: 5_000}],
+    render: ({data, ...view}, context) => {
+        const load = useChatDataLoad(context, 'data', {view});
+        return box({
+            ref: load.ref,
+            item: load.state === 'ready' ? resultTable({frame: load.frame}) : dataNote({load})
+        });
+    }
+};
+```
+
+The hook reads the consumer and `maxRows` from the spec's `dataProps`, and throws if either is
+missing. The consumer says what shows the rows:
+
+- `previewGrid` - a grid's card in the reply, which shows its first rows.
+- `fullGrid` - a whole grid, such as the one the side panel opens.
+- `chart` - a chart, in its card or expanded.
+
+The hook returns a `ChatDataLoadModel`, which owns the rules:
+
+- It waits until the element's props are complete, so a streaming view never starts a load.
+- It waits until the element first scrolls into view. Give `load.ref` to the element. If no
+  element takes it, the model loads on mount.
+- It plans the load with `planLoad()`, leases the rows, and applies the view in the browser
+  where the plan says so.
+- It releases its rows when the component unmounts.
+
+Render by `load.state`:
+
+- `waiting` - for the props to complete, for the artifact while the reply streams, or for the
+  element to scroll into view.
+- `loading` - the rows are loading.
+- `ready` - the rows to show, with the view applied, are in `frame`.
+- `refused` - the plan refused the view. `refusal` says why, for the user.
+- `missing` - no artifact has that id, and the reply is over.
+- `failed` - the load failed, with the reason in `error`. `retry()` loads again.
+
+Options are `view`, `columns`, `hold`, `previewRows` and `pageSize`. `columns` names the columns
+to load: by default every column with `hold`, else the view's. With `hold`, the model keeps the rows as loaded in `loaded`, so a
+full grid can clear the model's filter. Without it, the model keeps only what it shows, and
+releases the rest at once. `hold` defaults to true for `fullGrid` only.
+
+A component in the reply that holds its rows keeps them until the thread closes. Keep its limit
+small, or open a large result in the side panel.
+
+#### The load rule
+
+`planLoad(view, artifact, {source, maxRows, consumer})` decides every load. It is a pure function.
+A plan is one of:
+
+| Plan | Rows | Where the view runs |
+|------|------|---------------------|
+| `inline` | The artifact's inline rows, which hold the whole result | In the browser |
+| `preview` | A grid card's first rows, in the view's sort if it has one | Nothing left to run |
+| `complete` | Every row, in one request | In the browser |
+| `top` | The first rows of the view's top, in its sort if it has one | Nothing left to run |
+| `paged` | Pages of a full grid, in a sort the source applies | Sort only, by the source |
+| `refused` | None | Not shown. `reason` says why. |
+
+A result within `maxRows` loads whole, and any view runs in the browser. A larger result takes a
+sort that the source applies, a top within the limit, or both, and never a filter. A grid card
+previews its first rows. A full grid pages a larger result from a source that `sorts`. A chart
+refuses it. With no data source, only the inline rows show.
+
+#### Load outside a catalog component
+
+A host with no render context, such as a side panel view, creates the model itself. Call
+`configure()` with the registry, the artifact and the consumer, then `noteMounted()` once the
+host is linked. In a Hoist model, call `noteMounted()` in `afterLinked()`:
+
+```typescript
+class ResultViewModel extends HoistModel {
+    @managed readonly load = new ChatDataLoadModel();
+
+    override onLinked() {
+        const {registry, artifactId} = this.componentProps;
+        this.load.configure({
+            registry,
+            artifactId,
+            consumer: 'fullGrid',
+            maxRows: 50_000,
+            isComplete: true,
+            isStreaming: false
+        });
+    }
+
+    override afterLinked() {
+        this.load.noteMounted();
+    }
+}
+```
+
+Call `configure()` again on any change. A config equal to the current one changes nothing.
+
+For full control, take rows straight from the registry with `registry.lease(request)`. A lease
+holds the rows while it lives. Leases of the same request share one load, and the load aborts if
+every lease goes before it settles. Destroy a lease once its rows no longer show. A lease turns
+`isStale` when its artifact changes: plan again, and take a new lease.
+
+#### Tell the model what a result allows
+
+A server tool states the row count and the columns of each artifact it returns. What views a
+result allows follows from its size and its source:
+
+| Result | The rule says |
+|--------|---------------|
+| All rows inline, or rows within the limit | Any view |
+| Over the limit, from a source that sorts | Sort, and top up to the limit. No filter. |
+| Over the limit, from a plain source | Top up to the limit, in the result's own order. No sort or filter. |
+| Some rows inline, no data source | No view. A preview of the first rows only. |
+
+Have tools filter on the server. A view's filter is for small results.
 
 ### Slice data with a view
 
@@ -781,21 +926,20 @@ const view: ChatChartView = {
     top: 10,
     format: {name: 'millions', precision: 1, label: true}
 };
-// A view must see every row, or its sort and top N work on the first page alone.
-const sliced = handle.isComplete ? applyDataView(handle.frame, view) : null;
+const sliced = applyDataView(completeFrame, view);
 ```
 
-A view applies to the rows of the frame it gets. A handle's `frame` holds the first page, so give
-the data prop a `pageSize` as large as the most rows the component shows, and apply the view only
-when `handle.isComplete` is true. For a larger artifact, load all of it with `loadRangeAsync(0,
-handle.totalRows)`, or have the server compute the slice and return it as a new artifact.
+`useChatDataLoad()` applies the view for you. To apply one yourself, give it a complete frame,
+one that holds every row of the result. Over part of the rows, the filter, the sort and `top`
+work on that part alone.
 
 Filters take `eq`, `neq`, `gt`, `gte`, `lt`, `lte`, `in` and `notNull`, and nothing else. A value
 converts to its column's type, so `"2024"` matches 2024. A view never changes a value. A column
 of the view takes a `format`, a Hoist format reference of its type, such as `millions`. A chart
 view takes one number `format` for its values. See
 [Format numbers and dates](#format-numbers-and-dates). A view that names an unknown column throws.
-Check it first with `findDataViewProblems()`. Merge `chatDataViewProperties()` or
+Check it first with `findDataViewProblems()`, and describe its problems for the user and the
+model with `describeDataViewProblems()`. Merge `chatDataViewProperties()` or
 `chatChartViewProperties()` into a component's props schema to offer the grammar to the model.
 Call them as you build the spec, after the app registers its format presets. A chart and a table
 can show different views of one artifact.
@@ -1124,7 +1268,7 @@ An app can give a component another name, so read `kitComponent` to know a kit c
 | `result` | `(props) => string` | The result sent to the model once the component shows. Default "Rendered `<name>` for the user." |
 | `example` | `P` | Example props, shown to the model in the prompt. |
 | `slots` | `string[]` | Child lists of a container: `default` for `children`, other names for named slots. Default none. |
-| `dataProps` | `(string \| ChatUiDataPropSpec)[]` | Props that name an artifact, typed as strings, or as an `anyOf` with a string branch for a prop that also takes the rows. Each takes a `pageSize`, default 100, and a `maxRows`. |
+| `dataProps` | `(string \| ChatUiDataPropSpec)[]` | Props that name an artifact, typed as strings, or as an `anyOf` with a string branch for a prop that also takes the rows. Give each a `consumer` and a `maxRows`, which `useChatDataLoad()` needs. See [Load the rows of a reference prop](#load-the-rows-of-a-reference-prop). |
 | `rowProps` | `ChatUiRowPropSpec[]` | Array props with a cap of their own on inline items: each a `name` and a `maxInlineRows`, in place of the catalog's. A cap above the catalog's applies only to rows from a query. Default none. |
 | `stateProps` | `string[]` | Props that hold a value the user changes. `props` holds the current value, and `context.setProp()` writes one. Default none. |
 | `standalone` | `boolean` | False for a component that shows only inside a nested answer, with no tool or tag of its own. Default true. |
@@ -1145,8 +1289,7 @@ Passed to `render`. Extends the chat's `ChatPartRenderContext`, which holds `cha
 | `element` | `ChatUiNode` | The element the component renders for, with its id. |
 | `children` | `ReactNode[]` | Rendered `children`, for a container. |
 | `slots` | `Record<string, ReactNode[]>` | Rendered named slots, for a container. |
-| `data` | `Record<string, ChatDataHandle>` | The data behind each reference prop with a value. |
-| `artifacts` | `ChatArtifactRegistry` | The registry `data` reads, for a side panel request. |
+| `artifacts` | `ChatArtifactRegistry` | The registry of the chat's artifacts, which `useChatDataLoad()` reads, for a side panel request. |
 | `runActionAsync` | `(action) => Promise<unknown>` | Check and run a typed action. |
 | `setProp` | `(name, value) => void` | Write a new value for one of the spec's `stateProps`. |
 | `state` | `ChatUiState` | The state of the document, for one that has it. Null otherwise. |
@@ -1220,17 +1363,33 @@ first. A parser that keeps state per part keys it by all three.
 | `maxDepth` | `number` | Most levels of nesting, counting the root. Default 8. |
 | `maxInlineRows` | `number` | Most items in any array prop of one element, unless the component's `rowProps` sets a cap for the prop. Default 500. |
 
-### ChatDataHandle
+### ChatUiDataPropSpec
 
 | Property | Type | Description |
 |----------|------|-------------|
-| `artifactId` | `string` | Id of the artifact, as the model wrote it. |
-| `state` | `string` | `waiting`, `loading`, `ready`, `missing`, `tooLarge` or `failed`. |
-| `artifact` | `ChatArtifact` | The artifact - its columns and metadata - once known. |
-| `frame` | `ChatDataFrame` | The first page of rows, once `ready`. |
-| `totalRows` | `number` | Rows in the whole result, once known. |
-| `error` | `unknown` | Why the first page failed, if `failed`. |
-| `loadRangeAsync` | `(offset, limit) => Promise<ChatDataFrame>` | Load a range of rows. |
+| `name` | `string` | Name of the prop. Required. |
+| `consumer` | `ChatDataConsumer` | What shows the rows: `previewGrid`, `fullGrid` or `chart`. `useChatDataLoad()` plans for it. |
+| `maxRows` | `number` | Most rows the component loads. A larger result takes only the views the load rule allows. |
+
+### ChatDataLoadModel
+
+| Property | Type | Description |
+|----------|------|-------------|
+| `ref` | `RefObject<HTMLElement>` | Give it to the element that shows the rows. The model loads once the element first scrolls into view. |
+| `state` | `ChatDataLoadState` | `waiting`, `loading`, `ready`, `refused`, `missing` or `failed`. |
+| `plan` | `ChatLoadPlan` | The plan of the current load. Null before one. |
+| `frame` | `ChatDataFrame` | The rows to show, with the view applied, once `ready`. Its `totalRows` counts the rows that match the filter. |
+| `loaded` | `ChatDataFrame` | With `hold`, the rows as loaded, before the view. Else null. |
+| `totalRows` | `number` | Rows in the whole result, once the artifact is known. |
+| `matchingRows` | `number` | Rows that match the view's filter. A top the source applied counts as its rows. |
+| `refusal` | `string` | Why the plan was refused, for the user, if `refused`. |
+| `error` | `unknown` | Why the load failed, if `failed`. |
+| `retry()` | `() => void` | Load again after a failure, with a new lease. |
+| `canLoadNext` | `boolean` | True if a `paged` plan has more rows to load, up to its limit. |
+| `loadNextAsync()` | `() => Promise<void>` | For a `paged` plan, load the next page. |
+| `setSortBy()` | `(sortBy: string[]) => void` | For a `paged` plan, load again from the first row in a new sort. |
+| `configure()` | `(config: ChatDataLoadConfig) => void` | Set what to load. The hook calls it after each render. A host with no render context calls it itself. |
+| `noteMounted()` | `() => void` | Note that the host has mounted. The hook calls it. A host with no render context calls it in `afterLinked()`. |
 
 ### Supported JSON Schema keywords
 
@@ -1309,17 +1468,26 @@ render: ({rows}, {isPartial}) => (isPartial ? chatUiSkeleton(120) : myGrid({rows
 render: ({rows}) => myGrid({firstSymbol: rows[0].symbol, rows});
 ```
 
-### Rendering a handle as if it were ready
+### Rendering a load as if it were ready
 
-A reference prop resolves to a handle in any of six states. Its `frame` is null until `ready`.
+A load is in any of six states. Its `frame` is null until `ready`.
 
 ```typescript
 // ✅ Do: Render by state
-render: (_, {data}) => (data.data?.state === 'ready' ? resultTable({frame: data.data.frame}) : dataNote(data.data))
+render: (props, context) => {
+    const load = useChatDataLoad(context, 'data');
+    return load.state === 'ready' ? resultTable({frame: load.frame}) : dataNote({load});
+};
 
 // ❌ Don't: Read the rows straight away
-render: (_, {data}) => resultTable({frame: data.data.frame})
+render: (props, context) => resultTable({frame: useChatDataLoad(context, 'data').frame});
 ```
+
+### Holding rows in a reply
+
+A component in the reply that holds its rows keeps them until the thread closes, as the message
+list keeps every reply mounted. Keep `hold` off for a card, or keep its `maxRows` small. Open a
+large result in the side panel, which releases its rows when it closes.
 
 ### Trusting the value of a state prop
 
