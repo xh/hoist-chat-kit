@@ -67,6 +67,8 @@ export interface ChatUiTableViewProps extends HoistProps {
  * of a larger result whose source loads only the top. A larger result pages from a data source
  * that sorts: a header sort loads again from the first row, and Load Next loads the next page, up
  * to `maxRows`. A paged grid has no Find and no export, as both would cover only the rows loaded.
+ * Column widths fit the rows on screen, so a wider value further down can be cut off until the
+ * user autosizes the columns again.
  */
 export const [ChatUiTableView, chatUiTableView] = hoistCmp.withFactory<ChatUiTableViewProps>({
     displayName: 'ChatUiTableView',
