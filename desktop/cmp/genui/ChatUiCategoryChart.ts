@@ -166,7 +166,7 @@ export interface ChatUiCategoryChartSpecOptions extends ChatUiSpecOptions {
      * also takes `bar` and `pie`. Default the types that the page's Highcharts can draw:
      * `waterfall` only with the `highcharts-more` module. With no Highcharts installed, as in a
      * build script, every type. Set it where the app installs only some modules, so that the
-     * browser and a catalog export agree.
+     * browser and a catalog export agree. It must list at least one type, else the spec throws.
      */
     seriesTypes?: CategorySeriesType[];
 
@@ -212,7 +212,11 @@ export function chatUiCategoryChartSpec(
             height = null,
             valueColors
         } = opts,
-        seriesTypes = getOfferedSeriesTypes(CATEGORY_SERIES_TYPES, opts.seriesTypes),
+        seriesTypes = getOfferedSeriesTypes(
+            CATEGORY_SERIES_TYPES,
+            opts.seriesTypes,
+            'chatUiCategoryChartSpec'
+        ),
         hasWaterfall = seriesTypes.includes('waterfall'),
         description = opts.description ?? getDescription(hasWaterfall);
 

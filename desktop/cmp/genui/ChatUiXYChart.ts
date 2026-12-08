@@ -178,7 +178,7 @@ export interface ChatUiXYChartSpecOptions extends ChatUiSpecOptions {
      * Series types the model may use. Default the types that the page's Highcharts can draw:
      * `bubble` only with the `highcharts-more` module. With no Highcharts installed, as in a build
      * script, every type. Set it where the app installs only some modules, so that the browser
-     * and a catalog export agree.
+     * and a catalog export agree. It must list at least one type, else the spec throws.
      */
     seriesTypes?: XYSeriesType[];
 
@@ -215,7 +215,7 @@ export function chatUiXYChartSpec(
     opts: ChatUiXYChartSpecOptions = {}
 ): ChatUiComponentSpec<ChatUiXYChartSpecProps> {
     const {name = 'xyChart', maxRows = 5_000, maxSeries = 8, height = null, valueColors} = opts,
-        seriesTypes = getOfferedSeriesTypes(XY_SERIES_TYPES, opts.seriesTypes),
+        seriesTypes = getOfferedSeriesTypes(XY_SERIES_TYPES, opts.seriesTypes, 'chatUiXYChartSpec'),
         description = opts.description ?? getDescription(seriesTypes);
 
     return {

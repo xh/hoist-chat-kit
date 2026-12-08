@@ -57,6 +57,16 @@ describe('chart series types that need a Highcharts module', () => {
         installFakeHighcharts(true);
         expect(xyTypes(chatUiXYChartSpec({seriesTypes: ['scatter']}))).toEqual(['scatter']);
     });
+
+    it('throws for a seriesTypes option that allows no type, as a setup error', () => {
+        expect(() => chatUiXYChartSpec({seriesTypes: []})).toThrow(
+            'chatUiXYChartSpec: seriesTypes must list at least one of scatter, bubble, line, spline.'
+        );
+        expect(() => chatUiCategoryChartSpec({seriesTypes: []})).toThrow(
+            'chatUiCategoryChartSpec: seriesTypes must list at least one of column, line, ' +
+                'spline, area, areaspline, waterfall.'
+        );
+    });
 });
 
 //------------------

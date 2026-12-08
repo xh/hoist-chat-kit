@@ -17,6 +17,7 @@ import {
 import type {ChartColor} from '@xh/hoist/cmp/chart';
 import type {PlainObject} from '@xh/hoist/core';
 import {Highcharts} from '@xh/hoist/kit/highcharts';
+import {throwIf} from '@xh/hoist/utils/js';
 import type {StoreConfig} from '@xh/hoist/data';
 import {LocalDate} from '@xh/hoist/utils/datetime';
 import {
@@ -531,13 +532,23 @@ export function toChartSeriesSpecs<T>(series: unknown[], keys: string[]): T[] {
  * list, if given. Else those that Highcharts can draw, as a bubble or a waterfall needs the
  * `highcharts-more` module. With no Highcharts installed, as in a build script or a test, every
  * type, so that a catalog export matches a browser with every module.
+ *
+ * @throws if `allowed` names none of `types` - a mistake in the spec's setup.
  * @internal
  */
 export function getOfferedSeriesTypes<T extends string>(
     types: readonly T[],
-    allowed?: readonly string[]
+    allowed: readonly string[],
+    specName: string
 ): T[] {
-    if (allowed) return types.filter(it => allowed.includes(it));
+    if (allowed) {
+        const ret = types.filter(it => allowed.includes(it));
+        throwIf(
+            isEmpty(ret),
+            `${specName}: seriesTypes must list at least one of ${types.join(', ')}.`
+        );
+        return ret;
+    }
     const installed = Highcharts?.seriesTypes;
     return installed ? types.filter(it => !!installed[it]) : [...types];
 }
