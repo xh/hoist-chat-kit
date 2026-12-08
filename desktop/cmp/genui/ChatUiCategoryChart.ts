@@ -38,6 +38,7 @@ import {
     findCategoryRowProblems,
     getCategoryChartNoun,
     getCategoryKitDefaults,
+    getUniformSeriesType,
     getCategoryStoreTypes,
     getCategoryFrameFields,
     toCategoryChartSpec,
@@ -395,6 +396,7 @@ export function chatUiCategoryChartSpec(
                 ...props,
                 type:
                     props.type ??
+                    getUniformSeriesType(props.series) ??
                     toChartType(
                         resolveChartConfig(
                             'category',

@@ -514,9 +514,10 @@ chart = CategoryChart(pnl.rows, "sector", ["pnl", {field: "return", type: "line"
 - **Categories.** They show in row order. The model sorts or limits the rows in its query or its
   tool call. Rows with no category are skipped.
 - **Series.** A name is a series of that column. `splitBy` draws one series per value of a column,
-  up to `ChatUiChart.defaults.splitLimit`, as for a time series chart. Each series gets an id from its field, made unique. A
-  series `type` draws a combo, such as a
-  line over columns. Give it an `axis` on the `right` for values of another scale. `colorBy: 'sign'`
+  up to `ChatUiChart.defaults.splitLimit`, as for a time series chart. Each series gets an id from
+  its field, made unique. A series `type` draws a combo, such as a line over columns. A type that
+  every series sets is the chart's type, where the chart sets none, and the chart's own `type`
+  wins over it. So a change of the chart's type changes every series. Give it an `axis` on the `right` for values of another scale. `colorBy: 'sign'`
   colors values below zero negative. `linkedTo` names the `id` of a series to show and hide with.
 - **Stacking.** `normal` stacks the series of the chart's `type`, and `percent` stacks each
   category's shares. A series of another type, such as the line of a combo, does not stack.
@@ -530,7 +531,9 @@ chart = CategoryChart(pnl.rows, "sector", ["pnl", {field: "return", type: "line"
   A bound value that is not a type or a stacking reads as none. A chart switched away from a
   waterfall drops the sum fields, and draws the other rows.
 - **Expanded.** The type switch offers column, bar, line and area, a pie where the series fit one,
-  and the props' own type. The stacking switch shows for a type that stacks, with more than one
+  and the props' own type. Each choice changes every series. In a combo, where the series set
+  different types, it offers column and bar only, as a line or an area would leave the typed series
+  as they are. The stacking switch shows for a type that stacks, with more than one
   series. The model's `showTypeSwitch` and `showStackingSwitch` hide either, as do the app's
   defaults.
 - **Checks.** The catalog checks the schema, and what needs no data: a series split by its own

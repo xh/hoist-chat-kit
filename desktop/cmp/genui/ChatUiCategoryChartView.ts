@@ -11,11 +11,11 @@ import {
     findCategoryDataProblems,
     findCategoryRowProblems,
     getCategoryChartNoun,
+    getCategoryChartType,
     getCategoryKitDefaults,
     getCategoryStoreTypes,
     getCategoryTypeOptions,
     toCategoryChartSpec,
-    toChartType,
     toStacking
 } from './impl/ChatUiCategoryData';
 import {filterChartFrame, toChartStoreConfig} from './impl/ChatUiChartRows';
@@ -171,7 +171,7 @@ class ChatUiCategoryChartViewLocalModel extends ChatUiChartViewModel<
 
     override onLinked() {
         const {props} = this.request;
-        this.setType(toChartType(props.type) ?? 'column');
+        this.setType(getCategoryChartType(props) ?? 'column');
         this.setStacking(toStacking(props.stacking));
 
         super.onLinked();

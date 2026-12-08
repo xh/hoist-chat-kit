@@ -29,6 +29,7 @@ import {
     getCategoryTypeOptions,
     getCategoryFrameFields,
     toCategoryChartSpec,
+    getUniformSeriesType,
     toCategorySeriesSpecs,
     validateCategoryChartProps
 } from './impl/ChatUiCategoryData';
@@ -1123,6 +1124,70 @@ describe('chatUiCategoryChartSpec', () => {
             expect(screen.queryByRole('radio', {name: 'Stacked'})).toBeNull();
         });
 
+        it('draws the type the switch shows, for a series that repeats the chart type', async () => {
+            const {modelRef, built} = trackViewChartModels();
+            renderInHost(
+                chatUiCategoryChartView({
+                    modelRef,
+                    request: sectorRequest({
+                        series: [{field: 'pnl', type: 'column', colorBy: 'sign'}],
+                        type: 'column'
+                    })
+                })
+            );
+            await waitFor(() => expect(built.length).toBeGreaterThan(0));
+            const types = () => built.at(-1).resolvedSeries.map(it => it.type);
+            expect(types()).toEqual(['column']);
+
+            act(() => fireEvent.click(screen.getByRole('radio', {name: 'Line'})));
+            expect(types()).toEqual(['line']);
+            act(() => fireEvent.click(screen.getByRole('radio', {name: 'Area'})));
+            expect(types()).toEqual(['area']);
+            // A pie fits one series, typed or not.
+            expect(screen.getByRole('radio', {name: 'Pie'})).toBeTruthy();
+        });
+
+        it('takes the type that every series sets as the chart type, where the chart sets none', () => {
+            const models = trackChartModels();
+            renderInHost(
+                chatUiCategoryChart({
+                    ...inlineProps(),
+                    type: undefined,
+                    series: [{field: 'pnl', type: 'line'}]
+                })
+            );
+            expect(models()[0].type).toBe('line');
+            expect(models()[0].resolvedSeries.map(it => it.type)).toEqual(['line']);
+        });
+
+        it('keeps a shared series type that is not a chart type on the series', () => {
+            const series = [{field: 'pnl', type: 'donut' as any}];
+            expect(getUniformSeriesType(series)).toBeNull();
+            expect(toCategorySeriesSpecs(series)[0]).toMatchObject({type: 'donut'});
+        });
+
+        it('offers only the types that draw as labeled, where the series set different types', async () => {
+            const {modelRef, built} = trackViewChartModels();
+            renderInHost(
+                chatUiCategoryChartView({
+                    modelRef,
+                    request: sectorRequest({
+                        series: ['pnl', {field: 'pnl', name: 'Trend', type: 'line'}],
+                        type: 'column'
+                    })
+                })
+            );
+            await waitFor(() => expect(built.length).toBeGreaterThan(0));
+            expect(built[0].resolvedSeries.map(it => it.type)).toEqual(['column', 'line']);
+            // Column and Bar draw as labeled. Line and Area would leave the typed series as it is.
+            expect(screen.getByRole('radio', {name: 'Bar'})).toBeTruthy();
+            expect(screen.queryByRole('radio', {name: 'Line'})).toBeNull();
+            expect(screen.queryByRole('radio', {name: 'Area'})).toBeNull();
+            act(() => fireEvent.click(screen.getByRole('radio', {name: 'Bar'})));
+            expect(built.at(-1).type).toBe('bar');
+            expect(built.at(-1).resolvedSeries.map(it => it.type)).toEqual(['column', 'line']);
+        });
+
         it("keeps a card unstacked, over the app's default, once the user picks none", () => {
             setDefault('categoryChartConfig', {stacking: 'normal'});
             const sidePanel = new ChatSidePanelModel(),
@@ -1315,6 +1380,16 @@ function setDefault<K extends keyof typeof CHAT_UI_CHART_DEFAULTS>(
     onTestFinished(() => {
         CHAT_UI_CHART_DEFAULTS[key] = was;
     });
+}
+
+// A request for an expanded chart of P&L by sector, one row per sector.
+function sectorRequest(props: PlainObject = {}): ChatCategoryChartRequest {
+    return {
+        type: 'categoryChart',
+        artifactId: 'pnl-1',
+        registry: sectorRegistry(),
+        props: {categoryField: 'sector', series: ['pnl'], ...props}
+    };
 }
 
 // A request for an expanded chart of P&L by sector, split by fund.

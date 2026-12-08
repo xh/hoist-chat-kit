@@ -115,10 +115,7 @@ describe('chart colors by value', () => {
         it.each<[string, PlainObject]>([
             ['a column chart', {series: ['pnl']}],
             ['a bar chart', {type: 'bar', series: ['pnl']}],
-            [
-                'a line chart whose one series draws columns',
-                {type: 'line', series: [{field: 'pnl', type: 'column'}]}
-            ]
+            ['one series that sets the type', {series: [{field: 'pnl', type: 'column'}]}]
         ])('colors the columns of %s with one series', (_, props) => {
             ChatUiChart.defaults.valueColors = {sector: SECTOR_COLORS};
             const models = trackChartModels<CategoryChartModel>();
@@ -137,7 +134,12 @@ describe('chart colors by value', () => {
         it.each<[string, PlainObject]>([
             ['two series', {series: ['pnl', {field: 'pnl', name: 'P&L 2'}]}],
             ['a series colored by sign', {series: [{field: 'pnl', colorBy: 'sign'}]}],
-            ['a line', {type: 'line', series: ['pnl']}]
+            ['a line', {type: 'line', series: ['pnl']}],
+            // The chart's type wins over a type that every series sets.
+            [
+                'a line chart whose one series asks for columns',
+                {type: 'line', series: [{field: 'pnl', type: 'column'}]}
+            ]
         ])('sets no category colors for %s', (_, props) => {
             ChatUiChart.defaults.valueColors = {sector: SECTOR_COLORS};
             const models = trackChartModels<CategoryChartModel>();

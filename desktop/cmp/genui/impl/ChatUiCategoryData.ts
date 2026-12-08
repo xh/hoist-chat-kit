@@ -8,10 +8,17 @@ import {
     isPlainObject,
     isString,
     omit,
-    omitBy
+    omitBy,
+    uniq,
+    without
 } from 'lodash';
 import type {PlainObject} from '@xh/hoist/core';
-import type {CategoryChartType, CategorySeriesSpec, ValueAxisSpec} from '@xh/hoist/cmp/chart';
+import type {
+    CategoryChartType,
+    CategorySeriesSpec,
+    CategorySeriesType,
+    ValueAxisSpec
+} from '@xh/hoist/cmp/chart';
 // Hoist preview APIs, used by design - see D141 in DECISIONS.md.
 import {
     type CategoryChartSpec,
@@ -55,6 +62,46 @@ export function toChartType(type: unknown): CategoryChartType {
         : null;
 }
 
+/**
+ * The type that every series sets, if they all set the same valid one, else null. Such a type is the
+ * chart's own: a model often repeats the chart's type on each series. The chart takes it, and the
+ * series drop it, so that a change of the chart's type, as from the expanded chart's switch,
+ * changes every series.
+ * @internal
+ */
+export function getUniformSeriesType(series: unknown): CategorySeriesType {
+    const types = (isArray(series) ? series : []).map(it =>
+        isPlainObject(it) ? ((it as PlainObject).type ?? null) : null
+    );
+    // Only a valid chart type, so that a series never drops a type the chart cannot take.
+    const ret = types.length && types.every(it => it === types[0]) ? toChartType(types[0]) : null;
+    return ret as CategorySeriesType;
+}
+
+/**
+ * True if the series set different types, or some set a type and others none: a combo, such as
+ * columns with a line. A change of the chart's type then changes only the series with no type.
+ * @internal
+ */
+export function hasMixedSeriesTypes(series: unknown): boolean {
+    const list = isArray(series) ? series : [];
+    return (
+        !getUniformSeriesType(list) &&
+        list.some(it => isPlainObject(it) && (it as PlainObject).type != null)
+    );
+}
+
+/**
+ * The chart's type: its `type` prop, else the type that every series sets. Null for neither, and
+ * for a bound value that is not a type.
+ * @internal
+ */
+export function getCategoryChartType(
+    props: Partial<ChatUiCategoryChartSpecProps>
+): CategoryChartType {
+    return toChartType(props.type) ?? toChartType(getUniformSeriesType(props.series));
+}
+
 /** The stacking of a prop, or null for none - as a bound prop may hold any value. @internal */
 export function toStacking(stacking: unknown): ChatUiCategoryStacking {
     return stacking === 'normal' || stacking === 'percent' ? stacking : null;
@@ -71,7 +118,9 @@ export function toCategorySeriesSpecs(
     series: ChatUiCategoryChartSpecProps['series'],
     chartType: CategoryChartType = null
 ): CategorySeriesSpec[] {
-    return toChartSeriesSpecs<CategorySeriesSpec>(series, SERIES_KEYS).map(it =>
+    // A type that every series sets is the chart's own - see `getUniformSeriesType()`.
+    const keys = getUniformSeriesType(series) ? without(SERIES_KEYS, 'type') : SERIES_KEYS;
+    return toChartSeriesSpecs<CategorySeriesSpec>(series, keys).map(it =>
         isWaterfall(it, chartType) ? it : (omit(it, SUM_KEYS) as CategorySeriesSpec)
     );
 }
@@ -92,7 +141,7 @@ export function toCategoryChartSpec(
     props: Partial<ChatUiCategoryChartSpecProps>,
     opts: {frame?: ChatDataFrame; valueColors?: ChatUiValueColors; splitLimit?: number} = {}
 ): CategoryChartSpec {
-    const ret = toBaseCategoryChartSpec(props, toChartType(props.type), opts);
+    const ret = toBaseCategoryChartSpec(props, getCategoryChartType(props), opts);
     return opts.frame ? withCategoryColumnFormats(ret, opts.frame) : ret;
 }
 
@@ -306,11 +355,14 @@ export function validateCategoryChartProps(props: ChatUiCategoryChartSpecProps):
 export function getCategoryTypeOptions(
     props: Partial<ChatUiCategoryChartSpecProps>
 ): CategoryChartType[] {
-    const own = toChartType(props.type) ?? 'column',
+    const own = getCategoryChartType(props) ?? 'column',
         series = (isArray(props.series) ? props.series : []).map(it =>
             isString(it) ? {field: it} : it
-        ),
-        canPie = series.length === 1 && !series[0]?.splitBy && !series[0]?.type,
+        );
+    // In a combo, a line or an area would change only the series with no type of their own.
+    if (hasMixedSeriesTypes(series)) return uniq(['column', 'bar', own]);
+
+    const canPie = series.length === 1 && !series[0]?.splitBy,
         hasSums = series.some(it => isPlainObject(it) && SUM_KEYS.some(key => it[key])),
         ret: CategoryChartType[] = [
             'column',
