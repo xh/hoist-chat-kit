@@ -162,7 +162,10 @@ export class ChatDataLoadModel extends HoistModel {
      */
     @observableRef accessor loaded: ChatDataFrame = null;
 
-    /** Rows that match the view's filter - every row if it has none. Observable. */
+    /**
+     * Rows that match the view's filter - every row if it has none. A top the source applied
+     * counts as its rows, since they are the result. Observable.
+     */
     @observableRef accessor matchingRows: number = null;
 
     /** Why the load failed, if `failed`. Else null. Observable. */
@@ -462,7 +465,9 @@ export class ChatDataLoadModel extends HoistModel {
                 this.pages.length === 1 ? page : {...page, rows: this.pages.flatMap(it => it.rows)},
             view = this.getAppliedView(),
             applied = applyDataView(raw, view),
-            matchingRows = plan.appliesView ? applied.totalRows : this.loadedArtifact.totalRows,
+            matchingRows = plan.appliesView
+                ? applied.totalRows
+                : this.getSourceRows(inputs.view, this.loadedArtifact),
             rows =
                 inputs.consumer === 'previewGrid'
                     ? applied.rows.slice(0, inputs.previewRows ?? DEFAULT_PREVIEW_ROWS)
@@ -510,6 +515,12 @@ export class ChatDataLoadModel extends HoistModel {
     private isHold(): boolean {
         const {hold, consumer} = this.inputs;
         return hold ?? consumer === 'fullGrid';
+    }
+
+    // Rows in the result a source loads with no view in the browser: the top, if any.
+    private getSourceRows(view: ChatDataView, artifact: ChatArtifact): number {
+        const {totalRows} = artifact;
+        return view?.top != null ? Math.min(view.top, totalRows) : totalRows;
     }
 
     private getMaxRows(): number {

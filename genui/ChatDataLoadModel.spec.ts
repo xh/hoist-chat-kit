@@ -199,6 +199,20 @@ describe('ChatDataLoadModel', () => {
             expectReleased(registry, {columns: ['n', 's'], limit: 3, sortBy: ['n|desc']}, source);
         });
 
+        it.each<[string, string, number]>([
+            ['full grid', 'fullGrid', 20],
+            ['grid card', 'previewGrid', 8]
+        ])('counts a top as its rows, for a %s', async (_, consumer, shown) => {
+            const {registry} = setup(),
+                model = createModel({registry, consumer: consumer as any, view: {top: 20}});
+            await settle(model);
+
+            expect(model.frame.rows).toHaveLength(shown);
+            expect([model.matchingRows, model.frame.totalRows, model.totalRows]).toEqual([
+                20, 20, 500
+            ]);
+        });
+
         it('takes the columns to load as an option', async () => {
             const {source, registry} = setup(),
                 model = createModel({
