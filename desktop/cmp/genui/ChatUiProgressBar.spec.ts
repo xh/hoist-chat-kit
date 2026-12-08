@@ -1,7 +1,9 @@
 import {render, screen} from '@testing-library/react';
 import type {ReactElement} from 'react';
+import {Formats} from '@xh/hoist/format';
+import {formatRegistry} from '@xh/hoist/format/impl/FormatRegistry';
 import {initTestAppAsync} from '@xh/hoist/test-support';
-import {beforeAll, describe, expect, it} from 'vitest';
+import {afterEach, beforeAll, describe, expect, it} from 'vitest';
 import {ChatUiCatalog, type ChatUiRenderContext} from '../../../genui';
 import {chatUiProgressBarSpec, type ChatUiProgressBarSpecProps} from './ChatUiProgressBar';
 import {chatUiStackSpec} from './ChatUiStack';
@@ -13,6 +15,8 @@ import {chatUiStackSpec} from './ChatUiStack';
  */
 describe('chatUiProgressBarSpec', () => {
     beforeAll(() => initTestAppAsync());
+
+    afterEach(() => formatRegistry.reset());
 
     const renderBar = (props: ChatUiProgressBarSpecProps, isPartial = false) =>
             render(
@@ -96,6 +100,23 @@ describe('chatUiProgressBarSpec', () => {
 
         expect(bar.figure).toBe('24.91%');
         expect(parseFloat(bar.width)).toBeCloseTo(24.9, 1);
+    });
+
+    it('shows one share for an app preset of percent, as for percent itself', () => {
+        Formats.register({name: 'pct', base: 'percent', precision: 1});
+        Formats.register({name: 'usd', base: 'number', prefix: '$'});
+
+        expect(
+            renderBars([
+                {label: 'Share', value: 0.249, format: 'pct'},
+                {label: 'Used', value: 1971747900, max: 7915888800, format: 'pct'},
+                {label: 'Budget', value: 7200, max: 10000, format: 'usd'}
+            ])
+        ).toEqual([
+            {figure: '24.9%', width: '24.9%'},
+            {figure: '24.9%', width: expect.stringMatching(/^24\.9/)},
+            {figure: '$7,200 of $10,000', width: '72%'}
+        ]);
     });
 
     it('draws a bar for a value outside its range, and for a maximum that is not above zero', () => {

@@ -687,9 +687,9 @@ task. It nests in a document. The model puts several in a stack, which lays them
 
 The spec renders a Hoist `ProgressBar`. Its `value` runs from 0 to `max`, 100 by default. With no
 `format`, the figure over the bar is the value as a whole percent of `max`. With a `format`, it is
-the value and `max` in that format, such as `$7,200 of $10,000`. The `percent` format shows one
-figure, the share of `max`, which is 1 by default. So a fraction alone and a raw value with its
-`max` both read right. A `target` marks a goal on the bar, and an `intent` colors the fill. A value
+the value and `max` in that format, such as `$7,200 of $10,000`. The `percent` format, or an app
+preset of it, shows one figure, the share of `max`, which is 1 by default. So a fraction alone and
+a raw value with its `max` both read right. A `target` marks a goal on the bar, and an `intent` colors the fill. A value
 outside the range shows an empty or a full bar. A bar with no number shows nothing, as Hoist would
 draw it empty.
 

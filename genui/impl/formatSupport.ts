@@ -55,6 +55,21 @@ export function getFormatName(format: unknown): string {
 }
 
 /**
+ * True for a format that applies Hoist's `percent` formatter: `percent`, or a preset with `percent`
+ * as its base, which shows a fraction as a percentage.
+ *
+ * `Formats` gives no preset's base, so this formats 1 with the options that change its digits set
+ * to plain values. Only a percent shows it as 100.
+ * @internal
+ */
+export function isPercentFormat(format: unknown): boolean {
+    const name = getFormatName(format);
+    if (name == null || !isEmpty(Formats.validate(name, {type: 'number'}))) return false;
+    if (name === 'percent') return true;
+    return Formats.format(1, withFormatOptions(name, PERCENT_PROBE), {output: 'text'}) === '100';
+}
+
+/**
  * A format reference with options over its own - as an object, whatever the reference was. A
  * reference with no name takes `number`.
  * @internal
@@ -83,5 +98,18 @@ export function toValidFormat(
 //------------------
 // Implementation
 //------------------
+// Options that leave the digits of a number plain, over any a preset sets.
+const PERCENT_PROBE: PlainObject = {
+    precision: 0,
+    zeroPad: false,
+    withCommas: false,
+    withPlusSign: false,
+    ledger: false,
+    prefix: '',
+    label: '',
+    useMillions: false,
+    useBillions: false
+};
+
 // The schemas `chatUiFormatSchema()` returned, with the type of each, or null for either type.
 const FORMAT_SCHEMAS = new WeakMap<object, ChatUiFormatType>();
