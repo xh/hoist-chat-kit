@@ -7,7 +7,13 @@ import {isArray, isEmpty, isEqual, isString, omit, uniq, without} from 'lodash';
 import type {ChatArtifact, ChatArtifactRegistry} from './ChatArtifactRegistry';
 import type {ChatDataFrame} from './ChatData';
 import type {ChatDataLease} from './ChatDataLease';
-import {applyDataView, type ChatChartView, type ChatDataView} from './ChatDataView';
+import {
+    applyDataView,
+    type ChatChartView,
+    type ChatDataView,
+    describeDataViewProblems,
+    findDataViewProblems
+} from './ChatDataView';
 import {
     type ChatDataConsumer,
     type ChatLoadPlan,
@@ -367,6 +373,20 @@ export class ChatDataLoadModel extends HoistModel {
         this.isReleased = false;
         this.error = null;
 
+        // A view that does not fit its result can never load, so a retry would not help.
+        const problems = findDataViewProblems(inputs.view ?? {}, artifact.columns);
+        if (!isEmpty(problems)) {
+            this.refuse({
+                type: 'refused',
+                offset: 0,
+                limit: 0,
+                sortBy: [],
+                appliesView: false,
+                reason: describeDataViewProblems(problems)
+            });
+            return;
+        }
+
         const plan = planLoad(inputs.view, artifact, {
             source: getDataSourceKind(inputs.registry.dataSource),
             maxRows: this.getMaxRows(),
@@ -374,15 +394,12 @@ export class ChatDataLoadModel extends HoistModel {
             previewRows: inputs.previewRows,
             pageSize: inputs.pageSize
         });
-        this.plan = plan;
-        this.sortBy = plan.sortBy;
         if (plan.type === 'refused') {
-            this.frame = null;
-            this.loaded = null;
-            this.matchingRows = null;
-            this.state = 'refused';
+            this.refuse(plan);
             return;
         }
+        this.plan = plan;
+        this.sortBy = plan.sortBy;
 
         this.state = 'loading';
         void this.loadPageAsync(plan.offset, plan.limit).catch(() => null);
@@ -459,6 +476,16 @@ export class ChatDataLoadModel extends HoistModel {
     }
 
     @action
+    private refuse(plan: ChatLoadPlan) {
+        this.plan = plan;
+        this.sortBy = [];
+        this.frame = null;
+        this.loaded = null;
+        this.matchingRows = null;
+        this.state = 'refused';
+    }
+
+    @action
     private fail(e: unknown) {
         this.releaseLeases();
         this.error = e;
@@ -515,21 +542,17 @@ export class ChatDataLoadModel extends HoistModel {
 
     /**
      * The view to apply to the loaded rows: all of it where the plan says so, else its columns
-     * only, as the source already applied its sort and top. View columns of the artifact that
-     * were not loaded are left out. Unknown columns stay, so that the view fails.
+     * only, as the source already applied its sort and top. View columns that were not loaded are
+     * left out.
      */
     private getAppliedView(): ChatDataView {
         const {inputs, plan, loadedArtifact: artifact} = this,
             view = inputs.view ?? {},
             ret: ChatDataView = plan.appliesView ? view : omit(view, ['filter', 'sortBy', 'top']),
-            requested = this.getRequestColumns(artifact),
-            names = artifact.columns.map(it => it.name);
+            requested = this.getRequestColumns(artifact);
 
         if (view.columns) {
-            const columns = view.columns.filter(it => {
-                const name = getColumnName(it);
-                return !names.includes(name) || requested.includes(name);
-            });
+            const columns = view.columns.filter(it => requested.includes(getColumnName(it)));
             return {...ret, columns};
         }
         return inputs.columns ? {...ret, columns: inputs.columns} : ret;

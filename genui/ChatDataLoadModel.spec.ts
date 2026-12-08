@@ -282,25 +282,31 @@ describe('ChatDataLoadModel', () => {
             expect(source.specs).toHaveLength(2);
         });
 
-        it('fails, rather than throws, for a view column the artifact lacks', () => {
-            const {registry} = setup(),
-                model = createModel({
-                    registry,
-                    consumer: 'previewGrid',
-                    view: {columns: ['nope'], top: 2}
-                });
+        it.each<[string, string, PlainObject, string]>([
+            [
+                'a view column the artifact lacks',
+                'previewGrid',
+                {columns: ['nope'], top: 2},
+                "The view does not fit its result: columns[0]: unknown column 'nope'."
+            ],
+            [
+                'a filter column a full grid lacks',
+                'fullGrid',
+                {filter: [{field: 'nope', op: 'notNull'}]},
+                "The view does not fit its result: filter[0].field: unknown column 'nope'."
+            ],
+            [
+                'a chart of a column that is not numeric',
+                'chart',
+                {type: 'line', x: 'n', y: ['s']},
+                "The view does not fit its result: y[0]: column 's' is not numeric."
+            ]
+        ])('refuses %s, naming the problem, and loads nothing', (_, consumer, view, reason) => {
+            const {source, registry} = setup(),
+                model = createModel({registry, consumer: consumer as any, view});
 
-            expect(model.state).toBe('failed');
-            expect(String(model.error)).toContain("column 'nope'");
-        });
-
-        it('fails, rather than throws, for a view column a full grid lacks', async () => {
-            const {registry} = setup(),
-                model = createModel({registry, view: {columns: ['nope'], top: 2}});
-            await settle(model);
-
-            expect(model.state).toBe('failed');
-            expect(String(model.error)).toContain("column 'nope'");
+            expect(model).toMatchObject({state: 'refused', refusal: reason});
+            expect(source.specs).toHaveLength(0);
         });
     });
 

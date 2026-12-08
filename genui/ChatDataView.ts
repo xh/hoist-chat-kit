@@ -179,6 +179,14 @@ export function findDataViewProblems(
 }
 
 /**
+ * The message for a view that does not fit its data, from {@link findDataViewProblems}, for the
+ * user and the model alike: "The view does not fit its result: columns[0]: unknown column 'x'."
+ */
+export function describeDataViewProblems(problems: string[]): string {
+    return `The view does not fit its result: ${problems.join('; ')}.`;
+}
+
+/**
  * Apply a view to a frame: filter, then sort, then keep the top rows, then select the columns,
  * with their labels and formats. A pure function - the frame is left as it was.
  *
