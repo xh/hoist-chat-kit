@@ -3557,7 +3557,9 @@ by the rules of D148.
   Every lease, block and side panel request uses the registry's id. Each load request carries the
   `artifact`, so the source reads its own id and `metadata`.
 - **Reload.** A reload of the same thread keeps what its remaining messages resolved, with their
-  rows, so a side panel that shows one stays. Another thread clears them.
+  rows, so a side panel that shows one stays. A message keeps its answer only if it has the
+  status it had at the resolve, as a failed reply can come back complete. It needs a store that
+  saves the kit's message ids, or nothing is kept. Another thread clears them.
 - **Announced first.** A reference that names an announced artifact loads it. Apps that announce
   their artifacts see no change.
 - **When seen.** The resolve waits for the element to scroll into view, as a load does. An answer

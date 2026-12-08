@@ -1,5 +1,5 @@
 import {HoistBase, type PlainObject} from '@xh/hoist/core';
-import type {ChatMessage} from '../core';
+import type {ChatMessage, ChatMessageStatus} from '../core';
 import {action, observableRef} from '@xh/hoist/mobx';
 import {throwIf} from '@xh/hoist/utils/js';
 import {castArray, isEmpty, isEqual, keyBy, pickBy} from 'lodash';
@@ -121,6 +121,8 @@ export interface ChatDataResolveSpec {
 export interface ChatDataResolution {
     state: 'resolving' | 'resolved' | 'missing' | 'failed';
     messageId: string;
+    /** The status of the message when the resolve started. */
+    messageStatus: ChatMessageStatus;
     artifactId: string;
     error: unknown;
 }
@@ -220,6 +222,7 @@ export class ChatArtifactRegistry extends HoistBase {
         this.setResolution(key, {
             state: 'resolving',
             messageId: message.id,
+            messageStatus: message.status,
             artifactId: null,
             error: null
         });
@@ -280,20 +283,24 @@ export class ChatArtifactRegistry extends HoistBase {
      * Remove all artifacts, resolved references and loaded rows, abort loads and resolves in
      * flight, and turn leases stale.
      *
-     * @param opts.keepResolvedIn - ids of messages whose resolved references and artifacts stay,
-     *      with their loaded rows, as for a reload of the same thread. Default none.
+     * @param opts.keepResolvedIn - messages whose resolved references and artifacts stay, with
+     *      their loaded rows, as for a reload of the same thread. One stays only if its message
+     *      has the status it had at the resolve, as a reply that failed may come back complete.
+     *      Default none.
      */
     @action
-    clear(opts: {keepResolvedIn?: string[]} = {}) {
-        const keep = new Set(opts.keepResolvedIn ?? []),
-            isKept = (id: string) => keep.has(this.resolvedSources.get(id)?.messageId);
+    clear(opts: {keepResolvedIn?: ChatMessage[]} = {}) {
+        const statuses = new Map((opts.keepResolvedIn ?? []).map(it => [it.id, it.status])),
+            isSame = (it: {messageId: string; messageStatus: ChatMessageStatus}) =>
+                it != null && statuses.get(it.messageId) === it.messageStatus,
+            isKept = (id: string) => isSame(this.resolvedSources.get(id));
         this.abortResolves();
         this.dropLeasedRows(id => !isKept(id));
         this.artifacts = pickBy(this.artifacts, (_, id) => isKept(id));
         // A resolve in flight was aborted, and runs again.
         this.resolutions = pickBy(
             this.resolutions,
-            it => keep.has(it.messageId) && (it.state === 'resolved' || it.state === 'missing')
+            it => isSame(it) && (it.state === 'resolved' || it.state === 'missing')
         );
         [...this.resolvedSources.keys()].forEach(id => {
             if (!isKept(id)) this.resolvedSources.delete(id);
@@ -319,7 +326,7 @@ export class ChatArtifactRegistry extends HoistBase {
     // by the id the registry gave it.
     private readonly resolvedSources = new Map<
         string,
-        {artifact: ChatArtifact; messageId: string}
+        {artifact: ChatArtifact; messageId: string; messageStatus: ChatMessageStatus}
     >();
 
     // Resolves in flight.
@@ -399,16 +406,24 @@ export class ChatArtifactRegistry extends HoistBase {
                     ? {
                           state: 'resolved',
                           messageId: message.id,
-                          artifactId: this.addResolved(resolved, message.id),
+                          messageStatus: message.status,
+                          artifactId: this.addResolved(resolved, message),
                           error: null
                       }
-                    : {state: 'missing', messageId: message.id, artifactId: null, error: null}
+                    : {
+                          state: 'missing',
+                          messageId: message.id,
+                          messageStatus: message.status,
+                          artifactId: null,
+                          error: null
+                      }
             );
         } catch (e) {
             if (signal.aborted) return;
             this.setResolution(key, {
                 state: 'failed',
                 messageId: message.id,
+                messageStatus: message.status,
                 artifactId: null,
                 error: e
             });
@@ -423,11 +438,15 @@ export class ChatArtifactRegistry extends HoistBase {
      * that id. A changed artifact under the same id drops the rows leased for it, as `add()` does.
      */
     @action
-    private addResolved(resolved: ChatArtifact, messageId: string): string {
-        const id = RESOLVED_ID_PREFIX + JSON.stringify([messageId, resolved.id]),
+    private addResolved(resolved: ChatArtifact, message: ChatMessage): string {
+        const id = RESOLVED_ID_PREFIX + JSON.stringify([message.id, resolved.id]),
             artifact = {...resolved, id},
             prior = getOwn(this.artifacts, id);
-        this.resolvedSources.set(id, {artifact: resolved, messageId});
+        this.resolvedSources.set(id, {
+            artifact: resolved,
+            messageId: message.id,
+            messageStatus: message.status
+        });
         if (prior && isSameArtifact(prior, artifact)) return id;
         this.artifacts = {...this.artifacts, [id]: artifact};
         if (prior) this.dropLeasedRows(it => it === id);

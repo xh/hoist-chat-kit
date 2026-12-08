@@ -805,7 +805,8 @@ dataSource: {
 
 `clear()` and `loadMessages()` of another thread forget resolved references, so a reopened thread
 resolves each one again as it shows. A reload of the same thread, such as the thread layer's check
-on a server turn, keeps those of the messages it still holds.
+on a server turn, keeps those of the messages it still holds, if their status has not changed.
+That needs a store that saves the kit's message ids.
 
 #### Inline rows
 

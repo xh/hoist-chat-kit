@@ -713,6 +713,7 @@ describe('ChatArtifactRegistry', () => {
             expect(registry.getResolution('gone.csv', 'm1')).toEqual({
                 state: 'missing',
                 messageId: 'm1',
+                messageStatus: 'complete',
                 artifactId: null,
                 error: null
             });
@@ -787,7 +788,7 @@ describe('ChatArtifactRegistry', () => {
             calls[0].resolve();
             await lease.whenReadyAsync();
 
-            registry.clear({keepResolvedIn: ['m1']});
+            registry.clear({keepResolvedIn: [reply('m1')]});
 
             expect(registry.get(kept).totalRows).toBe(50);
             expect(lease.isStale).toBe(false);
@@ -798,6 +799,29 @@ describe('ChatArtifactRegistry', () => {
             // A resolve in flight is aborted and forgotten, to run again.
             expect(resolves[3].spec.signal.aborted).toBe(true);
             expect(registry.getResolution('late.csv', 'm1')).toBeNull();
+        });
+
+        it('forgets what a message resolved once its status changes', async () => {
+            const {dataSource, resolves} = resolvingSource(),
+                registry = createRegistry({dataSource}),
+                failed = new ChatMessage({id: 'm1', role: 'assistant', status: 'error'});
+            registry.resolve('trades.csv', failed);
+            registry.resolve('other.csv', failed);
+            resolves[0].resolve(null);
+            resolves[1].resolve(wide('other@v1', 5));
+            await flush();
+            const other = registry.getResolution('other.csv', 'm1').artifactId;
+
+            registry.clear({keepResolvedIn: [failed]});
+            expect(registry.getResolution('trades.csv', 'm1').state).toBe('missing');
+
+            // The run finished on the server, and the reload brings the reply back complete.
+            registry.clear({keepResolvedIn: [reply('m1')]});
+            expect(registry.getResolution('trades.csv', 'm1')).toBeNull();
+            expect(registry.get(other)).toBeNull();
+
+            registry.resolve('trades.csv', reply('m1'));
+            expect(resolves).toHaveLength(3);
         });
 
         it('aborts resolves in flight when destroyed', () => {

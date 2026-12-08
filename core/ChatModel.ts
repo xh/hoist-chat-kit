@@ -2035,7 +2035,7 @@ export class ChatModel extends HoistModel implements ChatComposerHost, ChatTrans
             );
         }
         // A reload of the same thread keeps what its replies resolved, as a side panel may show it.
-        this.artifacts.clear(isSameThread ? {keepResolvedIn: this.messages.map(it => it.id)} : {});
+        this.artifacts.clear(isSameThread ? {keepResolvedIn: this.messages} : {});
         this.addArtifactsOf(this.messages);
         this._agentState = toAgentState(agentState);
         this.feedbackDrafts = {};
