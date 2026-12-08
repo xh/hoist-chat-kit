@@ -179,11 +179,15 @@ describe('toOpenUiLibrary', () => {
                 ]
             }),
             {components} = toOpenUiLibrary(catalog, {root: 'stack'}),
-            formats = '"number" | "percent" | "currency" | "none"';
+            names =
+                '"number" | "thousands" | "millions" | "billions" | "quantity" | "price" | "percent"',
+            formats = `${names} | {name: string; precision?: "auto" | number; prefix?: string; `;
 
         expect(components.StatCardStrip.signature).toContain(
-            `StatCardStrip(cards: {label: string; value: number | string; format?: ${formats}; ` +
-                'decimals?: number; delta?: number;'
+            `StatCardStrip(cards: {label: string; value: number | string; format?: ${formats}`
+        );
+        expect(components.StatCardStrip.signature).toContain(
+            'colorSpec?: boolean}; delta?: number;'
         );
         expect(components.StatCardStrip.signature).toContain('; trend?: number[]}[])');
         expect(components.Chart.signature).toContain(
@@ -193,8 +197,7 @@ describe('toOpenUiLibrary', () => {
             'series: {name: string; data: (number | (number | string)[])[]}[]'
         );
         expect(components.RecordCard.signature).toContain(
-            `fields: {label: string; value: number | string; format?: ${formats}; ` +
-                'decimals?: number}[]'
+            `fields: {label: string; value: number | string; format?: ${formats}`
         );
     });
 
@@ -208,8 +211,8 @@ describe('toOpenUiLibrary', () => {
         expect(description).toBe(chatUiStatCardStripSpec().description);
         expect(props).toMatch(/^Props: /);
         expect(props).toContain(
-            'cards[].value: A number, or short text shown as is. Send the full number - a ' +
-                'large value is shown in a compact form, such as $48.5B.'
+            'cards[].value: A number, or short text shown as is. Send the full number - with ' +
+                'the number format, a large value shows in a compact form, such as $48.5B.'
         );
         expect(props).toContain('; cards[].delta: Change in the value');
         // A prop with no description is left out.

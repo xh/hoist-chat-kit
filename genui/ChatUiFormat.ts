@@ -1,7 +1,8 @@
 import type {PlainObject} from '@xh/hoist/core';
 import {type FormatRef, Formats} from '@xh/hoist/format';
-import {find, isEmpty, isPlainObject, isString, omit} from 'lodash';
+import {find, isEmpty, isPlainObject, isString} from 'lodash';
 import type {ReactNode} from 'react';
+import {getFormatName, registerFormatSchema, withFormatOptions} from './impl/formatSupport';
 
 /**
  * The type of value a format applies to: `number` for the number formats, such as `millions` or
@@ -75,11 +76,15 @@ export function chatUiFormatSchema(opts: ChatUiFormatSchemaOptions = {}): PlainO
                 {
                     type: 'object',
                     required: ['name'],
-                    properties: {name: {type: 'string', enum: names}, ...options}
+                    // The names are listed once, in the first branch, to keep the prompt short.
+                    properties: {
+                        name: {type: 'string', description: 'A name, as above.'},
+                        ...options
+                    }
                 }
             ]
         };
-    FORMAT_SCHEMAS.set(ret, type);
+    registerFormatSchema(ret, type);
     return ret;
 }
 
@@ -132,70 +137,8 @@ export function fmtChatUiValue<O extends ChatUiFormatOutput = 'node'>(
 }
 
 //------------------
-// Internal helpers
-//------------------
-/**
- * True if a schema is one that {@link chatUiFormatSchema} returned. A copy of one is not.
- * @internal
- */
-export function isChatUiFormatSchema(schema: unknown): boolean {
-    return isPlainObject(schema) && FORMAT_SCHEMAS.has(schema as object);
-}
-
-/**
- * Hoist's check of a format reference, in place of the JSON Schema, for a schema that
- * {@link chatUiFormatSchema} returned - for the `check` option of `validateSchema()`. Null for any
- * other schema.
- * @internal
- */
-export function checkFormatSchema(value: unknown, schema: PlainObject, path: string): string[] {
-    if (!isChatUiFormatSchema(schema)) return null;
-    const type = FORMAT_SCHEMAS.get(schema);
-    return Formats.validate(value, {path, type: type ?? undefined});
-}
-
-/**
- * The name of a format reference, or null for none.
- * @internal
- */
-export function getFormatName(format: unknown): string {
-    if (isString(format)) return format;
-    return isPlainObject(format) && isString((format as PlainObject).name)
-        ? (format as PlainObject).name
-        : null;
-}
-
-/**
- * A format reference with options over its own - as an object, whatever the reference was.
- * @internal
- */
-export function withFormatOptions(format: FormatRef, opts: PlainObject): FormatRef {
-    const name = getFormatName(format) ?? 'number',
-        own = isPlainObject(format) ? omit(format as PlainObject, 'name') : {};
-    return {name, ...own, ...opts};
-}
-
-/**
- * A format reference if it is valid for the type, else the fallback - for a format that comes
- * with data, such as the format of an artifact's column, that the catalog has not checked.
- * @internal
- */
-export function toValidFormat(
-    format: unknown,
-    type: ChatUiFormatType,
-    fallback: FormatRef
-): FormatRef {
-    return format != null && isEmpty(Formats.validate(format, {type}))
-        ? (format as FormatRef)
-        : fallback;
-}
-
-//------------------
 // Implementation
 //------------------
-// The schemas this module returned, with the type of each, or null for either type.
-const FORMAT_SCHEMAS = new WeakMap<object, ChatUiFormatType>();
-
 const DESCRIPTIONS: Record<ChatUiFormatType | 'any', string> = {
     number:
         'Number format: a name, or {name, ...options}. thousands, millions and billions scale ' +

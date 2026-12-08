@@ -59,18 +59,29 @@ describe('chatUiProgressBarSpec', () => {
     it('shows a whole percent of the maximum, or the value and the maximum in a format', () => {
         const bars: ChatUiProgressBarSpecProps[] = [
             {label: 'Storage', value: 72},
-            {label: 'Budget', value: 7200, max: 10000, format: 'currency'},
+            {label: 'Budget', value: 7200, max: 10000, format: {name: 'number', prefix: '$'}},
             {label: 'Rows', value: 1500000, max: 4000000, format: 'number'},
-            {label: 'Share', value: 0.425, format: 'percent'},
+            {label: 'Share', value: 0.425, format: {name: 'percent', precision: 1}},
             {label: 'Goal', value: 0.2, max: 0.5, format: 'percent'}
         ];
 
-        expect(figures(bars)).toEqual(['72%', '$7,200 of $10,000', '1.5M of 4M', '42.5%', '40%']);
+        expect(figures(bars)).toEqual([
+            '72%',
+            '$7,200 of $10,000',
+            '1.5M of 4M',
+            '42.5%',
+            '40.00%'
+        ]);
         expect(widths(bars)).toEqual(['72%', '72%', '37.5%', '42.5%', '40%']);
     });
 
     it('gives the bar its figure as its value text, for screen readers', () => {
-        renderBar({label: 'Budget', value: 7200, max: 10000, format: 'currency'});
+        renderBar({
+            label: 'Budget',
+            value: 7200,
+            max: 10000,
+            format: {name: 'number', prefix: '$'}
+        });
 
         expect(
             screen.getByRole('progressbar', {name: 'Budget'}).getAttribute('aria-valuetext')
@@ -83,7 +94,7 @@ describe('chatUiProgressBarSpec', () => {
             {label: 'Used', value: 1971747900, max: 7915888800, format: 'percent'}
         ]);
 
-        expect(bar.figure).toBe('24.9%');
+        expect(bar.figure).toBe('24.91%');
         expect(parseFloat(bar.width)).toBeCloseTo(24.9, 1);
     });
 
@@ -120,7 +131,13 @@ describe('chatUiProgressBarSpec', () => {
         ).toBeNull();
 
         const {container, unmount} = renderBar(
-            {label: 'Budget', value: 7200, max: 10000, format: 'currency', intent: 'warn' as any},
+            {
+                label: 'Budget',
+                value: 7200,
+                max: 10000,
+                format: {name: 'number', prefix: '$'},
+                intent: 'warn' as any
+            },
             true
         );
         expect(container.querySelector('.xh-progress-bar__value').textContent).toBe(

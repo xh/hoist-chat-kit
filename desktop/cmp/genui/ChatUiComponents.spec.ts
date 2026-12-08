@@ -104,10 +104,19 @@ describe('generative UI components', () => {
 
         it('shows a large value in a compact form, with the full value in a tooltip', () => {
             renderStrip({
-                cards: [{label: 'Market cap', value: 48500000000, format: 'currency'}]
+                cards: [
+                    {
+                        label: 'Market cap',
+                        value: 48500000000,
+                        format: {name: 'number', prefix: '$', precision: 2}
+                    },
+                    {label: 'Notional', value: 4200000000, format: 'millions'}
+                ]
             });
 
             expect(screen.getByText('$48.5B').getAttribute('title')).toBe('$48,500,000,000.00');
+            // Only the plain number format compacts. A scaled format shows as the model chose.
+            expect(screen.getByText('4,200').getAttribute('title')).toBeNull();
         });
 
         it('shows only complete figures while the props stream', () => {
@@ -155,9 +164,9 @@ describe('generative UI components', () => {
             });
 
             const names = screen.getAllByRole('img').map(it => it.getAttribute('aria-label'));
-            expect(names).toEqual(['up 1.2%', 'down 400K', 'unchanged']);
+            expect(names).toEqual(['up 1.20%', 'down 400K', 'unchanged']);
             // StatCard shows a cut-off delta's text in a tooltip, which holds no words.
-            expect(container.querySelector('.xh-stat-card__sub-value').textContent).toBe('▴1.2%');
+            expect(container.querySelector('.xh-stat-card__sub-value').textContent).toBe('▴1.20%');
         });
 
         it('draws a trend as a Hoist Sparkline under the value, after the label of the delta', () => {
@@ -166,7 +175,7 @@ describe('generative UI components', () => {
                     {
                         label: 'Revenue',
                         value: 1250000,
-                        format: 'currency',
+                        format: {name: 'number', prefix: '$'},
                         delta: 0.04,
                         deltaFormat: 'percent',
                         deltaLabel: 'vs Q2',
@@ -375,7 +384,7 @@ describe('generative UI components', () => {
                 chatUiRecordCard({
                     title: 'Acme Corp',
                     fields: [
-                        {label: 'Exposure', value: 4200000, format: 'currency', decimals: 0},
+                        {label: 'Exposure', value: 4200000, format: {name: 'number', prefix: '$'}},
                         {label: 'Rating', value: 'A+'},
                         {label: 'Owner', value: ' '}
                     ],

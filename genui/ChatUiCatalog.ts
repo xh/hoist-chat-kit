@@ -95,7 +95,7 @@ import type {ChatUiCallBudget} from './ChatUiCallBudget';
 import {getCallBudget} from './impl/callBudget';
 import {isAllowedUrl, parseWebUrl} from '../impl/UrlUtils';
 import {hashJson} from './impl/hash';
-import {checkFormatSchema} from './ChatUiFormat';
+import {checkFormatSchema} from './impl/formatSupport';
 import {
     findSchemaProblems,
     formatError,

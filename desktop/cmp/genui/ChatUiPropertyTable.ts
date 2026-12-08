@@ -1,11 +1,11 @@
 import {propertyTable} from '@xh/hoist/cmp/propertytable';
 import {dropRight, isEmpty, isInteger} from 'lodash';
-import type {ChatUiComponentSpec} from '../../../genui';
-import {CHAT_UI_DECIMALS_SCHEMA, CHAT_UI_NUMBER_FORMAT_SCHEMA} from './ChatUiFormat';
+import type {FormatRef} from '@xh/hoist/format';
+import {chatUiFormatSchema, type ChatUiComponentSpec} from '../../../genui';
 import {CHAT_UI_INTENTS} from './impl/ChatUiIntents';
 import {takeItems, withMoreNote} from './impl/ChatUiMore';
 import {toPropertyTableEntry} from './impl/ChatUiPropertyEntries';
-import type {ChatUiIntent, ChatUiNumberFormat, ChatUiSpecOptions} from './Types';
+import type {ChatUiIntent, ChatUiSpecOptions} from './Types';
 import './ChatUiPropertyTable.scss';
 
 /** One labeled value of a property table component, as written by the model. */
@@ -19,11 +19,8 @@ export interface ChatUiPropertyTableEntry {
      */
     value?: number | string | boolean;
 
-    /** How a numeric value displays. Default `number`. */
-    format?: ChatUiNumberFormat;
-
-    /** Decimal places for a numeric value. Default suits the value and the format. */
-    decimals?: number;
+    /** How a numeric value displays: a Hoist format reference. Default `number`. */
+    format?: FormatRef;
 
     /** Color of the value, to flag a status - for example `danger`. Default `none`. */
     intent?: ChatUiIntent;
@@ -82,8 +79,7 @@ export function chatUiPropertyTableSpec(
                                 maxLength: 200,
                                 description: 'A number, a boolean, or text shown as is.'
                             },
-                            format: CHAT_UI_NUMBER_FORMAT_SCHEMA,
-                            decimals: CHAT_UI_DECIMALS_SCHEMA,
+                            format: chatUiFormatSchema({type: 'number'}),
                             intent: {
                                 enum: CHAT_UI_INTENTS,
                                 description: 'Color of the value, to flag a status.'
@@ -122,7 +118,11 @@ export function chatUiPropertyTableSpec(
         example: {
             entries: [
                 {label: 'Counterparty', value: 'Acme Corp'},
-                {label: 'Exposure', value: 4200000, format: 'currency', decimals: 0},
+                {
+                    label: 'Exposure',
+                    value: 4200000,
+                    format: {name: 'millions', prefix: '$', label: true}
+                },
                 {label: 'Status', value: 'Under review', intent: 'warning'}
             ]
         }

@@ -88,10 +88,9 @@ describe('chatUiTreeMapSpec', () => {
         onTestFinished(() => processData.mockRestore());
         render(
             chatUiTreeMap({
-                format: 'currency',
-                decimals: 0,
+                format: {name: 'number', prefix: '$', precision: 0},
                 heatLabel: 'Day <change>',
-                heatFormat: 'percent',
+                heatFormat: {name: 'percent', precision: 1},
                 nodes: [
                     {label: 'Rates', value: 4200000, heat: 0.012},
                     {label: 'FX', value: 1100000}
@@ -109,6 +108,8 @@ describe('chatUiTreeMapSpec', () => {
         expect(tooltips[0]).toContain('$4,200,000');
         expect(tooltips[0]).toContain('Day &lt;change&gt;:');
         expect(tooltips[0]).toContain('1.2%');
+        // The heat shows its sign with Hoist's arrow glyph.
+        expect(tooltips[0]).toContain('▴');
         // A box with no heat names none.
         expect(tooltips[1]).toContain('$1,100,000');
         expect(tooltips[1]).not.toContain('Day');
@@ -200,6 +201,9 @@ describe('chatUiTreeMapSpec', () => {
             []
         );
         expect(catalog.validate('treeMap', {nodes: [node], heatFormat: 'bps'})).not.toEqual([]);
+        expect(
+            catalog.validate('treeMap', {nodes: [node], heatFormat: {name: 'percent', zeroPad: 1}})
+        ).toEqual([]);
         expect(catalog.validate('treeMap', {title: 'No boxes'})).not.toEqual([]);
     });
 });
