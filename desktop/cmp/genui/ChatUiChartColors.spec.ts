@@ -1,6 +1,7 @@
 import {fireEvent, render, screen, waitFor} from '@testing-library/react';
 import type {ReactElement} from 'react';
-import type {CategoryChartModel, TimeSeriesChartModel, XYChartModel} from '@xh/hoist/cmp/chart';
+import {CategoryChartModel} from '@xh/hoist/cmp/chart';
+import type {TimeSeriesChartModel, XYChartModel} from '@xh/hoist/cmp/chart';
 import type {ChartColor} from '@xh/hoist/cmp/chart';
 import {fragment} from '@xh/hoist/cmp/layout';
 import {hoistCmp, type HoistModel, type HoistProps, type PlainObject, uses} from '@xh/hoist/core';
@@ -150,6 +151,44 @@ describe('chart colors by value', () => {
             );
 
             expect(models()[0].categoryColors).toBeNull();
+        });
+
+        // The kit keeps a copy of Hoist's rule for where categoryColors applies. Hoist logs the key
+        // where it does not, so a drift between the two shows here.
+        it('sets category colors only where Hoist applies them, for every chart type', () => {
+            ChatUiChart.defaults.valueColors = {sector: SECTOR_COLORS};
+            const warn = vi.spyOn(CategoryChartModel.prototype, 'logWarn'),
+                models = trackChartModels<CategoryChartModel>();
+            onTestFinished(() => warn.mockRestore());
+            const types = [
+                    'column',
+                    'bar',
+                    'line',
+                    'spline',
+                    'area',
+                    'areaspline',
+                    'pie',
+                    'waterfall'
+                ],
+                seriesSets = [['pnl'], ['pnl', {field: 'pnl', name: 'P&L 2'}]],
+                colored: string[] = [];
+            types.forEach(type =>
+                seriesSets.forEach(series => {
+                    renderInHost(
+                        chatUiCategoryChart({
+                            title: 'P&L',
+                            categoryField: 'sector',
+                            type,
+                            series,
+                            rows: SECTOR_ROWS
+                        } as PlainObject)
+                    );
+                    if (models().at(-1)?.categoryColors) colored.push(`${type}:${series.length}`);
+                })
+            );
+
+            expect(colored).toEqual(['column:1', 'bar:1', 'pie:1']);
+            expect(JSON.stringify(warn.mock.calls)).not.toContain('categoryColors');
         });
 
         it('colors a split series, and sets no category colors for it', () => {

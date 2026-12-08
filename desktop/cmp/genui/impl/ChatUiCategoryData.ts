@@ -128,7 +128,7 @@ function takesCategoryColors(type: CategoryChartType, series: CategorySeriesSpec
     const [it] = series,
         // A bar chart draws its series as inverted columns.
         seriesType = it.type ?? (type === 'bar' ? 'column' : (type ?? 'column'));
-    return !it.splitBy && it.colorBy !== 'sign' && seriesType === 'column';
+    return isNil(it.splitBy) && it.colorBy !== 'sign' && seriesType === 'column';
 }
 
 function toBaseCategoryChartSpec(
