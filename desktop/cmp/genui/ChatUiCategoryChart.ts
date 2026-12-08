@@ -178,6 +178,12 @@ export interface ChatUiCategoryChartSpecOptions extends ChatUiSpecOptions {
     valueColors?: ChatUiValueColors;
 
     /**
+     * Most series one split series draws, for this spec's charts. Replaces
+     * `ChatUiChart.defaults.splitLimit`.
+     */
+    splitLimit?: number;
+
+    /**
      * Height of the chart body, in pixels. Default the `--xh-chat-chart-height` CSS variable: 220
      * px, and 160 px at compact density.
      */
@@ -211,7 +217,8 @@ export function chatUiCategoryChartSpec(
             maxRows = 5_000,
             maxSeries = 8,
             height = null,
-            valueColors
+            valueColors,
+            splitLimit
         } = opts,
         seriesTypes = getOfferedSeriesTypes(
             CATEGORY_SERIES_TYPES,
@@ -323,6 +330,7 @@ export function chatUiCategoryChartSpec(
                 registry: artifacts,
                 maxRows: CHAT_UI_CHART_DEFAULTS.maxRows,
                 valueColors,
+                splitLimit,
                 isPartial,
                 isLoading,
                 height,
@@ -437,6 +445,7 @@ class ChatUiCategoryChartLocalModel extends ChatUiChartCardModel<CategoryChartMo
             title: props.title,
             maxRows: props.maxRows,
             valueColors: this.valueColors,
+            splitLimit: this.splitLimit,
             onStateChange: ({type, stacking}) => this.applyState(type, stacking)
         };
         this.expand(request, opener);
@@ -460,7 +469,8 @@ class ChatUiCategoryChartLocalModel extends ChatUiChartCardModel<CategoryChartMo
     protected override toSpec(frame: ChatDataFrame): CategoryChartSpec {
         return toCategoryChartSpec(omit(this.props, CHART_CARD_PROPS), {
             frame,
-            valueColors: this.valueColors
+            valueColors: this.valueColors,
+            splitLimit: this.splitLimit
         });
     }
 
@@ -486,7 +496,11 @@ class ChatUiCategoryChartLocalModel extends ChatUiChartCardModel<CategoryChartMo
             this.withState(
                 toCategoryChartSpec(
                     {...omit(props, CHART_CARD_PROPS), type, stacking} as PlainObject,
-                    {frame: this.chartInput?.frame, valueColors: this.valueColors}
+                    {
+                        frame: this.chartInput?.frame,
+                        valueColors: this.valueColors,
+                        splitLimit: this.splitLimit
+                    }
                 )
             )
         );

@@ -73,7 +73,11 @@ class ChatUiXYChartViewLocalModel extends ChatUiChartViewModel<XYChartModel, Cha
     protected override createChartModel(rows: ChatDataFrame): XYChartModel {
         const {props} = this;
         return new XYChartModel({
-            ...toXYChartSpec(props, {frame: rows, valueColors: this.valueColors}),
+            ...toXYChartSpec(props, {
+                frame: rows,
+                valueColors: this.valueColors,
+                splitLimit: this.splitLimit
+            }),
             store: toChartStoreConfig(rows, getXYStoreTypes(rows.columns, props.xField))
         });
     }

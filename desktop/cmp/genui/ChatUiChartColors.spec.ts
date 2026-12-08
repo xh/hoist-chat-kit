@@ -35,6 +35,7 @@ describe('chart colors by value', () => {
     afterEach(() => {
         vi.unstubAllGlobals();
         ChatUiChart.defaults.valueColors = null;
+        ChatUiChart.defaults.splitLimit = 20;
     });
 
     it('has no colors by default, and gives the model no way to write them', () => {
@@ -222,6 +223,86 @@ describe('chart colors by value', () => {
                 undefined,
                 STRATEGY_COLORS
             ]);
+        });
+    });
+
+    describe('split limit', () => {
+        it('defaults to 20, and gives the model no way to write it', () => {
+            expect(ChatUiChart.defaults.splitLimit).toBe(20);
+            [chatUiTimeSeriesChartSpec(), chatUiCategoryChartSpec(), chatUiXYChartSpec()].forEach(
+                spec => expect(JSON.stringify(spec.props)).not.toContain('splitLimit')
+            );
+        });
+
+        it('takes the app default in the chart and in its note', () => {
+            ChatUiChart.defaults.splitLimit = 2;
+            const models = trackChartModels<XYChartModel>();
+            renderInHost(chatUiXYChart({...xyProps(), series: [{field: 'ret', splitBy: 'fund'}]}));
+
+            const [model] = models();
+            expect(model.series[0].splitLimit).toBe(2);
+            expect(model.resolvedSeries).toHaveLength(2);
+            expect(screen.getByText('fund has 3 values - showing the first 2')).toBeTruthy();
+        });
+
+        it("passes the card's limit to the expanded chart", async () => {
+            const sidePanel = new ChatSidePanelModel();
+            onTestFinished(() => sidePanel.destroy());
+            renderInHost(
+                chatUiXYChart({
+                    ...xyProps(),
+                    series: [{field: 'ret', splitBy: 'fund'}],
+                    splitLimit: 2
+                }),
+                {sidePanel}
+            );
+            fireEvent.click(screen.getByRole('button', {name: 'Expand Funds'}));
+
+            const request = sidePanel.request as ChatXYChartRequest;
+            expect(request.splitLimit).toBe(2);
+            expect(request.props.splitLimit).toBeUndefined();
+
+            const {modelRef, views} = trackViews<XYChartModel>();
+            renderInHost(chatUiXYChartView({request, modelRef}));
+            await waitFor(() => expect(views[0]?.chartModel).toBeTruthy());
+            expect(views[0].chartModel.resolvedSeries).toHaveLength(2);
+            expect(views[0].notes).toEqual(['fund has 3 values - showing the first 2']);
+        });
+
+        it('takes a spec option over the app default', async () => {
+            ChatUiChart.defaults.splitLimit = 5;
+            const models = trackChartModels<XYChartModel>();
+            renderSpec(chatUiXYChartSpec({splitLimit: 1}));
+            renderSpec(chatUiXYChartSpec());
+
+            await vi.waitFor(() => expect(models()).toHaveLength(2));
+            expect(models().map(it => it.series[0].splitLimit)).toEqual([1, 5]);
+            expect(models()[0].resolvedSeries).toHaveLength(1);
+        });
+
+        it('applies to the time series and category charts', () => {
+            ChatUiChart.defaults.splitLimit = 1;
+            const models = trackChartModels();
+            renderInHost(
+                chatUiTimeSeriesChart({
+                    title: 'NAV',
+                    timeField: 'date',
+                    series: [{field: 'nav', splitBy: 'fund'}],
+                    rows: NAV_ROWS
+                })
+            );
+            renderInHost(
+                chatUiCategoryChart({
+                    title: 'P&L',
+                    categoryField: 'desk',
+                    series: [{field: 'pnl', splitBy: 'sector'}],
+                    rows: SECTOR_ROWS
+                })
+            );
+
+            expect(models().map(it => it.resolvedSeries.length)).toEqual([1, 1]);
+            expect(screen.getByText('fund has 2 values - showing the first 1')).toBeTruthy();
+            expect(screen.getByText('sector has 2 values - showing the first 1')).toBeTruthy();
         });
     });
 });

@@ -114,7 +114,8 @@ class ChatUiTimeSeriesChartViewLocalModel extends ChatUiChartViewModel<
             ...toTimeSeriesSpec(this.props, {
                 isExpanded: true,
                 frame: rows,
-                valueColors: this.valueColors
+                valueColors: this.valueColors,
+                splitLimit: this.splitLimit
             }),
             rebase: toRebase(this.props.rebase),
             store: toChartStoreConfig(rows)

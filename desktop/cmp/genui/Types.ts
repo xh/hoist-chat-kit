@@ -102,6 +102,14 @@ export interface ChatUiChartDefaults {
      * model never writes colors. Read as each chart draws. Default null, for none.
      */
     valueColors: ChatUiValueColors;
+
+    /**
+     * Most series one split series draws, one per value of its `splitBy`, in order of first
+     * appearance. A chart with more values draws the first ones and says so in its footer. Applies
+     * to the time series, category and XY charts. A spec's `splitLimit` option overrides it. Read
+     * as each chart draws. Default 20.
+     */
+    splitLimit: number;
 }
 
 /**

@@ -20,6 +20,7 @@ import {Highcharts} from '@xh/hoist/kit/highcharts';
 import {throwIf} from '@xh/hoist/utils/js';
 import type {StoreConfig} from '@xh/hoist/data';
 import {LocalDate} from '@xh/hoist/utils/datetime';
+import {CHAT_UI_CHART_DEFAULTS} from './ChatUiDefaults';
 import {
     applyDataView,
     CHAT_DATA_ROW_ID,
@@ -373,13 +374,6 @@ export function getChartFrameFields(
 }
 
 /**
- * Most series one split series of a chart draws: one per value of its `splitBy`, in order of
- * first appearance. The kit sets it as each split series' `splitLimit`.
- * @internal
- */
-export const CHART_SPLIT_LIMIT = 20;
-
-/**
  * Problems with rows that would draw a chart that looks right and is wrong: a key, such as a
  * category or a time, that two rows of one series hold, each with a value. Hoist keeps one point
  * per category, the last, and draws repeated times as a jagged line. So rows that hold one value
@@ -430,20 +424,24 @@ export function findRepeatedKeyProblems(
 }
 
 /**
- * Notes on split series with more values than {@link CHART_SPLIT_LIMIT}, whose other values the
- * chart does not draw, as in `fund has 25 values - showing the first 20`. Reads the rows that
- * pass the filter, with a value in the series' field.
+ * Notes on split series with more values than `splitLimit`, whose other
+ * values the chart does not draw, as in `fund has 25 values - showing the first 20`. Reads the
+ * rows that pass the filter, with a value in the series' field.
  * @internal
  */
-export function findSplitOverflowNotes(frame: ChatDataFrame, series: unknown[]): string[] {
+export function findSplitOverflowNotes(
+    frame: ChatDataFrame,
+    series: unknown[],
+    splitLimit: number
+): string[] {
     const notes = toSeriesShapes(series)
         .filter(it => it.splitBy)
         .map(({field, splitBy}) => {
             const count = new Set(
                 frame.rows.filter(row => isFinite(row[field])).map(row => toLabel(row[splitBy]))
             ).size;
-            return count > CHART_SPLIT_LIMIT
-                ? `${splitBy} has ${count} values - showing the first ${CHART_SPLIT_LIMIT}`
+            return count > splitLimit
+                ? `${splitBy} has ${count} values - showing the first ${splitLimit}`
                 : null;
         });
     return uniq(compact(notes));
@@ -520,8 +518,7 @@ export function toChartSeriesSpecs<T>(series: unknown[], keys: string[]): T[] {
         return [
             {
                 id,
-                ...omitBy(pick(spec, keys), isNil),
-                ...(spec.splitBy ? {splitLimit: CHART_SPLIT_LIMIT} : {})
+                ...omitBy(pick(spec, keys), isNil)
             } as T
         ];
     });
@@ -584,19 +581,24 @@ export function withColumnFormats<S extends {field?: string; format?: unknown}>(
 }
 
 /**
- * Series with the app's colors by value: a series split by a column of `valueColors` takes that
+ * Series with the app's split settings. Each split series takes `splitLimit`, default
+ * `ChatUiChart.defaults.splitLimit`. A series split by a column of `valueColors` takes that
  * column's colors as its `splitColors`. A series colored by sign takes none, as Hoist colors it
  * by sign alone.
  * @internal
  */
-export function withSplitColors<S extends {splitBy?: string; colorBy?: string}>(
+export function withSplitSettings<S extends {splitBy?: string; colorBy?: string}>(
     series: S[],
-    valueColors: ChatUiValueColors
+    opts: {valueColors?: ChatUiValueColors; splitLimit?: number}
 ): S[] {
-    if (!isArray(series) || isEmpty(valueColors)) return series;
+    if (!isArray(series)) return series;
+    const {valueColors, splitLimit = CHAT_UI_CHART_DEFAULTS.splitLimit} = opts;
     return series.map(it => {
+        if (!it.splitBy) return it;
         const splitColors = getValueColors(valueColors, it.splitBy);
-        return splitColors && it.colorBy !== 'sign' ? {...it, splitColors} : it;
+        return splitColors && it.colorBy !== 'sign'
+            ? {...it, splitLimit, splitColors}
+            : {...it, splitLimit};
     });
 }
 

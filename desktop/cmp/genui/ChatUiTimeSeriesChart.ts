@@ -196,6 +196,12 @@ export interface ChatUiTimeSeriesChartSpecOptions extends ChatUiSpecOptions {
     valueColors?: ChatUiValueColors;
 
     /**
+     * Most series one split series draws, for this spec's charts. Replaces
+     * `ChatUiChart.defaults.splitLimit`.
+     */
+    splitLimit?: number;
+
+    /**
      * Height of the chart body, in pixels. Default the `--xh-chat-chart-height` CSS variable: 220
      * px, and 160 px at compact density.
      */
@@ -226,7 +232,8 @@ export function chatUiTimeSeriesChartSpec(
         maxRows = 5_000,
         maxSeries = 8,
         height = null,
-        valueColors
+        valueColors,
+        splitLimit
     } = opts;
 
     return {
@@ -366,6 +373,7 @@ export function chatUiTimeSeriesChartSpec(
                 registry: artifacts,
                 maxRows: CHAT_UI_CHART_DEFAULTS.maxRows,
                 valueColors,
+                splitLimit,
                 isPartial,
                 isLoading,
                 height,
@@ -501,6 +509,7 @@ class ChatUiTimeSeriesChartLocalModel extends ChatUiChartCardModel<TimeSeriesCha
             title: props.title,
             maxRows: props.maxRows,
             valueColors: this.valueColors,
+            splitLimit: this.splitLimit,
             onStateChange: ({range, rebase}) =>
                 this.applyState(this.chartModel, range as ChatUiTimeSeriesRange, rebase)
         };
@@ -526,7 +535,8 @@ class ChatUiTimeSeriesChartLocalModel extends ChatUiChartCardModel<TimeSeriesCha
     protected override toSpec(frame: ChatDataFrame): TimeSeriesChartSpec {
         return toTimeSeriesSpec(omit(this.props, [...CHART_CARD_PROPS, ...STATE_PROPS]), {
             columns: frame.columns,
-            valueColors: this.valueColors
+            valueColors: this.valueColors,
+            splitLimit: this.splitLimit
         });
     }
 

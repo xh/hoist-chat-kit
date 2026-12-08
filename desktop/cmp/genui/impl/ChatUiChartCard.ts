@@ -64,6 +64,12 @@ export interface ChatUiChartCardProps extends HoistProps {
     /** Colors by value, for the card and the expanded chart. Default `ChatUiChart.defaults.valueColors`. */
     valueColors?: ChatUiValueColors;
 
+    /**
+     * Most series one split series draws, for the card and the expanded chart. Default
+     * `ChatUiChart.defaults.splitLimit`.
+     */
+    splitLimit?: number;
+
     /** True while the props stream - the card shows a placeholder until they are complete. */
     isPartial?: boolean;
 
@@ -90,6 +96,7 @@ export const CHART_CARD_PROPS = [
     'registry',
     'maxRows',
     'valueColors',
+    'splitLimit',
     'isPartial',
     'isLoading',
     'height',
@@ -132,6 +139,11 @@ export abstract class ChatUiChartCardModel<
     /** The colors by value the chart applies: the card's, else the app's default. */
     get valueColors(): ChatUiValueColors {
         return this.props.valueColors ?? CHAT_UI_CHART_DEFAULTS.valueColors;
+    }
+
+    /** Most series one split series draws: the card's, else the app's default. */
+    get splitLimit(): number {
+        return this.props.splitLimit ?? CHAT_UI_CHART_DEFAULTS.splitLimit;
     }
 
     /** How the chart reads rows passed inline: the fields it reads, and how to read each. */
@@ -204,7 +216,11 @@ export abstract class ChatUiChartCardModel<
     get notes(): string[] {
         const {chartInput} = this;
         return chartInput
-            ? findSplitOverflowNotes(chartInput.frame, (this.props as PlainObject).series)
+            ? findSplitOverflowNotes(
+                  chartInput.frame,
+                  (this.props as PlainObject).series,
+                  this.splitLimit
+              )
             : [];
     }
 

@@ -51,6 +51,11 @@ export abstract class ChatUiChartViewModel<
         return this.request.valueColors ?? CHAT_UI_CHART_DEFAULTS.valueColors;
     }
 
+    /** Most series one split series draws: the request's, else the app's default. */
+    get splitLimit(): number {
+        return this.request.splitLimit ?? CHAT_UI_CHART_DEFAULTS.splitLimit;
+    }
+
     /** Every loaded row, before the filter, with dates as epoch millis. Null until loaded. */
     @computed
     get frame(): ChatDataFrame {
@@ -92,7 +97,8 @@ export abstract class ChatUiChartViewModel<
         if (!frame || problem) return [];
         return findSplitOverflowNotes(
             filterChartFrame(frame, this.request.props),
-            (this.request.props as PlainObject).series
+            (this.request.props as PlainObject).series,
+            this.splitLimit
         );
     }
 

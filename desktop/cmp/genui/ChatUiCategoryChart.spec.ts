@@ -201,7 +201,7 @@ describe('chatUiCategoryChartSpec', () => {
             ).toEqual([
                 {id: 'pnl', field: 'pnl'},
                 {id: 'pnl-2', field: 'pnl', name: 'P&L', color: 'series3'},
-                {id: 'pnl-fund', field: 'pnl', splitBy: 'fund', splitLimit: 20},
+                {id: 'pnl-fund', field: 'pnl', splitBy: 'fund'},
                 {id: 'ret', field: 'ret', type: 'line', axis: 'pct'},
                 {id: 'pnl-3', field: 'pnl', colorBy: 'sign'}
             ]);

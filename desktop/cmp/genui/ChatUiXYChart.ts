@@ -189,6 +189,12 @@ export interface ChatUiXYChartSpecOptions extends ChatUiSpecOptions {
     valueColors?: ChatUiValueColors;
 
     /**
+     * Most series one split series draws, for this spec's charts. Replaces
+     * `ChatUiChart.defaults.splitLimit`.
+     */
+    splitLimit?: number;
+
+    /**
      * Height of the chart body, in pixels. Default the `--xh-chat-chart-height` CSS variable: 220
      * px, and 160 px at compact density.
      */
@@ -214,7 +220,14 @@ export interface ChatUiXYChartSpecOptions extends ChatUiSpecOptions {
 export function chatUiXYChartSpec(
     opts: ChatUiXYChartSpecOptions = {}
 ): ChatUiComponentSpec<ChatUiXYChartSpecProps> {
-    const {name = 'xyChart', maxRows = 5_000, maxSeries = 8, height = null, valueColors} = opts,
+    const {
+            name = 'xyChart',
+            maxRows = 5_000,
+            maxSeries = 8,
+            height = null,
+            valueColors,
+            splitLimit
+        } = opts,
         seriesTypes = getOfferedSeriesTypes(XY_SERIES_TYPES, opts.seriesTypes, 'chatUiXYChartSpec'),
         description = opts.description ?? getDescription(seriesTypes);
 
@@ -330,6 +343,7 @@ export function chatUiXYChartSpec(
                 registry: artifacts,
                 maxRows: CHAT_UI_CHART_DEFAULTS.maxRows,
                 valueColors,
+                splitLimit,
                 isPartial,
                 isLoading,
                 height
@@ -440,7 +454,8 @@ class ChatUiXYChartLocalModel extends ChatUiChartCardModel<XYChartModel> {
             props: omit(props, CHART_CARD_PROPS),
             title: props.title,
             maxRows: props.maxRows,
-            valueColors: this.valueColors
+            valueColors: this.valueColors,
+            splitLimit: this.splitLimit
         };
         this.expand(request, opener);
     }
@@ -459,7 +474,8 @@ class ChatUiXYChartLocalModel extends ChatUiChartCardModel<XYChartModel> {
     protected override toSpec(frame: ChatDataFrame): XYChartSpec {
         return toXYChartSpec(omit(this.props, CHART_CARD_PROPS), {
             frame,
-            valueColors: this.valueColors
+            valueColors: this.valueColors,
+            splitLimit: this.splitLimit
         });
     }
 

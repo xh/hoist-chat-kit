@@ -45,7 +45,7 @@ import {
     toChartSeriesSpecs,
     toCheckFields,
     withColumnFormats,
-    withSplitColors
+    withSplitSettings
 } from './ChatUiChartRows';
 import type {ChatUiValueColors} from '../Types';
 
@@ -137,6 +137,7 @@ export function toTimeSeriesSpec(
         frame?: ChatDataFrame;
         columns?: ChatDataColumn[];
         valueColors?: ChatUiValueColors;
+        splitLimit?: number;
     } = {}
 ): TimeSeriesChartSpec {
     const {isExpanded = false, frame = null, columns = frame?.columns ?? null} = opts,
@@ -144,7 +145,7 @@ export function toTimeSeriesSpec(
         ret = omitBy(
             {
                 timeField,
-                series: withSplitColors(toSeriesSpecs(series), opts.valueColors),
+                series: withSplitSettings(toSeriesSpecs(series), opts),
                 panes,
                 axes: toAxisSpecs(props),
                 rebase: toRebase(rebase),

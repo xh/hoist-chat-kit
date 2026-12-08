@@ -29,7 +29,7 @@ import {
     toChartSeriesSpecs,
     toCheckFields,
     withColumnFormats,
-    withSplitColors
+    withSplitSettings
 } from './ChatUiChartRows';
 import type {ChatUiValueColors} from '../Types';
 import type {ChatDataFrame} from '../../../../genui';
@@ -51,7 +51,7 @@ export function toXYSeriesSpecs(series: ChatUiXYChartSpecProps['series']): XYSer
  */
 export function toXYChartSpec(
     props: Partial<ChatUiXYChartSpecProps>,
-    opts: {frame?: ChatDataFrame; valueColors?: ChatUiValueColors} = {}
+    opts: {frame?: ChatDataFrame; valueColors?: ChatUiValueColors; splitLimit?: number} = {}
 ): XYChartSpec {
     const {xField, labelField, valueLines, xLines, subtitle} = props,
         ret = omitBy(
@@ -60,7 +60,7 @@ export function toXYChartSpec(
                 xAxis: toXAxisSpec(props.xAxis),
                 labelField,
                 axes: toValueAxisSpecs(props.axes),
-                series: withSplitColors(toXYSeriesSpecs(props.series), opts.valueColors),
+                series: withSplitSettings(toXYSeriesSpecs(props.series), opts),
                 valueLines,
                 xLines,
                 subtitle

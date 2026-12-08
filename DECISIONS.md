@@ -170,6 +170,7 @@ still in force, with their amendments. Do not read the whole file.
 | [D148](#d148-one-rule-plans-every-load-by-reference) | One rule plans every load by reference | Accepted |
 | [D149](#d149-an-xy-chart-spec-beside-the-time-series-and-category-charts) | An XY chart spec beside the time series and category charts | Accepted |
 | [D150](#d150-the-app-colors-values-by-column-not-the-model) | The app colors values by column, not the model | Accepted |
+| [D151](#d151-the-app-sets-the-split-limit) | The app sets the split limit | Accepted |
 
 ## D1. A standalone package that follows Hoist's own conventions
 
@@ -3513,3 +3514,21 @@ column, one setting covers a split in any chart and a pie's slices.
   way to drop one. Replace is simpler, and no app has asked for a merge.
 - Category colors on column and bar charts. Hoist supports them only in a pie. Ask Hoist if an app
   needs them.
+
+## D151. The app sets the split limit
+
+**Status.** Accepted.
+
+**Decision.** `ChatUiChart.defaults.splitLimit`, default 20, sets the most series one `splitBy`
+draws in the time series, category and XY charts. A spec's `splitLimit` option replaces it, as
+`valueColors` does. The kit writes the one value into each split series' Hoist `splitLimit` and
+into the footer note, so the two agree. The expanded chart takes the card's limit in its request.
+The model cannot set it.
+
+**Why.** Hoist already takes a `splitLimit` per series. The kit wrote a fixed 20 into every split
+series, so no app could change it. 20 is Hoist's own default.
+
+**Alternatives.**
+
+- A count of dropped values from Hoist, for the note. The kit counts the values itself, from the
+  same rows and the same limit, so it needs no new Hoist API.

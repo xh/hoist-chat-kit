@@ -40,7 +40,7 @@ import {
     toChartSeriesSpecs,
     toCheckFields,
     withColumnFormats,
-    withSplitColors
+    withSplitSettings
 } from './ChatUiChartRows';
 import type {ChatUiValueColors} from '../Types';
 
@@ -90,9 +90,9 @@ export function toCategorySeriesSpecs(
  */
 export function toCategoryChartSpec(
     props: Partial<ChatUiCategoryChartSpecProps>,
-    opts: {frame?: ChatDataFrame; valueColors?: ChatUiValueColors} = {}
+    opts: {frame?: ChatDataFrame; valueColors?: ChatUiValueColors; splitLimit?: number} = {}
 ): CategoryChartSpec {
-    const ret = toBaseCategoryChartSpec(props, toChartType(props.type), opts.valueColors);
+    const ret = toBaseCategoryChartSpec(props, toChartType(props.type), opts);
     return opts.frame ? withCategoryColumnFormats(ret, opts.frame) : ret;
 }
 
@@ -120,16 +120,17 @@ function withCategoryColumnFormats(
 function toBaseCategoryChartSpec(
     props: Partial<ChatUiCategoryChartSpecProps>,
     type: CategoryChartType,
-    valueColors: ChatUiValueColors
+    opts: {valueColors?: ChatUiValueColors; splitLimit?: number}
 ): CategoryChartSpec {
-    const {categoryField, series, valueLines} = props;
+    const {categoryField, series, valueLines} = props,
+        {valueColors} = opts;
     return omitBy(
         {
             categoryField,
             categoryTitle: '',
             type,
             categoryColors: type === 'pie' ? getValueColors(valueColors, categoryField) : null,
-            series: withSplitColors(toCategorySeriesSpecs(series, type), valueColors),
+            series: withSplitSettings(toCategorySeriesSpecs(series, type), opts),
             axes: toAxisSpecs(props),
             stacking: toStacking(props.stacking),
             valueLines,

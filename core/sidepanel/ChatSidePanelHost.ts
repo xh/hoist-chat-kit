@@ -104,6 +104,11 @@ export interface ChatTimeSeriesChartRequest {
      */
     valueColors?: Record<string, Record<string, ChartColor>>;
 
+    /**
+     * Most series one split series draws - the card's. Default `ChatUiChart.defaults.splitLimit`.
+     */
+    splitLimit?: number;
+
     /** Title for the panel - the card's title. */
     title?: string;
 
@@ -139,6 +144,11 @@ export interface ChatCategoryChartRequest {
      */
     valueColors?: Record<string, Record<string, ChartColor>>;
 
+    /**
+     * Most series one split series draws - the card's. Default `ChatUiChart.defaults.splitLimit`.
+     */
+    splitLimit?: number;
+
     /** Title for the panel - the card's title. */
     title?: string;
 
@@ -173,6 +183,11 @@ export interface ChatXYChartRequest {
      * `ChatUiChart.defaults.valueColors`.
      */
     valueColors?: Record<string, Record<string, ChartColor>>;
+
+    /**
+     * Most series one split series draws - the card's. Default `ChatUiChart.defaults.splitLimit`.
+     */
+    splitLimit?: number;
 
     /** Title for the panel - the card's title. */
     title?: string;
