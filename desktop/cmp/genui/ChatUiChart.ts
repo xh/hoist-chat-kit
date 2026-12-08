@@ -28,6 +28,7 @@ import {
     toChartProps,
     toHighchartsConfig,
     toSeries,
+    toTableView,
     validateChartProps
 } from './impl/ChatUiChartData';
 import {ChatUiExpandModel, type ChatUiExpandRequest, expandDialog} from './impl/ChatUiExpand';
@@ -496,7 +497,7 @@ class ChatUiChartLocalModel extends ChatUiExpandModel {
             {
                 type: 'table',
                 artifactId: dataHandle.artifactId,
-                view: pick(view, ['sortBy', 'filter', 'top']),
+                view: toTableView(view, registry.get(dataHandle.artifactId)?.columns ?? []),
                 registry,
                 title
             },

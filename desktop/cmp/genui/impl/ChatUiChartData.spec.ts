@@ -1,13 +1,14 @@
 import {LocalDate} from '@xh/hoist/utils/datetime';
 import {describe, expect, it} from 'vitest';
 import type {ChatUiChartSpecProps} from '../ChatUiChart';
-import type {ChatChartView, ChatDataFrame} from '../../../../genui';
+import type {ChatChartView, ChatDataColumn, ChatDataFrame} from '../../../../genui';
 import {
     limitChartProps,
     toChartArtifact,
     toChartProps,
     toHighchartsConfig,
     toSeries,
+    toTableView,
     toTimestamp,
     validateChartProps
 } from './ChatUiChartData';
@@ -478,5 +479,35 @@ describe('limitChartProps', () => {
         expect(props.xAxis.categories).toHaveLength(10);
         expect(props.series[0].data[9]).toBe(99);
         expect(props.xAxis.categories[9]).toBe('C99');
+    });
+});
+
+describe('toTableView', () => {
+    const columns: ChatDataColumn[] = [
+        {name: 'date', type: 'date'},
+        {name: 'pnl', type: 'number'},
+        {name: 'gross', type: 'number'}
+    ];
+
+    it("gives the chart's y columns its format, and keeps every column", () => {
+        const view: ChatChartView = {
+            type: 'line',
+            x: 'date',
+            y: ['pnl'],
+            sortBy: 'date',
+            top: 10,
+            format: 'millions'
+        };
+        expect(toTableView(view, columns)).toEqual({
+            sortBy: 'date',
+            top: 10,
+            columns: ['date', {name: 'pnl', format: 'millions'}, 'gross']
+        });
+    });
+
+    it('names no columns for a chart with no format of its own', () => {
+        const view: ChatChartView = {type: 'line', x: 'date', y: ['pnl'], filter: []};
+        expect(toTableView(view, columns)).toEqual({filter: []});
+        expect(toTableView({...view, format: 'date'}, columns)).toEqual({filter: []});
     });
 });

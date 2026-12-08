@@ -9,6 +9,7 @@ import {
     keyBy,
     max,
     omit,
+    pick,
     sortBy,
     unescape,
     uniq
@@ -24,6 +25,7 @@ import {
     type ChatChartView,
     type ChatDataColumn,
     type ChatDataFrame,
+    type ChatDataView,
     fmtChatUiValue
 } from '../../../../genui';
 import {toValidFormat} from '../../../../genui/impl/formatSupport';
@@ -243,6 +245,18 @@ export function toChartProps(frame: ChatDataFrame, view: ChatChartView): ChatUiC
             data: isPairs ? pairs(rows, col.name) : rows.map(row => toNumber(row[col.name]))
         }))
     };
+}
+
+/**
+ * The view of a table that shows the data of a chart by reference: the chart view's sort, filter
+ * and top rows, and every column, with the chart's format on its `y` columns.
+ */
+export function toTableView(view: ChatChartView, columns: ChatDataColumn[]): ChatDataView {
+    const ret: ChatDataView = pick(view, ['sortBy', 'filter', 'top']),
+        format = toValidFormat(view?.format, 'number', null);
+    if (format == null) return ret;
+    ret.columns = columns.map(({name}) => (view.y?.includes(name) ? {name, format} : name));
+    return ret;
 }
 
 /**
