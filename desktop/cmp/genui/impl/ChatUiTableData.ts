@@ -51,19 +51,13 @@ export interface ChatUiTablePreview {
     /** The rows shown, as table records. */
     records: PlainObject[];
 
-    /** Rows in the result, or null if not known - a filter over rows not yet loaded. */
+    /** Rows in the result, with the view applied. */
     totalRows: number;
 
     /** Columns in the result. */
     totalColumns: number;
 
-    /**
-     * Rows the view's sort covered, when it sorted only the first page of a larger result - so
-     * that the rows shown may not be the result's first. Else null.
-     */
-    sortedWithin: number;
-
-    /** True if the full grid has more to show: rows or columns left out, or a sort to finish. */
+    /** True if the full grid has more to show: rows or columns left out, or more pages. */
     hasMore: boolean;
 }
 
@@ -222,75 +216,56 @@ export function toGridColumnSpecs(
 }
 
 /**
- * The inline preview of a result: the view applied to the rows at hand, then its first rows and
- * columns. A sort over the first page of a larger result ranks that page only, so the preview
- * says so, and keeps the full grid on offer even when every row it ranked shows.
+ * The inline preview of rows the model wrote: the view applied to every row, then its first rows
+ * and columns.
  *
- * @param frame - the rows at hand - all of the result's, or its first page.
+ * @param frame - every row of the result.
  * @param view - the card's view. Its columns choose and order the columns shown.
- * @param opts - whether `frame` holds every row of the result, and the most rows and columns to
- *      show.
+ * @param opts - the most rows and columns to show.
  * @throws if the view does not fit the frame's columns.
  * @internal
  */
 export function toTablePreview(
     frame: ChatDataFrame,
     view: ChatDataView,
-    opts: {isComplete: boolean; maxRows: number; maxColumns: number}
+    opts: {maxRows: number; maxColumns: number}
 ): ChatUiTablePreview {
     const problems = findDataViewProblems(view ?? {}, frame.columns);
     if (problems.length) throw new Error(`Invalid data view: ${problems.join('; ')}`);
 
-    const {isComplete, maxRows, maxColumns} = opts,
+    const {maxRows, maxColumns} = opts,
         applied = applyDataView(frame, omit(view ?? {}, 'columns')),
         viewColumns = getViewColumns(applied.columns, view),
         columns = toTableColumns(viewColumns.slice(0, Math.max(1, maxColumns))),
         records = toTableRecords(applied.rows.slice(0, maxRows), columns),
-        top = view?.top ?? Infinity;
-
-    let totalRows: number = null;
-    if (isComplete) {
-        totalRows = Math.min(applied.totalRows, top);
-    } else if (!view?.filter?.length) {
-        totalRows = Math.min(frame.totalRows, top);
-    }
-    const sortedWithin = !isComplete && view?.sortBy ? frame.rows.length : null;
+        totalRows = Math.min(applied.totalRows, view?.top ?? Infinity);
 
     return {
         columns,
         records,
         totalRows,
         totalColumns: frame.columns.length,
-        sortedWithin,
-        hasMore:
-            totalRows == null ||
-            totalRows > records.length ||
-            frame.columns.length > columns.length ||
-            sortedWithin != null
+        hasMore: totalRows > records.length || frame.columns.length > columns.length
     };
 }
 
 /**
  * What the preview's footer says it shows: "Showing 8 of 1,240 rows · 6 of 14 columns", or
- * "3 rows" for a result that fits, with "sorted within the first 1,000" for a sort over the first
- * page only. Shorter at compact density.
+ * "3 rows" for a result that fits. Shorter at compact density.
  * @internal
  */
 export function describePreview(preview: ChatUiTablePreview, compact: boolean): string {
-    const {records, totalRows, columns, totalColumns, sortedWithin} = preview,
+    const {records, totalRows, columns, totalColumns} = preview,
         shown = records.length,
-        rowsHidden = totalRows == null || totalRows > shown,
-        colsHidden = totalColumns > columns.length,
         colWord = compact ? 'cols' : 'columns',
-        cols = colsHidden ? ` · ${columns.length} of ${fmtCount(totalColumns)} ${colWord}` : '',
-        sortWords = compact ? 'sorted in first' : 'sorted within the first',
-        sorted = sortedWithin != null ? ` · ${sortWords} ${fmtCount(sortedWithin)}` : '',
-        suffix = `${cols}${sorted}`;
+        cols =
+            totalColumns > columns.length
+                ? ` · ${columns.length} of ${fmtCount(totalColumns)} ${colWord}`
+                : '';
 
-    if (!rowsHidden) return `${fmtRows(totalRows)}${suffix}`;
-    if (totalRows == null) return `${compact ? 'First' : 'Showing the first'} ${shown}${suffix}`;
+    if (totalRows <= shown) return `${fmtRows(totalRows)}${cols}`;
     const rows = `${shown} of ${fmtRows(totalRows)}`;
-    return compact ? `${rows}${suffix}` : `Showing ${rows}${suffix}`;
+    return compact ? `${rows}${cols}` : `Showing ${rows}${cols}`;
 }
 
 /** A count of rows, as "1 row" or "1,240 rows". @internal */

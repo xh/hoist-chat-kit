@@ -108,86 +108,39 @@ describe('ChatUiTableData', () => {
                 type: 'string'
             })),
             rows: Array.from({length: 30}, (_, idx) => ({a: `r${idx}`, b: 'x'})),
-            totalRows: 1240
+            totalRows: 30
         };
 
-        it('keeps the first rows and columns, and counts the whole result', () => {
-            const preview = toTablePreview(
-                frame,
-                {},
-                {isComplete: false, maxRows: 8, maxColumns: 6}
-            );
+        it('keeps the first rows and columns, and counts every row', () => {
+            const preview = toTablePreview(frame, {}, {maxRows: 8, maxColumns: 6});
             expect(preview.records).toHaveLength(8);
             expect(preview.columns.map(it => it.name)).toEqual(['a', 'b', 'c', 'd', 'e', 'f']);
-            expect(describePreview(preview, false)).toBe(
-                'Showing 8 of 1,240 rows · 6 of 8 columns'
-            );
-            expect(describePreview(preview, true)).toBe('8 of 1,240 rows · 6 of 8 cols');
+            expect(describePreview(preview, false)).toBe('Showing 8 of 30 rows · 6 of 8 columns');
+            expect(describePreview(preview, true)).toBe('8 of 30 rows · 6 of 8 cols');
         });
 
         it("keeps the view's column order, and never drops its first column", () => {
             const preview = toTablePreview(
                 frame,
                 {columns: ['h', 'a', 'b']},
-                {isComplete: false, maxRows: 8, maxColumns: 1}
+                {maxRows: 8, maxColumns: 1}
             );
             expect(preview.columns.map(it => it.name)).toEqual(['h']);
         });
 
-        it('does not claim a total it cannot know - a filter over rows not yet loaded', () => {
-            const preview = toTablePreview(
-                frame,
-                {filter: [{field: 'b', op: 'eq', value: 'x'}]},
-                {isComplete: false, maxRows: 8, maxColumns: 6}
-            );
-            expect(preview.totalRows).toBeNull();
-            expect(preview.hasMore).toBe(true);
-        });
-
-        it('says that a sort over the first page covers only that page', () => {
-            const preview = toTablePreview(
-                frame,
-                {sortBy: 'a|desc'},
-                {isComplete: false, maxRows: 8, maxColumns: 6}
-            );
-            expect(preview.sortedWithin).toBe(30);
-            expect(describePreview(preview, false)).toBe(
-                'Showing 8 of 1,240 rows · 6 of 8 columns · sorted within the first 30'
-            );
-            expect(describePreview(preview, true)).toBe(
-                '8 of 1,240 rows · 6 of 8 cols · sorted in first 30'
-            );
-        });
-
-        it('keeps the full tier for the top rows of a sort over the first page', () => {
+        it('counts the rows the view keeps, and offers no full tier when all show', () => {
             const preview = toTablePreview(
                 frame,
                 {sortBy: 'a|desc', top: 1},
-                {isComplete: false, maxRows: 8, maxColumns: 8}
+                {maxRows: 8, maxColumns: 8}
             );
-            expect(preview.records).toHaveLength(1);
-            expect(preview.hasMore).toBe(true);
-            expect(describePreview(preview, false)).toBe('1 row · sorted within the first 30');
-        });
-
-        it('makes no note of a sort over the whole result', () => {
-            const preview = toTablePreview(
-                {...frame, totalRows: 30},
-                {sortBy: 'a|desc', top: 1},
-                {isComplete: true, maxRows: 8, maxColumns: 8}
-            );
-            expect(preview.sortedWithin).toBeNull();
             expect(preview.hasMore).toBe(false);
             expect(describePreview(preview, false)).toBe('1 row');
         });
 
         it('throws for a view that names a column the frame does not have', () => {
             expect(() =>
-                toTablePreview(
-                    frame,
-                    {columns: ['zz']},
-                    {isComplete: true, maxRows: 8, maxColumns: 6}
-                )
+                toTablePreview(frame, {columns: ['zz']}, {maxRows: 8, maxColumns: 6})
             ).toThrow('Invalid data view');
         });
     });

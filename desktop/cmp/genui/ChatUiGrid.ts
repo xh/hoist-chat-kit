@@ -390,7 +390,6 @@ interface GridSource {
     state: 'building' | ChatDataLoadState;
     frame: ChatDataFrame;
     view: ChatDataView;
-    isComplete: boolean;
     error: unknown;
 }
 
@@ -444,7 +443,7 @@ class ChatUiGridLocalModel extends ChatUiExpandModel {
         const {load, view, columns, rows, sortBy, isPartial} = this.props;
         if (load) {
             const {state, frame, error} = load;
-            return {state, frame, view: view ?? {}, isComplete: false, error};
+            return {state, frame, view: view ?? {}, error};
         }
 
         // The model writes the rows after the columns, so the columns are complete once the
@@ -452,13 +451,12 @@ class ChatUiGridLocalModel extends ChatUiExpandModel {
         const validColumns = (columns ?? []).filter(it => isPlainObject(it) && isString(it.field));
         if (!validColumns.length || (isPartial && rows == null)) {
             const state = isPartial ? 'building' : 'missing';
-            return {state, frame: null, view: null, isComplete: false, error: null};
+            return {state, frame: null, view: null, error: null};
         }
         return {
             state: 'ready',
             frame: toInlineFrame(validColumns, rows, !!isPartial),
             view: toInlineView(sortBy, validColumns),
-            isComplete: true,
             error: null
         };
     }
@@ -466,12 +464,11 @@ class ChatUiGridLocalModel extends ChatUiExpandModel {
     /** The preview, or the error that a view which does not fit its data threw. */
     @computed
     get preview(): {preview: ChatUiTablePreview; error: Error} {
-        const {frame, view, isComplete, state} = this.source;
+        const {frame, view, state} = this.source;
         if (state !== 'ready' || !frame) return {preview: null, error: null};
         if (this.props.load) return {preview: this.getLoadedPreview(), error: null};
         try {
             const preview = toTablePreview(frame, view, {
-                isComplete,
                 maxRows: this.defaults.previewRows,
                 maxColumns: this.maxColumns
             });
@@ -574,7 +571,6 @@ class ChatUiGridLocalModel extends ChatUiExpandModel {
             records,
             totalRows,
             totalColumns,
-            sortedWithin: null,
             hasMore:
                 totalRows > records.length ||
                 totalColumns > columns.length ||
