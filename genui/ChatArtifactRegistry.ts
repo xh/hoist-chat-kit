@@ -58,15 +58,15 @@ export interface ChatDataLoadSpec {
 }
 
 /**
- * Loads the rows of artifacts that are not yet in the browser, a page at a time - typically from
- * the app's server, which keeps the result sets its tools produce. Return a column-oriented
- * response through {@link fromColumnar}.
+ * Loads the rows of artifacts that are not yet in the browser - typically from the app's server,
+ * which keeps the result sets its tools produce. Return a column-oriented response through
+ * {@link fromColumnar}, which is much smaller than rows for a whole result.
  *
  * A response holds exactly the rows requested: `limit` rows, or fewer only at the end of the
  * result. A different count fails the load, as the result has changed. Its `columns` list every
- * requested column, and the registry drops any other. A frame with rows but no columns fails. Its `totalRows` is ignored, as the artifact's own
- * count stands. The registry asks for a whole result in one request, which the source may split
- * for its backend.
+ * requested column, and the registry drops any other. A frame with rows but no columns fails.
+ * Its `totalRows` is ignored, as the artifact's own count stands. The registry asks for a whole
+ * result in one request, which the source may split for its backend.
  *
  * A source that `sorts` orders rows by `asc` or `desc` only, puts empty values last in both
  * directions, and breaks ties by the result's own order, so that pages never repeat or skip a row.

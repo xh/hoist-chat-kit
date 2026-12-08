@@ -107,6 +107,11 @@ export interface ChatUiComponentSpec<P = PlainObject> {
      * each as a string in `props`. For a prop that may also hold the rows themselves, use an
      * `anyOf` with a string branch. Give each a spec with its `consumer` and `maxRows`, and load
      * its rows in `render` with `useChatDataLoad()`.
+     *
+     * At `execute`, the catalog checks the view of each artifact in the chat's registry: its
+     * columns, and the load plan for the consumer. It reads the view from the props `columns`,
+     * `sortBy`, `filter` and `top`, and a chart's `type`, `x`, `y` and `groupBy`. A view that
+     * cannot show fails the call with the reason, so the model can correct it.
      */
     dataProps?: (string | ChatUiDataPropSpec)[];
 
@@ -166,12 +171,16 @@ export interface ChatUiDataPropSpec {
     name: string;
 
     /**
-     * What shows the data: a grid's card, a full grid, or a chart. `useChatDataLoad()` needs it, and
-     * plans its load for this consumer.
+     * What shows the data: a grid's card, a full grid, or a chart. `useChatDataLoad()` needs it,
+     * and plans its load for this consumer, as does the check at `execute`.
      */
     consumer?: ChatDataConsumer;
 
-    /** Most rows the component loads. `useChatDataLoad()` needs it. */
+    /**
+     * Most rows the component loads. `useChatDataLoad()` needs it. A larger result takes only the
+     * views that `planLoad()` allows. Read it through a getter to follow a setting the app may
+     * change after it builds its catalog.
+     */
     maxRows?: number;
 }
 
