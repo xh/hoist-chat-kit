@@ -23,3 +23,9 @@
 * Charts by reference load only the columns they plot, up to the spec's `maxRows`, and can plot a
   top of any result. The expanded chart drops its silent cap of 10,000 rows.
 * Added `ChatUiGrid.defaults.maxRows`, `ChatDataSource.sorts` and `describeDataViewProblems()`.
+* The table and chart specs by reference state the views a large result allows in their description,
+  with their `maxRows` filled in. Added the `sourceSorts` spec option, for a source that sorts.
+* Added `describeArtifact()`, the line a client tool returns to tell the model an artifact's
+  columns, row count and the views it allows.
+* A component or document call whose view of an artifact cannot show now fails at `execute` with the
+  reason, so the model can correct it.

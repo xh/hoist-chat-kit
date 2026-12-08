@@ -692,14 +692,15 @@ artifact added again under the same id replaces the old one, and changes what ev
 that names it shows. An equal artifact added again, as a stored message restores it, changes
 nothing.
 
-A client tool tells the model the id of each artifact it returns:
+A client tool tells the model the id of each artifact it returns, and the views it allows - see
+[Tell the model what a result allows](#tell-the-model-what-a-result-allows):
 
 ```typescript
-execute: async ({query}) => {
-    const result = await runQueryAsync(query);
-    return chatToolResult(`Saved ${result.totalRows} rows as ${result.id}.`, {
-        artifacts: [{id: result.id, columns: result.columns, rows: result.rows.slice(0, 200), totalRows: result.totalRows}]
-    });
+execute: async ({query}, {chatModel}) => {
+    const result = await runQueryAsync(query),
+        artifact = {id: result.id, columns: result.columns, rows: result.rows.slice(0, 200), totalRows: result.totalRows},
+        text = describeArtifact(artifact, {dataSource: chatModel.artifacts.dataSource, maxRows: ChatUiGrid.defaults.maxRows});
+    return chatToolResult(text, {artifacts: [artifact]});
 }
 ```
 
@@ -898,8 +899,7 @@ every lease goes before it settles. Destroy a lease once its rows no longer show
 
 #### Tell the model what a result allows
 
-A server tool states the row count and the columns of each artifact it returns. What views a
-result allows follows from its size and its source:
+What views a result allows follows from its size and its source:
 
 | Result | The rule says |
 |--------|---------------|
@@ -907,6 +907,25 @@ result allows follows from its size and its source:
 | Over the limit, from a source that sorts | Sort, and top up to the limit. No filter. |
 | Over the limit, from a plain source | Top up to the limit, in the result's own order. No sort or filter. |
 | Some rows inline, no data source | No view. A preview of the first rows only. |
+
+The model learns the rule three ways:
+
+- **The specs state it.** The built-in table and chart specs by reference put the rule in their
+  description, with their `maxRows` filled in. It travels with the prompt and the catalog's
+  export, so a server agent gets it with no code. Set `sourceSorts: true` on those specs when
+  the chat's data source sets `sorts: true`. The catalog builds one prompt for every chat, so it
+  cannot read the source.
+- **A client tool states it per result.** `describeArtifact(artifact, {dataSource, maxRows})`
+  writes the line a tool returns: the id, the row count, the columns, and the views the result
+  allows, by `planLoad()`. For example, "Artifact 'positions-1': 85,000 rows. Columns: symbol
+  (string), pnl (number). Views: sort, and top up to 50,000. No filter." A server tool states the
+  row count and the columns, which it knows.
+- **The call is checked.** At `execute`, a component or document tool call that names an artifact
+  in the chat's registry is checked for unknown columns and against `planLoad()` for the consumer
+  its spec declares. A view that cannot show fails the call with the reason, and the model
+  corrects it. The built-in grid declares `previewGrid`, so a card that previews but cannot expand
+  is still a valid answer. A reference to an artifact not in the registry is not checked. Text
+  formats and server mode have no such check, so the user sees the reason in place of the data.
 
 Have tools filter on the server. A view's filter is for small results.
 

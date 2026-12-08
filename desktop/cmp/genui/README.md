@@ -942,11 +942,13 @@ and `description`, the text that tells the model when to use the component.
 | `chatUiGridSpec` | `maxRows` | `number` | Most rows the model may send inline. Default 100. |
 | | `maxColumns` | `number` | Most columns inline. Default 12. |
 | | `byReference` | `boolean` | Take an artifact and a view, not rows. Default false. |
+| | `sourceSorts` | `boolean` | By reference, tell the model that a large result takes a sort. Set it when the chat's data source sets `sorts`. Default false. |
 | `chatUiChartSpec` | `maxSeries` | `number` | Most series inline. Default 8. |
 | | `maxPoints` | `number` | Most points per series inline. Default 500. |
 | | `maxRows` | `number` | Most rows of an artifact to chart, by reference, in the card and expanded. The load, the prompt and the checks all read it. Default 5,000. |
 | | `height` | `number` | Chart body height, in pixels. Default the `--xh-chat-chart-height` variable. |
 | | `byReference` | `boolean` | Take an artifact and a chart view, not series. Default false. |
+| | `sourceSorts` | `boolean` | By reference, tell the model that a large result may take a sort with its top. Set it when the chat's data source sets `sorts`. Default false. |
 | `chatUiTimeSeriesChartSpec` | `maxRows` | `number` | Most rows from an artifact or a `Query()`, in the card and expanded. Rows written out stop at `limits.maxInlineRows` if lower. Default 5,000. |
 | | `maxSeries` | `number` | Most series the model may declare. Default 8. |
 | | `height` | `number` | Chart body height, in pixels. Default the `--xh-chat-chart-height` variable. |

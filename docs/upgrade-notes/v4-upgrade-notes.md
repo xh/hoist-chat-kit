@@ -463,6 +463,9 @@ grep -rnE "ChatDataHandle|getHandle|loadRangeAsync|dataHandle|context\.data|expo
 - Have the data source read `columns` and `sortBy`, return the requested columns, and set
   `sorts: true` if it sorts. Return whole results in column form, through `fromColumnar()`.
 - Remove any setting of `ChatUiGrid.defaults.exportConfirmAbove`.
+- Set `sourceSorts: true` on the table and chart specs by reference when the source sorts.
+- A client tool that returns an artifact can tell the model what views it allows with
+  `describeArtifact()`.
 
 **Before:**
 
