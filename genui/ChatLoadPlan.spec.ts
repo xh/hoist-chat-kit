@@ -1,3 +1,4 @@
+import type {PlainObject} from '@xh/hoist/core';
 import {range} from 'lodash';
 import {describe, expect, it} from 'vitest';
 import type {ChatArtifact} from './ChatArtifactRegistry';
@@ -6,6 +7,7 @@ import {
     type ChatDataConsumer,
     type ChatDataSourceKind,
     type ChatLoadPlan,
+    describeArtifact,
     getDataSourceKind,
     planLoad
 } from './ChatLoadPlan';
@@ -319,6 +321,61 @@ describe('planLoad', () => {
         expect(
             planLoad(null, artifact(500, 0), {source: 'plain', maxRows: M, consumer: 'fullGrid'})
         ).toMatchObject(complete(500));
+    });
+});
+
+describe('describeArtifact', () => {
+    const loadAsync = async () => null,
+        SORTS = {loadAsync, sorts: true},
+        PLAIN = {loadAsync},
+        HEAD = "Artifact 'a': 85,000 rows. Columns: n (integer).";
+
+    it.each<[string, ChatArtifact, PlainObject, string]>([
+        [
+            'any view within the limit',
+            artifact(500, 0),
+            {dataSource: PLAIN},
+            "Artifact 'a': 500 rows. Columns: n (integer). Views: any."
+        ],
+        ['any view with every row inline', artifact(85_000, 85_000), {}, `${HEAD} Views: any.`],
+        [
+            'sort and top over the limit, from a source that sorts',
+            artifact(85_000, 0),
+            {dataSource: SORTS},
+            `${HEAD} Views: sort, and top up to 50,000. No filter.`
+        ],
+        [
+            'top only over the limit, from a plain source',
+            artifact(85_000, 0),
+            {dataSource: PLAIN},
+            `${HEAD} Views: top up to 50,000, in the result's own order. No sort or filter.`
+        ],
+        [
+            'no view with some rows inline and no source',
+            artifact(85_000, 200),
+            {consumer: 'previewGrid'},
+            `${HEAD} Views: none. Only the first 200 of 85,000 rows are available.`
+        ],
+        [
+            'no view with no rows and no source',
+            artifact(85_000, 0),
+            {},
+            `${HEAD} Views: none. This result has 85,000 rows, and none are available.`
+        ]
+    ])('states %s', (_, art, opts, expected) => {
+        expect(describeArtifact(art, {maxRows: 50_000, ...opts})).toBe(expected);
+    });
+
+    it("plans for a chart's own limit", () => {
+        expect(
+            describeArtifact(artifact(8000, 0), {
+                dataSource: SORTS,
+                maxRows: 5000,
+                consumer: 'chart'
+            })
+        ).toBe(
+            "Artifact 'a': 8,000 rows. Columns: n (integer). Views: sort, and top up to 5,000. No filter."
+        );
     });
 });
 

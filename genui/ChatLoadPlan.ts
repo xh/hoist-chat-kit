@@ -171,9 +171,60 @@ export function planLoad(
     return refused(tooLarge);
 }
 
+/** Options for {@link describeArtifact}. */
+export interface ChatArtifactDescribeOptions {
+    /** The chat's data source. Default none. */
+    dataSource?: ChatDataSource;
+
+    /** Most rows the component that shows the result loads, such as the grid's 50,000. */
+    maxRows: number;
+
+    /** What shows the result. Default `fullGrid`. */
+    consumer?: ChatDataConsumer;
+}
+
+/**
+ * The line a client tool returns to the model for an artifact: its id, row count and columns, and
+ * the views it allows, by {@link planLoad}. For example: "Artifact 'positions-1': 85,000 rows.
+ * Columns: symbol (string), pnl (number). Views: sort, and top up to 50,000. No filter."
+ */
+export function describeArtifact(
+    artifact: ChatArtifact,
+    opts: ChatArtifactDescribeOptions
+): string {
+    const {totalRows, columns} = artifact,
+        cols = columns.map(it => `${it.name} (${it.type})`).join(', ');
+    return (
+        `Artifact '${artifact.id}': ${fmtCount(totalRows)} rows. Columns: ${cols}. ` +
+        describeViews(artifact, opts)
+    );
+}
+
 //------------------
 // Implementation
 //------------------
+function describeViews(artifact: ChatArtifact, opts: ChatArtifactDescribeOptions): string {
+    const {dataSource = null, maxRows, consumer = 'fullGrid'} = opts,
+        source = getDataSourceKind(dataSource),
+        planFor = (view: ChatDataView) => planLoad(view, artifact, {source, maxRows, consumer}),
+        canShow = (view: ChatDataView) => planFor(view).type !== 'refused',
+        plain = planFor({}),
+        field = artifact.columns[0]?.name;
+
+    // Probe each part of a view, so that the line always agrees with the rule.
+    // A sort probes with a top, as a chart over its limit takes a sort only under one.
+    const top = Math.min(maxRows, artifact.totalRows),
+        canFilter = field && canShow({filter: [{field, op: 'notNull'}]}),
+        canSort = field && canShow({sortBy: field, top}),
+        canTop = canShow({top}),
+        limit = fmtCount(maxRows);
+
+    if (canFilter && canSort) return 'Views: any.';
+    if (canSort && canTop) return `Views: sort, and top up to ${limit}. No filter.`;
+    if (canTop) return `Views: top up to ${limit}, in the result's own order. No sort or filter.`;
+    return plain.reason ? `Views: none. ${plain.reason}` : 'Views: none.';
+}
+
 function plan(
     type: ChatLoadPlanType,
     limit: number,
