@@ -550,7 +550,7 @@ Lang:
 
 ```
 funds = Query("get_fund_stats", {}, {rows: []})
-chart = XyChart(funds.rows, "volatility", [{field: "return", splitBy: "strategy"}], "Return vs. volatility", {format: {name: "percent", precision: 1}}, null, "fund")
+chart = XYChart(funds.rows, "volatility", [{field: "return", splitBy: "strategy"}], "Return vs. volatility", {format: {name: "percent", precision: 1}}, null, "fund")
 ```
 
 - **When.** The description tells the model to use it to show how two measures relate, to compare
@@ -599,8 +599,10 @@ ChatUiChart.defaults.valueColors = {
 
 - **Split series.** A time series, category or XY series split by a listed column colors each
   split by its value. A series colored by sign keeps its sign colors.
-- **Pie slices.** A pie colors each slice by the value of its category column. A column, bar,
-  line or area chart does not color its categories. Hoist colors categories only in a pie.
+- **Categories.** A pie colors each slice by the value of its category column. So does a chart
+  with one series of columns or bars, for each column. A column not listed keeps the series'
+  color, so one entry highlights one column. A chart with more series, a split or a line does not
+  color its categories, as color then tells the series apart.
 - **Text values.** The map is for text values, such as sectors and strategies. Key a value as it
   shows in a category label. A split by a date column is not supported.
 - **Other values.** A value not listed takes a palette color.

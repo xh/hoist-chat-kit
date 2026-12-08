@@ -84,8 +84,8 @@ export function toCategorySeriesSpecs(
  * format. A category column of dates takes its column's date format, if that keeps each date a
  * category of its own: Hoist keys a category on its label.
  *
- * A series split by a column of `valueColors` takes its colors, and so do the slices of a pie by
- * its category column. Hoist colors categories only in a pie.
+ * A series split by a column of `valueColors` takes its colors. So do the slices of a pie, and the
+ * columns of a chart with one column series, by its category column.
  * @internal
  */
 export function toCategoryChartSpec(
@@ -117,20 +117,36 @@ function withCategoryColumnFormats(
     ) as unknown as CategoryChartSpec;
 }
 
+/**
+ * True if Hoist colors this chart's categories: the slices of a pie, or the columns of a chart
+ * with one series of columns or bars, with no split and not colored by sign. With more series or
+ * a split, color tells the series apart. Hoist's own rule, which it does not export.
+ */
+function takesCategoryColors(type: CategoryChartType, series: CategorySeriesSpec[]): boolean {
+    if (type === 'pie') return true;
+    if (series.length !== 1) return false;
+    const [it] = series,
+        // A bar chart draws its series as inverted columns.
+        seriesType = it.type ?? (type === 'bar' ? 'column' : (type ?? 'column'));
+    return isNil(it.splitBy) && it.colorBy !== 'sign' && seriesType === 'column';
+}
+
 function toBaseCategoryChartSpec(
     props: Partial<ChatUiCategoryChartSpecProps>,
     type: CategoryChartType,
     opts: {valueColors?: ChatUiValueColors; splitLimit?: number}
 ): CategoryChartSpec {
-    const {categoryField, series, valueLines} = props,
-        {valueColors} = opts;
+    const {categoryField, valueLines} = props,
+        series = toCategorySeriesSpecs(props.series, type);
     return omitBy(
         {
             categoryField,
             categoryTitle: '',
             type,
-            categoryColors: type === 'pie' ? getValueColors(valueColors, categoryField) : null,
-            series: withSplitSettings(toCategorySeriesSpecs(series, type), opts),
+            categoryColors: takesCategoryColors(type, series)
+                ? getValueColors(opts.valueColors, categoryField)
+                : null,
+            series: withSplitSettings(series, opts),
             axes: toAxisSpecs(props),
             stacking: toStacking(props.stacking),
             valueLines,

@@ -14,7 +14,7 @@ import {
     uniq,
     without
 } from 'lodash';
-import type {ChartColor} from '@xh/hoist/cmp/chart';
+import type {ChartColor, ChartSplitCounts} from '@xh/hoist/cmp/chart';
 import type {PlainObject} from '@xh/hoist/core';
 import {Highcharts} from '@xh/hoist/kit/highcharts';
 import {throwIf} from '@xh/hoist/utils/js';
@@ -424,24 +424,21 @@ export function findRepeatedKeyProblems(
 }
 
 /**
- * Notes on split series with more values than `splitLimit`, whose other
- * values the chart does not draw, as in `fund has 25 values - showing the first 20`. Reads the
- * rows that pass the filter, with a value in the series' field.
+ * Notes on split series that the chart draws in part, as in `fund has 25 values - showing the
+ * first 20`, from the counts the Hoist chart model keeps. Empty with no model.
  * @internal
  */
-export function findSplitOverflowNotes(
-    frame: ChatDataFrame,
-    series: unknown[],
-    splitLimit: number
-): string[] {
-    const notes = toSeriesShapes(series)
-        .filter(it => it.splitBy)
-        .map(({field, splitBy}) => {
-            const count = new Set(
-                frame.rows.filter(row => isFinite(row[field])).map(row => toLabel(row[splitBy]))
-            ).size;
-            return count > splitLimit
-                ? `${splitBy} has ${count} values - showing the first ${splitLimit}`
+export function getSplitNotes(model: {
+    series: {id?: string; splitBy?: string}[];
+    splitCounts: Record<string, ChartSplitCounts>;
+}): string[] {
+    if (!model) return [];
+    const {splitCounts} = model,
+        notes = model.series.map(({id, splitBy}) => {
+            const counts = splitBy ? splitCounts[id] : null;
+            return counts && counts.valueCount > counts.seriesCount
+                ? `${splitBy} has ${counts.valueCount} values - showing the first ` +
+                      `${counts.seriesCount}`
                 : null;
         });
     return uniq(compact(notes));

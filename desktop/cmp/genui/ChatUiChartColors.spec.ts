@@ -1,6 +1,7 @@
 import {fireEvent, render, screen, waitFor} from '@testing-library/react';
 import type {ReactElement} from 'react';
-import type {CategoryChartModel, TimeSeriesChartModel, XYChartModel} from '@xh/hoist/cmp/chart';
+import {CategoryChartModel} from '@xh/hoist/cmp/chart';
+import type {TimeSeriesChartModel, XYChartModel} from '@xh/hoist/cmp/chart';
 import type {ChartColor} from '@xh/hoist/cmp/chart';
 import {fragment} from '@xh/hoist/cmp/layout';
 import {hoistCmp, type HoistModel, type HoistProps, type PlainObject, uses} from '@xh/hoist/core';
@@ -111,7 +112,86 @@ describe('chart colors by value', () => {
             expect(screen.queryByText('Nothing to chart')).toBeNull();
         });
 
-        it('colors a split series, and sets no category colors where the chart is not a pie', () => {
+        it.each<[string, PlainObject]>([
+            ['a column chart', {series: ['pnl']}],
+            ['a bar chart', {type: 'bar', series: ['pnl']}],
+            [
+                'a line chart whose one series draws columns',
+                {type: 'line', series: [{field: 'pnl', type: 'column'}]}
+            ]
+        ])('colors the columns of %s with one series', (_, props) => {
+            ChatUiChart.defaults.valueColors = {sector: SECTOR_COLORS};
+            const models = trackChartModels<CategoryChartModel>();
+            renderInHost(
+                chatUiCategoryChart({
+                    title: 'P&L',
+                    categoryField: 'sector',
+                    rows: SECTOR_ROWS,
+                    ...props
+                })
+            );
+
+            expect(models()[0].categoryColors).toEqual(SECTOR_COLORS);
+        });
+
+        it.each<[string, PlainObject]>([
+            ['two series', {series: ['pnl', {field: 'pnl', name: 'P&L 2'}]}],
+            ['a series colored by sign', {series: [{field: 'pnl', colorBy: 'sign'}]}],
+            ['a line', {type: 'line', series: ['pnl']}]
+        ])('sets no category colors for %s', (_, props) => {
+            ChatUiChart.defaults.valueColors = {sector: SECTOR_COLORS};
+            const models = trackChartModels<CategoryChartModel>();
+            renderInHost(
+                chatUiCategoryChart({
+                    title: 'P&L',
+                    categoryField: 'sector',
+                    rows: SECTOR_ROWS,
+                    ...props
+                })
+            );
+
+            expect(models()[0].categoryColors).toBeNull();
+        });
+
+        // The kit keeps a copy of Hoist's rule for where categoryColors applies. Hoist logs the key
+        // where it does not, so a drift between the two shows here.
+        it('sets category colors only where Hoist applies them, for every chart type', () => {
+            ChatUiChart.defaults.valueColors = {sector: SECTOR_COLORS};
+            const warn = vi.spyOn(CategoryChartModel.prototype, 'logWarn'),
+                models = trackChartModels<CategoryChartModel>();
+            onTestFinished(() => warn.mockRestore());
+            const types = [
+                    'column',
+                    'bar',
+                    'line',
+                    'spline',
+                    'area',
+                    'areaspline',
+                    'pie',
+                    'waterfall'
+                ],
+                seriesSets = [['pnl'], ['pnl', {field: 'pnl', name: 'P&L 2'}]],
+                colored: string[] = [];
+            types.forEach(type =>
+                seriesSets.forEach(series => {
+                    renderInHost(
+                        chatUiCategoryChart({
+                            title: 'P&L',
+                            categoryField: 'sector',
+                            type,
+                            series,
+                            rows: SECTOR_ROWS
+                        } as PlainObject)
+                    );
+                    if (models().at(-1)?.categoryColors) colored.push(`${type}:${series.length}`);
+                })
+            );
+
+            expect(colored).toEqual(['column:1', 'bar:1', 'pie:1']);
+            expect(JSON.stringify(warn.mock.calls)).not.toContain('categoryColors');
+        });
+
+        it('colors a split series, and sets no category colors for it', () => {
             ChatUiChart.defaults.valueColors = {sector: SECTOR_COLORS, desk: DESK_COLORS};
             const models = trackChartModels<CategoryChartModel>();
             renderInHost(
@@ -129,7 +209,7 @@ describe('chart colors by value', () => {
             expect(screen.queryByText('Nothing to chart')).toBeNull();
         });
 
-        it('colors the slices once the expanded chart switches to a pie', async () => {
+        it('colors categories as the expanded chart switches type', async () => {
             ChatUiChart.defaults.valueColors = {sector: SECTOR_COLORS};
             const sidePanel = new ChatSidePanelModel();
             onTestFinished(() => sidePanel.destroy());
@@ -148,10 +228,15 @@ describe('chart colors by value', () => {
                 {modelRef, views} = trackViews<CategoryChartModel>();
             renderInHost(chatUiCategoryChartView({request, modelRef}));
             await waitFor(() => expect(views[0]?.chartModel).toBeTruthy());
-            const [view] = views;
+            const [view] = views,
+                setType = (type: string) =>
+                    (view as unknown as {setType: (type: string) => void}).setType(type);
+            expect(view.chartModel.categoryColors).toEqual(SECTOR_COLORS);
+
+            setType('line');
             expect(view.chartModel.categoryColors).toBeNull();
 
-            (view as unknown as {setType: (type: string) => void}).setType('pie');
+            setType('pie');
             expect(view.chartModel.categoryColors).toEqual(SECTOR_COLORS);
         });
     });
