@@ -15,6 +15,8 @@ import {
     type ChatToolSpec
 } from '../core';
 import {ScriptedChatTransport, dataEvents, textEvents, toolCallEvents} from '../transport';
+import {ChatArtifactRegistry} from './ChatArtifactRegistry';
+import {chatDataViewProperties} from './ChatDataView';
 import type {ChatUiAdapter} from './ChatUiAdapter';
 import {ChatUiCatalog, type ChatUiCatalogConfig} from './ChatUiCatalog';
 import type {
@@ -308,6 +310,69 @@ describe('ChatUiCatalog', () => {
                     {label: 'A', value: 2}
                 ];
             await expect(execute(tool, {items})).rejects.toThrow('labels must be unique');
+        });
+    });
+
+    describe('execute with data by reference', () => {
+        const RESULTS: ChatUiComponentSpec<PlainObject> = {
+            name: 'results',
+            description: 'A table over a result, by reference.',
+            props: {
+                type: 'object',
+                required: ['data'],
+                properties: {data: {type: 'string'}, ...chatDataViewProperties()}
+            },
+            dataProps: [{name: 'data', consumer: 'fullGrid', maxRows: 100}],
+            render: () => null
+        };
+
+        function createRefCatalog(totalRows = 500) {
+            const registry = new ChatArtifactRegistry({
+                dataSource: {loadAsync: async () => null},
+                artifacts: [{id: 'a', columns: [{name: 'n', type: 'integer'}], totalRows}]
+            });
+            onTestFinished(() => registry.destroy());
+            return new ChatUiCatalog({components: [RESULTS], artifacts: () => registry});
+        }
+
+        it('refuses a view that names a column the result does not have', async () => {
+            const tool = createRefCatalog().tools[0];
+            await expect(execute(tool, {data: 'a', columns: ['nope']})).rejects.toThrow(
+                "- data: Unknown column 'nope'."
+            );
+        });
+
+        it('refuses a view that the plan for its consumer refuses, with the reason', async () => {
+            const tool = createRefCatalog().tools[0];
+            await expect(
+                execute(tool, {data: 'a', filter: [{field: 'n', op: 'gt', value: 1}]})
+            ).rejects.toThrow(
+                '- data: This result has 500 rows. A filter needs the whole result, and tables ' +
+                    'load up to 100.'
+            );
+            await expect(execute(tool, {data: 'a', top: 10})).resolves.toBe(
+                'Rendered results for the user.'
+            );
+        });
+
+        it('checks a result within the limit, and skips an artifact not in the registry', async () => {
+            const tool = createRefCatalog(50).tools[0];
+            await expect(
+                execute(tool, {data: 'a', filter: [{field: 'n', op: 'gt', value: 1}]})
+            ).resolves.toBe('Rendered results for the user.');
+            await expect(execute(tool, {data: 'later', columns: ['nope']})).resolves.toBe(
+                'Rendered results for the user.'
+            );
+        });
+
+        it('checks each element of a document', async () => {
+            const catalog = createRefCatalog();
+            await expect(
+                execute(catalog.documentTool, {
+                    root: 't',
+                    elements: {t: {component: 'results', props: {data: 'a', sortBy: 'nope'}}}
+                })
+            ).rejects.toThrow("- elements.t.props.data: Unknown column 'nope'.");
         });
     });
 

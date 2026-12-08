@@ -39,6 +39,13 @@ import type {
 } from '../core';
 import {ChatArtifactRegistry} from './ChatArtifactRegistry';
 import {
+    type ChatChartView,
+    type ChatDataView,
+    describeDataViewProblems,
+    findDataViewProblems
+} from './ChatDataView';
+import {getDataSourceKind, planLoad} from './ChatLoadPlan';
+import {
     CHAT_UI_ACTION_TYPES,
     CHAT_UI_MAX_CONTEXT_ENTRIES,
     type ChatUiAction,
@@ -1553,9 +1560,15 @@ export class ChatUiCatalog {
             description: `${description.trim()}\n\n${TOOL_NOTE}`,
             parameters: component.props,
             display: 'inline',
-            execute: input => {
+            execute: (input, context) => {
                 const errors = this.validate(name, input);
                 if (!isEmpty(errors)) throw invalidInputError('props', errors);
+                const dataErrors = findDataProblems(
+                    component,
+                    input,
+                    this.artifactsOf(context?.chatModel)
+                );
+                if (!isEmpty(dataErrors)) throw invalidInputError('props', dataErrors);
                 return result ? result(input) : `Rendered ${name} for the user.`;
             },
             renderer: (part, context) => {
@@ -1603,10 +1616,20 @@ export class ChatUiCatalog {
             description: `${createDocumentToolDescription(this.promptSource)}\n\n${TOOL_NOTE}`,
             parameters: createDocumentSchema(this.promptSource),
             display: 'inline',
-            execute: input => {
+            execute: (input, context) => {
                 const doc = this.repairDocument(input as ChatUiDocument),
                     errors = this.validateDocument(doc);
                 if (!isEmpty(errors)) throw invalidInputError('document', errors);
+                const registry = this.artifactsOf(context?.chatModel),
+                    dataErrors = Object.entries(doc.elements).flatMap(([id, it]) =>
+                        findDataProblems(
+                            this.getComponent(it.component),
+                            it.props ?? {},
+                            registry,
+                            propPath(elementPath(id), 'props')
+                        )
+                    );
+                if (!isEmpty(dataErrors)) throw invalidInputError('document', dataErrors);
                 const names = uniq(values(doc.elements).map(it => it.component));
                 return `Rendered ${pluralizeElements(doc)} for the user: ${names.join(', ')}.`;
             },
@@ -1709,6 +1732,36 @@ const DEFAULT_LIMITS: Required<ChatUiLimits> = {
 // Resolves reference props for a catalog with no `artifacts` config - every one is waiting or
 // missing.
 const NO_ARTIFACTS = new ChatArtifactRegistry();
+
+// The props of a component that make up its view of the data it shows by reference.
+const VIEW_PROPS = ['columns', 'sortBy', 'filter', 'top', 'type', 'x', 'y', 'groupBy'];
+
+/**
+ * Why a component's view of each artifact it names cannot show, as the model reads it at
+ * `execute`: a column the result does not have, or a plan refused for the prop's consumer. A
+ * reference to an artifact not in the registry, as in server mode, is not checked.
+ */
+function findDataProblems(
+    component: ChatUiComponentSpec,
+    props: PlainObject,
+    registry: ChatArtifactRegistry,
+    path: string = null
+): string[] {
+    if (!component) return [];
+    const view = pick(props, VIEW_PROPS) as ChatDataView | ChatChartView,
+        source = getDataSourceKind(registry.dataSource);
+    return getDataProps(component).flatMap(({name, consumer, maxRows}) => {
+        const id = props[name],
+            artifact = isString(id) && id ? registry.get(id) : null;
+        if (!artifact || !consumer || maxRows == null) return [];
+
+        const at = path ? propPath(path, name) : name,
+            problems = findDataViewProblems(view, artifact.columns);
+        if (!isEmpty(problems)) return [formatError(at, describeDataViewProblems(problems))];
+        const plan = planLoad(view, artifact, {source, maxRows, consumer});
+        return plan.type === 'refused' ? [formatError(at, plan.reason)] : [];
+    });
+}
 
 function getToolName(component: ChatUiComponentSpec): string {
     return component.toolName ?? `show_${component.name}`;
