@@ -318,7 +318,7 @@ export function chatUiTimeSeriesChartSpec(
                 })
             }
         },
-        dataProps: [{name: 'data', pageSize: maxRows, maxRows}],
+        dataProps: [{name: 'data', maxRows}],
         rowProps: [{name: 'data', maxInlineRows: maxRows}],
         stateProps: ['range', 'rebase'],
         validate: validateTimeSeriesChartProps,

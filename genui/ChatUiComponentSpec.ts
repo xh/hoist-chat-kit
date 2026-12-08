@@ -105,9 +105,10 @@ export interface ChatUiComponentSpec<P = PlainObject> {
     /**
      * Props that name data by reference - an artifact a tool produced - rather than hold it. Type
      * each as a string in `props`. For a prop that may also hold the rows themselves, use an
-     * `anyOf` with a string branch. The catalog resolves each string value to a
-     * {@link ChatDataHandle} in `context.data`, and loads its first page of rows. Give a name, or
-     * a spec with the page size and row limit of the component.
+     * `anyOf` with a string branch. Give each a spec with its `consumer` and `maxRows`, and load
+     * its rows in `render` with `useChatDataLoad()`. A prop with no consumer gets a
+     * {@link ChatDataHandle} in `context.data`, which reads the registry, and whose component
+     * loads its rows with `loadRangeAsync()`.
      */
     dataProps?: (string | ChatUiDataPropSpec)[];
 
@@ -173,16 +174,9 @@ export interface ChatUiDataPropSpec {
     consumer?: ChatDataConsumer;
 
     /**
-     * Rows in the first page. If the artifact holds those rows inline, they are ready at once.
-     * Otherwise the component renders first, in the `loading` state, and the first page loads once
-     * it mounts. Default 100. For a handle in `context.data` only - `useChatDataLoad()` takes a
-     * page size as an option.
-     */
-    pageSize?: number;
-
-    /**
      * Most rows the component loads. `useChatDataLoad()` needs it. For a handle in `context.data`,
-     * a larger artifact is `tooLarge`, and the default is no limit.
+     * it is the first page, and a larger artifact is `tooLarge`. There it defaults to no limit,
+     * and a first page of 100 rows.
      */
     maxRows?: number;
 }

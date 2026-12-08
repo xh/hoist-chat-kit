@@ -7,6 +7,7 @@ import {hoistCmp, type HoistProps, managed, useLocalModel, uses, XH} from '@xh/h
 import {button} from '@xh/hoist/cmp/button';
 import {Icon} from '@xh/hoist/icon';
 import {action, computed, observableRef} from '@xh/hoist/mobx';
+import {wait} from '@xh/hoist/promise';
 import type {FormatRef} from '@xh/hoist/format';
 import {
     chatChartViewProperties,
@@ -291,7 +292,7 @@ function createRefSpec(opts: ChatUiChartSpecOptions): ChatUiComponentSpec<ChatUi
                 ...chatChartViewProperties()
             }
         },
-        dataProps: [{name: 'data', pageSize: maxRows, maxRows}],
+        dataProps: [{name: 'data', maxRows}],
         render: (props, {isPartial, data, artifacts}) =>
             chatUiChart({
                 title: props.title,
@@ -477,6 +478,19 @@ class ChatUiChartLocalModel extends ChatUiExpandModel {
 
     override onLinked() {
         super.onLinked();
+        this.addReaction({
+            // The catalog leaves loading to the component, so load the rows of a reference once
+            // its artifact is known. After the render that changed the handle, as the load
+            // updates the registry that the catalog observes.
+            track: () => {
+                const {dataHandle} = this.props;
+                return dataHandle?.state === 'loading' ? dataHandle.artifactId : null;
+            },
+            run: id => {
+                if (id != null) wait().then(() => this.retry());
+            },
+            fireImmediately: true
+        });
         this.addReaction(
             {
                 // Compare the layout, not the Highcharts options, whose formatters are new

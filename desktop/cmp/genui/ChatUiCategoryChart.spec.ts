@@ -65,7 +65,7 @@ describe('chatUiCategoryChartSpec', () => {
                 'categoryFormat'
             ]);
             expect(spec.props.required).toEqual(['data', 'categoryField', 'series']);
-            expect(spec.dataProps).toEqual([{name: 'data', pageSize: 5000, maxRows: 5000}]);
+            expect(spec.dataProps).toEqual([{name: 'data', maxRows: 5000}]);
             expect(spec.rowProps).toEqual([{name: 'data', maxInlineRows: 5000}]);
             expect(spec.stateProps).toEqual(['type', 'stacking']);
             expect(Object.keys(spec.props.properties.axes.items.properties)).toEqual([
@@ -563,6 +563,34 @@ describe('chatUiCategoryChartSpec', () => {
 
             expect(screen.getByText('Too many rows to chart here')).toBeTruthy();
             expect(screen.getByRole('button', {name: 'Show as Table'})).toBeTruthy();
+        });
+
+        it('loads the rows of an artifact itself, as the catalog leaves that to it', async () => {
+            const loadAsync = vi.fn(async () => ({
+                    columns: [],
+                    rows: SECTOR_ROWS,
+                    totalRows: SECTOR_ROWS.length
+                })),
+                registry = new ChatArtifactRegistry({
+                    dataSource: {loadAsync},
+                    artifacts: [{...sectorRegistry().get('pnl-1'), rows: undefined}]
+                });
+            onTestFinished(() => registry.destroy());
+            const handle = () => registry.getHandle('pnl-1', {pageSize: 5000, maxRows: 5000});
+            renderInHost(
+                chatUiCategoryChart({
+                    title: 'P&L',
+                    categoryField: 'sector',
+                    series: ['pnl'],
+                    dataHandle: handle(),
+                    registry
+                })
+            );
+
+            await vi.waitFor(() => expect(handle().state).toBe('ready'));
+            expect(loadAsync).toHaveBeenCalledExactlyOnceWith(
+                expect.objectContaining({offset: 0, limit: SECTOR_ROWS.length})
+            );
         });
 
         it('shows rows as loading while they are placeholders', () => {

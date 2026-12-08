@@ -89,7 +89,7 @@ describe('chatUiTimeSeriesChartSpec', () => {
                 'timeAxisFormat'
             ]);
             expect(spec.props.required).toEqual(['data', 'timeField', 'series']);
-            expect(spec.dataProps).toEqual([{name: 'data', pageSize: 5000, maxRows: 5000}]);
+            expect(spec.dataProps).toEqual([{name: 'data', maxRows: 5000}]);
             expect(spec.rowProps).toEqual([{name: 'data', maxInlineRows: 5000}]);
             expect(spec.stateProps).toEqual(['range', 'rebase']);
             expect(JSON.stringify(spec.props)).not.toContain('highchartsConfig');

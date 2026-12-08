@@ -28,7 +28,7 @@ import {
     values,
     without
 } from 'lodash';
-import {type ReactNode, useEffect, useState} from 'react';
+import {type ReactNode, useState} from 'react';
 import type {
     ChatDataRenderer,
     ChatMessage,
@@ -1668,20 +1668,15 @@ const chatUiComponent = hoistCmp.factory<ChatUiComponentProps>({
             ),
             handles: Record<string, ChatDataHandle> = {};
 
-        dataProps.forEach(({name, pageSize = DEFAULT_PAGE_SIZE, maxRows}) => {
+        // A handle only reads the registry. The component loads its rows, as it alone knows when
+        // it shows them. Its first page is its whole limit.
+        dataProps.forEach(({name, maxRows}) => {
             const id = props[name],
                 isStreaming = !registry.get(id) && isMessageStreaming(context);
-            handles[name] = registry.getHandle(id, {pageSize, maxRows, isStreaming});
-        });
-
-        // Load the first page of each reference whose artifact has arrived. Loads are shared
-        // and cached by the registry, so this is cheap on every render. A failed load is
-        // recorded on the handle.
-        useEffect(() => {
-            dataProps.forEach(({name, pageSize = DEFAULT_PAGE_SIZE}) => {
-                const handle = handles[name];
-                if (handle.state !== 'loading') return;
-                handle.loadRangeAsync(0, pageSize).catch(() => null);
+            handles[name] = registry.getHandle(id, {
+                pageSize: maxRows ?? DEFAULT_PAGE_SIZE,
+                maxRows,
+                isStreaming
             });
         });
 

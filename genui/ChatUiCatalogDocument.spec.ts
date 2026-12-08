@@ -953,7 +953,7 @@ describe('ChatUiCatalog documents', () => {
             name: 'table',
             description: 'A table over an artifact.',
             props: {type: 'object', required: ['data'], properties: {data: {type: 'string'}}},
-            dataProps: [{name: 'data', pageSize: 2}],
+            dataProps: ['data'],
             render: (_, {data}) => describeHandle(data.data)
         };
 
@@ -971,7 +971,7 @@ describe('ChatUiCatalog documents', () => {
                 catalog = createCatalog({components: [TABLE], artifacts: () => registry});
 
             expect(markup(catalog.renderDocument(tableDoc('sales'), documentContext()))).toBe(
-                'ready:A,B of 3'
+                'ready:A,B,C of 3'
             );
         });
 
@@ -1064,7 +1064,7 @@ describe('ChatUiCatalog documents', () => {
             );
         });
 
-        it('loads the first page from the data source, and renders again once it arrives', async () => {
+        it('leaves the load to the component, and renders again once the rows arrive', async () => {
             let resolveLoad: (rows: PlainObject[]) => void;
             const loadAsync = vi.fn(
                     () =>
@@ -1082,10 +1082,9 @@ describe('ChatUiCatalog documents', () => {
 
             render(fragment(catalog.renderDocument(tableDoc('sales'), documentContext())));
             expect(screen.getByText('loading')).toBeTruthy();
-            expect(loadAsync).toHaveBeenCalledExactlyOnceWith(
-                expect.objectContaining({artifactId: 'sales', offset: 0, limit: 2})
-            );
+            expect(loadAsync).not.toHaveBeenCalled();
 
+            void registry.loadRangeAsync('sales', 0, 100);
             await act(async () => resolveLoad([{r: 'X'}, {r: 'Y'}]));
             await waitFor(() => expect(screen.getByText('ready:X,Y of 9')).toBeTruthy());
             expect(loadAsync).toHaveBeenCalledTimes(1);

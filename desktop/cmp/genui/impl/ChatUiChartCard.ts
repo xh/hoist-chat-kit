@@ -11,6 +11,7 @@ import {type HoistProps, managed, type PlainObject, XH} from '@xh/hoist/core';
 import type {StoreConfig} from '@xh/hoist/data';
 import {Icon} from '@xh/hoist/icon';
 import {action, computed, observableRef} from '@xh/hoist/mobx';
+import {wait} from '@xh/hoist/promise';
 import {
     ChatArtifactRegistry,
     type ChatDataColumn,
@@ -202,6 +203,19 @@ export abstract class ChatUiChartCardModel<
 
     override onLinked() {
         super.onLinked();
+        this.addReaction({
+            // The catalog leaves loading to the component, so load the rows of a reference once
+            // its artifact is known. After the render that changed the handle, as the load
+            // updates the registry that the catalog observes.
+            track: () => {
+                const {dataHandle} = this.props;
+                return dataHandle?.state === 'loading' ? dataHandle.artifactId : null;
+            },
+            run: id => {
+                if (id != null) wait().then(() => this.retry());
+            },
+            fireImmediately: true
+        });
         this.addReaction({
             track: () => this.chartInput,
             run: input => this.updateChartModel(input),
