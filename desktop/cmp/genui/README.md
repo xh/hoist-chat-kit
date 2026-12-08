@@ -20,10 +20,10 @@
 The `/desktop/cmp/genui/` package holds ready-made components for generative UI. A model shows
 them inline in its reply: a result table, a Hoist chart, a stat card strip, and a record card. A
 stack and a markdown component lay these out in a nested answer. A tab container, a card, a
-callout, a badge, a separator and a treemap add structure and emphasis. A property table shows
-labeled values, and a progress bar shows a value against a maximum. Each is a spec over a Hoist
-component, and takes its name. Add them to a `ChatUiCatalog` next to your own components. The
-model can then answer with real Hoist UI in place of long tables of text.
+callout, a badge, an icon, a separator and a treemap add structure and emphasis. A property table
+shows labeled values, and a progress bar shows a value against a maximum. Each is a spec over a
+Hoist component, and takes its name. Add them to a `ChatUiCatalog` next to your own components.
+The model can then answer with real Hoist UI in place of long tables of text.
 
 Import from `@xh/hoist-chat-kit/desktop/cmp/genui`.
 
@@ -36,8 +36,9 @@ Key features:
 - **Nested answers** - a stack lays out components in a column or a row, and a markdown component
   holds the prose between them.
 - **Hoist components for structure** - `chatUiTabContainerSpec()`, `chatUiCardSpec()`,
-  `chatUiCalloutSpec()`, `chatUiBadgeSpec()`, `chatUiSeparatorSpec()` and `chatUiTreeMapSpec()` map
-  plain props to Hoist's `TabContainer`, `Card`, `Callout`, `Badge`, `Separator` and `TreeMap`.
+  `chatUiCalloutSpec()`, `chatUiBadgeSpec()`, `chatUiIconSpec()`, `chatUiSeparatorSpec()` and
+  `chatUiTreeMapSpec()` map plain props to Hoist's `TabContainer`, `Card`, `Callout`, `Badge`,
+  `Icon`, `Separator` and `TreeMap`.
 - **Hoist components for one thing** - `chatUiPropertyTableSpec()` and `chatUiProgressBarSpec()`
   map plain props to Hoist's `PropertyTable` and `ProgressBar`.
 - **Result tables in two tiers** - inline, a table is a light preview of its first rows and
@@ -87,6 +88,7 @@ chatUiTabContainerSpec(opts)  → ChatUiComponentSpec<ChatUiTabContainerSpecProp
 chatUiCardSpec(opts)          → ChatUiComponentSpec<ChatUiCardSpecProps> → Card (Hoist)
 chatUiCalloutSpec(opts)       → ChatUiComponentSpec<ChatUiCalloutSpecProps> → Callout (Hoist)
 chatUiBadgeSpec(opts)         → ChatUiComponentSpec<ChatUiBadgeSpecProps> → Badge (Hoist)
+chatUiIconSpec(opts)          → ChatUiComponentSpec<ChatUiIconSpecProps> → Icon (Hoist)
 chatUiSeparatorSpec(opts)     → ChatUiComponentSpec<ChatUiSeparatorSpecProps> → Separator (Hoist)
 chatUiTreeMapSpec(opts)       → ChatUiComponentSpec<ChatUiTreeMapSpecProps> → ChatUiTreeMap → TreeMap (Hoist)
 chatUiPropertyTableSpec(opts) → ChatUiComponentSpec<ChatUiPropertyTableSpecProps> → PropertyTable (Hoist)
@@ -586,6 +588,13 @@ document:
 - **A badge** renders a Hoist `Badge`: a short `label` in the color of its `intent`. It keeps
   the width of its label. The model puts several in a row stack with a small gap, which wraps
   them to fit.
+- **An icon** renders a Hoist icon by `name`, in the color of its `intent`, with an optional
+  `size` and `title`. Its description offers the model the icons in `names`, a short default
+  list in `CHAT_UI_ICON_NAMES`. It accepts any icon that Hoist's `Icon.get()` renders, by its
+  Hoist name or its Font Awesome name. Any other name fails its checks, and renders as a compact
+  fallback: a mark the size of an icon, with the caption on hover. The icon shows once its props are complete, so it never changes as its name streams. To
+  keep an old icon name renderable, such as one in stored replies, register it with Hoist:
+  `Icon.register({name: 'oldName', faName: 'chart-line'})`. The model never sees it.
 - **A separator** renders Hoist's `Separator`: a rule, with an optional `label` within it. In a row
   stack it stands as a vertical rule of its own width, with no label.
 
@@ -867,6 +876,7 @@ and `description`, the text that tells the model when to use the component.
 | `chatUiCardSpec` | - | - | No options beyond `name` and `description`. |
 | `chatUiCalloutSpec` | `maxLength` | `number` | Most characters of text. Default 500. |
 | `chatUiBadgeSpec` | - | - | No options beyond `name` and `description`. |
+| `chatUiIconSpec` | `names` | `string[]` | Icons the description offers the model, by name in Hoist's icon set. Any icon Hoist knows still renders. Default `CHAT_UI_ICON_NAMES`. |
 | `chatUiSeparatorSpec` | - | - | No options beyond `name` and `description`. |
 | `chatUiPropertyTableSpec` | `maxItems` | `number` | Most labeled values shown. Default 24. |
 | `chatUiProgressBarSpec` | - | - | No options beyond `name` and `description`. |
@@ -917,6 +927,7 @@ components, and have no component of their own. Their props from the model:
 | `chatUiCardSpec` | `title`, `intent`, `collapsible`, `collapsed` |
 | `chatUiCalloutSpec` | `intent`, `title`, `text` |
 | `chatUiBadgeSpec` | `label`, then an optional `intent` |
+| `chatUiIconSpec` | `name`, then an optional `intent`, `size` and `title` |
 | `chatUiSeparatorSpec` | `label` |
 | `chatUiPropertyTableSpec` | `entries`, each a `label` and an optional `value`, `format`, `decimals` and `intent`, then `columns` |
 | `chatUiProgressBarSpec` | `label` and `value`, then an optional `max`, `format`, `intent` and `target` |

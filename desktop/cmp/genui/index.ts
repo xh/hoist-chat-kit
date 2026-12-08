@@ -12,6 +12,7 @@ export * from './ChatUiSeparator';
 export * from './ChatUiForm';
 export * from './ChatUiFormat';
 export * from './ChatUiFrame';
+export * from './ChatUiIcon';
 export * from './ChatUiGrid';
 export * from './ChatUiInput';
 export * from './ChatUiMarkdown';

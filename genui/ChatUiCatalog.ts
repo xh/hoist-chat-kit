@@ -937,7 +937,8 @@ export class ChatUiCatalog {
             spec.caption,
             spec.errors.join('; ')
         ]);
-        return fragment({key, children: this.fallbackRenderer(spec)});
+        const compact = spec.compact ?? !!this.getComponent(spec.component)?.compactFallback;
+        return fragment({key, children: this.fallbackRenderer({...spec, compact})});
     }
 
     /**

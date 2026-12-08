@@ -33,3 +33,10 @@
     }
   }
 }
+
+// A compact fallback, such as an icon's, keeps its own width.
+.xh-chat-ui-stack.xh-hbox > .xh-chat-ui-fallback--compact {
+  align-self: center;
+  flex: none;
+  min-width: 0;
+}

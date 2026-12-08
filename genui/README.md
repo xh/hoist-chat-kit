@@ -971,7 +971,7 @@ with the reason as its tooltip.
 | `answers` | `ChatUiAnswerRenderer` | Another way to render documents, with its document tool. Default none, so a document renders element by element. See [Answer with a custom renderer](#answer-with-a-custom-renderer). |
 | `urlAllowList` | `string[] \| (url: URL) => boolean` | Origins, each with an optional path, or a check, for URLs that actions and components may open. An entry with a path allows only URLs under that path. Only http and https URLs open. Default none. |
 | `migrations` | `Record<string, (doc) => ChatUiDocument>` | Upgrades for stored documents, keyed by the version they upgrade from. |
-| `fallback` | `(spec: ChatUiFallbackSpec) => ReactNode` | Renders an element that cannot render. Default `chatUiFallback`, a caption with a "View input" disclosure, which a custom fallback can call for the cases it does not handle. |
+| `fallback` | `(spec: ChatUiFallbackSpec) => ReactNode` | Renders an element that cannot render. Default `chatUiFallback`, a caption with a "View input" disclosure, which a custom fallback can call for the cases it does not handle. The spec's `compact` is true for a component that sets `compactFallback`. The default then draws a mark with the caption on hover. |
 | `placeholder` | `(spec: ChatUiPlaceholderSpec) => ReactNode` | Renders an element still streaming in. Default "Building chart…". |
 
 ### ChatUiCatalog methods for text and export
@@ -1030,6 +1030,7 @@ An app can give a component another name, so read `kitComponent` to know a kit c
 | `stateProps` | `string[]` | Props that hold a value the user changes. `props` holds the current value, and `context.setProp()` writes one. Default none. |
 | `standalone` | `boolean` | False for a component that shows only inside a nested answer, with no tool or tag of its own. Default true. |
 | `sources` | `(props, context) => ChatSourcePart[]` | The sources an element lists, read from its props, for citation markers in the same document. See [List the sources a document cites](#list-the-sources-a-document-cites). Default none. |
+| `compactFallback` | `boolean` | True for a small component that sits beside text, such as an icon. Its fallback is then a mark with the caption on hover, about the size of the component. Default false. |
 
 ### ChatUiRenderContext
 
@@ -1169,9 +1170,9 @@ in `elements.chart.props.rows[3].value`. See `impl/validateSchema.ts` for the de
   built-in ones.
 - **The built-in components** - `chatUiGridSpec()`, `chatUiChartSpec()`, `chatUiStatCardStripSpec()`,
   `chatUiRecordCardSpec()`, `chatUiStackSpec()`, `chatUiMarkdownSpec()`, `chatUiTabContainerSpec()`,
-  `chatUiCardSpec()`, `chatUiCalloutSpec()`, `chatUiBadgeSpec()`, `chatUiSeparatorSpec()`,
-  `chatUiTreeMapSpec()`, `chatUiPropertyTableSpec()` and `chatUiProgressBarSpec()` return specs
-  with options for names, descriptions and limits. See
+  `chatUiCardSpec()`, `chatUiCalloutSpec()`, `chatUiBadgeSpec()`, `chatUiIconSpec()`,
+  `chatUiSeparatorSpec()`, `chatUiTreeMapSpec()`, `chatUiPropertyTableSpec()` and
+  `chatUiProgressBarSpec()` return specs with options for names, descriptions and limits. See
   [`/desktop/cmp/genui/`](../desktop/cmp/genui/README.md).
 - **Text formats** - implement `ChatUiTextFormat` for a grammar of UI in the answer text, and add
   it to `textFormats`. See [Add a text format](#add-a-text-format).

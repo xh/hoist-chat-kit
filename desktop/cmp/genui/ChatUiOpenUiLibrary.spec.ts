@@ -7,6 +7,7 @@ import {ChatUiCatalog} from '../../../genui';
 import {openUiLangFormat, toOpenUiLibrary} from '../../../genui/openui';
 import {chatUiBadgeSpec} from './ChatUiBadge';
 import {chatUiCalloutSpec} from './ChatUiCallout';
+import {chatUiIconSpec} from './ChatUiIcon';
 import {chatUiProgressBarSpec} from './ChatUiProgressBar';
 import {chatUiPropertyTableSpec} from './ChatUiPropertyTable';
 import {chatUiSeparatorSpec} from './ChatUiSeparator';
@@ -58,6 +59,34 @@ describe('built-in specs as an OpenUI library', () => {
             'ProgressBar(label: string, value: number, max?: number, ' +
                 `format?: ${FORMAT}, intent?: ${INTENT}, target?: number)`
         );
+    });
+
+    it('writes the icon with its name first, and renders it by name', () => {
+        const catalog = new ChatUiCatalog({
+                components: [chatUiStackSpec(), chatUiIconSpec()],
+                textFormats: [openUiLangFormat({root: 'stack'})],
+                modes: ['openui']
+            }),
+            {components} = toOpenUiLibrary(catalog, {root: 'stack'}),
+            program = 'root = Stack([mark])\nmark = Icon("warning", "danger", "lg", "Breach")',
+            [segment] = catalog.parseText(program, {messageId: 'm1', partId: 'p1'});
+
+        expect(components.Icon.signature).toBe(
+            `Icon(name: string, intent?: ${INTENT}, size?: "sm" | "lg" | "xl" | "2x", ` +
+                'title?: string)'
+        );
+        expect(components.Icon.description).toContain('Use one of these names: info, success');
+
+        const {container} = render(
+            fragment({
+                children: catalog.renderSegment(segment, {
+                    chatModel: null as ChatModel,
+                    messageId: 'm1',
+                    part: {type: 'text', id: 'p1', text: program, state: 'done'}
+                })
+            })
+        );
+        expect(container.querySelector('svg.xh-chat-ui-icon title').textContent).toBe('Breach');
     });
 
     it('tells the model how to write each prop, in the description of its component', () => {
