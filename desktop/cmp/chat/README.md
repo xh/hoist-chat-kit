@@ -230,6 +230,11 @@ source. See
 sources. Sources then take the numbers that cite them: their `marker`, or their position when no
 source has a marker.
 
+Sources often arrive after the text, at the end of a reply. While the reply streams, a marker
+waits for its source as a muted chip of the same size, which is not a button. It turns into the
+live marker when its source arrives, so the text does not reflow. Once the reply ends, a marker
+that still cites no source shows as written, as in a saved reply.
+
 A marker opens its source's card after 300 ms of hover, or at once on focus. The card shows the
 number, the icon, the title, the file name and page or the host, and the excerpt. Its buttons are
 Open Passage or Open Link, and Copy Excerpt. It shows only what the source carries. Tab moves

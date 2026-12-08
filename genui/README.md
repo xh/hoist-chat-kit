@@ -468,9 +468,10 @@ them. `[n]` cites the source whose `marker` is n, or the nth
 source when none has a `marker`. A range such as `[2-3]` cites each number in it. The marker opens the source's card, which shows its `snippet` and
 its `metadata.meta` line.
 
-- **Only a complete, valid element lists sources.** A marker shows as written while its list
-  streams, and turns into a citation once the list is complete. A list that renders as a fallback,
-  such as one with an entry its schema rejects, lists none.
+- **Only a complete, valid element lists sources.** While the reply streams, a marker waits as a
+  muted chip until its list is complete, then turns into a citation. A list that renders as a
+  fallback, such as one with an entry its schema rejects, lists none. A marker that cites no
+  source once the reply ends shows as written.
 - **The sources come from props.** The second argument is the document's context. Read data the
   props do not hold from `host`, the conversation that shows the document, such as an earlier
   tool result in `host.messages`. Do not rely on `chatModel`, which is null in a saved

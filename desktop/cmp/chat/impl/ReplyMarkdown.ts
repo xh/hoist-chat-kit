@@ -7,7 +7,8 @@ import type {ChatSourcePart} from '../../../../core';
 
 /**
  * The markdown settings of a reply, as its text renders with them: the chat's markdown components
- * and plugins, its image policy, and the citation markers for the reply's sources.
+ * and plugins, its image policy, and the citation markers for the reply's sources. The markers
+ * wait for their sources while the reply streams.
  * @internal
  */
 export type ReplyMarkdown = Pick<

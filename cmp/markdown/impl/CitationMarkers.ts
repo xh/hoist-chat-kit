@@ -13,6 +13,12 @@ export const CITATION_TAG = 'xh-chat-citation';
 export interface RemarkCitationsOptions {
     /** Sources the text may cite. */
     sources: ChatSourcePart[];
+
+    /**
+     * True while more sources may arrive, as while the reply streams. A marker then converts even
+     * if some of its numbers cite no source yet, so that it holds its place until they arrive.
+     */
+    pending?: boolean;
 }
 
 /** Class of the span that keeps a marker on the line of the word before it. @internal */
@@ -24,10 +30,11 @@ export const CITATION_RUN_CLASS = 'xh-chat-markdown__citation-run';
  *
  * A range, with a hyphen or an en dash, cites each number from its first to its last, at most
  * {@link MAX_RANGE} of them. A marker converts only if every number in it cites a source - see
- * {@link findCitedSource}. Any other bracketed text stays as written, a range that runs backward or
- * spans too many numbers included. Markers inside code, links and link references stay as written
- * too, and footnote syntax (`[^1]`) never matches. A marker still streaming in, such as a trailing
- * `[1`, has no closing bracket yet and so stays plain text until it closes.
+ * {@link findCitedSource} - or, with `pending` on, before its sources arrive. Any other bracketed
+ * text stays as written, a range that runs backward or spans too many numbers included. Markers
+ * inside code, links and link references stay as written too, and footnote syntax (`[^1]`) never
+ * matches. A marker still streaming in, such as a trailing `[1`, has no closing bracket yet and so
+ * stays plain text until it closes.
  *
  * Each run of markers sits in a span with the word before it and any punctuation after it, which
  * the kit's styles keep on one line, so that a marker never starts a line.
@@ -35,9 +42,9 @@ export const CITATION_RUN_CLASS = 'xh-chat-markdown__citation-run';
  * Runs on the markdown tree (mdast), so markdown syntax has already been parsed when it runs.
  * @internal
  */
-export function remarkCitations({sources}: RemarkCitationsOptions) {
+export function remarkCitations({sources, pending = false}: RemarkCitationsOptions) {
     return (tree: MdastNode) => {
-        if (sources?.length) replaceMarkers(tree, sources);
+        if (sources?.length || pending) replaceMarkers(tree, sources ?? [], pending);
     };
 }
 
@@ -65,17 +72,17 @@ const MAX_RANGE = 20;
 // children to visit.
 const SKIPPED_TYPES = new Set(['link', 'linkReference', 'code', 'inlineCode', 'html']);
 
-function replaceMarkers(parent: MdastNode, sources: ChatSourcePart[]) {
+function replaceMarkers(parent: MdastNode, sources: ChatSourcePart[], pending: boolean) {
     if (!parent.children || SKIPPED_TYPES.has(parent.type)) return;
 
     parent.children = parent.children.flatMap(child => {
-        if (child.type === 'text') return splitText(child, sources);
-        replaceMarkers(child, sources);
+        if (child.type === 'text') return splitText(child, sources, pending);
+        replaceMarkers(child, sources, pending);
         return [child];
     });
 }
 
-function splitText(node: MdastNode, sources: ChatSourcePart[]): MdastNode[] {
+function splitText(node: MdastNode, sources: ChatSourcePart[], pending: boolean): MdastNode[] {
     const text = node.value ?? '',
         ret: MdastNode[] = [];
     let start = 0,
@@ -83,7 +90,9 @@ function splitText(node: MdastNode, sources: ChatSourcePart[]): MdastNode[] {
 
     for (const match of text.matchAll(MARKER)) {
         const numbers = toNumbers(match[1]);
-        if (!numbers?.every(it => findCitedSource(sources, it))) continue;
+        if (!numbers || (!pending && !numbers.every(it => findCitedSource(sources, it)))) {
+            continue;
+        }
 
         const citation = createCitation(match[0], numbers);
         if (run && match.index === start) {

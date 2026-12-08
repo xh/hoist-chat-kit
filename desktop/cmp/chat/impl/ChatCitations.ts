@@ -135,19 +135,28 @@ export function createSourceClick(
 /**
  * The citation markers of a reply's markdown, for its sources: each marker opens its source, and
  * shows with its source's card. Null for no sources, as when `citationMarkers` is off. Memoized on
- * the sources and links.
+ * its arguments.
+ *
+ * @param pending - true while more sources may arrive, as while the reply streams. A marker that
+ *      cites no source yet then waits as a muted chip - see {@link ChatMarkdownCitations.pending}.
  * @internal
  */
 export function useMarkerCitations(
     sources: ChatSourcePart[],
-    links: ChatSourceLinks
+    links: ChatSourceLinks,
+    pending = false
 ): ChatMarkdownCitations {
     return useMemo(
         () =>
             sources
-                ? {sources, onClick: source => links.open(source), ...createMarkerRenderers(links)}
+                ? {
+                      sources,
+                      pending,
+                      onClick: source => links.open(source),
+                      ...createMarkerRenderers(links)
+                  }
                 : null,
-        [sources, links]
+        [sources, links, pending]
     );
 }
 

@@ -164,6 +164,7 @@ still in force, with their amendments. Do not read the whole file.
 | [D142](#d142-an-openui-alias-renames-a-call-and-nothing-more) | An OpenUI alias renames a call, and nothing more | Accepted |
 | [D143](#d143-a-component-can-list-the-sources-its-document-cites) | A component can list the sources its document cites | Accepted |
 | [D144](#d144-citation-markers-read-ranges) | Citation markers read ranges | Accepted |
+| [D145](#d145-a-marker-waits-as-a-placeholder-while-its-reply-streams) | A marker waits as a placeholder while its reply streams | Accepted |
 
 ## D1. A standalone package that follows Hoist's own conventions
 
@@ -3284,3 +3285,22 @@ show as plain text. The group marker already labels consecutive numbers as "2–
 **Alternatives.** Leaving ranges to an app's own remark plugin. Its markers would not get the
 kit's buttons, cards or source links, and the kit's plugin would leave the same text alone.
 
+## D145. A marker waits as a placeholder while its reply streams
+
+**Status.** Accepted.
+
+**Decision.** While a reply streams, a citation marker whose number cites no source yet renders
+as a pending chip. It has the size and text of the live marker, but it is muted and is not a
+button. When the source arrives, the live marker replaces it. Once the reply ends, a marker that
+still cites no source shows as written, as before. `ChatMarkdownCitations.pending` turns this on,
+and the desktop chat sets it while the reply streams. The marker rules do not change: code, links
+and footnotes stay as written, and a pending marker of four or more numbers shows one chip.
+
+**Why.** Sources often arrive after the text. They come as source parts at the end of a reply,
+or as a list at the end of a document (D143). Markers showed as raw brackets until then, and all
+of them turned into chips at the end. Each line reflowed as its brackets shrank to chips. A chip of the
+same size holds the layout, and shows the reader that a source is on its way.
+
+**Alternatives.** Leaving raw brackets while the reply streams. It is what the kit did, and it is
+the reflow this entry removes. Hiding unresolved markers while the reply streams. The text would
+still reflow when they appear, and a marker that never resolves would show up only at the end.

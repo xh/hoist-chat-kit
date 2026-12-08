@@ -117,6 +117,9 @@ body {
   // The marker of the source shown in the viewer.
   --xh-chat-citation-active-bg: var(--xh-bg-highlight);
   --xh-chat-citation-text-color: var(--xh-intent-primary-text-color);
+  // A marker whose source has not arrived yet, while its reply streams.
+  --xh-chat-citation-pending-bg: var(--xh-intent-neutral-trans1);
+  --xh-chat-citation-pending-text-color: var(--xh-chat-meta-text-color);
   // The cited span, in the hover card's excerpt and in the document.
   --xh-chat-passage-bg: var(--xh-intent-warning-trans2);
   --xh-chat-hovercard-width: 320px;

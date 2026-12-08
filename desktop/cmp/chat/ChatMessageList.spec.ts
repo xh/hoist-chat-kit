@@ -500,6 +500,39 @@ describe('ChatMessageList', () => {
             act(() => showLiveReply(chatModel, [streaming, SOURCES[0]]));
             expect(screen.getByRole('button', {name: /Source 1/})).toBeTruthy();
         });
+
+        it('holds markers as pending chips while the reply streams, until their sources arrive', () => {
+            const chatModel = createModel({}, []),
+                {container} = renderList(chatModel, {citationMarkers: true}),
+                content = 'Rates rose [1].\n\nSpreads held [2], said [3].',
+                textEl = () => container.querySelector('.xh-chat-message__text');
+
+            // The text is done, but the reply still streams, so its sources may still arrive.
+            act(() => showLiveReply(chatModel, [text('t1', content)]));
+            expect(screen.queryAllByRole('button', {name: /Source/})).toHaveLength(0);
+            expect(screen.getByRole('img', {name: 'Source 1, loading'})).toBeTruthy();
+            expect(textEl().textContent).toBe('Rates rose 1.Spreads held 2, said 3.');
+
+            act(() => showLiveReply(chatModel, [text('t1', content), ...SOURCES]));
+            expect(screen.getByRole('button', {name: 'Source 1: Rate outlook'})).toBeTruthy();
+            expect(screen.getByRole('button', {name: 'Source 2: Guideline 4.2'})).toBeTruthy();
+            expect(screen.getByRole('img', {name: 'Source 3, loading'})).toBeTruthy();
+
+            // Once the reply ends, a marker that still cites no source shows as written.
+            act(() => loadReply(chatModel, [text('t1', content), ...SOURCES]));
+            expect(screen.queryByRole('img', {name: /loading/})).toBeNull();
+            expect(textEl().textContent).toBe('Rates rose 1.Spreads held 2, said [3].');
+        });
+
+        it('renders markers of a finished reply with no sources as written', () => {
+            const chatModel = createModel({}, [reply([text('t1', 'Rates rose [1].')])]),
+                {container} = renderList(chatModel, {citationMarkers: true});
+
+            expect(container.querySelector('.xh-chat-message__text').textContent).toBe(
+                'Rates rose [1].'
+            );
+            expect(screen.queryByRole('img', {name: /loading/})).toBeNull();
+        });
     });
 
     it('applies markdownPlugins to assistant text', () => {
@@ -655,6 +688,60 @@ describe('ChatMessageList', () => {
                     within(callout).getByRole('button', {name: 'Source 1: Rate outlook'})
                 ).toBeTruthy();
                 expect(within(callout).queryByRole('button', {name: /Spread report/})).toBeNull();
+            });
+
+            it('holds markers as pending chips while the list streams in a streaming reply', () => {
+                const catalog = new ChatUiCatalog({
+                        components: [
+                            chatUiStackSpec(),
+                            chatUiMarkdownSpec(),
+                            chatUiCalloutSpec(),
+                            SOURCE_LIST
+                        ]
+                    }),
+                    chatModel = createModel({catalog}, []),
+                    {container} = renderList(chatModel, {citationMarkers: true}),
+                    // The list is still streaming, so it lists no sources yet.
+                    partial = {
+                        ...LISTED,
+                        isPartial: true,
+                        elements: {
+                            s: {...LISTED.elements.s, isPartial: false},
+                            m: {...LISTED.elements.m, isPartial: false},
+                            c: {...LISTED.elements.c, isPartial: false},
+                            list: {...LISTED.elements.list, isPartial: true}
+                        }
+                    },
+                    markdownEl = () => container.querySelector<HTMLElement>('.xh-chat-ui-markdown'),
+                    calloutEl = () => container.querySelector<HTMLElement>('.xh-chat-ui-callout');
+
+                act(() =>
+                    showLiveReply(chatModel, [
+                        {type: 'data', id: 'd1', dataType: 'xh.chat.ui', data: partial}
+                    ])
+                );
+                expect(within(markdownEl()).queryByRole('button')).toBeNull();
+                expect(
+                    within(markdownEl()).getByRole('img', {name: 'Source 2, loading'})
+                ).toBeTruthy();
+                expect(
+                    within(calloutEl()).getByRole('img', {name: 'Source 1, loading'})
+                ).toBeTruthy();
+
+                act(() =>
+                    showLiveReply(chatModel, [
+                        {type: 'data', id: 'd1', dataType: 'xh.chat.ui', data: LISTED}
+                    ])
+                );
+                expect(
+                    within(markdownEl()).getByRole('button', {name: 'Source 2: Rate desk note'})
+                ).toBeTruthy();
+                expect(
+                    within(calloutEl()).getByRole('button', {name: 'Source 1: Spread report'})
+                ).toBeTruthy();
+                expect(
+                    container.querySelector('.xh-chat-markdown__citation-marker--pending')
+                ).toBeNull();
             });
 
             it('leaves markers as written with citation markers off', () => {
