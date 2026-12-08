@@ -3496,8 +3496,10 @@ replaces it.
 - **Name.** `valueColors`. Hoist names its maps by what keys them: `splitColors` by split value,
   `categoryColors` by category. The kit's map serves both, keyed by a column's values.
 - **Where it applies.** A series split by a listed column takes the column's colors as its
-  `splitColors`, unless it colors by sign. A pie takes its category column's colors as its
-  `categoryColors`. Hoist colors categories only in a pie, so other category charts set none.
+  `splitColors`, unless it colors by sign. A pie, and a chart with one series of columns or bars
+  with no split and no sign colors, take the category column's colors as `categoryColors`. That is
+  Hoist's own rule, which it does not export, so the kit keeps a copy. Other category charts set
+  none, as Hoist would log the key.
 - **Override.** The spec option replaces the default whole, as a spec's `maxRows` does. `{}` turns
   it off. Charts read the default as they draw, and the expanded chart takes the card's colors in
   its request.
@@ -3506,15 +3508,13 @@ replaces it.
 
 **Why.** An app wants a sector or a strategy in one color across every chart and every reply. The
 model cannot keep colors stable across replies, and should not spend tokens on them. Keyed by
-column, one setting covers a split in any chart and a pie's slices.
+column, one setting covers a split in any chart, a pie's slices and one series' columns.
 
 **Alternatives.**
 
 - Colors in the props, written by the model. It cannot keep them the same from reply to reply.
 - A spec option that merges with the default by column. It saves restating a column, but needs a
   way to drop one. Replace is simpler, and no app has asked for a merge.
-- Category colors on column and bar charts. Hoist supports them only in a pie. Ask Hoist if an app
-  needs them.
 
 ## D151. The app sets the split limit
 
@@ -3522,17 +3522,17 @@ column, one setting covers a split in any chart and a pie's slices.
 
 **Decision.** `ChatUiChart.defaults.splitLimit`, default 20, sets the most series one `splitBy`
 draws in the time series, category and XY charts. A spec's `splitLimit` option replaces it, as
-`valueColors` does. The kit writes the one value into each split series' Hoist `splitLimit` and
-into the footer note, so the two agree. The expanded chart takes the card's limit in its request.
-The model cannot set it.
+`valueColors` does. The kit writes it into each split series' Hoist `splitLimit`. The footer note
+reads the chart model's `splitCounts`, so it names exactly what Hoist drew. The expanded chart
+takes the card's limit in its request. The model cannot set it.
 
 **Why.** Hoist already takes a `splitLimit` per series. The kit wrote a fixed 20 into every split
 series, so no app could change it. 20 is Hoist's own default.
 
 **Alternatives.**
 
-- A count of dropped values from Hoist, for the note. The kit counts the values itself, from the
-  same rows and the same limit, so it needs no new Hoist API.
+- A count of the values in the kit, for the note. It must match how Hoist keys a split and which
+  rows it counts, and can drift from what Hoist drew.
 
 ## D152. The app resolves references once the reply ends
 

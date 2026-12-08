@@ -24,7 +24,7 @@ import {
     filterChartFrame,
     findDateValueProblems,
     findInlineRowsProblem,
-    findSplitOverflowNotes,
+    getSplitNotes,
     inferChartFrame,
     toChartStoreConfig,
     toEpochFrame
@@ -214,14 +214,7 @@ export abstract class ChatUiChartCardModel<
      */
     @computed
     get notes(): string[] {
-        const {chartInput} = this;
-        return chartInput
-            ? findSplitOverflowNotes(
-                  chartInput.frame,
-                  (this.props as PlainObject).series,
-                  this.splitLimit
-              )
-            : [];
+        return getSplitNotes(this.chartModel);
     }
 
     get seriesCount(): number {

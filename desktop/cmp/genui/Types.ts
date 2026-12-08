@@ -95,11 +95,12 @@ export interface ChatUiChartDefaults {
      * Colors of the values of some columns, by column name and then value, such as
      * `{sector: {Technology: '#1f77b4', Energy: 'series4'}}`. Colors are Hoist chart colors. Each
      * time series, category and XY chart applies them: a series split by a listed column colors
-     * each split by its value, and a pie colors each slice by the value of its category column.
-     * A column, bar, line or area chart does not color its categories. Hoist colors categories
-     * only in a pie. The legacy chart of `chatUiChartSpec()` takes none. A value not listed takes
-     * a palette color. A spec's `valueColors` option overrides it. The
-     * model never writes colors. Read as each chart draws. Default null, for none.
+     * each split by its value. A pie colors each slice, and a chart with one series of columns
+     * or bars each column, by the value of its category column. A chart with more series, a
+     * split or a line does not color its categories. The legacy chart of `chatUiChartSpec()`
+     * takes none. A value not listed takes a palette color, or the series' color for a column.
+     * A spec's `valueColors` option overrides it. The model never writes colors. Read as each
+     * chart draws. Default null, for none.
      */
     valueColors: ChatUiValueColors;
 

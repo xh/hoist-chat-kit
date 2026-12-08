@@ -16,7 +16,7 @@ import type {ChatUiStoreChartModel} from './ChatUiChartCard';
 import {chartMenuButton} from './ChatUiChartMenu';
 import {CHAT_UI_CHART_DEFAULTS} from './ChatUiDefaults';
 import type {ChatUiValueColors} from '../Types';
-import {filterChartFrame, findSplitOverflowNotes, toEpochFrame} from './ChatUiChartRows';
+import {filterChartFrame, getSplitNotes, toEpochFrame} from './ChatUiChartRows';
 
 // The expanded tier shared by the chart components over Hoist's declarative chart models: the
 // whole artifact, in the side panel or a dialog. See `ChatUiChartCard` for the card tier.
@@ -93,13 +93,7 @@ export abstract class ChatUiChartViewModel<
      */
     @computed
     get notes(): string[] {
-        const {frame, problem} = this;
-        if (!frame || problem) return [];
-        return findSplitOverflowNotes(
-            filterChartFrame(frame, this.request.props),
-            (this.request.props as PlainObject).series,
-            this.splitLimit
-        );
+        return this.problem ? [] : getSplitNotes(this.chartModel);
     }
 
     override onLinked() {

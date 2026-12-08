@@ -7,8 +7,8 @@
   Highcharts `highcharts-more` module.
 * Added `ChatUiChart.defaults.valueColors`, colors of the values of columns, such as `{sector:
   {Technology: '#1f77b4'}}`. The time series, category and XY charts color a series split by a
-  listed column, and a pie's slices by its category column. A spec's `valueColors` option replaces
-  it.
+  listed column. A pie, and a chart with one series of columns or bars, color each category by its
+  value. A spec's `valueColors` option replaces it.
 * Added `ChatUiChart.defaults.splitLimit`, the most series one `splitBy` draws, default 20. It
   sets Hoist's `splitLimit` and the footer note that names the values past it. The time series,
   category and XY chart specs take a `splitLimit` option that replaces it.
@@ -19,5 +19,5 @@
 
 ### ⚙️ Technical
 
-* Updated `@xh/hoist` to 92.0.0-SNAPSHOT.1796712677192, for `XYChartModel` and
-  `BaseStoreChartModel`.
+* Updated `@xh/hoist` to 92.0.0-SNAPSHOT.1796739431148, for `XYChartModel`,
+  `BaseStoreChartModel`, split counts and category colors on column charts.
