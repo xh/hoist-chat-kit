@@ -1,9 +1,8 @@
-import type {HoistModel, PlainObject} from '@xh/hoist/core';
 import {fireEvent, render, screen} from '@testing-library/react';
 import type {ReactElement} from 'react';
 import {ChartModel} from '@xh/hoist/cmp/chart';
 import {div, fragment} from '@xh/hoist/cmp/layout';
-import {hoistCmp, type HoistProps, uses} from '@xh/hoist/core';
+import {hoistCmp, type HoistModel, type HoistProps, type PlainObject, uses} from '@xh/hoist/core';
 import {initTestAppAsync} from '@xh/hoist/test-support';
 import {afterEach, beforeAll, beforeEach, describe, expect, it, onTestFinished, vi} from 'vitest';
 import {type ChatChartRequest, ChatModel, ChatSidePanelModel} from '../../../core';
@@ -14,7 +13,7 @@ import {
     ChatDataLoadModel
 } from '../../../genui';
 import {ScriptedChatTransport} from '../../../transport';
-import {ChatUiChart, chatUiChart, type ChatUiChartProps} from './ChatUiChart';
+import {ChatUiChart, chatUiChart, type ChatUiChartProps, chatUiChartSpec} from './ChatUiChart';
 import {chatUiChartView} from './ChatUiChartView';
 
 /**
@@ -38,6 +37,19 @@ describe('ChatUiChart tiers', () => {
             {name: 'Cumulative', data: [1, -1, 2]}
         ]
     };
+
+    it('states the view rule by reference in its description, with its row limit', () => {
+        expect(chatUiChartSpec({byReference: true}).description).toContain(
+            'A result of more than 5,000 rows needs a top of up to 5,000, in its own order. It ' +
+                'takes no sort or filter.'
+        );
+        expect(
+            chatUiChartSpec({byReference: true, maxRows: 2000, sourceSorts: true}).description
+        ).toContain(
+            'A result of more than 2,000 rows needs a top of up to 2,000, and may take a sort. It ' +
+                'takes no filter.'
+        );
+    });
 
     it('opens a chart request for its inline series in the side panel', () => {
         const sidePanel = new ChatSidePanelModel();

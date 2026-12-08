@@ -50,6 +50,7 @@ import {
     useChartCardLoad
 } from './impl/ChatUiChartCard';
 import {DEFAULT_CHART_MAX_ROWS} from './impl/ChatUiDefaults';
+import {wholeChartRule} from './impl/ChatUiViewRule';
 import {
     CHART_COLOR_SCHEMA,
     CHART_FIELD_SCHEMA,
@@ -198,7 +199,7 @@ export function chatUiCategoryChartSpec(
         name,
         toolName: name === 'categoryChart' ? 'show_category_chart' : null,
         kitComponent: 'categoryChart',
-        description,
+        description: `${description.trim()} ${wholeChartRule(maxRows)}`,
         props: {
             type: 'object',
             required: ['data', 'categoryField', 'series'],

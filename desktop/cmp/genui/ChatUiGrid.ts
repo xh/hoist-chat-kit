@@ -33,6 +33,7 @@ import {
 import classNames from 'classnames';
 import {chatUiExpandButton, chatUiFrame} from './ChatUiFrame';
 import {CHAT_UI_GRID_DEFAULTS} from './impl/ChatUiDefaults';
+import {gridViewRule} from './impl/ChatUiViewRule';
 import {ChatUiExpandModel, expandDialog} from './impl/ChatUiExpand';
 import {toInlineFrame, toInlineView, validateGridProps} from './impl/ChatUiGridData';
 import {previewSkeleton, previewTable} from './impl/ChatUiPreviewTable';
@@ -114,6 +115,14 @@ export interface ChatUiGridSpecOptions extends ChatUiSpecOptions {
      * false - the model writes the columns and rows.
      */
     byReference?: boolean;
+
+    /**
+     * True if the chat's data source sorts - its `sorts` is true. A table by reference then tells
+     * the model that a result over `ChatUiGrid.defaults.maxRows` takes a sort. Set both together:
+     * the catalog builds its prompt once for every chat, so it cannot read the source. Default
+     * false.
+     */
+    sourceSorts?: boolean;
 }
 
 /**
@@ -123,8 +132,9 @@ export interface ChatUiGridSpecOptions extends ChatUiSpecOptions {
  * panel - or in a dialog where the chat has none. A result that fits the preview has no full tier.
  *
  * By default the model declares typed columns and writes the rows, which fill in as it streams.
- * With `byReference`, the model names an artifact instead, and the full grid pages through it from
- * the chat's `ChatDataSource`.
+ * With `byReference`, the model names an artifact instead. The card loads its preview rows, and the
+ * full grid loads a result within `ChatUiGrid.defaults.maxRows` whole, or pages a larger one from a
+ * chat's `ChatDataSource` that sorts. Set `sourceSorts` with such a source.
  *
  * ```ts
  * const catalog = new ChatUiCatalog({
@@ -321,11 +331,14 @@ function createInlineSpec(opts: ChatUiGridSpecOptions): ChatUiComponentSpec<Chat
 }
 
 function createRefSpec(opts: ChatUiGridSpecOptions): ChatUiComponentSpec<ChatUiGridRefSpecProps> {
-    const {name = 'grid', description = REF_DESCRIPTION} = opts;
+    const {name = 'grid', description = REF_DESCRIPTION, sourceSorts = false} = opts;
 
     return {
         name,
-        description,
+        // A getter, as for `dataProps`, so that the rule states the limit the load uses.
+        get description() {
+            return `${description.trim()} ${gridViewRule(CHAT_UI_GRID_DEFAULTS.maxRows, sourceSorts)}`;
+        },
         props: {
             type: 'object',
             required: ['data'],

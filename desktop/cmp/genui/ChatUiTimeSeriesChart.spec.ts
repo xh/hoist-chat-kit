@@ -95,6 +95,9 @@ describe('chatUiTimeSeriesChartSpec', () => {
             expect(spec.props.properties.subtitle).toMatchObject({type: 'string', maxLength: 160});
             expect(spec.props.required).toEqual(['data', 'timeField', 'series']);
             expect(spec.dataProps).toEqual([{name: 'data', consumer: 'chart', maxRows: 5000}]);
+            expect(spec.description).toContain(
+                'A result by reference of more than 5,000 rows cannot be charted.'
+            );
             expect(spec.rowProps).toEqual([{name: 'data', maxInlineRows: 5000}]);
             expect(spec.stateProps).toEqual(['range', 'rebase']);
             expect(JSON.stringify(spec.props)).not.toContain('highchartsConfig');

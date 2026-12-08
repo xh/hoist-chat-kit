@@ -41,6 +41,7 @@ import {
     useChartCardLoad
 } from './impl/ChatUiChartCard';
 import {DEFAULT_CHART_MAX_ROWS} from './impl/ChatUiDefaults';
+import {wholeChartRule} from './impl/ChatUiViewRule';
 import {
     CHART_COLOR_SCHEMA,
     CHART_DASH_SCHEMA,
@@ -224,7 +225,7 @@ export function chatUiTimeSeriesChartSpec(
         name,
         toolName: name === 'timeSeriesChart' ? 'show_time_series_chart' : null,
         kitComponent: 'timeSeriesChart',
-        description,
+        description: `${description.trim()} ${wholeChartRule(maxRows)}`,
         props: {
             type: 'object',
             required: ['data', 'timeField', 'series'],

@@ -274,6 +274,22 @@ describe('ChatUiGrid', () => {
             );
         });
 
+        it('states the view rule in its description, with its row limit, as the catalog reads it', () => {
+            const plain = chatUiGridSpec({byReference: true}),
+                sorts = chatUiGridSpec({byReference: true, sourceSorts: true});
+            expect(plain.description).toContain(
+                'A result of more than 50,000 rows takes only a top of up to 50,000, in its own ' +
+                    'order. It takes no sort or filter.'
+            );
+            expect(sorts.description).toContain(
+                'A result of more than 50,000 rows takes a sort, a top of up to 50,000, or both. ' +
+                    'It takes no filter.'
+            );
+
+            ChatUiGrid.defaults.maxRows = 20_000;
+            expect(sorts.description).toContain('A result of more than 20,000 rows');
+        });
+
         it('stays quiet when its download is aborted, as by a changed artifact', async () => {
             const handleException = vi.spyOn(XH, 'handleException');
             onTestFinished(() => handleException.mockRestore());
