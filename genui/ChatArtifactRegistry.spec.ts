@@ -571,6 +571,15 @@ describe('ChatArtifactRegistry', () => {
                 });
             });
 
+            it('ignores inline rows past the row count', () => {
+                const registry = createRegistry({
+                        artifacts: [{...wide('a', 10), rows: range(12).map(n => ({n, s: `s${n}`}))}]
+                    }),
+                    lease = take(registry, {columns: ['n'], sortBy: ['n|desc'], limit: 2});
+
+                expect(lease.frame.rows.map(it => it.n)).toEqual([9, 8]);
+            });
+
             it('serves a request in the own order within the inline rows', async () => {
                 const {dataSource, calls} = deferredSource(),
                     registry = createRegistry({dataSource, artifacts: [wide('a', 50, 8)]}),

@@ -437,7 +437,8 @@ export class ChatArtifactRegistry extends HoistBase {
     private serveInBrowser(artifact: ChatArtifact, request: ChatDataRequest): ChatDataFrame {
         const {offset, limit, sortBy} = request,
             {totalRows} = artifact,
-            inline = artifact.rows ?? [],
+            // Rows past the row count are not part of the result.
+            inline = (artifact.rows ?? []).slice(0, totalRows),
             end = offset + limit;
 
         let rows: PlainObject[];
