@@ -446,6 +446,11 @@ describe('ChatArtifactRegistry', () => {
                     'returned 11 rows'
                 ],
                 [
+                    'rows and no columns',
+                    spec => ({...widePage(spec), columns: []}),
+                    "no column 'n'"
+                ],
+                [
                     'a requested column missing',
                     spec => ({...widePage(spec), columns: [{name: 'n', type: 'integer'}]}),
                     "no column 's'"

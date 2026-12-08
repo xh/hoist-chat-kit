@@ -63,8 +63,8 @@ export interface ChatDataLoadSpec {
  * response through {@link fromColumnar}.
  *
  * A response holds exactly the rows requested: `limit` rows, or fewer only at the end of the
- * result. A different count fails the load, as the result has changed. It holds every requested
- * column, and the registry drops any other. Its `totalRows` is ignored, as the artifact's own
+ * result. A different count fails the load, as the result has changed. Its `columns` list every
+ * requested column, and the registry drops any other. A frame with rows but no columns fails. Its `totalRows` is ignored, as the artifact's own
  * count stands. The registry asks for a whole result in one request, which the source may split
  * for its backend.
  *
