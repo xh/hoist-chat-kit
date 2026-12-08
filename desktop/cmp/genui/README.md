@@ -576,6 +576,31 @@ chart = XyChart(funds.rows, "volatility", [{field: "return", splitBy: "strategy"
 The legacy `chart` keeps its `scatter` type, which plots series the model writes out, or a chart
 view by reference. Use the XY chart for points from a result, with labels, splits and bubbles.
 
+### Color values the same in every chart
+
+An app can give the values of a column fixed colors, so that a sector or a strategy shows in one
+color in every chart. Set `ChatUiChart.defaults.valueColors`, keyed by column name and then
+value. A color is a Hoist chart color: a CSS color, `series1` to `series10`, `positive`,
+`negative` or `neutral`.
+
+```typescript
+ChatUiChart.defaults.valueColors = {
+    sector: {Technology: '#1f77b4', Energy: 'series4'},
+    strategy: {Macro: 'series2', Equity: 'series5'}
+};
+```
+
+- **Split series.** A time series, category or XY series split by a listed column colors each
+  split by its value. A series colored by sign keeps its sign colors.
+- **Pie slices.** A pie colors each slice by the value of its category column. Hoist colors
+  categories only in a pie, so a column chart of sectors keeps one color per series. Key a date
+  category by its label, as it shows.
+- **Other values.** A value not listed takes a palette color.
+- **Per spec.** A spec's `valueColors` option replaces the default for its charts. Pass `{}` for
+  none.
+- **The model.** The model never writes colors. The charts read the setting as they draw, and the
+  expanded chart takes the card's.
+
 ### Show a stat card strip and a record card
 
 ```json
@@ -1021,12 +1046,15 @@ and `description`, the text that tells the model when to use the component.
 | `chatUiTimeSeriesChartSpec` | `maxRows` | `number` | Most rows inline, as from a `Query()`. Rows written out stop at `limits.maxInlineRows` if lower. A chart by reference loads up to `ChatUiChart.defaults.maxRows` instead. Default 5,000. |
 | | `maxSeries` | `number` | Most series the model may declare. Default 8. |
 | | `height` | `number` | Chart body height, in pixels. Default the `--xh-chat-chart-height` variable. |
+| | `valueColors` | `ChatUiValueColors` | Colors by value for this spec's charts. Replaces `ChatUiChart.defaults.valueColors`. `{}` for none. |
 | `chatUiCategoryChartSpec` | `maxRows` | `number` | Most rows inline, as from a `Query()`. Rows written out stop at `limits.maxInlineRows` if lower. A chart by reference loads up to `ChatUiChart.defaults.maxRows` instead. Default 5,000. |
 | | `maxSeries` | `number` | Most series the model may declare. Default 8. |
 | | `height` | `number` | Chart body height, in pixels. Default the `--xh-chat-chart-height` variable. |
+| | `valueColors` | `ChatUiValueColors` | Colors by value for this spec's charts. Replaces `ChatUiChart.defaults.valueColors`. `{}` for none. |
 | `chatUiXYChartSpec` | `maxRows` | `number` | Most rows inline, as from a `Query()`. Rows written out stop at `limits.maxInlineRows` if lower. A chart by reference loads up to `ChatUiChart.defaults.maxRows` instead. Default 5,000. |
 | | `maxSeries` | `number` | Most series the model may declare. Default 8. |
 | | `height` | `number` | Chart body height, in pixels. Default the `--xh-chat-chart-height` variable. |
+| | `valueColors` | `ChatUiValueColors` | Colors by value for this spec's charts. Replaces `ChatUiChart.defaults.valueColors`. `{}` for none. |
 | `chatUiStatCardStripSpec` | `maxItems` | `number` | Most figures. Default 4. |
 | | `maxTrendPoints` | `number` | Most values in the trend of a figure. Default 60. |
 | `chatUiRecordCardSpec` | `maxFields` | `number` | Most fields. Default 16. |
@@ -1073,9 +1101,10 @@ const catalog = new ChatUiCatalog({components});
 | `ChatUiGrid.defaults.previewColumns` | 6 | Most columns the preview shows. A card by reference loads the first this many of the view. |
 | `ChatUiGrid.defaults.pageSize` | 1,000 | Rows per page of a full grid that pages a result over `maxRows` |
 | `ChatUiGrid.defaults.fullGridConfig` | null | A partial Hoist `GridConfig` for the full grid, or a function of the request, the artifact and the plan that returns one, merged over the kit's own. See [Show a table by reference](#show-a-table-by-reference). |
-| `ChatUiChart.defaults.maxRows` | 5,000 | Most rows a chart by reference loads, for the chart, the time series chart and the category chart, in the card and expanded. Set it before you build the catalog, which states it in its prompt. |
+| `ChatUiChart.defaults.maxRows` | 5,000 | Most rows a chart by reference loads, for the chart and the time series, category and XY charts, in the card and expanded. Set it before you build the catalog, which states it in its prompt. |
 | `ChatUiChart.defaults.maxInlineSeries` | 5 | Most series an inline chart draws |
 | `ChatUiChart.defaults.maxInlinePoints` | 500 | Most points per series an inline chart draws, sampled evenly |
+| `ChatUiChart.defaults.valueColors` | null | Colors of the values of columns, by column and then value, for the time series, category and XY charts. See [Color values the same in every chart](#color-values-the-same-in-every-chart). |
 
 ### Component props
 

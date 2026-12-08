@@ -44,8 +44,10 @@ import {
     TIME_TYPES,
     toChartSeriesSpecs,
     toCheckFields,
-    withColumnFormats
+    withColumnFormats,
+    withSplitColors
 } from './ChatUiChartRows';
+import type {ChatUiValueColors} from '../Types';
 
 /**
  * The range tokens a model writes, each with the Hoist range it stands for. Relative windows end
@@ -124,19 +126,25 @@ export function toSeriesSpecs(series: ChatUiTimeSeriesChartSpecProps['series']):
  *
  * With the columns of the data, a series with no format, on an axis with none, takes its column's
  * format, and the tooltip's time takes the format of the time column. The time axis keeps Hoist's
- * labels, which change with the zoom level, as one column format cannot fit every zoom level.
+ * labels, which change with the zoom level, as one column format cannot fit every zoom level. A
+ * series split by a column of `valueColors` takes its colors.
  * @internal
  */
 export function toTimeSeriesSpec(
     props: Partial<ChatUiTimeSeriesChartSpecProps>,
-    opts: {isExpanded?: boolean; frame?: ChatDataFrame; columns?: ChatDataColumn[]} = {}
+    opts: {
+        isExpanded?: boolean;
+        frame?: ChatDataFrame;
+        columns?: ChatDataColumn[];
+        valueColors?: ChatUiValueColors;
+    } = {}
 ): TimeSeriesChartSpec {
     const {isExpanded = false, frame = null, columns = frame?.columns ?? null} = opts,
         {timeField, series, rebase, range, panes, valueLines, timeBands, timeMarkers} = props,
         ret = omitBy(
             {
                 timeField,
-                series: toSeriesSpecs(series),
+                series: withSplitColors(toSeriesSpecs(series), opts.valueColors),
                 panes,
                 axes: toAxisSpecs(props),
                 rebase: toRebase(rebase),

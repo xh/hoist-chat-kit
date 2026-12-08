@@ -1,3 +1,4 @@
+import type {ChartColor} from '@xh/hoist/cmp/chart';
 import type {PlainObject} from '@xh/hoist/core';
 import type {ChatArtifactRegistry} from '../../genui/ChatArtifactRegistry';
 import type {ChatChartView, ChatDataView} from '../../genui/ChatDataView';
@@ -97,6 +98,12 @@ export interface ChatTimeSeriesChartRequest {
     /** Most rows the chart loads - the card's limit. Default `ChatUiChart.defaults.maxRows`. */
     maxRows?: number;
 
+    /**
+     * Colors of the values of columns, by column and then value - the card's. Default
+     * `ChatUiChart.defaults.valueColors`.
+     */
+    valueColors?: Record<string, Record<string, ChartColor>>;
+
     /** Title for the panel - the card's title. */
     title?: string;
 
@@ -126,6 +133,12 @@ export interface ChatCategoryChartRequest {
     /** Most rows the chart loads - the card's limit. Default `ChatUiChart.defaults.maxRows`. */
     maxRows?: number;
 
+    /**
+     * Colors of the values of columns, by column and then value - the card's. Default
+     * `ChatUiChart.defaults.valueColors`.
+     */
+    valueColors?: Record<string, Record<string, ChartColor>>;
+
     /** Title for the panel - the card's title. */
     title?: string;
 
@@ -154,6 +167,12 @@ export interface ChatXYChartRequest {
 
     /** Most rows the chart loads - the card's limit. Default `ChatUiChart.defaults.maxRows`. */
     maxRows?: number;
+
+    /**
+     * Colors of the values of columns, by column and then value - the card's. Default
+     * `ChatUiChart.defaults.valueColors`.
+     */
+    valueColors?: Record<string, Record<string, ChartColor>>;
 
     /** Title for the panel - the card's title. */
     title?: string;

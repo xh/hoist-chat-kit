@@ -35,11 +35,14 @@ import {
     getChartFrameFields,
     getColumnFormat,
     getSeriesColumnChecks,
+    getValueColors,
     TIME_TYPES,
     toChartSeriesSpecs,
     toCheckFields,
-    withColumnFormats
+    withColumnFormats,
+    withSplitColors
 } from './ChatUiChartRows';
+import type {ChatUiValueColors} from '../Types';
 
 /** The stacking of a category chart. */
 export type ChatUiCategoryStacking = 'normal' | 'percent';
@@ -80,13 +83,16 @@ export function toCategorySeriesSpecs(
  * With the rows it draws, a series with no format, on an axis with none, takes its column's
  * format. A category column of dates takes its column's date format, if that keeps each date a
  * category of its own: Hoist keys a category on its label.
+ *
+ * A series split by a column of `valueColors` takes its colors, and so do the slices of a pie by
+ * its category column. Hoist colors categories only in a pie.
  * @internal
  */
 export function toCategoryChartSpec(
     props: Partial<ChatUiCategoryChartSpecProps>,
-    opts: {frame?: ChatDataFrame} = {}
+    opts: {frame?: ChatDataFrame; valueColors?: ChatUiValueColors} = {}
 ): CategoryChartSpec {
-    const ret = toBaseCategoryChartSpec(props, toChartType(props.type));
+    const ret = toBaseCategoryChartSpec(props, toChartType(props.type), opts.valueColors);
     return opts.frame ? withCategoryColumnFormats(ret, opts.frame) : ret;
 }
 
@@ -113,7 +119,8 @@ function withCategoryColumnFormats(
 
 function toBaseCategoryChartSpec(
     props: Partial<ChatUiCategoryChartSpecProps>,
-    type: CategoryChartType
+    type: CategoryChartType,
+    valueColors: ChatUiValueColors
 ): CategoryChartSpec {
     const {categoryField, series, valueLines} = props;
     return omitBy(
@@ -121,7 +128,8 @@ function toBaseCategoryChartSpec(
             categoryField,
             categoryTitle: '',
             type,
-            series: toCategorySeriesSpecs(series, type),
+            categoryColors: type === 'pie' ? getValueColors(valueColors, categoryField) : null,
+            series: withSplitColors(toCategorySeriesSpecs(series, type), valueColors),
             axes: toAxisSpecs(props),
             stacking: toStacking(props.stacking),
             valueLines,

@@ -15,6 +15,7 @@ import {type ChatDataColumn, type ChatDataFrame, ChatDataLoadModel} from '../../
 import type {ChatUiStoreChartModel} from './ChatUiChartCard';
 import {chartMenuButton} from './ChatUiChartMenu';
 import {CHAT_UI_CHART_DEFAULTS} from './ChatUiDefaults';
+import type {ChatUiValueColors} from '../Types';
 import {filterChartFrame, findSplitOverflowNotes, toEpochFrame} from './ChatUiChartRows';
 
 // The expanded tier shared by the chart components over Hoist's declarative chart models: the
@@ -43,6 +44,11 @@ export abstract class ChatUiChartViewModel<
 
     get request(): R {
         return (this.componentProps as {request: R}).request;
+    }
+
+    /** The colors by value the chart applies: the request's, else the app's default. */
+    get valueColors(): ChatUiValueColors {
+        return this.request.valueColors ?? CHAT_UI_CHART_DEFAULTS.valueColors;
     }
 
     /** Every loaded row, before the filter, with dates as epoch millis. Null until loaded. */

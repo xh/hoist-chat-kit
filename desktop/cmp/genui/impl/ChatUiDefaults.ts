@@ -20,5 +20,6 @@ export const CHAT_UI_GRID_DEFAULTS: ChatUiGridDefaults = {
 export const CHAT_UI_CHART_DEFAULTS: ChatUiChartDefaults = {
     maxRows: 5_000,
     maxInlineSeries: 5,
-    maxInlinePoints: 500
+    maxInlinePoints: 500,
+    valueColors: null
 };

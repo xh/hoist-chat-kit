@@ -55,7 +55,7 @@ import {
     validateXYChartProps
 } from './impl/ChatUiXYData';
 import type {ChatDataFrame} from '../../../genui';
-import type {ChatUiSpecOptions} from './Types';
+import type {ChatUiSpecOptions, ChatUiValueColors} from './Types';
 import './ChatUiChart.scss';
 
 /** A series of a {@link ChatUiXYChart}, as written by the model. */
@@ -170,6 +170,12 @@ export interface ChatUiXYChartSpecOptions extends ChatUiSpecOptions {
     maxSeries?: number;
 
     /**
+     * Colors of the values of columns, by column and then value, for this spec's charts. Replaces
+     * `ChatUiChart.defaults.valueColors`. Pass `{}` for none.
+     */
+    valueColors?: ChatUiValueColors;
+
+    /**
      * Height of the chart body, in pixels. Default the `--xh-chat-chart-height` CSS variable: 220
      * px, and 160 px at compact density.
      */
@@ -199,7 +205,8 @@ export function chatUiXYChartSpec(
         description = DESCRIPTION,
         maxRows = 5_000,
         maxSeries = 8,
-        height = null
+        height = null,
+        valueColors
     } = opts;
 
     return {
@@ -313,6 +320,7 @@ export function chatUiXYChartSpec(
                 load,
                 registry: artifacts,
                 maxRows: CHAT_UI_CHART_DEFAULTS.maxRows,
+                valueColors,
                 isPartial,
                 isLoading,
                 height
@@ -414,7 +422,8 @@ class ChatUiXYChartLocalModel extends ChatUiChartCardModel<XYChartModel> {
             ...target,
             props: omit(props, CHART_CARD_PROPS),
             title: props.title,
-            maxRows: props.maxRows
+            maxRows: props.maxRows,
+            valueColors: this.valueColors
         };
         this.expand(request, opener);
     }
@@ -431,7 +440,10 @@ class ChatUiXYChartLocalModel extends ChatUiChartCardModel<XYChartModel> {
     }
 
     protected override toSpec(frame: ChatDataFrame): XYChartSpec {
-        return toXYChartSpec(omit(this.props, CHART_CARD_PROPS), {frame});
+        return toXYChartSpec(omit(this.props, CHART_CARD_PROPS), {
+            frame,
+            valueColors: this.valueColors
+        });
     }
 
     protected override getStoreTypes(frame: ChatDataFrame): Record<string, string> {

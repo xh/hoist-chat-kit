@@ -111,7 +111,11 @@ class ChatUiTimeSeriesChartViewLocalModel extends ChatUiChartViewModel<
 
     protected override createChartModel(rows: ChatDataFrame): TimeSeriesChartModel {
         return new TimeSeriesChartModel({
-            ...toTimeSeriesSpec(this.props, {isExpanded: true, frame: rows}),
+            ...toTimeSeriesSpec(this.props, {
+                isExpanded: true,
+                frame: rows,
+                valueColors: this.valueColors
+            }),
             rebase: toRebase(this.props.rebase),
             store: toChartStoreConfig(rows)
         });

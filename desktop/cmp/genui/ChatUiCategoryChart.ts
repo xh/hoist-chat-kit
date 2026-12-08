@@ -64,7 +64,7 @@ import {
     type ChatUiChartFrameFields
 } from './impl/ChatUiChartRows';
 import {expandDialog} from './impl/ChatUiExpand';
-import type {ChatUiSpecOptions} from './Types';
+import type {ChatUiSpecOptions, ChatUiValueColors} from './Types';
 import './ChatUiChart.scss';
 
 /** A series of a {@link ChatUiCategoryChart}, as written by the model. */
@@ -161,6 +161,12 @@ export interface ChatUiCategoryChartSpecOptions extends ChatUiSpecOptions {
     maxSeries?: number;
 
     /**
+     * Colors of the values of columns, by column and then value, for this spec's charts. Replaces
+     * `ChatUiChart.defaults.valueColors`. Pass `{}` for none.
+     */
+    valueColors?: ChatUiValueColors;
+
+    /**
      * Height of the chart body, in pixels. Default the `--xh-chat-chart-height` CSS variable: 220
      * px, and 160 px at compact density.
      */
@@ -193,7 +199,8 @@ export function chatUiCategoryChartSpec(
         description = DESCRIPTION,
         maxRows = 5_000,
         maxSeries = 8,
-        height = null
+        height = null,
+        valueColors
     } = opts;
 
     return {
@@ -289,6 +296,7 @@ export function chatUiCategoryChartSpec(
                 load,
                 registry: artifacts,
                 maxRows: CHAT_UI_CHART_DEFAULTS.maxRows,
+                valueColors,
                 isPartial,
                 isLoading,
                 height,
@@ -391,6 +399,7 @@ class ChatUiCategoryChartLocalModel extends ChatUiChartCardModel<CategoryChartMo
             props: omit(props, CHART_CARD_PROPS),
             title: props.title,
             maxRows: props.maxRows,
+            valueColors: this.valueColors,
             onStateChange: ({type, stacking}) => this.applyState(type, stacking)
         };
         this.expand(request, opener);
@@ -412,7 +421,10 @@ class ChatUiCategoryChartLocalModel extends ChatUiChartCardModel<CategoryChartMo
     }
 
     protected override toSpec(frame: ChatDataFrame): CategoryChartSpec {
-        return toCategoryChartSpec(omit(this.props, CHART_CARD_PROPS), {frame});
+        return toCategoryChartSpec(omit(this.props, CHART_CARD_PROPS), {
+            frame,
+            valueColors: this.valueColors
+        });
     }
 
     protected override withState(spec: CategoryChartSpec): CategoryChartSpec {
@@ -437,7 +449,7 @@ class ChatUiCategoryChartLocalModel extends ChatUiChartCardModel<CategoryChartMo
             this.withState(
                 toCategoryChartSpec(
                     {...omit(props, CHART_CARD_PROPS), type, stacking} as PlainObject,
-                    {frame: this.chartInput?.frame}
+                    {frame: this.chartInput?.frame, valueColors: this.valueColors}
                 )
             )
         );

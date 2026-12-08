@@ -14,6 +14,7 @@ import {
     uniq,
     without
 } from 'lodash';
+import type {ChartColor} from '@xh/hoist/cmp/chart';
 import type {PlainObject} from '@xh/hoist/core';
 import type {StoreConfig} from '@xh/hoist/data';
 import {LocalDate} from '@xh/hoist/utils/datetime';
@@ -27,6 +28,7 @@ import {
     chatUiFormatSchema,
     findDataViewProblems
 } from '../../../../genui';
+import type {ChatUiValueColors} from '../Types';
 import type {FormatRef} from '@xh/hoist/format';
 import {toValidFormat} from '../../../../genui/impl/formatSupport';
 import {toTimestamp} from './ChatUiChartData';
@@ -551,6 +553,38 @@ export function withColumnFormats<S extends {field?: string; format?: unknown}>(
         const format = getColumnFormat(columns, it.field, 'number');
         return format ? {...it, format} : it;
     });
+}
+
+/**
+ * Series with the app's colors by value: a series split by a column of `valueColors` takes that
+ * column's colors as its `splitColors`. A series colored by sign takes none, as Hoist colors it
+ * by sign alone.
+ * @internal
+ */
+export function withSplitColors<S extends {splitBy?: string; colorBy?: string}>(
+    series: S[],
+    valueColors: ChatUiValueColors
+): S[] {
+    if (!isArray(series) || isEmpty(valueColors)) return series;
+    return series.map(it => {
+        const splitColors = getValueColors(valueColors, it.splitBy);
+        return splitColors && it.colorBy !== 'sign' ? {...it, splitColors} : it;
+    });
+}
+
+/**
+ * The app's colors of the values of one column, or null for none.
+ * @internal
+ */
+export function getValueColors(
+    valueColors: ChatUiValueColors,
+    field: string
+): Record<string, ChartColor> {
+    return isString(field) &&
+        valueColors &&
+        Object.prototype.hasOwnProperty.call(valueColors, field)
+        ? valueColors[field]
+        : null;
 }
 
 //------------------

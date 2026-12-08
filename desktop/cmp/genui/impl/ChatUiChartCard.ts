@@ -29,7 +29,9 @@ import {
     toChartStoreConfig,
     toEpochFrame
 } from './ChatUiChartRows';
+import {CHAT_UI_CHART_DEFAULTS} from './ChatUiDefaults';
 import {ChatUiExpandModel} from './ChatUiExpand';
+import type {ChatUiValueColors} from '../Types';
 import {planFullGrid} from './ChatUiTableExport';
 
 // The card tier shared by the chart components over Hoist's declarative chart models: a compact
@@ -59,6 +61,9 @@ export interface ChatUiChartCardProps extends HoistProps {
     /** Most rows the chart loads - `ChatUiChart.defaults.maxRows` - for the expanded chart. */
     maxRows?: number;
 
+    /** Colors by value, for the card and the expanded chart. Default `ChatUiChart.defaults.valueColors`. */
+    valueColors?: ChatUiValueColors;
+
     /** True while the props stream - the card shows a placeholder until they are complete. */
     isPartial?: boolean;
 
@@ -84,6 +89,7 @@ export const CHART_CARD_PROPS = [
     'load',
     'registry',
     'maxRows',
+    'valueColors',
     'isPartial',
     'isLoading',
     'height',
@@ -121,6 +127,11 @@ export abstract class ChatUiChartCardModel<
 
     get props(): ChatUiChartCardProps {
         return this.componentProps as ChatUiChartCardProps;
+    }
+
+    /** The colors by value the chart applies: the card's, else the app's default. */
+    get valueColors(): ChatUiValueColors {
+        return this.props.valueColors ?? CHAT_UI_CHART_DEFAULTS.valueColors;
     }
 
     /** How the chart reads rows passed inline: the fields it reads, and how to read each. */

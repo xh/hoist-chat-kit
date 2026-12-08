@@ -169,6 +169,7 @@ still in force, with their amendments. Do not read the whole file.
 | [D147](#d147-generative-ui-formats-values-with-hoists-named-formats) | Generative UI formats values with Hoist's named formats | Accepted |
 | [D148](#d148-one-rule-plans-every-load-by-reference) | One rule plans every load by reference | Accepted |
 | [D149](#d149-an-xy-chart-spec-beside-the-time-series-and-category-charts) | An XY chart spec beside the time series and category charts | Accepted |
+| [D150](#d150-the-app-colors-values-by-column-not-the-model) | The app colors values by column, not the model | Accepted |
 
 ## D1. A standalone package that follows Hoist's own conventions
 
@@ -3478,3 +3479,34 @@ absent. The XY description carries the guidance on when to use it.
   not a number.
 - Removing the legacy `scatter`. It breaks stored replies and apps without the XY spec.
 - An alias so that `XYChart` reads as `XyChart`. No model has written either name yet.
+
+## D150. The app colors values by column, not the model
+
+**Status.** Accepted.
+
+**Decision.** `ChatUiChart.defaults.valueColors` maps a column name, then a value, to a Hoist chart
+color. The time series, category and XY charts apply it, and a spec's `valueColors` option
+replaces it.
+
+- **Name.** `valueColors`. Hoist names its maps by what keys them: `splitColors` by split value,
+  `categoryColors` by category. The kit's map serves both, keyed by a column's values.
+- **Where it applies.** A series split by a listed column takes the column's colors as its
+  `splitColors`, unless it colors by sign. A pie takes its category column's colors as its
+  `categoryColors`. Hoist colors categories only in a pie, so other category charts set none.
+- **Override.** The spec option replaces the default whole, as a spec's `maxRows` does. `{}` turns
+  it off. Charts read the default as they draw, and the expanded chart takes the card's colors in
+  its request.
+- **No model colors.** The model writes no `splitColors` or `categoryColors`. A series `color`
+  stays, as before.
+
+**Why.** An app wants a sector or a strategy in one color across every chart and every reply. The
+model cannot keep colors stable across replies, and should not spend tokens on them. Keyed by
+column, one setting covers a split in any chart and a pie's slices.
+
+**Alternatives.**
+
+- Colors in the props, written by the model. It cannot keep them the same from reply to reply.
+- A spec option that merges with the default by column. It saves restating a column, but needs a
+  way to drop one. Replace is simpler, and no app has asked for a merge.
+- Category colors on column and bar charts. Hoist supports them only in a pie. Ask Hoist if an app
+  needs them.

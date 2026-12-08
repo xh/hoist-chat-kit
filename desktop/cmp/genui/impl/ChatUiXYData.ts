@@ -28,8 +28,10 @@ import {
     TIME_TYPES,
     toChartSeriesSpecs,
     toCheckFields,
-    withColumnFormats
+    withColumnFormats,
+    withSplitColors
 } from './ChatUiChartRows';
+import type {ChatUiValueColors} from '../Types';
 import type {ChatDataFrame} from '../../../../genui';
 
 /**
@@ -43,12 +45,13 @@ export function toXYSeriesSpecs(series: ChatUiXYChartSpecProps['series']): XYSer
 
 /**
  * The Hoist definition of an XY chart from its props. With the rows it draws, a series with no
- * format, on an axis with none, takes its column's format, and so does an x axis with none.
+ * format, on an axis with none, takes its column's format, and so does an x axis with none. A
+ * series split by a column of `valueColors` takes its colors.
  * @internal
  */
 export function toXYChartSpec(
     props: Partial<ChatUiXYChartSpecProps>,
-    opts: {frame?: ChatDataFrame} = {}
+    opts: {frame?: ChatDataFrame; valueColors?: ChatUiValueColors} = {}
 ): XYChartSpec {
     const {xField, labelField, valueLines, xLines, subtitle} = props,
         ret = omitBy(
@@ -57,7 +60,7 @@ export function toXYChartSpec(
                 xAxis: toXAxisSpec(props.xAxis),
                 labelField,
                 axes: toValueAxisSpecs(props.axes),
-                series: toXYSeriesSpecs(props.series),
+                series: withSplitColors(toXYSeriesSpecs(props.series), opts.valueColors),
                 valueLines,
                 xLines,
                 subtitle
