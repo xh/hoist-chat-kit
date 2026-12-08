@@ -10,7 +10,6 @@ export * from './ChatUiCheckbox';
 export * from './ChatUiDateInput';
 export * from './ChatUiSeparator';
 export * from './ChatUiForm';
-export * from './ChatUiFormat';
 export * from './ChatUiFrame';
 export * from './ChatUiIcon';
 export * from './ChatUiGrid';
