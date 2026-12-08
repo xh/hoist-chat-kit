@@ -9,6 +9,7 @@ import {
     type ChatDataLoadSpec
 } from './ChatArtifactRegistry';
 import {CHAT_DATA_ROW_ID, type ChatDataFrame} from './ChatData';
+import type {ChatDataLease, ChatDataRequest} from './ChatDataLease';
 
 /**
  * The artifact registry holds the result sets a chat's components show by reference. Apps rely on
@@ -247,6 +248,452 @@ describe('ChatArtifactRegistry', () => {
         });
     });
 
+    describe('lease', () => {
+        describe('blocks and sharing', () => {
+            it('loads the requested columns, rows and sort, and stamps the artifact row count', async () => {
+                const {dataSource, calls} = deferredSource(),
+                    registry = createRegistry({dataSource, artifacts: [wide('a', 50)]}),
+                    lease = take(registry, {
+                        columns: ['s'],
+                        offset: 10,
+                        limit: 2,
+                        sortBy: ['n|desc']
+                    });
+
+                expect(lease.state).toBe('loading');
+                expect(calls.map(it => it.spec)).toMatchObject([
+                    {artifactId: 'a', columns: ['s'], offset: 10, limit: 2, sortBy: ['n|desc']}
+                ]);
+
+                calls[0].resolve();
+                const frame = await lease.whenReadyAsync();
+
+                expect(lease).toMatchObject({state: 'ready', frame, error: null});
+                expect(frame.columns).toEqual([{name: 's', type: 'string'}]);
+                expect(frame.rows).toEqual([
+                    {s: 's11', [CHAT_DATA_ROW_ID]: 10},
+                    {s: 's10', [CHAT_DATA_ROW_ID]: 11}
+                ]);
+                expect(frame.totalRows).toBe(50);
+            });
+
+            it('shares a block in flight with a second lease of the same request', async () => {
+                const {dataSource, calls} = deferredSource(),
+                    registry = createRegistry({dataSource, artifacts: [wide('a', 50)]}),
+                    first = take(registry, {columns: ['n', 's']}),
+                    second = take(registry, {columns: ['s', 'n', 's']});
+
+                calls[0].resolve();
+                const [one, two] = await Promise.all([
+                    first.whenReadyAsync(),
+                    second.whenReadyAsync()
+                ]);
+
+                expect(calls).toHaveLength(1);
+                expect(two).toBe(one);
+            });
+
+            it('serves a loaded block to a new lease with no load', async () => {
+                const {dataSource, calls} = deferredSource(),
+                    registry = createRegistry({dataSource, artifacts: [wide('a', 50)]}),
+                    first = take(registry);
+                calls[0].resolve();
+                await first.whenReadyAsync();
+
+                const second = take(registry);
+
+                expect(second.state).toBe('ready');
+                expect(second.frame).toBe(first.frame);
+                expect(calls).toHaveLength(1);
+            });
+
+            it.each<[string, Partial<ChatDataRequest>]>([
+                ['columns', {columns: ['n']}],
+                ['sort', {sortBy: ['n|desc']}],
+                ['offset', {offset: 5}],
+                ['limit', {limit: 5}]
+            ])('loads a request that differs in %s as its own block', (_, change) => {
+                const {dataSource, calls} = deferredSource(),
+                    registry = createRegistry({dataSource, artifacts: [wide('a', 50)]});
+
+                take(registry);
+                take(registry, change);
+
+                expect(calls).toHaveLength(2);
+            });
+
+            it('takes a sort with no direction, and a limit past the end, as their plain forms', () => {
+                const {dataSource, calls} = deferredSource(),
+                    registry = createRegistry({dataSource, artifacts: [wide('a', 50)]});
+
+                take(registry, {sortBy: ['n'], offset: 40, limit: 100});
+                const lease = take(registry, {sortBy: ['n|asc'], offset: 40, limit: 10});
+
+                expect(calls.map(it => it.spec)).toMatchObject([
+                    {offset: 40, limit: 10, sortBy: ['n|asc']}
+                ]);
+                expect(lease.request).toMatchObject({offset: 40, limit: 10, sortBy: ['n|asc']});
+            });
+        });
+
+        describe('release and abort', () => {
+            it('aborts the load once the last lease on a block in flight goes', () => {
+                const {dataSource, calls} = deferredSource(),
+                    registry = createRegistry({dataSource, artifacts: [wide('a', 50)]}),
+                    first = take(registry),
+                    second = take(registry);
+
+                first.destroy();
+                expect(calls[0].spec.signal.aborted).toBe(false);
+
+                second.destroy();
+                expect(calls[0].spec.signal.aborted).toBe(true);
+            });
+
+            it('serves a lease that stays when another leaves', async () => {
+                const {dataSource, calls} = deferredSource(),
+                    registry = createRegistry({dataSource, artifacts: [wide('a', 50)]}),
+                    leaving = take(registry),
+                    staying = take(registry);
+
+                leaving.destroy();
+                calls[0].resolve();
+
+                await expect(staying.whenReadyAsync()).resolves.toMatchObject({totalRows: 50});
+                expect(staying.state).toBe('ready');
+            });
+
+            it('gives each lease its own signal, which aborts as the lease goes', async () => {
+                const {dataSource, calls} = deferredSource(),
+                    registry = createRegistry({dataSource, artifacts: [wide('a', 50)]}),
+                    first = take(registry),
+                    second = take(registry);
+                expect(first.signal).not.toBe(second.signal);
+
+                first.destroy();
+
+                expect(first.signal.aborted).toBe(true);
+                expect(second.signal.aborted).toBe(false);
+                await expect(first.whenReadyAsync()).rejects.toMatchObject({name: 'AbortError'});
+                calls[0].resolve();
+                await second.whenReadyAsync();
+            });
+
+            it('drops a block once its last lease goes, so the next lease loads again', async () => {
+                const {dataSource, calls} = deferredSource(),
+                    registry = createRegistry({dataSource, artifacts: [wide('a', 50)]}),
+                    first = take(registry);
+                calls[0].resolve();
+                await first.whenReadyAsync();
+
+                first.destroy();
+                take(registry);
+
+                expect(calls).toHaveLength(2);
+            });
+
+            it('ignores a load that settles after its block was released', async () => {
+                const {dataSource, calls} = deferredSource(),
+                    registry = createRegistry({dataSource, artifacts: [wide('a', 50)]}),
+                    first = take(registry);
+
+                first.destroy();
+                calls[0].resolve();
+                await flush();
+                const second = take(registry);
+
+                expect(first.state).toBe('loading');
+                expect(second.state).toBe('loading');
+                expect(calls).toHaveLength(2);
+            });
+
+            it('fails every lease of a failed load, and loads again on the next lease', async () => {
+                const {dataSource, calls} = deferredSource(),
+                    registry = createRegistry({dataSource, artifacts: [wide('a', 50)]}),
+                    first = take(registry),
+                    second = take(registry);
+
+                calls[0].reject(new Error('Server down'));
+                await expect(first.whenReadyAsync()).rejects.toThrow('Server down');
+
+                expect(second).toMatchObject({state: 'failed', error: {message: 'Server down'}});
+                take(registry);
+                expect(calls).toHaveLength(2);
+            });
+
+            it('aborts loads in flight, and marks leases stale, when cleared', () => {
+                const {dataSource, calls} = deferredSource(),
+                    registry = createRegistry({dataSource, artifacts: [wide('a', 50)]}),
+                    lease = take(registry);
+
+                registry.clear();
+
+                expect(calls[0].spec.signal.aborted).toBe(true);
+                expect(lease.isStale).toBe(true);
+            });
+        });
+
+        describe('response checks', () => {
+            it.each<[string, (spec: ChatDataLoadSpec) => ChatDataFrame, string]>([
+                [
+                    'fewer rows than requested',
+                    spec => ({...widePage(spec), rows: widePage(spec).rows.slice(1)}),
+                    'returned 9 rows'
+                ],
+                [
+                    'more rows than requested',
+                    spec => widePage({...spec, limit: spec.limit + 1}),
+                    'returned 11 rows'
+                ],
+                [
+                    'a requested column missing',
+                    spec => ({...widePage(spec), columns: [{name: 'n', type: 'integer'}]}),
+                    "no column 's'"
+                ]
+            ])('fails a response with %s', async (_, respond, message) => {
+                const registry = createRegistry({
+                        dataSource: {loadAsync: async spec => respond(spec)},
+                        artifacts: [wide('a', 50)]
+                    }),
+                    lease = take(registry, {limit: 10});
+
+                await expect(lease.whenReadyAsync()).rejects.toThrow(message);
+                expect(lease.state).toBe('failed');
+            });
+
+            it('takes fewer rows than the limit at the end of the result', async () => {
+                const registry = createRegistry({
+                    dataSource: {loadAsync: async spec => widePage(spec)},
+                    artifacts: [wide('a', 12)]
+                });
+                const frame = await take(registry, {offset: 10, limit: 10}).whenReadyAsync();
+                expect(frame.rows).toHaveLength(2);
+            });
+
+            it('drops columns not requested, and the source frame row count', async () => {
+                const registry = createRegistry({
+                    dataSource: {
+                        loadAsync: async spec => ({
+                            ...widePage({...spec, columns: ['n', 's']}),
+                            totalRows: 3
+                        })
+                    },
+                    artifacts: [wide('a', 50)]
+                });
+
+                const frame = await take(registry, {columns: ['n'], limit: 2}).whenReadyAsync();
+
+                expect(frame).toEqual({
+                    columns: [{name: 'n', type: 'integer'}],
+                    rows: [
+                        {n: 0, [CHAT_DATA_ROW_ID]: 0},
+                        {n: 1, [CHAT_DATA_ROW_ID]: 1}
+                    ],
+                    totalRows: 50
+                });
+            });
+        });
+
+        describe('requests', () => {
+            it.each<[string, ChatArtifactRegistryConfig, Partial<ChatDataRequest>, string]>([
+                ['an unknown artifact', {}, {artifactId: 'nope'}, "Unknown artifact 'nope'"],
+                ['no columns', {}, {columns: []}, 'at least one column'],
+                ['an unknown column', {}, {columns: ['x']}, "no column 'x'"],
+                ['a sort by an unknown column', {}, {sortBy: ['x|asc']}, "no column 'x'"],
+                ['a sort by absolute value', {}, {sortBy: ['n|desc|abs']}, "'n|desc|abs'"],
+                [
+                    'a sort from a source that cannot sort',
+                    {dataSource: {loadAsync: async spec => widePage(spec)}},
+                    {sortBy: ['n|desc']},
+                    'cannot sort'
+                ],
+                [
+                    'rows past the inline ones, with no source',
+                    {dataSource: null},
+                    {},
+                    'no data source'
+                ]
+            ])('refuses %s', (_, config, request, message) => {
+                const registry = createRegistry({
+                    dataSource: deferredSource().dataSource,
+                    artifacts: [wide('a', 50)],
+                    ...config
+                });
+                expect(() => take(registry, request)).toThrow(message);
+            });
+        });
+
+        describe('rows served in the browser', () => {
+            it('serves any request from inline rows that hold the whole result', () => {
+                const {dataSource, calls} = deferredSource(),
+                    registry = createRegistry({dataSource, artifacts: [wide('a', 5, 5)]}),
+                    lease = take(registry, {
+                        columns: ['s'],
+                        sortBy: ['n|desc'],
+                        offset: 1,
+                        limit: 2
+                    });
+
+                expect(calls).toHaveLength(0);
+                expect(lease.state).toBe('ready');
+                expect(lease.frame).toEqual({
+                    columns: [{name: 's', type: 'string'}],
+                    rows: [
+                        {s: 's3', [CHAT_DATA_ROW_ID]: 3},
+                        {s: 's2', [CHAT_DATA_ROW_ID]: 2}
+                    ],
+                    totalRows: 5
+                });
+            });
+
+            it('serves a request in the own order within the inline rows', async () => {
+                const {dataSource, calls} = deferredSource(),
+                    registry = createRegistry({dataSource, artifacts: [wide('a', 50, 8)]}),
+                    lease = take(registry, {limit: 8});
+
+                expect(calls).toHaveLength(0);
+                expect(lease.frame.rows.map(it => it.n)).toEqual([0, 1, 2, 3, 4, 5, 6, 7]);
+                await expect(lease.whenReadyAsync()).resolves.toBe(lease.frame);
+            });
+
+            it('loads a sorted request within the inline rows of a larger result', () => {
+                const {dataSource, calls} = deferredSource(),
+                    registry = createRegistry({dataSource, artifacts: [wide('a', 50, 8)]});
+
+                take(registry, {limit: 8, sortBy: ['n|desc']});
+
+                expect(calls).toHaveLength(1);
+            });
+
+            it('serves any columns and sort from a loaded complete block of every column', async () => {
+                const {dataSource, calls} = deferredSource(),
+                    registry = createRegistry({dataSource, artifacts: [wide('a', 5)]}),
+                    complete = take(registry, {limit: 5});
+                calls[0].resolve();
+                await complete.whenReadyAsync();
+
+                const lease = take(registry, {columns: ['s'], sortBy: ['n|desc'], limit: 2});
+
+                expect(calls).toHaveLength(1);
+                expect(lease.frame.rows).toEqual([
+                    {s: 's4', [CHAT_DATA_ROW_ID]: 4},
+                    {s: 's3', [CHAT_DATA_ROW_ID]: 3}
+                ]);
+            });
+
+            it.each<[string, Partial<ChatDataRequest>, boolean]>([
+                ['some columns', {columns: ['n'], limit: 5}, true],
+                ['a sort', {sortBy: ['n|desc'], limit: 5}, true],
+                ['every row, still in flight', {limit: 5}, false]
+            ])('loads from the source past a block of %s', async (_, held, settle) => {
+                const {dataSource, calls} = deferredSource(),
+                    registry = createRegistry({dataSource, artifacts: [wide('a', 5)]}),
+                    block = take(registry, held);
+                if (settle) {
+                    calls[0].resolve();
+                    await block.whenReadyAsync();
+                }
+
+                take(registry, {columns: ['n'], sortBy: ['n|asc'], limit: 2});
+
+                expect(calls).toHaveLength(2);
+            });
+        });
+
+        describe('when an artifact is added again', () => {
+            it('keeps the blocks and leases of an equal artifact', async () => {
+                const {dataSource, calls} = deferredSource(),
+                    registry = createRegistry({dataSource, artifacts: [wide('a', 50)]}),
+                    prior = registry.get('a'),
+                    lease = take(registry);
+                calls[0].resolve();
+                await lease.whenReadyAsync();
+
+                registry.add(structuredClone(wide('a', 50)));
+                take(registry);
+
+                expect(registry.get('a')).toBe(prior);
+                expect(lease.isStale).toBe(false);
+                expect(calls).toHaveLength(1);
+            });
+
+            it.each<[string, Partial<ChatArtifact>]>([
+                [
+                    'columns',
+                    {
+                        columns: [
+                            {name: 'n', type: 'number'},
+                            {name: 's', type: 'string'}
+                        ]
+                    }
+                ],
+                ['row count', {totalRows: 60}],
+                ['inline rows', {rows: [{n: 0, s: 's0'}]}],
+                ['metadata', {metadata: {v: 2}}]
+            ])('drops every block of an artifact with new %s', async (_, change) => {
+                const {dataSource, calls} = deferredSource(),
+                    registry = createRegistry({
+                        dataSource,
+                        artifacts: [wide('a', 50), wide('b', 50)]
+                    }),
+                    loaded = take(registry),
+                    inFlight = take(registry, {offset: 10}),
+                    other = take(registry, {artifactId: 'b'});
+                calls[0].resolve();
+                await loaded.whenReadyAsync();
+
+                registry.add({...wide('a', 50), ...change});
+
+                expect(calls[1].spec.signal.aborted).toBe(true);
+                expect([loaded.isStale, inFlight.isStale, other.isStale]).toEqual([
+                    true,
+                    true,
+                    false
+                ]);
+                expect(loaded.signal.aborted).toBe(true);
+                await expect(inFlight.whenReadyAsync()).rejects.toMatchObject({
+                    name: 'AbortError'
+                });
+
+                take(registry);
+                expect(calls).toHaveLength(4);
+            });
+
+            it('ignores a load of the prior artifact that settles after the change', async () => {
+                const {dataSource, calls} = deferredSource(),
+                    registry = createRegistry({dataSource, artifacts: [wide('a', 50)]}),
+                    stale = take(registry, {limit: 5});
+
+                registry.add({...wide('a', 50), metadata: {v: 2}});
+                const fresh = take(registry, {limit: 5});
+                calls[0].resolve();
+                await flush();
+
+                expect(stale.state).toBe('loading');
+                expect(fresh.state).toBe('loading');
+                calls[1].resolve();
+                await expect(fresh.whenReadyAsync()).resolves.toMatchObject({totalRows: 50});
+            });
+
+            it('marks a lease served from inline rows stale', () => {
+                const registry = createRegistry({artifacts: [wide('a', 5, 5)]}),
+                    lease = take(registry, {limit: 5});
+
+                registry.add(wide('a', 6, 6));
+
+                expect(lease.isStale).toBe(true);
+                expect(lease.frame.totalRows).toBe(5);
+            });
+        });
+
+        it('leaves get() a pure read', () => {
+            const {dataSource, calls} = deferredSource(),
+                registry = createRegistry({dataSource, artifacts: [wide('a', 50)]});
+            registry.get('a');
+            expect(calls).toHaveLength(0);
+        });
+    });
+
     describe('clear', () => {
         it('removes artifacts and loaded rows', async () => {
             const {dataSource, specs} = fakeSource(),
@@ -299,4 +746,66 @@ function fakeSource() {
             }
         }
     };
+}
+
+function wide(id: string, totalRows: number, inlineRows = 0): ChatArtifact {
+    return {
+        id,
+        columns: [
+            {name: 'n', type: 'integer'},
+            {name: 's', type: 'string'}
+        ],
+        totalRows,
+        ...(inlineRows ? {rows: range(inlineRows).map(n => ({n, s: `s${n}`}))} : {})
+    };
+}
+
+/** A page of every column of a wide artifact, whatever the request names. */
+function widePage({offset, limit, sortBy}: ChatDataLoadSpec): ChatDataFrame {
+    const ns = range(offset, offset + limit);
+    if (sortBy[0] === 'n|desc') ns.reverse();
+    return {
+        columns: wide('x', 0).columns,
+        rows: ns.map(n => ({n, s: `s${n}`})),
+        totalRows: limit
+    };
+}
+
+/** A source that sorts, whose loads settle only when a test says so. */
+function deferredSource() {
+    const calls: {
+        spec: ChatDataLoadSpec;
+        resolve: (frame?: ChatDataFrame) => void;
+        reject: (e: unknown) => void;
+    }[] = [];
+    return {
+        calls,
+        dataSource: {
+            sorts: true,
+            loadAsync: (spec: ChatDataLoadSpec) =>
+                new Promise<ChatDataFrame>((resolve, reject) => {
+                    calls.push({spec, resolve: frame => resolve(frame ?? widePage(spec)), reject});
+                })
+        }
+    };
+}
+
+/** A lease of a wide artifact, by default of every column of its first ten rows. */
+function take(
+    registry: ChatArtifactRegistry,
+    request: Partial<ChatDataRequest> = {}
+): ChatDataLease {
+    const ret = registry.lease({
+        artifactId: 'a',
+        columns: ['n', 's'],
+        offset: 0,
+        limit: 10,
+        ...request
+    });
+    onTestFinished(() => ret.destroy());
+    return ret;
+}
+
+function flush(): Promise<void> {
+    return new Promise(resolve => setTimeout(resolve, 0));
 }
