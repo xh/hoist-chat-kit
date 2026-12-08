@@ -1,3 +1,4 @@
+import type {HoistModel, PlainObject} from '@xh/hoist/core';
 import {fireEvent, render, screen} from '@testing-library/react';
 import type {ReactElement} from 'react';
 import {ChartModel} from '@xh/hoist/cmp/chart';
@@ -249,6 +250,21 @@ describe('ChatUiChart tiers', () => {
 
             fireEvent.click(screen.getByRole('radio', {name: 'Line'}));
             expect(setConfig.mock.lastCall[0].chart.inverted).toBeFalsy();
+        });
+
+        it('names columns with no label in its pickers as the axis titles do', () => {
+            let impl: PlainObject = null;
+            renderInHost(
+                chatUiChartView({
+                    modelRef: (m: HoistModel) => {
+                        impl = m;
+                    },
+                    request: chartRequest()
+                })
+            );
+
+            expect(impl.xOptions.map(it => it.label)).toEqual(['Day', 'Daily', 'Cum']);
+            expect(impl.yOptions.map(it => it.label)).toEqual(['Daily', 'Cum']);
         });
 
         it('inverts the axes for a bar chart', async () => {

@@ -29,6 +29,7 @@ import {chartMenuButton} from './impl/ChatUiChartMenu';
 import {DEFAULT_CHART_MAX_ROWS} from './impl/ChatUiDefaults';
 import {
     type ChatUiChartLayoutProps,
+    getChartColumnLabel,
     toChartProps,
     toHighchartsConfig,
     toSeries
@@ -183,13 +184,13 @@ class ChatUiChartViewLocalModel extends HoistModel {
     }
 
     get xOptions() {
-        return this.columns.map(it => ({value: it.name, label: it.label ?? it.name}));
+        return this.columns.map(it => ({value: it.name, label: getChartColumnLabel(it)}));
     }
 
     get yOptions() {
         return this.columns
             .filter(it => it.type === 'number' || it.type === 'integer')
-            .map(it => ({value: it.name, label: it.label ?? it.name}));
+            .map(it => ({value: it.name, label: getChartColumnLabel(it)}));
     }
 
     /** The view with the user's switches. */
