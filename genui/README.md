@@ -846,9 +846,11 @@ Render by `load.state`:
 - `failed` - the load failed, with the reason in `error`. `retry()` loads again.
 
 Options are `view`, `columns`, `hold`, `previewRows` and `pageSize`. `columns` names the columns
-to load: by default every column with `hold`, else the view's. With `hold`, the model keeps the rows as loaded in `loaded`, so a
-full grid can clear the model's filter. Without it, the model keeps only what it shows, and
-releases the rest at once. `hold` defaults to true for `fullGrid` only.
+to load: by default every column with `hold`, else the view's. With `hold`, the model keeps the
+rows as loaded in `loaded`, so a full grid can clear the model's filter. Without it, the model
+keeps only what it shows, and releases the rest at once. `hold` defaults to true for `fullGrid`
+only. `previewRows` and `pageSize` default to 8 and 1,000, not to `ChatUiGrid.defaults`. A
+component that should follow the app's grid settings passes them.
 
 A component in the reply that holds its rows keeps them until the thread closes. Keep its limit
 small, or open a large result in the side panel.

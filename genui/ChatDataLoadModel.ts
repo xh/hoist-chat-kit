@@ -97,10 +97,10 @@ export interface ChatDataLoadOptions {
      */
     hold?: boolean;
 
-    /** Rows in a grid card's preview. Default 8. */
+    /** Rows in a grid card's preview. Default 8, not the app's `ChatUiGrid.defaults`. */
     previewRows?: number;
 
-    /** Rows in a page of a paged grid. Default 1,000. */
+    /** Rows in a page of a paged grid. Default 1,000, not the app's `ChatUiGrid.defaults`. */
     pageSize?: number;
 }
 
