@@ -92,7 +92,9 @@ describe('ChatArtifactRegistry', () => {
 
             const frame = await registry.loadRangeAsync('a', 5, 100);
 
-            expect(specs).toMatchObject([{artifactId: 'a', offset: 5, limit: 5}]);
+            expect(specs).toMatchObject([
+                {artifactId: 'a', columns: ['n'], offset: 5, limit: 5, sortBy: []}
+            ]);
             expect(frame.rows.map(it => it[CHAT_DATA_ROW_ID])).toEqual([5, 6, 7, 8, 9]);
         });
 

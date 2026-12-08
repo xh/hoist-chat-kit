@@ -36,13 +36,22 @@ export interface ChatDataLoadSpec {
     /** Id of the artifact. */
     artifactId: string;
 
+    /** The columns to return, by name. Never empty. */
+    columns: string[];
+
     /** Index of the first row to load. */
     offset: number;
 
     /** Number of rows to load - never past the end of the result. */
     limit: number;
 
-    /** Aborts when the registry is destroyed. */
+    /**
+     * Hoist sorter strings, as `pnl|desc`, first sorter first. Empty for the result's own order.
+     * Sent only to a source that `sorts`.
+     */
+    sortBy: string[];
+
+    /** Aborts when no consumer still wants the rows, or the registry is destroyed. */
     signal: AbortSignal;
 }
 
@@ -50,9 +59,21 @@ export interface ChatDataLoadSpec {
  * Loads the rows of artifacts that are not yet in the browser, a page at a time - typically from
  * the app's server, which keeps the result sets its tools produce. Return a column-oriented
  * response through {@link fromColumnar}.
+ *
+ * A response holds exactly the rows requested: `limit` rows, or fewer only at the end of the
+ * result. A different count fails the load, as the result has changed. It holds every requested
+ * column, and the registry drops any other. Its `totalRows` is ignored, as the artifact's own
+ * count stands. The registry asks for a whole result in one request, which the source may split
+ * for its backend.
+ *
+ * A source that `sorts` orders rows by `asc` or `desc` only, puts empty values last in both
+ * directions, and breaks ties by the result's own order, so that pages never repeat or skip a row.
  */
 export interface ChatDataSource {
     loadAsync(spec: ChatDataLoadSpec): Promise<ChatDataFrame>;
+
+    /** True if `loadAsync` honors `spec.sortBy`. Default false. */
+    sorts?: boolean;
 }
 
 /**
@@ -309,8 +330,10 @@ export class ChatArtifactRegistry extends HoistBase {
         try {
             const loaded = await this.dataSource.loadAsync({
                     artifactId: artifact.id,
+                    columns: artifact.columns.map(it => it.name),
                     offset: start,
                     limit: end - start,
+                    sortBy: [],
                     signal
                 }),
                 frame = this.createFrame(
