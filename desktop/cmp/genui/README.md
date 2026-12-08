@@ -578,6 +578,10 @@ chart = XyChart(funds.rows, "volatility", [{field: "return", splitBy: "strategy"
 The legacy `chart` keeps its `scatter` type, which plots series the model writes out, or a chart
 view by reference. Use the XY chart for points from a result, with labels, splits and bubbles.
 
+The XY chart plots a whole result, as the time series and category charts do. A result by
+reference over `ChatUiChart.defaults.maxRows` cannot be charted, and its description says so. The
+legacy `scatter` can plot a top of such a result. The kit accepts this gap for now.
+
 ### Color values the same in every chart
 
 An app can give the values of a column fixed colors, so that a sector or a strategy shows in one

@@ -3466,6 +3466,9 @@ hook fixes all three, and lets the model learn in advance which views a result a
   card runs Hoist's full check once it knows the column types.
 - **The legacy `scatter` stays.** The legacy `chart` keeps its `scatter` type. Its description
   does not point to the XY chart.
+- **The whole result.** The XY chart states the whole-chart rule, as its siblings do. It cannot
+  chart a top of a result by reference over `ChatUiChart.defaults.maxRows`, while the legacy
+  `scatter` can. Accepted for now. Revisit if an app asks for a top.
 
 **Why.** Points from a result, with labels, splits and bubble sizes, did not fit the category or
 time series chart. Hoist now draws them from a store, so the kit only maps props, as for the
