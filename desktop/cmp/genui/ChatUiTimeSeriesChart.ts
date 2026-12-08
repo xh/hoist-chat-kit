@@ -90,7 +90,7 @@ export interface ChatUiTimeSeriesShorthand {
     dashStyle?: ChartDashStyle;
     /**
      * How the values display in tooltips: a Hoist number format reference. Default the format of
-     * its axis.
+     * its axis, else the format of its column.
      */
     format?: FormatRef;
 
@@ -159,8 +159,8 @@ export interface ChatUiTimeSeriesChartSpecProps {
 
     /**
      * How the time at the head of the tooltip displays: a Hoist date format reference, such as
-     * `{name: 'date', fmt: 'D MMM YYYY'}`. Default a long date, with the time of day when any point
-     * has one.
+     * `{name: 'date', fmt: 'D MMM YYYY'}`. Default the format of the time column, else a long
+     * date, with the time of day when any point has one.
      */
     timeFormat?: FormatRef;
 
@@ -169,6 +169,9 @@ export interface ChatUiTimeSeriesChartSpecProps {
      * zoom level. Default labels that change with the zoom level.
      */
     timeAxisFormat?: FormatRef;
+
+    /** Subtitle, shown in the chart under the title. */
+    subtitle?: string;
 }
 
 /** Options for {@link chatUiTimeSeriesChartSpec}. */
@@ -308,14 +311,21 @@ export function chatUiTimeSeriesChartSpec(
                 filter: chatDataViewProperties().filter,
                 timeFormat: chatUiFormatSchema({
                     type: 'date',
-                    description: 'Date format of the time in tooltips. Default a long date.'
+                    description:
+                        'Date format of the time in tooltips. Default the format of the time ' +
+                        'column, else a long date.'
                 }),
                 timeAxisFormat: chatUiFormatSchema({
                     type: 'date',
                     description:
                         'Date format of the time axis labels, at every zoom level. Default ' +
                         'labels that fit the zoom level.'
-                })
+                }),
+                subtitle: {
+                    type: 'string',
+                    maxLength: 160,
+                    description: 'Short subtitle, shown in the chart under the title.'
+                }
             }
         },
         dataProps: [{name: 'data', maxRows}],
@@ -480,8 +490,10 @@ class ChatUiTimeSeriesChartLocalModel extends ChatUiChartCardModel<TimeSeriesCha
     }
 
     // The definition without the state, which changes in place.
-    protected override toSpec(): TimeSeriesChartSpec {
-        return toTimeSeriesSpec(omit(this.props, [...CHART_CARD_PROPS, ...STATE_PROPS]));
+    protected override toSpec(frame: ChatDataFrame): TimeSeriesChartSpec {
+        return toTimeSeriesSpec(omit(this.props, [...CHART_CARD_PROPS, ...STATE_PROPS]), {
+            columns: frame.columns
+        });
     }
 
     protected override withState(spec: TimeSeriesChartSpec): TimeSeriesChartSpec {

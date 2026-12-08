@@ -297,7 +297,8 @@ For a time series, set `xAxis.type` to `datetime` and send `[date, value]` pairs
 date format for the axis labels and the tooltip header. Without one, the labels change with the zoom
 level. With the `number` format, axis labels show large values in a compact form, such as `$1.25M`,
 and tooltips show them in full. A chart by reference takes a `format` in its view, which applies
-over the format of its first `y` column.
+over the format of its first `y` column. A `subtitle` shows in the chart under the title, in the
+card and in the expanded chart.
 
 A pie takes one series of `[name, value]` pairs, one per slice. The schema, the description and
 the checks all tell the model so:
@@ -338,8 +339,9 @@ Stock. Its props, in the order a model writes them in OpenUI Lang:
 | `rebase` | `percent` or `index100`. A state prop. |
 | `panes`, `axes`, `valueLines`, `timeBands`, `timeMarkers` | As in Hoist's `TimeSeriesChartConfig`. An axis takes a number `format`. A value line takes a value color. Bands and markers take the neutral color. |
 | `filter` | Conditions a row must meet, as in a `ChatDataView`. |
-| `timeFormat` | A Hoist date format for the time at the head of the tooltip. Default a long date, with the time of day when any point has one. |
+| `timeFormat` | A Hoist date format for the time at the head of the tooltip. Default the format of the time column, else a long date, with the time of day when any point has one. |
 | `timeAxisFormat` | A Hoist date format for the time axis labels, at every zoom level. Default labels that change with the zoom level. |
+| `subtitle` | Subtitle, shown in the chart under the title, as Hoist's `subtitle`. The expanded chart shows it too. |
 
 ```
 prices = Query("get_prices", {symbol: "AAPL"}, {rows: []})
@@ -374,10 +376,14 @@ chart = TimeSeriesChart(prices.rows, "date", ["close"], "AAPL", "1y")
   longer, then `all`.
 - **Formats.** While rebased, the chart formats values itself: a percent, or an index. Otherwise
   each axis and series takes a Hoist number format, as the kit's other components do, and Hoist
-  applies it. An axis with no format takes the format of its first series. A series with no
-  format takes its axis' format in tooltips. So a volume pane can show `{name: 'thousands',
-  label: true}` beside prices as `price`. `timeFormat` and `timeAxisFormat` take a Hoist date
-  format, which Hoist applies to the tooltip and the time axis. See [Formats](#formats).
+  applies it. A series with no format, on an axis with none, takes the format of its column, so a
+  chart shows the formats that a table of the same result shows. An axis with no format takes the
+  format of its first series. A series with no format takes its axis' format in tooltips. So a
+  volume pane can show `{name: 'thousands', label: true}` beside prices as `price`. `timeFormat` and
+  `timeAxisFormat` take a Hoist date format, which Hoist applies to the tooltip and the time axis.
+  `timeFormat` defaults to the format of the time column. `timeAxisFormat` does not, as one format
+  cannot fit every zoom level. A column format that is not valid for its use is ignored. See
+  [Formats](#formats).
 - **Filter.** A filter value for a date column reads as the rows do, so `2024-01-02` is that
   day in any time zone.
 - **Checks.** The catalog checks the schema, and what needs no data: a series split by its own
@@ -411,7 +417,8 @@ such as P&L by sector. Its props, in the order a model writes them in OpenUI Lan
 | `axes` | `{id, side, title, format, min, max}`, as for a time series chart. Default one axis, `main`. |
 | `valueLines` | Horizontal lines, as for a time series chart. |
 | `filter` | Conditions a row must meet, as in a `ChatDataView`. |
-| `categoryFormat` | A Hoist date format for a category column of dates, on the axis and in tooltips. Dates with the same label share a category. Default the ISO date. |
+| `categoryFormat` | A Hoist date format for a category column of dates, on the axis and in tooltips. Hoist keys a category on its label, so dates with the same label share a category. Default the format of the category column, if it keeps each date apart, else the ISO date. |
+| `subtitle` | Subtitle, as for a time series chart. |
 
 ```
 pnl = Query("get_sector_pnl", {fund: $fund}, {rows: []})
@@ -424,9 +431,9 @@ chart = CategoryChart(pnl.rows, "sector", ["pnl", {field: "return", type: "line"
   result, over the legacy `chart`, which takes series the model writes out.
 - **Data.** As for a time series chart: an artifact id or rows, the same caps, and at most 50
   distinct fields in rows inline. Numeric strings read as numbers only in a series' `field`. A
-  category or `splitBy` column keeps its values as written, so an account code such as `00123`
-  keeps its zeros in the chart, the CSV and the table. A category column of ISO dates labels each
-  category with its date.
+  category or `splitBy` column keeps its values as written, so an account code such as `00123` keeps
+  its zeros in the chart, the CSV and the table. A category column of ISO dates labels each category
+  with its date. A series takes the format of its column as on a time series chart.
 - **Categories.** They show in row order. The model sorts or limits the rows in its query or its
   tool call. Rows with no category are skipped.
 - **Series.** A name is a series of that column. `splitBy` draws one series per value of a column,
@@ -448,13 +455,15 @@ chart = CategoryChart(pnl.rows, "sector", ["pnl", {field: "return", type: "line"
   and the props' own type. The stacking switch shows for a type that stacks, with more than one
   series.
 - **Checks.** The catalog checks the schema, and what needs no data: a series split by its own
-  field, and Hoist's own check, such as a pie with two series. A sum field on a series that is not
-  a waterfall is no problem, so that a bound `type` can move off a waterfall and back. Checks that
+  field, and Hoist's own check, such as a pie with two series. A sum field on a series that is not a
+  waterfall is no problem, so that a bound `type` can move off a waterfall and back. Checks that
   need the data run in the card: an unknown column, a series that is not numeric, a sum field that
   is not boolean, and a category that two rows of one series repeat, per split value. Hoist keeps
   one point per category, so rows per sector and fund, charted by sector, would label one fund's
-  value as the sector's. The card asks to aggregate the rows or set `splitBy`. The card then says
-  there is nothing to chart, lists each problem, and offers the table.
+  value as the sector's. The card asks to aggregate the rows or set `splitBy`. A `categoryFormat`
+  that shows two dates of one series as one label, such as a month with no year, is a problem too.
+  Different series and split values share the categories, so `splitBy: 'year'` with a month format
+  overlays the years, as a year-over-year chart wants. The card then says there is nothing to chart, lists each problem, and offers the table.
 
 ### Show a stat card strip and a record card
 
@@ -946,7 +955,7 @@ ChatUiGrid.defaults.exportConfirmAbove = 50_000;
 | Component | Props from the model | Other props |
 |-----------|----------------------|-------------|
 | `ChatUiGrid` | `title`, `columns`, `rows`, `sortBy` | `isPartial`, `dataHandle`, `registry`, `view` |
-| `ChatUiChart` | `title`, `type`, `xAxis`, `yAxis`, `series` | `isPartial`, `height`, `dataHandle`, `registry`, `view` |
+| `ChatUiChart` | `title`, `type`, `xAxis`, `yAxis`, `series`, `subtitle` | `isPartial`, `height`, `dataHandle`, `registry`, `view` |
 | `ChatUiTableView` | - | `request`, `tbarItems`, `panelProps` |
 | `ChatUiChartView` | - | `request`, `tbarItems`, `panelProps` |
 | `ChatUiTimeSeriesChart` | `timeField`, `series`, `title`, `range`, `rebase` and the rest above | `rows`, `dataHandle`, `registry`, `isPartial`, `isLoading`, `height`, `onPropChange` |

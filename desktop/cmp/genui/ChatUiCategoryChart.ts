@@ -80,7 +80,7 @@ export interface ChatUiCategorySeries {
     colorBy?: 'sign';
     /**
      * How the values display in tooltips: a Hoist number format reference. Default the format of
-     * its axis.
+     * its axis, else the format of its column.
      */
     format?: FormatRef;
     /** A waterfall's boolean column that marks a total row: the sum of every value before it. */
@@ -137,9 +137,12 @@ export interface ChatUiCategoryChartSpecProps {
     /**
      * How a category column of dates displays, on the axis and in tooltips: a Hoist date format
      * reference, such as `{name: 'date', fmt: 'MMM YYYY'}`. Dates that show the same label share
-     * one category. Default the ISO date.
+     * one category. Default the format of the category column, else the ISO date.
      */
     categoryFormat?: FormatRef;
+
+    /** Subtitle, shown in the chart under the title. */
+    subtitle?: string;
 }
 
 /** Options for {@link chatUiCategoryChartSpec}. */
@@ -247,8 +250,13 @@ export function chatUiCategoryChartSpec(
                     type: 'date',
                     description:
                         'Date format of a category column of dates. Dates with the same label ' +
-                        'share a category.'
-                })
+                        'share a category. Default the format of the column.'
+                }),
+                subtitle: {
+                    type: 'string',
+                    maxLength: 160,
+                    description: 'Short subtitle, shown in the chart under the title.'
+                }
             }
         },
         dataProps: [{name: 'data', maxRows}],
@@ -379,8 +387,8 @@ class ChatUiCategoryChartLocalModel extends ChatUiChartCardModel<CategoryChartMo
         return findCategoryRowProblems(this.props, frame);
     }
 
-    protected override toSpec(): CategoryChartSpec {
-        return toCategoryChartSpec(omit(this.props, CHART_CARD_PROPS));
+    protected override toSpec(frame: ChatDataFrame): CategoryChartSpec {
+        return toCategoryChartSpec(omit(this.props, CHART_CARD_PROPS), {frame});
     }
 
     protected override withState(spec: CategoryChartSpec): CategoryChartSpec {
@@ -403,11 +411,10 @@ class ChatUiCategoryChartLocalModel extends ChatUiChartCardModel<CategoryChartMo
             {onPropChange} = props;
         chartModel?.setSpec(
             this.withState(
-                toCategoryChartSpec({
-                    ...omit(props, CHART_CARD_PROPS),
-                    type,
-                    stacking
-                } as PlainObject)
+                toCategoryChartSpec(
+                    {...omit(props, CHART_CARD_PROPS), type, stacking} as PlainObject,
+                    {frame: this.chartInput?.frame}
+                )
             )
         );
         if (!onPropChange) return;

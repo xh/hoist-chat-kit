@@ -23,6 +23,7 @@ import {
     CHAT_DATA_ROW_ID,
     ChatArtifactRegistry,
     type ChatArtifact,
+    type ChatDataColumn,
     ChatUiCatalog,
     type ChatUiDocumentContext,
     type ChatUiDocumentSegment
@@ -86,8 +87,10 @@ describe('chatUiTimeSeriesChartSpec', () => {
                 'timeMarkers',
                 'filter',
                 'timeFormat',
-                'timeAxisFormat'
+                'timeAxisFormat',
+                'subtitle'
             ]);
+            expect(spec.props.properties.subtitle).toMatchObject({type: 'string', maxLength: 160});
             expect(spec.props.required).toEqual(['data', 'timeField', 'series']);
             expect(spec.dataProps).toEqual([{name: 'data', maxRows: 5000}]);
             expect(spec.rowProps).toEqual([{name: 'data', maxInlineRows: 5000}]);
@@ -325,6 +328,46 @@ describe('chatUiTimeSeriesChartSpec', () => {
             expect(toTimeSeriesSpec(base)).not.toHaveProperty('timeAxisFormat');
         });
 
+        it('takes the formats of the series and the time from their columns, if valid', () => {
+            const columns: ChatDataColumn[] = [
+                    {name: 'date', type: 'date', format: {name: 'date', fmt: 'MMM D'}},
+                    {name: 'nav', type: 'number', format: {name: 'number', prefix: '$'}},
+                    {name: 'vol', type: 'number', format: 'date'},
+                    {name: 'px', type: 'number', format: 'price'}
+                ],
+                spec = toTimeSeriesSpec(
+                    {timeField: 'date', series: ['nav', 'vol', {field: 'px', format: 'quantity'}]},
+                    {columns}
+                );
+
+            // A column format that is not valid for numbers is ignored.
+            expect(spec.series.map(it => it.format)).toEqual([
+                {name: 'number', prefix: '$'},
+                undefined,
+                'quantity'
+            ]);
+            expect(spec.timeFormat).toEqual({name: 'date', fmt: 'MMM D'});
+            // The time axis keeps Hoist's labels, which change with the zoom level.
+            expect(spec).not.toHaveProperty('timeAxisFormat');
+
+            // The model's formats win: a series with none takes its axis' format, not its column's.
+            const own = toTimeSeriesSpec(
+                {
+                    timeField: 'date',
+                    series: ['nav', {field: 'px', pane: 'lower'}],
+                    panes: [{id: 'main'}, {id: 'lower'}],
+                    axes: [{id: 'main', format: 'millions'}],
+                    timeFormat: 'dateTime'
+                },
+                {columns}
+            );
+            expect(own.timeFormat).toBe('dateTime');
+            expect(own.series.map(it => it.format)).toEqual([undefined, 'price']);
+            expect(
+                toTimeSeriesSpec({timeField: 'date', series: ['nav']}).series[0].format
+            ).toBeUndefined();
+        });
+
         it("reports a time format that is not a valid date format, with Hoist's check", () => {
             const errors = validateTimeSeriesChartProps({
                 data: [{d: '2024-01-02', v: 1}],
@@ -412,6 +455,31 @@ describe('chatUiTimeSeriesChartSpec', () => {
     });
 
     describe('card', () => {
+        it("shows a subtitle in Hoist's chart, in the card and when expanded", async () => {
+            const models = trackChartModels();
+            renderInHost(chatUiTimeSeriesChart({...inlineProps(), subtitle: 'Net of fees'}));
+            expect(models()[0].subtitle).toBe('Net of fees');
+            expect(
+                toTimeSeriesSpec({timeField: 'date', series: ['nav'], subtitle: 'Net'}).subtitle
+            ).toBe('Net');
+
+            const {modelRef, built} = trackViewChartModels();
+            render(
+                chatUiTimeSeriesChartView({
+                    modelRef,
+                    request: {
+                        type: 'timeSeriesChart',
+                        artifactId: 'nav-1',
+                        registry: navRegistry(),
+                        title: 'NAV',
+                        props: {timeField: 'date', series: ['nav'], subtitle: 'Net of fees'}
+                    }
+                })
+            );
+            await waitFor(() => expect(built.length).toBeGreaterThan(0));
+            expect(built[0].subtitle).toBe('Net of fees');
+        });
+
         it('renders a time series chart, named for screen readers', () => {
             renderInHost(chatUiTimeSeriesChart(inlineProps()));
 
@@ -717,6 +785,42 @@ describe('chatUiTimeSeriesChartSpec', () => {
     });
 
     describe('expanded view', () => {
+        it("shows the formats of the artifact's columns", async () => {
+            const registry = navRegistry({
+                    date: {name: 'date', fmt: 'MMM D'},
+                    nav: {name: 'number', prefix: '$'}
+                }),
+                {modelRef, built} = trackViewChartModels();
+            render(
+                chatUiTimeSeriesChartView({
+                    modelRef,
+                    request: {
+                        type: 'timeSeriesChart',
+                        artifactId: 'nav-1',
+                        registry,
+                        props: {timeField: 'date', series: ['nav']}
+                    }
+                })
+            );
+            await waitFor(() => expect(built.length).toBeGreaterThan(0));
+            expect(built[0].series[0].format).toEqual({name: 'number', prefix: '$'});
+            expect(built[0].timeFormat).toEqual({name: 'date', fmt: 'MMM D'});
+
+            const models = trackChartModels(),
+                handle = registry.getHandle('nav-1', {pageSize: 100});
+            await handle.loadRangeAsync(0, 100);
+            renderInHost(
+                chatUiTimeSeriesChart({
+                    timeField: 'date',
+                    series: ['nav'],
+                    dataHandle: handle,
+                    registry
+                })
+            );
+            expect(models()[0].series[0].format).toEqual({name: 'number', prefix: '$'});
+            expect(models()[0].timeFormat).toEqual({name: 'date', fmt: 'MMM D'});
+        });
+
         it('loads the artifact, and destroys its chart when it unmounts', async () => {
             const registry = navRegistry(),
                 {modelRef, built} = trackViewChartModels();
@@ -1010,12 +1114,12 @@ function createCatalog(opts: {maxRows?: number} = {}): ChatUiCatalog {
     return new ChatUiCatalog({components: [chatUiTimeSeriesChartSpec(opts)]});
 }
 
-function navRegistry(): ChatArtifactRegistry {
+function navRegistry(formats: Record<string, FormatRef> = {}): ChatArtifactRegistry {
     const artifact: ChatArtifact = {
             id: 'nav-1',
             columns: [
-                {name: 'date', type: 'date'},
-                {name: 'nav', type: 'number'}
+                {name: 'date', type: 'date', format: formats.date},
+                {name: 'nav', type: 'number', format: formats.nav}
             ],
             rows: NAV_ROWS,
             totalRows: NAV_ROWS.length

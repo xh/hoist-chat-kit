@@ -53,6 +53,30 @@ describe('ChatUiChart tiers', () => {
         ]);
     });
 
+    it('shows a subtitle in the card, and passes it to the expanded chart', async () => {
+        const sidePanel = new ChatSidePanelModel(),
+            setConfig = vi.spyOn(ChartModel.prototype, 'setHighchartsConfig');
+        onTestFinished(() => {
+            sidePanel.destroy();
+            setConfig.mockRestore();
+        });
+        // The card's chart model is the first to take series.
+        const setSeries = vi.spyOn(ChartModel.prototype, 'setSeries');
+        onTestFinished(() => setSeries.mockRestore());
+        renderInHost(chatUiChart({...props, subtitle: 'Desk <A>'}), {sidePanel});
+        const card = setSeries.mock.contexts[0] as ChartModel;
+        expect(card.highchartsConfig.subtitle).toEqual({text: 'Desk &lt;A&gt;'});
+
+        fireEvent.click(screen.getByRole('button', {name: 'Expand Daily P&L'}));
+        const request = sidePanel.request as ChatChartRequest;
+        expect(request.subtitle).toBe('Desk <A>');
+
+        renderInHost(chatUiChartView({request}));
+        await vi.waitFor(() =>
+            expect(setConfig.mock.lastCall?.[0].subtitle).toEqual({text: 'Desk &lt;A&gt;'})
+        );
+    });
+
     it('opens the expanded chart in a dialog where the chat has no side panel', () => {
         renderInHost(chatUiChart(props));
         fireEvent.click(screen.getByRole('button', {name: 'Expand Daily P&L'}));

@@ -142,7 +142,10 @@ const SWITCH_TYPES: ChatChartType[] = ['line', 'column', 'bar', 'area'];
 // Most rows the expanded chart loads.
 const MAX_ROWS = 10_000;
 
-type ChartLayout = Pick<ChatUiChartLayoutProps, 'type' | 'xAxis' | 'yAxis' | 'stacking'> & {
+type ChartLayout = Pick<
+    ChatUiChartLayoutProps,
+    'type' | 'xAxis' | 'yAxis' | 'stacking' | 'subtitle'
+> & {
     hasLegend: boolean;
 };
 
@@ -300,6 +303,7 @@ class ChatUiChartViewLocalModel extends HoistModel {
             xAxis: props.xAxis,
             yAxis: props.yAxis,
             stacking: props.stacking,
+            subtitle: this.request.subtitle,
             hasLegend: (props.series?.length ?? 0) > 1
         };
     }

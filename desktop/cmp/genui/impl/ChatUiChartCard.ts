@@ -125,8 +125,8 @@ export abstract class ChatUiChartCardModel<
     /** Problems with the props that show only against the columns of the data. */
     protected abstract findDataProblems(columns: ChatDataColumn[]): string[];
 
-    /** The chart's definition from the props. */
-    protected abstract toSpec(): ChatUiDeclarativeChartSpec;
+    /** The chart's definition from the props, with formats from the rows it draws. */
+    protected abstract toSpec(frame: ChatDataFrame): ChatUiDeclarativeChartSpec;
 
     /** A new chart model. */
     protected abstract createChartModel(config: PlainObject): M;
@@ -178,7 +178,8 @@ export abstract class ChatUiChartCardModel<
     get chartInput(): {spec: ChatUiDeclarativeChartSpec; frame: ChatDataFrame} {
         const {state, frame} = this.source;
         if (state !== 'ready') return null;
-        return {spec: this.toSpec(), frame: filterChartFrame(frame, this.props)};
+        const filtered = filterChartFrame(frame, this.props);
+        return {spec: this.toSpec(filtered), frame: filtered};
     }
 
     /**

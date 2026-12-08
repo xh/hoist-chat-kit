@@ -27,6 +27,8 @@ import {
     chatUiFormatSchema,
     findDataViewProblems
 } from '../../../../genui';
+import type {FormatRef} from '@xh/hoist/format';
+import {toValidFormat} from '../../../../genui/impl/formatSupport';
 import {toTimestamp} from './ChatUiChartData';
 
 // Rows, schemas and formats shared by the chart components over Hoist's declarative chart models:
@@ -83,7 +85,9 @@ export const CHART_ID_SCHEMA = {type: 'string', minLength: 1, maxLength: 40, pat
 export function chartSeriesFormatSchema(): PlainObject {
     return chatUiFormatSchema({
         type: 'number',
-        description: 'Number format of the values in tooltips. Default the format of the axis.'
+        description:
+            'Number format of the values in tooltips. Default the format of the axis, else of ' +
+            'the column.'
     });
 }
 
@@ -377,30 +381,45 @@ export const CHART_SPLIT_LIMIT = 20;
  * per category, the last, and draws repeated times as a jagged line. So rows that hold one value
  * per sector and fund, charted by sector, would show one fund's value as the sector's. A split
  * series is checked per split value. Reads the rows that pass the filter.
+ *
+ * Hoist keys a category on its label. With `labelKey`, two dates that show the same label, as a
+ * date format without the year would, are the same category too.
  * @internal
  */
 export function findRepeatedKeyProblems(
     frame: ChatDataFrame,
     keyField: string,
     series: unknown[],
-    noun: 'category' | 'time'
+    noun: 'category' | 'time',
+    labelKey: (key: unknown) => string = null
 ): string[] {
     const keyType = find(frame.columns, {name: keyField})?.type;
     return toSeriesShapes(series).flatMap(({field, splitBy, idx}) => {
-        const seen = new Set<string>();
+        // The first key of each id, by id.
+        const seen = new Map<string, unknown>();
         for (const row of frame.rows) {
             const key = row[keyField];
             if (!isFinite(row[field]) || key == null || key === '') continue;
             const split = splitBy ? toLabel(row[splitBy]) : '',
-                id = `${split}|${key}`;
+                id = `${split}|${labelKey ? labelKey(key) : key}`;
             if (!seen.has(id)) {
-                seen.add(id);
+                seen.set(id, key);
                 continue;
             }
-            const label = formatKey(key, keyType),
-                where = splitBy ? ` for ${splitBy} '${split}'` : '',
-                fix = splitBy ? 'aggregate them first' : 'aggregate them first, or set splitBy';
-            return [`series[${idx}]: rows repeat ${noun} '${label}'${where} - ${fix}`];
+            const first = seen.get(id),
+                where = splitBy ? ` for ${splitBy} '${split}'` : '';
+            // Keys that differ but print the same, such as 2024 and '2024', are repeats.
+            if (labelKey && first !== key) {
+                return [
+                    `series[${idx}]: dates '${formatKey(first, keyType)}' and ` +
+                        `'${formatKey(key, keyType)}' both show as ${noun} '${labelKey(key)}'` +
+                        `${where} - use a ${noun}Format that keeps them apart`
+                ];
+            }
+            const fix = splitBy ? 'aggregate them first' : 'aggregate them first, or set splitBy';
+            return [
+                `series[${idx}]: rows repeat ${noun} '${formatKey(key, keyType)}'${where} - ${fix}`
+            ];
         }
         return [];
     });
@@ -501,6 +520,36 @@ export function toChartSeriesSpecs<T>(series: unknown[], keys: string[]): T[] {
                 ...(spec.splitBy ? {splitLimit: CHART_SPLIT_LIMIT} : {})
             } as T
         ];
+    });
+}
+
+/**
+ * The format of a column, if it is valid for the type, else null.
+ * @internal
+ */
+export function getColumnFormat(
+    columns: ChatDataColumn[],
+    field: string,
+    type: 'number' | 'date'
+): FormatRef {
+    return toValidFormat(find(columns, {name: field})?.format, type, null);
+}
+
+/**
+ * Series with the format of their column, where neither the series nor its axis sets one. So a
+ * chart shows the formats that a table of the same result shows, and the model's own format wins.
+ * @internal
+ */
+export function withColumnFormats<S extends {field?: string; format?: unknown}>(
+    series: S[],
+    columns: ChatDataColumn[],
+    getAxisFormat: (series: S) => unknown
+): S[] {
+    if (!isArray(series)) return series;
+    return series.map(it => {
+        if (it.format != null || getAxisFormat(it) != null) return it;
+        const format = getColumnFormat(columns, it.field, 'number');
+        return format ? {...it, format} : it;
     });
 }
 
