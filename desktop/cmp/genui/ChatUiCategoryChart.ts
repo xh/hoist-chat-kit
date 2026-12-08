@@ -61,10 +61,11 @@ import {
     CHART_DATA_SCHEMA,
     chartAxisProperties,
     chartSeriesFormatSchema,
-    type ChatUiChartFrameFields
+    type ChatUiChartFrameFields,
+    getOfferedSeriesTypes
 } from './impl/ChatUiChartRows';
 import {expandDialog} from './impl/ChatUiExpand';
-import type {ChatUiSpecOptions} from './Types';
+import type {ChatUiSpecOptions, ChatUiValueColors} from './Types';
 import './ChatUiChart.scss';
 
 /** A series of a {@link ChatUiCategoryChart}, as written by the model. */
@@ -161,6 +162,28 @@ export interface ChatUiCategoryChartSpecOptions extends ChatUiSpecOptions {
     maxSeries?: number;
 
     /**
+     * Series types the model may use, as a series' `type` and as the chart's. The chart's `type`
+     * also takes `bar` and `pie`. Default the types that the page's Highcharts can draw:
+     * `waterfall` only with the `highcharts-more` module. With no Highcharts installed, as in a
+     * build script, every type. Set it where the app installs only some modules, so that the
+     * browser and a catalog export agree. It must list at least one type, else the spec throws.
+     * Without `column`, the chart's default type is the first type listed.
+     */
+    seriesTypes?: CategorySeriesType[];
+
+    /**
+     * Colors of the values of columns, by column and then value, for this spec's charts. Replaces
+     * `ChatUiChart.defaults.valueColors`. Pass `{}` for none.
+     */
+    valueColors?: ChatUiValueColors;
+
+    /**
+     * Most series one split series draws, for this spec's charts. Replaces
+     * `ChatUiChart.defaults.splitLimit`.
+     */
+    splitLimit?: number;
+
+    /**
      * Height of the chart body, in pixels. Default the `--xh-chat-chart-height` CSS variable: 220
      * px, and 160 px at compact density.
      */
@@ -181,7 +204,8 @@ export interface ChatUiCategoryChartSpecOptions extends ChatUiSpecOptions {
  * drive either.
  *
  * A waterfall needs the Highcharts `highcharts-more` module, installed by the app - see Hoist's
- * `cmp/chart` README. Without it, a waterfall shows Hoist's error placeholder.
+ * `cmp/chart` README. Without it, a waterfall shows Hoist's error placeholder, so the spec offers
+ * `waterfall` only where Highcharts has the module, or as `seriesTypes` allows.
  *
  * The model's tool is `show_category_chart`, or `show_<name>` with a `name` of your own.
  */
@@ -189,12 +213,22 @@ export function chatUiCategoryChartSpec(
     opts: ChatUiCategoryChartSpecOptions = {}
 ): ChatUiComponentSpec<ChatUiCategoryChartSpecProps> {
     const {
-        name = 'categoryChart',
-        description = DESCRIPTION,
-        maxRows = 5_000,
-        maxSeries = 8,
-        height = null
-    } = opts;
+            name = 'categoryChart',
+            maxRows = 5_000,
+            maxSeries = 8,
+            height = null,
+            valueColors,
+            splitLimit
+        } = opts,
+        seriesTypes = getOfferedSeriesTypes(
+            CATEGORY_SERIES_TYPES,
+            opts.seriesTypes,
+            'chatUiCategoryChartSpec'
+        ),
+        hasWaterfall = seriesTypes.includes('waterfall'),
+        // Column where allowed, as it comes first, else the first type allowed.
+        defaultType = seriesTypes[0],
+        description = opts.description ?? getDescription(hasWaterfall);
 
     return {
         name,
@@ -221,15 +255,20 @@ export function chatUiCategoryChartSpec(
                     maxItems: maxSeries,
                     description:
                         CHART_SERIES_DESCRIPTION +
-                        ' A type and axis make a combo, such as a line on a right axis. ' +
-                        'sumField, intermediateSumField: boolean columns that mark waterfall ' +
-                        'totals and subtotals.',
-                    items: {anyOf: [CHART_FIELD_SCHEMA, seriesSchema()]}
+                        ' A type and axis make a combo, such as a line on a right axis.' +
+                        (hasWaterfall
+                            ? ' sumField, intermediateSumField: boolean columns that mark ' +
+                              'waterfall totals and subtotals.'
+                            : ''),
+                    items: {anyOf: [CHART_FIELD_SCHEMA, seriesSchema(seriesTypes)]}
                 },
                 title: {type: 'string', maxLength: 120, description: 'Short title.'},
                 type: {
-                    enum: [...CATEGORY_CHART_TYPES],
-                    description: '"bar" is horizontal. "pie" takes one series. Default "column".'
+                    // Bar and pie are no series type, and need no module.
+                    enum: CATEGORY_CHART_TYPES.filter(
+                        it => !isSeriesType(it) || seriesTypes.includes(it)
+                    ),
+                    description: `"bar" is horizontal. "pie" takes one series. Default "${defaultType}".`
                 },
                 stacking: {
                     enum: ['normal', 'percent'],
@@ -285,10 +324,13 @@ export function chatUiCategoryChartSpec(
                 );
             return chatUiCategoryChart({
                 ...props,
+                type: props.type ?? defaultType,
                 rows: isArray(data) ? data : null,
                 load,
                 registry: artifacts,
                 maxRows: CHAT_UI_CHART_DEFAULTS.maxRows,
+                valueColors,
+                splitLimit,
                 isPartial,
                 isLoading,
                 height,
@@ -341,11 +383,22 @@ export const [ChatUiCategoryChart, chatUiCategoryChart] =
 //------------------
 // Implementation
 //------------------
-const DESCRIPTION =
-    'Values across named categories, such as P&L by sector or exposure by fund: columns, ' +
-    'bars, lines, areas, a pie or a waterfall. The right choice for data from a tool or ' +
-    'query result. Values over dates belong in a time series chart. Name the category column ' +
-    'in `categoryField`, and a numeric column per series.';
+// The default description. It names a waterfall only where the page can draw one.
+function getDescription(hasWaterfall: boolean): string {
+    const types = hasWaterfall
+        ? 'columns, bars, lines, areas, a pie or a waterfall'
+        : 'columns, bars, lines, areas or a pie';
+    return (
+        `Values across named categories, such as P&L by sector or exposure by fund: ${types}. ` +
+        'The right choice for data from a tool or query result. Values over dates belong in a ' +
+        'time series chart. Name the category column in `categoryField`, and a numeric column ' +
+        'per series.'
+    );
+}
+
+function isSeriesType(type: string): type is CategorySeriesType {
+    return (CATEGORY_SERIES_TYPES as readonly string[]).includes(type);
+}
 
 // The card's own options, to leave the plot room in a short card: long category names cut short
 // when the axis turns them, and a legend close to the plot. Not part of the model's props.
@@ -355,7 +408,7 @@ const CARD_HIGHCHARTS_CONFIG = {
 };
 
 // A series as an object. Its format takes the format names registered when this runs.
-function seriesSchema(): PlainObject {
+function seriesSchema(types: CategorySeriesType[]): PlainObject {
     return {
         type: 'object',
         required: ['field'],
@@ -363,7 +416,7 @@ function seriesSchema(): PlainObject {
         properties: {
             field: CHART_FIELD_SCHEMA,
             name: CHART_LABEL_SCHEMA,
-            type: {enum: [...CATEGORY_SERIES_TYPES]},
+            type: {enum: types},
             splitBy: CHART_FIELD_SCHEMA,
             axis: CHART_ID_SCHEMA,
             color: CHART_COLOR_SCHEMA,
@@ -391,6 +444,8 @@ class ChatUiCategoryChartLocalModel extends ChatUiChartCardModel<CategoryChartMo
             props: omit(props, CHART_CARD_PROPS),
             title: props.title,
             maxRows: props.maxRows,
+            valueColors: this.valueColors,
+            splitLimit: this.splitLimit,
             onStateChange: ({type, stacking}) => this.applyState(type, stacking)
         };
         this.expand(request, opener);
@@ -412,7 +467,11 @@ class ChatUiCategoryChartLocalModel extends ChatUiChartCardModel<CategoryChartMo
     }
 
     protected override toSpec(frame: ChatDataFrame): CategoryChartSpec {
-        return toCategoryChartSpec(omit(this.props, CHART_CARD_PROPS), {frame});
+        return toCategoryChartSpec(omit(this.props, CHART_CARD_PROPS), {
+            frame,
+            valueColors: this.valueColors,
+            splitLimit: this.splitLimit
+        });
     }
 
     protected override withState(spec: CategoryChartSpec): CategoryChartSpec {
@@ -437,7 +496,11 @@ class ChatUiCategoryChartLocalModel extends ChatUiChartCardModel<CategoryChartMo
             this.withState(
                 toCategoryChartSpec(
                     {...omit(props, CHART_CARD_PROPS), type, stacking} as PlainObject,
-                    {frame: this.chartInput?.frame}
+                    {
+                        frame: this.chartInput?.frame,
+                        valueColors: this.valueColors,
+                        splitLimit: this.splitLimit
+                    }
                 )
             )
         );

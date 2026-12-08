@@ -201,7 +201,7 @@ describe('chatUiCategoryChartSpec', () => {
             ).toEqual([
                 {id: 'pnl', field: 'pnl'},
                 {id: 'pnl-2', field: 'pnl', name: 'P&L', color: 'series3'},
-                {id: 'pnl-fund', field: 'pnl', splitBy: 'fund', splitLimit: 20},
+                {id: 'pnl-fund', field: 'pnl', splitBy: 'fund'},
                 {id: 'ret', field: 'ret', type: 'line', axis: 'pct'},
                 {id: 'pnl-3', field: 'pnl', colorBy: 'sign'}
             ]);
@@ -758,6 +758,39 @@ describe('chatUiCategoryChartSpec', () => {
             expect(specs).toMatchObject([
                 {columns: ['sector', 'pnl'], offset: 0, limit: SECTOR_ROWS.length, sortBy: []}
             ]);
+        });
+
+        it('defaults its type to the first allowed series type, where seriesTypes has no column', async () => {
+            expect(chatUiCategoryChartSpec().props.properties.type.description).toContain(
+                'Default "column".'
+            );
+            const spec = chatUiCategoryChartSpec({seriesTypes: ['line', 'area']}),
+                catalog = new ChatUiCatalog({components: [spec]}),
+                models = trackChartModels();
+            expect(spec.props.properties.type.description).toContain('Default "line".');
+            expect(spec.props.properties.type.enum).toEqual(['bar', 'line', 'area', 'pie']);
+
+            renderInHost(
+                fragment(
+                    catalog.renderDocument(
+                        toChatUiDocument('categoryChart', {
+                            title: 'P&L',
+                            data: SECTOR_ROWS,
+                            categoryField: 'sector',
+                            series: ['pnl']
+                        }),
+                        {
+                            chatModel: null,
+                            messageId: 'm1',
+                            part: {type: 'data', id: 'd1', dataType: 'xh.chat.ui', data: null},
+                            isPartial: false
+                        }
+                    )
+                )
+            );
+
+            await vi.waitFor(() => expect(models()[0]).toBeTruthy());
+            expect(models()[0].type).toBe('line');
         });
 
         it('shows rows as loading while they are placeholders', () => {

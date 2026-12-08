@@ -14,9 +14,13 @@ import {
     uniq,
     without
 } from 'lodash';
+import type {ChartColor} from '@xh/hoist/cmp/chart';
 import type {PlainObject} from '@xh/hoist/core';
+import {Highcharts} from '@xh/hoist/kit/highcharts';
+import {throwIf} from '@xh/hoist/utils/js';
 import type {StoreConfig} from '@xh/hoist/data';
 import {LocalDate} from '@xh/hoist/utils/datetime';
+import {CHAT_UI_CHART_DEFAULTS} from './ChatUiDefaults';
 import {
     applyDataView,
     CHAT_DATA_ROW_ID,
@@ -27,6 +31,7 @@ import {
     chatUiFormatSchema,
     findDataViewProblems
 } from '../../../../genui';
+import type {ChatUiValueColors} from '../Types';
 import type {FormatRef} from '@xh/hoist/format';
 import {toValidFormat} from '../../../../genui/impl/formatSupport';
 import {toTimestamp} from './ChatUiChartData';
@@ -369,13 +374,6 @@ export function getChartFrameFields(
 }
 
 /**
- * Most series one split series of a chart draws: one per value of its `splitBy`, in order of
- * first appearance. The kit sets it as each split series' `splitLimit`.
- * @internal
- */
-export const CHART_SPLIT_LIMIT = 20;
-
-/**
  * Problems with rows that would draw a chart that looks right and is wrong: a key, such as a
  * category or a time, that two rows of one series hold, each with a value. Hoist keeps one point
  * per category, the last, and draws repeated times as a jagged line. So rows that hold one value
@@ -426,20 +424,24 @@ export function findRepeatedKeyProblems(
 }
 
 /**
- * Notes on split series with more values than {@link CHART_SPLIT_LIMIT}, whose other values the
- * chart does not draw, as in `fund has 25 values - showing the first 20`. Reads the rows that
- * pass the filter, with a value in the series' field.
+ * Notes on split series with more values than `splitLimit`, whose other
+ * values the chart does not draw, as in `fund has 25 values - showing the first 20`. Reads the
+ * rows that pass the filter, with a value in the series' field.
  * @internal
  */
-export function findSplitOverflowNotes(frame: ChatDataFrame, series: unknown[]): string[] {
+export function findSplitOverflowNotes(
+    frame: ChatDataFrame,
+    series: unknown[],
+    splitLimit: number
+): string[] {
     const notes = toSeriesShapes(series)
         .filter(it => it.splitBy)
         .map(({field, splitBy}) => {
             const count = new Set(
                 frame.rows.filter(row => isFinite(row[field])).map(row => toLabel(row[splitBy]))
             ).size;
-            return count > CHART_SPLIT_LIMIT
-                ? `${splitBy} has ${count} values - showing the first ${CHART_SPLIT_LIMIT}`
+            return count > splitLimit
+                ? `${splitBy} has ${count} values - showing the first ${splitLimit}`
                 : null;
         });
     return uniq(compact(notes));
@@ -516,11 +518,36 @@ export function toChartSeriesSpecs<T>(series: unknown[], keys: string[]): T[] {
         return [
             {
                 id,
-                ...omitBy(pick(spec, keys), isNil),
-                ...(spec.splitBy ? {splitLimit: CHART_SPLIT_LIMIT} : {})
+                ...omitBy(pick(spec, keys), isNil)
             } as T
         ];
     });
+}
+
+/**
+ * The series types of `types` that a spec offers the model: those in `allowed`, the app's own
+ * list, if given. Else those that Highcharts can draw, as a bubble or a waterfall needs the
+ * `highcharts-more` module. With no Highcharts installed, as in a build script or a test, every
+ * type, so that a catalog export matches a browser with every module.
+ *
+ * @throws if `allowed` names none of `types` - a mistake in the spec's setup.
+ * @internal
+ */
+export function getOfferedSeriesTypes<T extends string>(
+    types: readonly T[],
+    allowed: readonly string[],
+    specName: string
+): T[] {
+    if (allowed) {
+        const ret = types.filter(it => allowed.includes(it));
+        throwIf(
+            isEmpty(ret),
+            `${specName}: seriesTypes must list at least one of ${types.join(', ')}.`
+        );
+        return ret;
+    }
+    const installed = Highcharts?.seriesTypes;
+    return installed ? types.filter(it => !!installed[it]) : [...types];
 }
 
 /**
@@ -551,6 +578,43 @@ export function withColumnFormats<S extends {field?: string; format?: unknown}>(
         const format = getColumnFormat(columns, it.field, 'number');
         return format ? {...it, format} : it;
     });
+}
+
+/**
+ * Series with the app's split settings. Each split series takes `splitLimit`, default
+ * `ChatUiChart.defaults.splitLimit`. A series split by a column of `valueColors` takes that
+ * column's colors as its `splitColors`. A series colored by sign takes none, as Hoist colors it
+ * by sign alone.
+ * @internal
+ */
+export function withSplitSettings<S extends {splitBy?: string; colorBy?: string}>(
+    series: S[],
+    opts: {valueColors?: ChatUiValueColors; splitLimit?: number}
+): S[] {
+    if (!isArray(series)) return series;
+    const {valueColors, splitLimit = CHAT_UI_CHART_DEFAULTS.splitLimit} = opts;
+    return series.map(it => {
+        if (!it.splitBy) return it;
+        const splitColors = getValueColors(valueColors, it.splitBy);
+        return splitColors && it.colorBy !== 'sign'
+            ? {...it, splitLimit, splitColors}
+            : {...it, splitLimit};
+    });
+}
+
+/**
+ * The app's colors of the values of one column, or null for none.
+ * @internal
+ */
+export function getValueColors(
+    valueColors: ChatUiValueColors,
+    field: string
+): Record<string, ChartColor> {
+    return isString(field) &&
+        valueColors &&
+        Object.prototype.hasOwnProperty.call(valueColors, field)
+        ? valueColors[field]
+        : null;
 }
 
 //------------------

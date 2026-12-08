@@ -154,7 +154,9 @@ class ChatUiCategoryChartViewLocalModel extends ChatUiChartViewModel<
             run: ([type, stacking]) => {
                 this.chartModel?.setSpec(
                     toCategoryChartSpec(this.props, {
-                        frame: this.frame ? filterChartFrame(this.frame, this.props) : null
+                        frame: this.frame ? filterChartFrame(this.frame, this.props) : null,
+                        valueColors: this.valueColors,
+                        splitLimit: this.splitLimit
                     })
                 );
                 this.request.onStateChange?.({type, stacking});
@@ -176,7 +178,11 @@ class ChatUiCategoryChartViewLocalModel extends ChatUiChartViewModel<
     protected override createChartModel(rows: ChatDataFrame): CategoryChartModel {
         const {props} = this;
         return new CategoryChartModel({
-            ...toCategoryChartSpec(props, {frame: rows}),
+            ...toCategoryChartSpec(props, {
+                frame: rows,
+                valueColors: this.valueColors,
+                splitLimit: this.splitLimit
+            }),
             store: toChartStoreConfig(
                 rows,
                 getCategoryStoreTypes(rows.columns, props.categoryField)

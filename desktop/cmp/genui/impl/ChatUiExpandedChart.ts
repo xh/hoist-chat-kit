@@ -6,18 +6,24 @@ import {HoistModel, managed, type PlainObject, XH} from '@xh/hoist/core';
 import {panel, type PanelProps} from '@xh/hoist/desktop/cmp/panel';
 import {Icon} from '@xh/hoist/icon';
 import {action, computed, observableRef} from '@xh/hoist/mobx';
-import type {ChatCategoryChartRequest, ChatTimeSeriesChartRequest} from '../../../../core';
+import type {
+    ChatCategoryChartRequest,
+    ChatTimeSeriesChartRequest,
+    ChatXYChartRequest
+} from '../../../../core';
 import {type ChatDataColumn, type ChatDataFrame, ChatDataLoadModel} from '../../../../genui';
-import type {ChatUiDeclarativeChartModel} from './ChatUiChartCard';
+import type {ChatUiStoreChartModel} from './ChatUiChartCard';
 import {chartMenuButton} from './ChatUiChartMenu';
 import {CHAT_UI_CHART_DEFAULTS} from './ChatUiDefaults';
+import type {ChatUiValueColors} from '../Types';
 import {filterChartFrame, findSplitOverflowNotes, toEpochFrame} from './ChatUiChartRows';
 
 // The expanded tier shared by the chart components over Hoist's declarative chart models: the
 // whole artifact, in the side panel or a dialog. See `ChatUiChartCard` for the card tier.
 
 /** A request for an expanded chart: its artifact, registry, title and the card's props. @internal */
-export type ChatUiChartViewRequest = ChatTimeSeriesChartRequest | ChatCategoryChartRequest;
+export type ChatUiChartViewRequest =
+    ChatTimeSeriesChartRequest | ChatCategoryChartRequest | ChatXYChartRequest;
 
 /**
  * The local model of an expanded chart. It loads every column of the artifact, up to the card's
@@ -26,7 +32,7 @@ export type ChatUiChartViewRequest = ChatTimeSeriesChartRequest | ChatCategoryCh
  * @internal
  */
 export abstract class ChatUiChartViewModel<
-    M extends ChatUiDeclarativeChartModel,
+    M extends ChatUiStoreChartModel,
     R extends ChatUiChartViewRequest
 > extends HoistModel {
     override xhImpl = true;
@@ -38,6 +44,16 @@ export abstract class ChatUiChartViewModel<
 
     get request(): R {
         return (this.componentProps as {request: R}).request;
+    }
+
+    /** The colors by value the chart applies: the request's, else the app's default. */
+    get valueColors(): ChatUiValueColors {
+        return this.request.valueColors ?? CHAT_UI_CHART_DEFAULTS.valueColors;
+    }
+
+    /** Most series one split series draws: the request's, else the app's default. */
+    get splitLimit(): number {
+        return this.request.splitLimit ?? CHAT_UI_CHART_DEFAULTS.splitLimit;
     }
 
     /** Every loaded row, before the filter, with dates as epoch millis. Null until loaded. */
@@ -81,7 +97,8 @@ export abstract class ChatUiChartViewModel<
         if (!frame || problem) return [];
         return findSplitOverflowNotes(
             filterChartFrame(frame, this.request.props),
-            (this.request.props as PlainObject).series
+            (this.request.props as PlainObject).series,
+            this.splitLimit
         );
     }
 
@@ -139,7 +156,7 @@ export interface ChatUiChartViewPanelConfig {
  * @internal
  */
 export function chartViewPanel(
-    impl: ChatUiChartViewModel<ChatUiDeclarativeChartModel, ChatUiChartViewRequest>,
+    impl: ChatUiChartViewModel<ChatUiStoreChartModel, ChatUiChartViewRequest>,
     config: ChatUiChartViewPanelConfig
 ): ReactElement {
     const {className, panelProps, tbarItems, ariaLabel, renderChart} = config,

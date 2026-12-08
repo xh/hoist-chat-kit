@@ -676,7 +676,7 @@ the rows. The component loads the rows it shows, from the browser or from the ap
 
 The built-in table and charts take data this way, and need no spec of their own:
 `chatUiGridSpec({byReference: true})`, `chatUiChartSpec({byReference: true})`,
-`chatUiTimeSeriesChartSpec()` and `chatUiCategoryChartSpec()`. See
+`chatUiTimeSeriesChartSpec()`, `chatUiCategoryChartSpec()` and `chatUiXYChartSpec()`. See
 [`/desktop/cmp/genui/`](../desktop/cmp/genui/README.md#show-a-table-by-reference).
 
 Each `ChatModel` keeps the artifacts of its thread in `chatModel.artifacts`. The chat adds them

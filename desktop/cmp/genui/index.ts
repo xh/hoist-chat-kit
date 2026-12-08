@@ -33,4 +33,6 @@ export * from './ChatUiTextInput';
 export * from './ChatUiTimeSeriesChart';
 export * from './ChatUiTimeSeriesChartView';
 export * from './ChatUiTreeMap';
+export * from './ChatUiXYChart';
+export * from './ChatUiXYChartView';
 export type * from './Types';

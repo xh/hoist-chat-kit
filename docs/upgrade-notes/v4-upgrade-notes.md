@@ -334,8 +334,9 @@ Some kit types gained members. Code that builds one by hand, or that covers ever
   over action types.
 - `ChatUiTextSegment` gained `ChatUiDocumentSegment`, of type `document`. Add a case for it to an
   exhaustive `switch` over segment types.
-- `ChatSidePanelRequest` gained `timeSeriesChart` and `categoryChart` requests. Handle both in an
-  app's own `ChatSidePanelHost`.
+- `ChatSidePanelRequest` gained `timeSeriesChart`, `categoryChart` and `xyChart` requests. Handle
+  each in an app's own `ChatSidePanelHost`. The kit renders an `xyChart` request with
+  `ChatUiXYChartView`.
 
 ### 11. Move Formats to Hoist's `FormatRef`
 

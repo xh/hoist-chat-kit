@@ -168,6 +168,9 @@ still in force, with their amendments. Do not read the whole file.
 | [D146](#d146-a-component-can-be-kept-from-the-model) | A component can be kept from the model | Accepted |
 | [D147](#d147-generative-ui-formats-values-with-hoists-named-formats) | Generative UI formats values with Hoist's named formats | Accepted |
 | [D148](#d148-one-rule-plans-every-load-by-reference) | One rule plans every load by reference | Accepted |
+| [D149](#d149-an-xy-chart-spec-beside-the-time-series-and-category-charts) | An XY chart spec beside the time series and category charts | Accepted |
+| [D150](#d150-the-app-colors-values-by-column-not-the-model) | The app colors values by column, not the model | Accepted |
+| [D151](#d151-the-app-sets-the-split-limit) | The app sets the split limit | Accepted |
 
 ## D1. A standalone package that follows Hoist's own conventions
 
@@ -3442,3 +3445,90 @@ hook fixes all three, and lets the model learn in advance which views a result a
 - Paged export. A file of the pages loaded so far is a partial result without its caveat.
 - References the app resolves, for apps whose backend announces no artifact. Parked until an app
   needs it. Announced artifacts cover the apps today.
+
+## D149. An XY chart spec beside the time series and category charts
+
+**Status.** Accepted.
+
+**Decision.** `chatUiXYChartSpec()` is the third declarative chart. It draws Hoist's
+`XYChartModel`, with one point per row, as a scatter, a bubble or a line.
+
+- **Name.** `xyChart`, with tool `show_xy_chart` and Lang name `XyChart`. The time series and
+  category specs take their names from the Hoist models they draw, and so does this one. It
+  covers scatter, bubble and line, so `scatterChart` would be too narrow.
+- **Same seams.** It takes data by reference or inline, and loads through `useChartCardLoad()`
+  up to `ChatUiChart.defaults.maxRows`. It expands to `ChatUiXYChartView` by a new `xyChart` side
+  panel request. Its props follow the siblings: `xField` and `xAxis` in place of a category or
+  date field, and series with `sizeField` and `showLabels`.
+- **No key check.** Rows never merge, so two rows with the same x are two points. The card has no
+  check for repeated keys.
+- **Checks that wait for the data.** A date format on the x axis, and a line at a date, are valid
+  only for an x column of dates. `validate` skips those checks unless `xAxis.type` is set, and the
+  card runs Hoist's full check once it knows the column types.
+- **The legacy `scatter` stays.** The legacy `chart` keeps its `scatter` type. Its description
+  does not point to the XY chart.
+- **The whole result.** The XY chart states the whole-chart rule, as its siblings do. It cannot
+  chart a top of a result by reference over `ChatUiChart.defaults.maxRows`, while the legacy
+  `scatter` can. Accepted for now. Revisit if an app asks for a top.
+
+**Why.** Points from a result, with labels, splits and bubble sizes, did not fit the category or
+time series chart. Hoist now draws them from a store, so the kit only maps props, as for the
+other two. The legacy `scatter` stays because a stored reply that uses it must still render, an
+app may not register the XY spec, and the generic description cannot name a spec that may be
+absent. The XY description carries the guidance on when to use it.
+
+**Alternatives.**
+
+- A `scatter` type on the category chart. Its rows merge by category, and its x is a category,
+  not a number.
+- Removing the legacy `scatter`. It breaks stored replies and apps without the XY spec.
+- An alias so that `XYChart` reads as `XyChart`. No model has written either name yet.
+
+## D150. The app colors values by column, not the model
+
+**Status.** Accepted.
+
+**Decision.** `ChatUiChart.defaults.valueColors` maps a column name, then a value, to a Hoist chart
+color. The time series, category and XY charts apply it, and a spec's `valueColors` option
+replaces it.
+
+- **Name.** `valueColors`. Hoist names its maps by what keys them: `splitColors` by split value,
+  `categoryColors` by category. The kit's map serves both, keyed by a column's values.
+- **Where it applies.** A series split by a listed column takes the column's colors as its
+  `splitColors`, unless it colors by sign. A pie takes its category column's colors as its
+  `categoryColors`. Hoist colors categories only in a pie, so other category charts set none.
+- **Override.** The spec option replaces the default whole, as a spec's `maxRows` does. `{}` turns
+  it off. Charts read the default as they draw, and the expanded chart takes the card's colors in
+  its request.
+- **No model colors.** The model writes no `splitColors` or `categoryColors`. A series `color`
+  stays, as before.
+
+**Why.** An app wants a sector or a strategy in one color across every chart and every reply. The
+model cannot keep colors stable across replies, and should not spend tokens on them. Keyed by
+column, one setting covers a split in any chart and a pie's slices.
+
+**Alternatives.**
+
+- Colors in the props, written by the model. It cannot keep them the same from reply to reply.
+- A spec option that merges with the default by column. It saves restating a column, but needs a
+  way to drop one. Replace is simpler, and no app has asked for a merge.
+- Category colors on column and bar charts. Hoist supports them only in a pie. Ask Hoist if an app
+  needs them.
+
+## D151. The app sets the split limit
+
+**Status.** Accepted.
+
+**Decision.** `ChatUiChart.defaults.splitLimit`, default 20, sets the most series one `splitBy`
+draws in the time series, category and XY charts. A spec's `splitLimit` option replaces it, as
+`valueColors` does. The kit writes the one value into each split series' Hoist `splitLimit` and
+into the footer note, so the two agree. The expanded chart takes the card's limit in its request.
+The model cannot set it.
+
+**Why.** Hoist already takes a `splitLimit` per series. The kit wrote a fixed 20 into every split
+series, so no app could change it. 20 is Hoist's own default.
+
+**Alternatives.**
+
+- A count of dropped values from Hoist, for the note. The kit counts the values itself, from the
+  same rows and the same limit, so it needs no new Hoist API.

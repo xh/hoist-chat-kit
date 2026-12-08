@@ -221,8 +221,7 @@ describe('chatUiTimeSeriesChartSpec', () => {
                     id: 'px-symbol',
                     field: 'px',
                     splitBy: 'symbol',
-                    color: 'series3',
-                    splitLimit: 20
+                    color: 'series3'
                 },
                 {id: 'volume', field: 'volume', type: 'column', excludeFromRebase: true},
                 {id: 'pnl', field: 'pnl', type: 'column', colorBy: 'sign'}

@@ -68,7 +68,7 @@ import {
     toTimeSeriesSpec,
     validateTimeSeriesChartProps
 } from './impl/ChatUiTimeSeriesData';
-import type {ChatUiSpecOptions} from './Types';
+import type {ChatUiSpecOptions, ChatUiValueColors} from './Types';
 import './ChatUiChart.scss';
 
 /**
@@ -190,6 +190,18 @@ export interface ChatUiTimeSeriesChartSpecOptions extends ChatUiSpecOptions {
     maxSeries?: number;
 
     /**
+     * Colors of the values of columns, by column and then value, for this spec's charts. Replaces
+     * `ChatUiChart.defaults.valueColors`. Pass `{}` for none.
+     */
+    valueColors?: ChatUiValueColors;
+
+    /**
+     * Most series one split series draws, for this spec's charts. Replaces
+     * `ChatUiChart.defaults.splitLimit`.
+     */
+    splitLimit?: number;
+
+    /**
      * Height of the chart body, in pixels. Default the `--xh-chat-chart-height` CSS variable: 220
      * px, and 160 px at compact density.
      */
@@ -219,7 +231,9 @@ export function chatUiTimeSeriesChartSpec(
         description = DESCRIPTION,
         maxRows = 5_000,
         maxSeries = 8,
-        height = null
+        height = null,
+        valueColors,
+        splitLimit
     } = opts;
 
     return {
@@ -358,6 +372,8 @@ export function chatUiTimeSeriesChartSpec(
                 load,
                 registry: artifacts,
                 maxRows: CHAT_UI_CHART_DEFAULTS.maxRows,
+                valueColors,
+                splitLimit,
                 isPartial,
                 isLoading,
                 height,
@@ -492,6 +508,8 @@ class ChatUiTimeSeriesChartLocalModel extends ChatUiChartCardModel<TimeSeriesCha
             },
             title: props.title,
             maxRows: props.maxRows,
+            valueColors: this.valueColors,
+            splitLimit: this.splitLimit,
             onStateChange: ({range, rebase}) =>
                 this.applyState(this.chartModel, range as ChatUiTimeSeriesRange, rebase)
         };
@@ -516,7 +534,9 @@ class ChatUiTimeSeriesChartLocalModel extends ChatUiChartCardModel<TimeSeriesCha
     // The definition without the state, which changes in place.
     protected override toSpec(frame: ChatDataFrame): TimeSeriesChartSpec {
         return toTimeSeriesSpec(omit(this.props, [...CHART_CARD_PROPS, ...STATE_PROPS]), {
-            columns: frame.columns
+            columns: frame.columns,
+            valueColors: this.valueColors,
+            splitLimit: this.splitLimit
         });
     }
 

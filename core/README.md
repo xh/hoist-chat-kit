@@ -1560,8 +1560,9 @@ What a component needs to open content in the side panel. `ChatSidePanelModel` i
 A document request is `{type: 'document', source, page?, passage?, citation?, messageId?}`. A
 table request is `{type: 'table', artifactId, view?, registry?, title?}`, a chart request is
 `{type: 'chart', artifactId, view, registry?, title?}`, a time series chart request is
-`{type: 'timeSeriesChart', artifactId, props, registry?, title?, onStateChange?}`, and a category
-chart request is `{type: 'categoryChart', artifactId, props, registry?, title?, onStateChange?}`.
+`{type: 'timeSeriesChart', artifactId, props, registry?, title?, onStateChange?}`, a category
+chart request is `{type: 'categoryChart', artifactId, props, registry?, title?, onStateChange?}`,
+and an XY chart request is `{type: 'xyChart', artifactId, props, registry?, title?}`.
 The `registry` holds the artifact. Without it, the panel cannot render a table or a chart.
 `ChatSidePanelModel` adds `documentRenderer`, `documentStatus` and `setDocumentStatus()`.
 
