@@ -27,5 +27,5 @@
 * Date axes now take a date format: `timeFormat` and `timeAxisFormat` on time series charts,
   `categoryFormat` on category charts, and `xAxis.format` on the inline chart.
 * The OpenUI prompt names the type of a format prop, such as `NumberFormat`, and defines each name
-  once, ahead of the signatures. The prompt of every built-in component is about 9% shorter.
-  `OpenUiLibrary` and the format's export add `types`, the definition of each name.
+  once, ahead of the signatures. This makes the prompt about 10% shorter for every built-in
+  component. `OpenUiLibrary` and the format's export add `types`, the definition of each name.
