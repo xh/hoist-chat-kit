@@ -57,9 +57,11 @@ export interface ChatColumnarFrame {
 
 /**
  * The field that holds each row's synthetic id, in frames from a {@link ChatArtifactRegistry}. The
- * id is the row's index in the whole result, so it is unique even when the data has an `id`
- * column of its own with duplicates. Use it as the `idSpec` of a Hoist `Store`. The name is
- * reserved - a column of the same name is overwritten.
+ * id is the row's position in the order its rows were requested in: the result's own order, or a
+ * sort. Under a sort, it is unique within that sort only, so the same row gets another id in
+ * another sort. It is unique even when the data has an `id` column of its own with duplicates.
+ * Use it as the `idSpec` of a Hoist `Store`. The name is reserved - a column of the same name is
+ * overwritten.
  */
 export const CHAT_DATA_ROW_ID = 'xhChatRowId';
 

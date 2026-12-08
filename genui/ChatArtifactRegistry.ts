@@ -444,7 +444,7 @@ export class ChatArtifactRegistry extends HoistBase {
         if (limit === 0) {
             rows = [];
         } else if (inline.length >= totalRows || (isEmpty(sortBy) && end <= inline.length)) {
-            rows = inline.map((row, idx) => ({...row, [CHAT_DATA_ROW_ID]: idx}));
+            rows = inline;
         } else {
             const complete = this.blocks.get(
                 getBlockKey({
@@ -461,7 +461,7 @@ export class ChatArtifactRegistry extends HoistBase {
 
         const byName = keyBy(artifact.columns, 'name'),
             sorted = sortRows(rows, sortBy, field => byName[field].type);
-        return toFrame(artifact, request.columns, sorted.slice(offset, end));
+        return toFrame(artifact, request.columns, sorted.slice(offset, end), offset);
     }
 
     private getRange(artifact: ChatArtifact, offset: number, limit: number): ChatDataRange {
@@ -605,12 +605,22 @@ function getBlockKey(request: ChatDataRequest): string {
     return JSON.stringify([artifactId, columns, sortBy, offset, limit]);
 }
 
-/** A frame of the requested columns, in the artifact's order, with its row count. */
-function toFrame(artifact: ChatArtifact, columns: string[], rows: PlainObject[]): ChatDataFrame {
-    const fields = [...columns, CHAT_DATA_ROW_ID];
+/**
+ * A frame of the requested columns, in the artifact's order, with its row count. Each row's id is
+ * its position in the order of the request.
+ */
+function toFrame(
+    artifact: ChatArtifact,
+    columns: string[],
+    rows: PlainObject[],
+    offset: number
+): ChatDataFrame {
     return {
         columns: artifact.columns.filter(it => columns.includes(it.name)),
-        rows: rows.map(row => Object.fromEntries(fields.map(it => [it, row[it]]))),
+        rows: rows.map((row, idx) => ({
+            ...Object.fromEntries(columns.map(it => [it, row[it]])),
+            [CHAT_DATA_ROW_ID]: offset + idx
+        })),
         totalRows: artifact.totalRows
     };
 }
@@ -634,11 +644,7 @@ function toLoadedFrame(
             `The data source returned no column '${it}' of '${artifact.id}'.`
         )
     );
-    return toFrame(
-        artifact,
-        request.columns,
-        rows.map((row, idx) => ({...row, [CHAT_DATA_ROW_ID]: request.offset + idx}))
-    );
+    return toFrame(artifact, request.columns, rows, request.offset);
 }
 
 /** A handle made ready with its first page of rows. */

@@ -524,6 +524,31 @@ describe('ChatArtifactRegistry', () => {
         });
 
         describe('rows served in the browser', () => {
+            it('numbers rows by their position in the requested sort, wherever they come from', async () => {
+                const {dataSource, calls} = deferredSource(),
+                    registry = createRegistry({
+                        dataSource,
+                        artifacts: [wide('a', 5, 5), wide('b', 5)]
+                    }),
+                    request = {columns: ['n'], sortBy: ['n|desc'], offset: 1, limit: 2},
+                    inline = take(registry, request),
+                    loaded = take(registry, {...request, artifactId: 'b'});
+                calls[0].resolve({
+                    columns: wide('b', 5).columns,
+                    rows: [{n: 3}, {n: 2}],
+                    totalRows: 2
+                });
+                await loaded.whenReadyAsync();
+
+                const ids = (lease: ChatDataLease) =>
+                    lease.frame.rows.map(it => [it.n, it[CHAT_DATA_ROW_ID]]);
+                expect(ids(inline)).toEqual([
+                    [3, 1],
+                    [2, 2]
+                ]);
+                expect(ids(loaded)).toEqual(ids(inline));
+            });
+
             it('serves any request from inline rows that hold the whole result', () => {
                 const {dataSource, calls} = deferredSource(),
                     registry = createRegistry({dataSource, artifacts: [wide('a', 5, 5)]}),
@@ -539,7 +564,7 @@ describe('ChatArtifactRegistry', () => {
                 expect(lease.frame).toEqual({
                     columns: [{name: 's', type: 'string'}],
                     rows: [
-                        {s: 's3', [CHAT_DATA_ROW_ID]: 3},
+                        {s: 's3', [CHAT_DATA_ROW_ID]: 1},
                         {s: 's2', [CHAT_DATA_ROW_ID]: 2}
                     ],
                     totalRows: 5
@@ -576,8 +601,8 @@ describe('ChatArtifactRegistry', () => {
 
                 expect(calls).toHaveLength(1);
                 expect(lease.frame.rows).toEqual([
-                    {s: 's4', [CHAT_DATA_ROW_ID]: 4},
-                    {s: 's3', [CHAT_DATA_ROW_ID]: 3}
+                    {s: 's4', [CHAT_DATA_ROW_ID]: 0},
+                    {s: 's3', [CHAT_DATA_ROW_ID]: 1}
                 ]);
             });
 
