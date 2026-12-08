@@ -1209,7 +1209,7 @@ See `ChatModel.ts`, `ChatMessage.ts`, `ChatPart.ts`, `ChatToolSpec.ts`, `ChatCom
 | `tools` | `ChatToolSpec[]` | Tools the model can call, and display config for backend tools. Names must be unique. Default none. |
 | `getToolSpec` | `(name) => ChatToolSpec` | How calls to a tool that `tools` does not list display, or null. Only the display members count, and the chat never runs or answers a call through it. Called once per name. For a backend whose tools the app does not know ahead of time. Default none. |
 | `catalog` | `ChatUiCatalog` | Generative UI components the model can show. The chat adds the catalog's tools for its history mode, renders its tags and documents, and sends its version. See [`/genui/`](../genui/README.md#configuration-pattern). Default none. |
-| `dataSource` | `ChatDataSource` | Loads the rows of artifacts not yet in the browser, for the `artifacts` registry. Default none. |
+| `dataSource` | `ChatDataSource` | Loads the rows of artifacts not yet in the browser, for the `artifacts` registry. Can also resolve references the app turns into artifacts - see [Resolve references the app turns into artifacts](../genui/README.md#resolve-references-the-app-turns-into-artifacts). Default none. |
 | `contextProviders` | `ChatContextProvider[]` | Live context to send with every step. See [Send live context with every step](#send-live-context-with-every-step). Default none. |
 | `maxSteps` | `number` | Most model calls in one turn. Each round of client tool calls takes one more. Default 10. |
 | `initialMessages` | `ChatMessageSpec[]` | Messages to start with, such as a greeting or restored history. Closed as by `loadMessages()`. |
@@ -1271,7 +1271,7 @@ message. An error thrown by the callback is logged and does not affect the chat.
 | `pendingApprovals` | `ChatToolCallPart[]` | The calls in `waitingToolCalls` that wait for approval. |
 | `allowedTools` | `string[]` | Names of the tools the user allowed for the rest of the conversation. Their calls run with no approval. Empties when the chat clears or loads another thread. Observable. |
 | `composerModel` | `ChatComposerModel` | Draft of the next message. |
-| `artifacts` | `ChatArtifactRegistry` | Result sets that generative UI components show by reference. Fed by each reply and by loaded history. `clear()` and `loadMessages()` empty it. |
+| `artifacts` | `ChatArtifactRegistry` | Result sets that generative UI components show by reference. Fed by each reply and by loaded history. `clear()` and `loadMessages()` empty it. A reload of the same thread keeps the references its messages resolved. |
 | `transport`, `tools`, `catalog`, `maxSteps`, `historyMode`, `feedback`, `stallAfterMs`, `dataRenderers`, `textRenderer`, `getCopyText`, `activities` | - | The config values, read-only. `tools` includes the catalog's tools, and `feedback` has its defaults applied. |
 
 ### ChatModel methods

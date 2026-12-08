@@ -496,14 +496,11 @@ export function useChartCardLoad(
     filter: ChatDataFilter[],
     fields: string[]
 ): ChatDataLoadModel {
-    const artifact = isString(data) ? context.artifacts.get(data) : null,
-        names = artifact?.columns.map(it => it.name),
-        // Fields the result lacks are left out, so that the card can name them.
-        plotted = fields && names ? fields.filter(it => names.includes(it)) : null,
-        load = useChatDataLoad(context, 'data', {
-            view: isEmpty(filter) ? {} : {filter},
-            columns: isEmpty(plotted) ? undefined : plotted
-        });
+    // The load leaves out fields the result lacks, so that the card can name them.
+    const load = useChatDataLoad(context, 'data', {
+        view: isEmpty(filter) ? {} : {filter},
+        columns: isEmpty(fields) ? undefined : fields
+    });
     return isString(data) ? load : null;
 }
 

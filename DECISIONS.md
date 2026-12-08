@@ -171,6 +171,7 @@ still in force, with their amendments. Do not read the whole file.
 | [D149](#d149-an-xy-chart-spec-beside-the-time-series-and-category-charts) | An XY chart spec beside the time series and category charts | Accepted |
 | [D150](#d150-the-app-colors-values-by-column-not-the-model) | The app colors values by column, not the model | Accepted |
 | [D151](#d151-the-app-sets-the-split-limit) | The app sets the split limit | Accepted |
+| [D152](#d152-the-app-resolves-references-once-the-reply-ends) | The app resolves references once the reply ends | Accepted |
 
 ## D1. A standalone package that follows Hoist's own conventions
 
@@ -3532,3 +3533,52 @@ series, so no app could change it. 20 is Hoist's own default.
 
 - A count of dropped values from Hoist, for the note. The kit counts the values itself, from the
   same rows and the same limit, so it needs no new Hoist API.
+
+## D152. The app resolves references once the reply ends
+
+**Status.** Accepted.
+
+**Decision.** `ChatDataSource.resolveAsync({ref, message, signal})` turns a reference the model
+wrote into an artifact, or null. The kit asks once for each reference in each message, after the
+reply has ended and as a component that shows it first scrolls into view. The registry holds
+resolved artifacts under ids of its own, apart from announced ones. A resolved artifact then loads
+by the rules of D148.
+
+- **Ended.** A reply has ended when its message is `complete`, `error` or `aborted`, and not
+  `metadata.detached`. A paused reply resumes into the same message, and a detached one still runs
+  on the server, so neither has ended. A stopped or failed reply resolves, and the app may answer
+  null.
+- **Per message.** The same reference in two messages resolves twice, as a backend can fix a new
+  version of a result in each reply. Components of one message share one resolve. The kit asks
+  again only after the registry is cleared for another thread.
+- **Own ids, per message.** The registry keeps a resolved artifact under an id of its own, from a
+  prefix a model never writes, the message id and the app's id. Two replies that resolve to one
+  app id keep their own artifacts and rows, so a later version never changes an earlier reply.
+  Every lease, block and side panel request uses the registry's id. Each load request carries the
+  `artifact`, so the source reads its own id and `metadata`.
+- **Reload.** A reload of the same thread keeps what its remaining messages resolved, with their
+  rows, so a side panel that shows one stays. A message keeps its answer only if it has the
+  status it had at the resolve, as a failed reply can come back complete. It needs a store that
+  saves the kit's message ids, or nothing is kept. Another thread clears them.
+- **Announced first.** A reference that names an announced artifact loads it. Apps that announce
+  their artifacts see no change.
+- **When seen.** The resolve waits for the element to scroll into view, as a load does. An answer
+  nobody scrolls to costs no request, and a reopened thread does not resolve every reference at
+  once.
+- **No correction.** At a tool's `execute`, the reply still streams, so no artifact exists and the
+  view checks skip. A view that does not fit reaches the user with the reason.
+
+**Why.** A backend that fixes a result's version only when the reply ends cannot announce an
+artifact in a tool result. Without a resolve step, such an app must wrap every reference component
+in registry code of its own.
+
+**Alternatives.**
+
+- Resolve as soon as the reply ends, in view or not. It costs a request for answers nobody looks
+  at, and a burst of them when a thread reopens.
+- First rows in the resolve. The kit can use inline rows only for a request in the result's own
+  order, so they would save a request only for an unsorted, unfiltered card.
+- Resolved artifacts in the announced id space. A reference equal to an earlier resolved id would
+  then skip its own resolve and show the earlier reply's rows.
+- One artifact per app id, shared across messages. It shares loaded rows, but a later reply that
+  resolves the same id to a new version silently changes what the earlier reply shows.

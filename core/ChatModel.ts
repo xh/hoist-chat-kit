@@ -2019,9 +2019,8 @@ export class ChatModel extends HoistModel implements ChatComposerHost, ChatTrans
         this.abortTurn(reason);
         // A reload of the same thread, such as the thread layer's check on a server turn, is
         // still the same conversation.
-        if (reason === 'clear' || threadId == null || threadId !== this._threadId) {
-            this.allowedTools = [];
-        }
+        const isSameThread = reason !== 'clear' && threadId != null && threadId === this._threadId;
+        if (!isSameThread) this.allowedTools = [];
         this._threadId = threadId ?? genChatId();
         this.isThreadIdProvisional = threadId == null || !hasHistory(specs);
         this.messages = this.restore(specs);
@@ -2035,7 +2034,8 @@ export class ChatModel extends HoistModel implements ChatComposerHost, ChatTrans
                 this.withServerCalls(paused, set.interrupts[0].step, set.interrupts)
             );
         }
-        this.artifacts.clear();
+        // A reload of the same thread keeps what its replies resolved, as a side panel may show it.
+        this.artifacts.clear(isSameThread ? {keepResolvedIn: this.messages} : {});
         this.addArtifactsOf(this.messages);
         this._agentState = toAgentState(agentState);
         this.feedbackDrafts = {};

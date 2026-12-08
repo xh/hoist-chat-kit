@@ -5,8 +5,8 @@
   notes.
 * A `dataProps` entry takes a `consumer` and a `maxRows`, which `useChatDataLoad()` requires, and
   drops `pageSize`.
-* `ChatDataLoadSpec` adds `columns` and `sortBy`. A source must return every requested column and
-  exactly the rows requested, or the load fails.
+* `ChatDataLoadSpec` adds `columns`, `sortBy` and `artifact`, the artifact with its `metadata`. A
+  source must return every requested column and exactly the rows requested, or the load fails.
 * A view that its result is too large for now fails with the reason, where it used to run over the
   rows loaded so far.
 * `chatUiGrid()` and the chart cards take `load` in place of `dataHandle`. Removed

@@ -6,10 +6,12 @@ import {
     type ChatArtifact,
     ChatArtifactRegistry,
     type ChatArtifactRegistryConfig,
-    type ChatDataLoadSpec
+    type ChatDataLoadSpec,
+    type ChatDataResolveSpec
 } from './ChatArtifactRegistry';
 import {CHAT_DATA_ROW_ID, type ChatDataFrame} from './ChatData';
 import type {ChatDataLease, ChatDataRequest} from './ChatDataLease';
+import {ChatMessage} from '../core';
 
 /**
  * The artifact registry holds the result sets a chat's components show by reference. Apps rely on
@@ -599,6 +601,238 @@ describe('ChatArtifactRegistry', () => {
         });
     });
 
+    describe('resolve', () => {
+        it('asks the source once for each reference in each message', async () => {
+            const {dataSource, resolves} = resolvingSource(),
+                registry = createRegistry({dataSource}),
+                m1 = reply('m1'),
+                m2 = reply('m2');
+
+            registry.resolve('trades.csv', m1);
+            registry.resolve('trades.csv', m1);
+            expect(resolves).toHaveLength(1);
+            expect(resolves[0].spec).toMatchObject({ref: 'trades.csv', message: m1});
+            expect(registry.getResolution('trades.csv', 'm1').state).toBe('resolving');
+
+            resolves[0].resolve(wide('trades@v1', 50));
+            await flush();
+            registry.resolve('trades.csv', m1);
+            expect(resolves).toHaveLength(1);
+
+            registry.resolve('trades.csv', m2);
+            expect(resolves).toHaveLength(2);
+            expect(registry.getResolution('trades.csv', 'm2').state).toBe('resolving');
+        });
+
+        it('holds each resolved version as its own artifact, apart from announced ones', async () => {
+            const {dataSource, resolves} = resolvingSource(),
+                registry = createRegistry({dataSource, artifacts: [wide('trades.csv', 5)]});
+            registry.resolve('trades.csv', reply('m1'));
+            registry.resolve('trades.csv', reply('m2'));
+            resolves[0].resolve(wide('trades@v1', 50));
+            resolves[1].resolve(wide('trades@v2', 70));
+            await flush();
+
+            const v1 = registry.getResolution('trades.csv', 'm1').artifactId,
+                v2 = registry.getResolution('trades.csv', 'm2').artifactId;
+            expect(v1).not.toBe(v2);
+            expect(v1).not.toBe('trades@v1');
+            expect(registry.get(v1).totalRows).toBe(50);
+            expect(registry.get(v2).totalRows).toBe(70);
+            expect(registry.get('trades.csv').totalRows).toBe(5);
+            expect(registry.get('trades@v1')).toBeNull();
+        });
+
+        it('loads a resolved artifact by the id and the artifact the source gave', async () => {
+            const {dataSource, resolves, calls} = resolvingSource(),
+                registry = createRegistry({dataSource}),
+                resolved = {...wide('trades@v1', 50), metadata: {path: '/out/trades.csv'}};
+            registry.resolve('trades.csv', reply('m1'));
+            resolves[0].resolve(resolved);
+            await flush();
+
+            const lease = take(registry, {
+                artifactId: registry.getResolution('trades.csv', 'm1').artifactId
+            });
+            expect(calls).toHaveLength(1);
+            expect(calls[0].spec).toMatchObject({artifactId: 'trades@v1', artifact: resolved});
+            calls[0].resolve();
+            expect((await lease.whenReadyAsync()).rows).toHaveLength(10);
+        });
+
+        it('keeps each reply on its own rows when two replies resolve to one app id', async () => {
+            const {dataSource, resolves, calls} = resolvingSource(),
+                registry = createRegistry({dataSource});
+            registry.resolve('out.parquet', reply('m1'));
+            resolves[0].resolve({...wide('out.parquet', 50), metadata: {version: 1}});
+            await flush();
+            const v1 = registry.getResolution('out.parquet', 'm1').artifactId,
+                lease = take(registry, {artifactId: v1});
+            calls[0].resolve();
+            await lease.whenReadyAsync();
+
+            registry.resolve('out.parquet', reply('m2'));
+            resolves[1].resolve({...wide('out.parquet', 60), metadata: {version: 2}});
+            await flush();
+            const v2 = registry.getResolution('out.parquet', 'm2').artifactId;
+
+            expect(v2).not.toBe(v1);
+            expect(lease.isStale).toBe(false);
+            expect(registry.get(v1)).toMatchObject({totalRows: 50, metadata: {version: 1}});
+            expect(registry.get(v2)).toMatchObject({totalRows: 60, metadata: {version: 2}});
+
+            take(registry, {artifactId: v2});
+            expect(calls[1].spec).toMatchObject({
+                artifactId: 'out.parquet',
+                artifact: {metadata: {version: 2}}
+            });
+        });
+
+        it('names the app id, not its own, in a lease error', async () => {
+            const {dataSource, resolves} = resolvingSource(),
+                registry = createRegistry({dataSource});
+            registry.resolve('out.parquet', reply('m1'));
+            resolves[0].resolve(wide('out.parquet', 50));
+            await flush();
+
+            expect(() =>
+                take(registry, {
+                    artifactId: registry.getResolution('out.parquet', 'm1').artifactId,
+                    columns: ['nope']
+                })
+            ).toThrow("Artifact 'out.parquet' has no column 'nope'.");
+        });
+
+        it('notes a reference that names nothing as missing', async () => {
+            const {dataSource, resolves} = resolvingSource(),
+                registry = createRegistry({dataSource});
+            registry.resolve('gone.csv', reply('m1'));
+            resolves[0].resolve(null);
+            await flush();
+
+            expect(registry.getResolution('gone.csv', 'm1')).toEqual({
+                state: 'missing',
+                messageId: 'm1',
+                messageStatus: 'complete',
+                artifactId: null,
+                error: null
+            });
+        });
+
+        it('notes a failed resolve, and runs it again when asked', async () => {
+            const {dataSource, resolves} = resolvingSource(),
+                registry = createRegistry({dataSource});
+            registry.resolve('trades.csv', reply('m1'));
+            resolves[0].reject(new Error('Server down'));
+            await flush();
+
+            const failed = registry.getResolution('trades.csv', 'm1');
+            expect(failed.state).toBe('failed');
+            expect((failed.error as Error).message).toBe('Server down');
+
+            registry.resolve('trades.csv', reply('m1'));
+            expect(resolves).toHaveLength(2);
+            expect(registry.getResolution('trades.csv', 'm1').state).toBe('resolving');
+        });
+
+        it('fails a resolve that returns something other than an artifact', async () => {
+            const {dataSource, resolves} = resolvingSource(),
+                registry = createRegistry({dataSource});
+            registry.resolve('trades.csv', reply('m1'));
+            resolves[0].resolve({id: 'x'} as ChatArtifact);
+            await flush();
+
+            expect(registry.getResolution('trades.csv', 'm1').state).toBe('failed');
+        });
+
+        it('needs a source that resolves', () => {
+            const registry = createRegistry({dataSource: deferredSource().dataSource});
+            expect(() => registry.resolve('trades.csv', reply('m1'))).toThrow(
+                'The data source cannot resolve references.'
+            );
+        });
+
+        it('aborts resolves in flight, and forgets them, on clear', async () => {
+            const {dataSource, resolves} = resolvingSource(),
+                registry = createRegistry({dataSource});
+            registry.resolve('trades.csv', reply('m1'));
+            registry.resolve('other.csv', reply('m1'));
+            resolves[1].resolve(wide('other@v1', 5));
+            await flush();
+            const otherId = registry.getResolution('other.csv', 'm1').artifactId;
+
+            registry.clear();
+            expect(resolves[0].spec.signal.aborted).toBe(true);
+            expect(registry.getResolution('trades.csv', 'm1')).toBeNull();
+            expect(registry.get(otherId)).toBeNull();
+
+            resolves[0].resolve(wide('trades@v1', 50));
+            await flush();
+            expect(registry.getResolution('trades.csv', 'm1')).toBeNull();
+        });
+
+        it('keeps what the kept messages resolved, with their rows, on a clear', async () => {
+            const {dataSource, resolves, calls} = resolvingSource(),
+                registry = createRegistry({dataSource, artifacts: [wide('a', 5)]});
+            registry.resolve('trades.csv', reply('m1'));
+            registry.resolve('trades.csv', reply('m2'));
+            registry.resolve('gone.csv', reply('m1'));
+            registry.resolve('late.csv', reply('m1'));
+            resolves[0].resolve(wide('trades@v1', 50));
+            resolves[1].resolve(wide('trades@v2', 50));
+            resolves[2].resolve(null);
+            await flush();
+            const kept = registry.getResolution('trades.csv', 'm1').artifactId,
+                dropped = registry.getResolution('trades.csv', 'm2').artifactId,
+                lease = take(registry, {artifactId: kept});
+            calls[0].resolve();
+            await lease.whenReadyAsync();
+
+            registry.clear({keepResolvedIn: [reply('m1')]});
+
+            expect(registry.get(kept).totalRows).toBe(50);
+            expect(lease.isStale).toBe(false);
+            expect(registry.getResolution('gone.csv', 'm1').state).toBe('missing');
+            expect(registry.get(dropped)).toBeNull();
+            expect(registry.getResolution('trades.csv', 'm2')).toBeNull();
+            expect(registry.get('a')).toBeNull();
+            // A resolve in flight is aborted and forgotten, to run again.
+            expect(resolves[3].spec.signal.aborted).toBe(true);
+            expect(registry.getResolution('late.csv', 'm1')).toBeNull();
+        });
+
+        it('forgets what a message resolved once its status changes', async () => {
+            const {dataSource, resolves} = resolvingSource(),
+                registry = createRegistry({dataSource}),
+                failed = new ChatMessage({id: 'm1', role: 'assistant', status: 'error'});
+            registry.resolve('trades.csv', failed);
+            registry.resolve('other.csv', failed);
+            resolves[0].resolve(null);
+            resolves[1].resolve(wide('other@v1', 5));
+            await flush();
+            const other = registry.getResolution('other.csv', 'm1').artifactId;
+
+            registry.clear({keepResolvedIn: [failed]});
+            expect(registry.getResolution('trades.csv', 'm1').state).toBe('missing');
+
+            // The run finished on the server, and the reload brings the reply back complete.
+            registry.clear({keepResolvedIn: [reply('m1')]});
+            expect(registry.getResolution('trades.csv', 'm1')).toBeNull();
+            expect(registry.get(other)).toBeNull();
+
+            registry.resolve('trades.csv', reply('m1'));
+            expect(resolves).toHaveLength(3);
+        });
+
+        it('aborts resolves in flight when destroyed', () => {
+            const {dataSource, resolves} = resolvingSource(),
+                registry = createRegistry({dataSource});
+            registry.resolve('trades.csv', reply('m1'));
+            registry.destroy();
+            expect(resolves[0].spec.signal.aborted).toBe(true);
+        });
+    });
+
     describe('clear', () => {
         it('removes artifacts and loaded rows', async () => {
             const {dataSource, calls} = deferredSource(),
@@ -686,6 +920,32 @@ function take(
     });
     onTestFinished(() => ret.destroy());
     return ret;
+}
+
+/** A source that sorts and resolves, whose loads and resolves settle when a test says so. */
+function resolvingSource() {
+    const {dataSource, calls} = deferredSource(),
+        resolves: {
+            spec: ChatDataResolveSpec;
+            resolve: (artifact: ChatArtifact) => void;
+            reject: (e: unknown) => void;
+        }[] = [];
+    return {
+        calls,
+        resolves,
+        dataSource: {
+            ...dataSource,
+            resolveAsync: (spec: ChatDataResolveSpec) =>
+                new Promise<ChatArtifact>((resolve, reject) => {
+                    resolves.push({spec, resolve, reject});
+                })
+        }
+    };
+}
+
+/** A reply that has ended. */
+function reply(id: string): ChatMessage {
+    return new ChatMessage({id, role: 'assistant', status: 'complete'});
 }
 
 function flush(): Promise<void> {

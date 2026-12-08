@@ -370,10 +370,10 @@ function createRefSpec(opts: ChatUiGridSpecOptions): ChatUiComponentSpec<ChatUiG
         render: (props, context) => {
             const view = pick(props, VIEW_PROPS) as ChatDataView,
                 {previewColumns, previewRows} = CHAT_UI_GRID_DEFAULTS,
-                artifact = context.artifacts.get(props.data),
                 load = useChatDataLoad(context, 'data', {
                     view,
-                    columns: getPreviewColumns(view, artifact?.columns, previewColumns),
+                    columns: getPreviewColumns(view, previewColumns),
+                    maxColumns: previewColumns,
                     previewRows
                 });
             return chatUiGrid({
@@ -411,11 +411,10 @@ interface GridSource {
 }
 
 // The columns a card by reference loads: the first of the view's, or of the result's.
-function getPreviewColumns(view: ChatDataView, columns: {name: string}[], count: number): string[] {
-    const names = view.columns
-        ? view.columns.map(it => (isString(it) ? it : it?.name))
-        : columns?.map(it => it.name);
-    return names ? names.slice(0, Math.max(1, count)) : undefined;
+function getPreviewColumns(view: ChatDataView, count: number): string[] {
+    return view.columns
+        ? view.columns.map(it => (isString(it) ? it : it?.name)).slice(0, Math.max(1, count))
+        : undefined;
 }
 
 class ChatUiGridLocalModel extends ChatUiExpandModel {
