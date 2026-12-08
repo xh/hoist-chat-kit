@@ -97,7 +97,8 @@ export interface ChatUiChartDefaults {
      * time series, category and XY chart applies them: a series split by a listed column colors
      * each split by its value, and a pie colors each slice by the value of its category column.
      * A column, bar, line or area chart does not color its categories. Hoist colors categories
-     * only in a pie. A value not listed takes a palette color. A spec's `valueColors` option overrides it. The
+     * only in a pie. The legacy chart of `chatUiChartSpec()` takes none. A value not listed takes
+     * a palette color. A spec's `valueColors` option overrides it. The
      * model never writes colors. Read as each chart draws. Default null, for none.
      */
     valueColors: ChatUiValueColors;

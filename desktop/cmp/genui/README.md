@@ -602,6 +602,8 @@ ChatUiChart.defaults.valueColors = {
   line or area chart does not color its categories. Hoist colors categories only in a pie. Key a
   date category by its label, as it shows.
 - **Other values.** A value not listed takes a palette color.
+- **The legacy chart.** The legacy `chart` takes no colors by value, for its `groupBy` series or
+  its slices.
 - **Per spec.** A spec's `valueColors` option replaces the default for its charts. Pass `{}` for
   none.
 - **The model.** The model never writes colors. The charts read the setting as they draw, and the
