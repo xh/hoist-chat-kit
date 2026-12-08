@@ -93,7 +93,8 @@ describe('chatUiCategoryChartSpec', () => {
                 'title',
                 'format',
                 'min',
-                'max'
+                'max',
+                'type'
             ]);
             expect(JSON.stringify(spec.props)).not.toContain('highchartsConfig');
             expect(Object.keys(spec.props.properties.series.items.anyOf[1].properties)).toEqual(
@@ -1066,6 +1067,20 @@ describe('chatUiCategoryChartSpec', () => {
                 ]
             });
             expect(validateCategoryChartProps({data: 'pnl-1', ...props})).toEqual([]);
+        });
+
+        it('takes a log value axis, as Hoist does', () => {
+            const props = {
+                data: 'pnl-1',
+                categoryField: 'sector',
+                series: ['pnl'],
+                axes: [{id: 'main', type: 'logarithmic' as const}]
+            };
+            expect(createCatalog().validate('categoryChart', props)).toEqual([]);
+            expect(toCategoryChartSpec(props).axes).toEqual([{id: 'main', type: 'logarithmic'}]);
+            const models = trackChartModels();
+            renderInHost(chatUiCategoryChart({...inlineProps(), axes: props.axes}));
+            expect(models()[0].axes).toEqual([{id: 'main', type: 'logarithmic'}]);
         });
 
         it("shows the model's legend where it gives a position", () => {

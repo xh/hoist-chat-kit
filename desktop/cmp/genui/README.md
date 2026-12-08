@@ -488,7 +488,7 @@ such as P&L by sector. Its props, in the order a model writes them in OpenUI Lan
 | `title` | Title in the header strip. |
 | `type` | `column` (default), `bar`, `line`, `spline`, `area`, `areaspline`, `pie` or `waterfall`. A state prop. With a `seriesTypes` option that leaves out `column`, the default is the first type allowed. |
 | `stacking` | `normal` or `percent`. A state prop. |
-| `axes` | `{id, side, title, format, min, max}`, as for a time series chart. Default one axis, `main`. |
+| `axes` | `{id, side, title, format, min, max, type}`, as for a time series chart. `type` is `linear` or `logarithmic`. Default one axis, `main`. |
 | `valueLines` | Horizontal lines, as for a time series chart. |
 | `filter` | Conditions a row must meet, as in a `ChatDataView`. |
 | `categoryFormat` | A Hoist date format for a category column of dates, on the axis and in tooltips. Hoist keys a category on its label, so dates with the same label share a category. Default the format of the category column, if it keeps each date apart, else the ISO date. |

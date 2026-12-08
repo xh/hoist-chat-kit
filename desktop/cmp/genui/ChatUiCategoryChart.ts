@@ -126,6 +126,7 @@ export interface ChatUiCategoryAxis {
 
     min?: number;
     max?: number;
+    type?: 'linear' | 'logarithmic';
 }
 
 /** Props of a {@link ChatUiCategoryChart}, as written by the model - in this order. */
@@ -343,7 +344,8 @@ export function chatUiCategoryChartSpec(
                         properties: {
                             id: CHART_ID_SCHEMA,
                             side: {enum: ['left', 'right']},
-                            ...chartAxisProperties()
+                            ...chartAxisProperties(),
+                            type: {enum: ['linear', 'logarithmic']}
                         }
                     }
                 },
