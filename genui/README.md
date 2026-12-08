@@ -449,13 +449,13 @@ const sourceListSpec: ChatUiComponentSpec<SourceListProps> = {
     // Part of a document, with the text that cites it - never a tool or tag of its own.
     standalone: false,
     render: props => sourceList(props),
-    sources: ({items}, {chatModel}) =>
+    sources: ({items}, {host}) =>
         items.map(it => ({
             type: 'source',
             id: it.url,
             title: it.title,
             url: it.url,
-            snippet: findBlurb(chatModel, it),
+            snippet: findBlurb(host?.messages, it),
             metadata: {meta: it.date}
         }))
 };
@@ -471,8 +471,10 @@ its `metadata.meta` line.
 - **Only a complete, valid element lists sources.** A marker shows as written while its list
   streams, and turns into a citation once the list is complete. A list that renders as a fallback,
   such as one with an entry its schema rejects, lists none.
-- **The sources come from props.** The second argument is the document's context, with
-  `chatModel` and `messageId`, to look up data the props do not hold. The catalog calls
+- **The sources come from props.** The second argument is the document's context. Read data the
+  props do not hold from `host`, the conversation that shows the document, such as an earlier
+  tool result in `host.messages`. Do not rely on `chatModel`, which is null in a saved
+  conversation that the app shows through a `ChatTranscript` of its own. The catalog calls
   `sources` on each render, so keep it cheap. A `sources` that throws lists none, and logs a
   warning.
 - **A document cites its own lists.** A list in another document of the same reply does not
