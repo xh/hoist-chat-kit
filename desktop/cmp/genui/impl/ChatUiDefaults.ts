@@ -13,6 +13,13 @@ export const CHAT_UI_GRID_DEFAULTS: ChatUiGridDefaults = {
 };
 
 /**
+ * The default of the `maxRows` option of each chart spec: the most rows a chart by reference
+ * loads. Its `dataProps` read the option, so that the load and the prompt agree.
+ * @internal
+ */
+export const DEFAULT_CHART_MAX_ROWS = 5_000;
+
+/**
  * The object behind `ChatUiChart.defaults`.
  * @internal
  */

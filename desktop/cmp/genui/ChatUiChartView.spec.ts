@@ -6,7 +6,12 @@ import {hoistCmp, type HoistProps, uses} from '@xh/hoist/core';
 import {initTestAppAsync} from '@xh/hoist/test-support';
 import {afterEach, beforeAll, beforeEach, describe, expect, it, onTestFinished, vi} from 'vitest';
 import {type ChatChartRequest, ChatModel, ChatSidePanelModel} from '../../../core';
-import {ChatArtifactRegistry} from '../../../genui';
+import {
+    ChatArtifactRegistry,
+    type ChatDataColumn,
+    type ChatDataLoadSpec,
+    ChatDataLoadModel
+} from '../../../genui';
 import {ScriptedChatTransport} from '../../../transport';
 import {ChatUiChart, chatUiChart, type ChatUiChartProps} from './ChatUiChart';
 import {chatUiChartView} from './ChatUiChartView';
@@ -124,28 +129,82 @@ describe('ChatUiChart tiers', () => {
     });
 
     describe('by reference', () => {
-        it('says there is nothing to chart without a numeric column, and offers the table', () => {
+        it('says why it cannot chart a column that is not numeric, and offers the table', () => {
             const sidePanel = new ChatSidePanelModel(),
-                registry = textRegistry();
-            onTestFinished(() => sidePanel.destroy());
-            renderInHost(
-                chatUiChart({
-                    title: 'Positions by Trader',
-                    dataHandle: registry.getHandle('traders'),
-                    registry,
-                    view: {type: 'column', x: 'trader', y: ['desk']}
-                }),
-                {sidePanel}
-            );
+                registry = textRegistry(),
+                view = {type: 'column' as const, x: 'trader', y: ['desk']},
+                load = new ChatDataLoadModel();
+            onTestFinished(() => {
+                sidePanel.destroy();
+                load.destroy();
+            });
+            load.configure({
+                registry,
+                artifactId: 'traders',
+                consumer: 'chart',
+                maxRows: 5000,
+                view,
+                isComplete: true,
+                isStreaming: false
+            });
+            load.noteMounted();
+            renderInHost(chatUiChart({title: 'Positions by Trader', load, registry, view}), {
+                sidePanel
+            });
 
-            expect(screen.getByText('No numeric column to chart')).toBeTruthy();
-            expect(screen.getByText('The result has 2 columns: trader, desk.')).toBeTruthy();
+            expect(
+                screen.getByText(
+                    "The view does not fit its result: y[0]: column 'desk' is not numeric."
+                )
+            ).toBeTruthy();
             fireEvent.click(screen.getByRole('button', {name: 'Show as Table'}));
             expect(sidePanel.request).toMatchObject({type: 'table', artifactId: 'traders'});
         });
     });
 
     describe('expanded', () => {
+        it('loads every column of the result in one request, up to the card limit', async () => {
+            const {registry, specs} = largeRegistry(12_000);
+            renderInHost(
+                chatUiChartView({
+                    request: {
+                        type: 'chart',
+                        artifactId: 'big',
+                        registry,
+                        maxRows: 20_000,
+                        view: {type: 'line', x: 'n', y: ['v']}
+                    }
+                })
+            );
+
+            await vi.waitFor(() => expect(specs).toHaveLength(1));
+            expect(specs[0]).toMatchObject({
+                columns: ['n', 'v', 'label'],
+                offset: 0,
+                limit: 12_000
+            });
+        });
+
+        it('says why it cannot chart a result past the card limit', async () => {
+            const {registry, specs} = largeRegistry(12_000);
+            renderInHost(
+                chatUiChartView({
+                    request: {
+                        type: 'chart',
+                        artifactId: 'big',
+                        registry,
+                        maxRows: 5000,
+                        view: {type: 'line', x: 'n', y: ['v']}
+                    }
+                })
+            );
+
+            expect(
+                await screen.findByText('This result has 12,000 rows, and charts plot up to 5,000.')
+            ).toBeTruthy();
+            expect(specs).toHaveLength(0);
+        });
+
         it('switches the type in place, so that a zoom survives', async () => {
             const setSeries = vi.spyOn(ChartModel.prototype, 'setSeries'),
                 setConfig = vi.spyOn(ChartModel.prototype, 'setHighchartsConfig');
@@ -265,4 +324,30 @@ function renderInHost(content: ReactElement, opts: {sidePanel?: ChatSidePanelMod
     return render(
         opts.sidePanel ? sidePanelHost({model: opts.sidePanel, children: inChat}) : inChat
     );
+}
+
+/** An artifact of `totalRows` rows from a data source, which records each load. */
+function largeRegistry(totalRows: number) {
+    const specs: ChatDataLoadSpec[] = [],
+        columns: ChatDataColumn[] = [
+            {name: 'n', type: 'integer'},
+            {name: 'v', type: 'number'},
+            {name: 'label', type: 'string'}
+        ],
+        registry = new ChatArtifactRegistry({
+            dataSource: {
+                loadAsync: async spec => {
+                    specs.push(spec);
+                    const rows = Array.from({length: spec.limit}, (_, idx) => ({
+                        n: spec.offset + idx,
+                        v: idx,
+                        label: 'x'
+                    }));
+                    return {columns, rows, totalRows};
+                }
+            },
+            artifacts: [{id: 'big', columns, totalRows}]
+        });
+    onTestFinished(() => registry.destroy());
+    return {registry, specs};
 }

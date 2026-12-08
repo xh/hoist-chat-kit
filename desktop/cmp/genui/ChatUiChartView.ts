@@ -9,14 +9,11 @@ import {
     HoistModel,
     type HoistProps,
     managed,
-    type PlainObject,
-    TaskObserver,
-    XH
+    type PlainObject
 } from '@xh/hoist/core';
 import {select} from '@xh/hoist/cmp/input';
 import {picker, segmentedControl} from '@xh/hoist/desktop/cmp/input';
 import {panel, type PanelProps} from '@xh/hoist/desktop/cmp/panel';
-import {Icon} from '@xh/hoist/icon';
 import {action, computed, observable, observableRef} from '@xh/hoist/mobx';
 import type {ChatChartRequest} from '../../../core';
 import {
@@ -24,8 +21,10 @@ import {
     type ChatChartView,
     type ChatDataColumn,
     type ChatDataFrame,
+    ChatDataLoadModel,
     findDataViewProblems
 } from '../../../genui';
+import {loadNote} from './impl/ChatUiExpandedChart';
 import {chartMenuButton} from './impl/ChatUiChartMenu';
 import {
     type ChatUiChartLayoutProps,
@@ -61,7 +60,7 @@ export const [ChatUiChartView, chatUiChartView] = hoistCmp.withFactory<ChatUiCha
 
     render({model, className, tbarItems = [], panelProps}) {
         const impl = model as ChatUiChartViewLocalModel,
-            {chartModel, loadError} = impl;
+            {chartModel, load} = impl;
 
         return panel({
             className,
@@ -104,15 +103,9 @@ export const [ChatUiChartView, chatUiChartView] = hoistCmp.withFactory<ChatUiCha
                 filler(),
                 chartMenuButton({chartModel})
             ],
-            mask: impl.frame ? null : impl.loadTask,
-            children: loadError
-                ? errorMessage({
-                      error: loadError,
-                      title: 'Chart unavailable',
-                      message: "The chart's rows could not be loaded.",
-                      actionFn: () => impl.loadRowsAsync(),
-                      actionButtonProps: {text: 'Retry', icon: Icon.refresh()}
-                  })
+            mask: load.state === 'loading' || load.state === 'waiting',
+            children: loadNote(load)
+                ? loadNote(load)
                 : impl.problem
                   ? errorMessage({error: {}, title: 'Nothing to chart', message: impl.problem})
                   : frame({
@@ -139,9 +132,6 @@ const TYPE_LABELS: Record<ChatChartType, string> = {
 
 const SWITCH_TYPES: ChatChartType[] = ['line', 'column', 'bar', 'area'];
 
-// Most rows the expanded chart loads.
-const MAX_ROWS = 10_000;
-
 type ChartLayout = Pick<
     ChatUiChartLayoutProps,
     'type' | 'xAxis' | 'yAxis' | 'stacking' | 'subtitle'
@@ -164,14 +154,17 @@ class ChatUiChartViewLocalModel extends HoistModel {
 
     @managed readonly chartModel = new ChartModel({xhImpl: true, highchartsConfig: {}});
 
-    @managed readonly loadTask = TaskObserver.trackLast();
+    /** Loads every column, up to the card's row limit, and holds them while the chart shows. */
+    @managed readonly load = new ChatDataLoadModel();
 
     @observable accessor type: ChatChartType = 'line';
     @observableRef accessor x: string = null;
     @observableRef accessor y: string[] = [];
 
-    @observableRef accessor frame: ChatDataFrame = null;
-    @observableRef accessor loadError: unknown = null;
+    /** Every loaded row, before the view, so that a switch of axes draws from them. */
+    get frame(): ChatDataFrame {
+        return this.load.loaded;
+    }
 
     get request(): ChatChartRequest {
         return (this.componentProps as ChatUiChartViewProps).request;
@@ -237,7 +230,18 @@ class ChatUiChartViewLocalModel extends HoistModel {
     }
 
     override onLinked() {
-        const {type, x, y} = this.request.view;
+        const {registry, artifactId, maxRows, view} = this.request,
+            {type, x, y} = view;
+        this.load.configure({
+            registry,
+            artifactId: registry ? artifactId : null,
+            consumer: 'chart',
+            maxRows: maxRows ?? registry?.get(artifactId)?.totalRows ?? 0,
+            view,
+            hold: true,
+            isComplete: true,
+            isStreaming: false
+        });
         this.setType(type);
         this.setX(x);
         this.setY(y);
@@ -260,26 +264,8 @@ class ChatUiChartViewLocalModel extends HoistModel {
     }
 
     override afterLinked() {
-        this.loadRowsAsync();
-    }
-
-    async loadRowsAsync() {
-        const {registry, artifactId} = this.request,
-            artifact = registry?.get(artifactId);
-        if (!artifact) {
-            this.setLoaded(null, new Error('The data for this chart is no longer available.'));
-            return;
-        }
-        try {
-            this.setLoaded(null, null);
-            const frame = await registry
-                .loadRangeAsync(artifactId, 0, Math.min(artifact.totalRows, MAX_ROWS))
-                .linkTo(this.loadTask);
-            this.setLoaded(frame, null);
-        } catch (e) {
-            this.setLoaded(null, e);
-            XH.handleException(e, {showAlert: false});
-        }
+        // After the first render, as a load that starts during it never runs its reaction.
+        this.load.noteMounted();
     }
 
     //------------------
@@ -313,11 +299,5 @@ class ChatUiChartViewLocalModel extends HoistModel {
         const {props, type} = this;
         if (!props) return [];
         return toSeries(props, false).map(it => ({...it, type}));
-    }
-
-    @action
-    private setLoaded(frame: ChatDataFrame, error: unknown) {
-        this.frame = frame;
-        this.loadError = error;
     }
 }

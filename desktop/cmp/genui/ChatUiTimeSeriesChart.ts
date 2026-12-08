@@ -37,8 +37,10 @@ import {
     ChatUiChartCardModel,
     type ChatUiChartCardProps,
     chartCardFrame,
-    getChartAriaLabel
+    getChartAriaLabel,
+    useChartCardLoad
 } from './impl/ChatUiChartCard';
+import {DEFAULT_CHART_MAX_ROWS} from './impl/ChatUiDefaults';
 import {
     CHART_COLOR_SCHEMA,
     CHART_DASH_SCHEMA,
@@ -213,7 +215,7 @@ export function chatUiTimeSeriesChartSpec(
     const {
         name = 'timeSeriesChart',
         description = DESCRIPTION,
-        maxRows = 5_000,
+        maxRows = DEFAULT_CHART_MAX_ROWS,
         maxSeries = 8,
         height = null
     } = opts;
@@ -328,21 +330,33 @@ export function chatUiTimeSeriesChartSpec(
                 }
             }
         },
-        dataProps: [{name: 'data', maxRows}],
+        // A getter, as the grid's is, so that the load reads the spec's limit as it renders.
+        get dataProps() {
+            return [{name: 'data', consumer: 'chart' as const, maxRows}];
+        },
         rowProps: [{name: 'data', maxInlineRows: maxRows}],
         stateProps: ['range', 'rebase'],
         validate: validateTimeSeriesChartProps,
-        render: ({data, ...props}, {isPartial, isLoading, data: handles, artifacts, setProp}) =>
-            chatUiTimeSeriesChart({
+        render: ({data, ...props}, context) => {
+            const {isPartial, isLoading, artifacts, setProp} = context,
+                load = useChartCardLoad(
+                    context,
+                    data,
+                    props.filter,
+                    getTimeSeriesFrameFields(props).fields
+                );
+            return chatUiTimeSeriesChart({
                 ...props,
                 rows: isArray(data) ? data : null,
-                dataHandle: handles.data ?? null,
+                load,
                 registry: artifacts,
+                maxRows,
                 isPartial,
                 isLoading,
                 height,
                 onPropChange: setProp
-            }),
+            });
+        },
         example: {
             data: 'nav-1',
             timeField: 'date',
@@ -377,6 +391,8 @@ export const [ChatUiTimeSeriesChart, chatUiTimeSeriesChart] =
         render({className, title, height}) {
             const impl = useLocalModel(ChatUiTimeSeriesChartLocalModel);
             return div({
+                // A chart by reference loads once this element first scrolls into view.
+                ref: impl.props.load?.ref,
                 // The chart card's own classes, for its body and plot.
                 className: `${className} xh-chat-ui-chart`,
                 children: [cardFrame(impl, title, height), expandDialog(impl)]
@@ -468,6 +484,7 @@ class ChatUiTimeSeriesChartLocalModel extends ChatUiChartCardModel<TimeSeriesCha
                 rebase: chartModel.rebase
             },
             title: props.title,
+            maxRows: props.maxRows,
             onStateChange: ({range, rebase}) =>
                 this.applyState(this.chartModel, range as ChatUiTimeSeriesRange, rebase)
         };
