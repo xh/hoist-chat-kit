@@ -39,5 +39,5 @@
   in the card and in the expanded chart. `ChatChartRequest` adds `subtitle`.
 * The OpenUI prompt names the type of a format prop, such as `NumberFormat`, and defines each name
   once, ahead of the signatures. The prompt of a catalog of every built-in component drops from
-  30,797 to 27,713 characters. `OpenUiLibrary` and the format's export add `types`, the
+  30,854 to 27,770 characters. `OpenUiLibrary` and the format's export add `types`, the
   definition of each name.
