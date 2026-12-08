@@ -275,6 +275,7 @@ function inlineToolCall({
                               children: [inlineStatusIcon(status.type), status.label]
                           })
                         : null,
+                    ...(spec.captionItems?.(part, context) ?? []),
                     hasDetails
                         ? button({
                               className: 'xh-chat-tool-call__input-toggle',

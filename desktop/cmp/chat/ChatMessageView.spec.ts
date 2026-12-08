@@ -17,7 +17,12 @@ import {
     type ChatTranscript,
     replayChatEvents
 } from '../../../core';
-import {ChatUiCatalog, type ChatUiTextFormat} from '../../../genui';
+import {
+    type ChatUiAnswerRenderer,
+    ChatUiCatalog,
+    type ChatUiComponentSpec,
+    type ChatUiTextFormat
+} from '../../../genui';
 import {type ChatTransport, ScriptedChatTransport, textEvents} from '../../../transport';
 import {chatMessageList, type ChatMessageListProps} from './ChatMessageList';
 
@@ -789,6 +794,55 @@ describe('ChatMessageView', () => {
             expect(container.textContent).not.toContain('{{metrics}}');
         });
 
+        it("draws the answer renderer's caption items under each answer, counted as documentsOf counts them", () => {
+            const captionItems = vi.fn((_, {index}) => [
+                    span({key: 'add', className: 'app-add', children: `Add ${index}`})
+                ]),
+                catalog = tagCatalog(captionItems),
+                chatModel = createModel({catalog}, [
+                    question(),
+                    reply('a1', [text('t1', '<ui-metrics/> a <ui-nope/> b <ui-metrics/>')])
+                ]),
+                {container} = renderList(chatModel),
+                captions = container.querySelectorAll('.xh-chat-message__ui-caption');
+
+            expect(container.textContent).toContain('could not be displayed');
+            expect(Array.from(captions).map(it => it.textContent)).toEqual(['Add 0', 'Add 1']);
+            expect(captions[0].previousElementSibling.textContent).toBe('Revenue tile');
+            expect(captionItems).toHaveBeenCalledWith(
+                catalog,
+                expect.objectContaining({
+                    part: expect.objectContaining({id: 't1'}),
+                    segment: expect.objectContaining({type: 'component'}),
+                    index: 1
+                }),
+                expect.objectContaining({messageId: 'a1'})
+            );
+            expect(catalog.documentsOf(chatModel.getMessage('a1'))).toHaveLength(2);
+        });
+
+        it('draws no caption under UI still streaming, nor where the hook gives no items', () => {
+            const captionItems = vi.fn(() => []),
+                chatModel = createModel({catalog: tagCatalog(captionItems)}, [
+                    question(),
+                    {
+                        id: 'a1',
+                        role: 'assistant',
+                        status: 'streaming',
+                        parts: [text('t1', '<ui-metrics/> then <ui-metr')]
+                    }
+                ]),
+                {container} = renderList(chatModel);
+
+            expect(container.querySelector('.xh-chat-message__ui-caption')).toBeNull();
+            expect(captionItems).toHaveBeenCalledTimes(1);
+            expect(captionItems).toHaveBeenCalledWith(
+                expect.anything(),
+                expect.objectContaining({index: 0}),
+                expect.anything()
+            );
+        });
+
         it('copies words for a reply whose text holds UI, and the text as is without UI', async () => {
             const writeText = vi.fn(() => Promise.resolve());
             vi.stubGlobal('navigator', {...navigator, clipboard: {writeText}});
@@ -1089,6 +1143,32 @@ function toolCall(id: string, step: number): ChatPart {
     };
 }
 
+const METRICS: ChatUiComponentSpec = {
+    name: 'metrics',
+    description: 'KPI tiles.',
+    props: {type: 'object', properties: {}},
+    render: () => span({className: 'test-metrics', children: 'Revenue tile'}),
+    result: () => 'Revenue is 12.'
+};
+
+/** A catalog of tags, whose answer renderer draws each answer's caption items. */
+function tagCatalog(captionItems: ChatUiAnswerRenderer['captionItems']): ChatUiCatalog {
+    return new ChatUiCatalog({
+        components: [METRICS],
+        answers: {
+            documentTool: (_, tool) => tool,
+            renderDocument: (catalog, document, context) =>
+                catalog.renderComponent(
+                    METRICS,
+                    {id: document.root, ...document.elements[document.root]},
+                    context,
+                    {children: [], slots: {}}
+                ),
+            captionItems
+        }
+    });
+}
+
 /** A catalog whose brace format reads `{{metrics}}` as a document of one metrics element. */
 function braceCatalog(): ChatUiCatalog {
     const braceFormat: ChatUiTextFormat = {
@@ -1113,15 +1193,7 @@ function braceCatalog(): ChatUiCatalog {
         toPrompt: () => 'Write {{metrics}}.'
     };
     return new ChatUiCatalog({
-        components: [
-            {
-                name: 'metrics',
-                description: 'KPI tiles.',
-                props: {type: 'object', properties: {}},
-                render: () => span({className: 'test-metrics', children: 'Revenue tile'}),
-                result: () => 'Revenue is 12.'
-            }
-        ],
+        components: [METRICS],
         textFormats: [braceFormat],
         modes: ['brace']
     });

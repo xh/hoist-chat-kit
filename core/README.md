@@ -1485,6 +1485,7 @@ views show it as cancelled, not failed. `isToolCallCancelled(part)` tests for it
 | `summary` | `(part) => string` | One-line summary next to the title, for example the city looked up. |
 | `renderer` | `(part, context) => ReactNode` | Custom body for the card, in place of the input and output JSON. Required for an interactive tool. |
 | `display` | `ChatToolDisplay` | How calls show in a reply. See [Tool display](#tool-display). Default `card`. |
+| `captionItems` | `(part, context) => ReactNode[]` | Items for the quiet caption row under an inline call, before View input, such as a minimal button that acts on what it showed. They show with the row, on hover or focus. Inline display only. |
 
 #### Tool display
 

@@ -1,8 +1,8 @@
 import {act, cleanup, fireEvent, render, screen} from '@testing-library/react';
-import {fragment} from '@xh/hoist/cmp/layout';
+import {fragment, span} from '@xh/hoist/cmp/layout';
 import {creates, hoistCmp, HoistModel} from '@xh/hoist/core';
 import {initTestAppAsync} from '@xh/hoist/test-support';
-import {runInAction} from '@xh/hoist/mobx';
+import {observable, runInAction} from '@xh/hoist/mobx';
 import {beforeAll, beforeEach, describe, expect, it, onTestFinished, vi} from 'vitest';
 import {
     ChatKit,
@@ -304,6 +304,31 @@ describe('ChatToolCall display modes', () => {
         expect(
             renderList(done).container.querySelector('.xh-chat-tool-call__output').textContent
         ).toContain('limit');
+    });
+
+    it("draws the spec's caption items before View input, in the quiet row, as the chat changes", () => {
+        const label = observable.box('Add'),
+            captionItems = vi.fn(() => [
+                span({key: 'add', className: 'app-add', children: label.get()})
+            ]),
+            tools = [{name: 'chart', display: 'inline' as const, captionItems}],
+            {container} = renderList(
+                createChat({tools}, [reply(toolCall('chart', {input: {kind: 'bar'}}))])
+            ),
+            caption = container.querySelector('.xh-chat-tool-call__caption');
+
+        expect(caption.classList).toContain('xh-chat-tool-call__caption--quiet');
+        expect(Array.from(caption.children).map(it => it.className)).toEqual([
+            'app-add',
+            expect.stringContaining('xh-chat-tool-call__input-toggle')
+        ]);
+        expect(captionItems).toHaveBeenCalledWith(
+            expect.objectContaining({id: 'c1', toolName: 'chart'}),
+            expect.objectContaining({messageId: 'a1'})
+        );
+
+        act(() => runInAction(() => label.set('Added')));
+        expect(caption.querySelector('.app-add').textContent).toBe('Added');
     });
 
     it('shows nothing for a hidden tool, until a call waits for approval', () => {

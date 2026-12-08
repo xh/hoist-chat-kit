@@ -123,3 +123,16 @@
     @include citation-chip-hover;
   }
 }
+
+// A quiet meta row under an answer in a reply - plain muted text, with no button chrome.
+@mixin chat-caption {
+  align-items: center;
+  color: var(--xh-chat-meta-text-color);
+  display: flex;
+  flex-wrap: wrap;
+  font-size: var(--xh-chat-meta-font-size);
+  gap: var(--xh-spacing);
+  line-height: normal;
+  min-height: 18px;
+  transition: opacity var(--xh-chat-motion-reveal) var(--xh-chat-motion-ease);
+}
