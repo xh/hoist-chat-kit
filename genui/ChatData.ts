@@ -1,11 +1,9 @@
 import type {PlainObject} from '@xh/hoist/core';
+import type {FormatRef} from '@xh/hoist/format';
 import {max} from 'lodash';
 
 /** The type of the values in a {@link ChatDataColumn}. Dates and datetimes are epoch millis. */
 export type ChatDataColumnType = 'string' | 'number' | 'integer' | 'date' | 'datetime' | 'boolean';
-
-/** The display unit a {@link ChatDataView} scales numbers to. */
-export type ChatDataUnits = 'none' | 'thousands' | 'millions' | 'billions';
 
 /** One column of a {@link ChatDataFrame}. */
 export interface ChatDataColumn {
@@ -19,19 +17,12 @@ export interface ChatDataColumn {
     label?: string;
 
     /**
-     * How the values display, for the component that renders them - such as `currency`, `percent`
-     * or `none` for numbers. The kit's own components take the formats of `fmtChatUiNumber`.
+     * How the values display: a Hoist format reference of the column's type, such as `millions`
+     * or `{name: 'number', prefix: '$', precision: 2}` for numbers, or `{name: 'date', fmt: 'MMM
+     * D'}` for dates. The kit's components fall back to their default for a format that is not
+     * valid for the type. Default the component's.
      */
-    format?: string;
-
-    /** Decimal places for numbers, for the component that renders them. Default suits the value. */
-    decimals?: number;
-
-    /**
-     * The unit the values were scaled to by {@link applyDataView}, so that a component can label
-     * them - for example `millions`. Absent for unscaled values.
-     */
-    units?: ChatDataUnits;
+    format?: FormatRef;
 }
 
 /**

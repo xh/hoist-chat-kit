@@ -7,14 +7,16 @@ import {hoistCmp, type HoistProps, managed, useLocalModel, uses, XH} from '@xh/h
 import {button} from '@xh/hoist/cmp/button';
 import {Icon} from '@xh/hoist/icon';
 import {action, computed, observableRef} from '@xh/hoist/mobx';
+import type {FormatRef} from '@xh/hoist/format';
 import {
-    CHAT_CHART_VIEW_PROPERTIES,
+    chatChartViewProperties,
     ChatArtifactRegistry,
     type ChatChartType,
     type ChatChartView,
     type ChatDataColumn,
     type ChatDataHandle,
     type ChatUiComponentSpec,
+    chatUiFormatSchema,
     findDataViewProblems
 } from '../../../genui';
 import {CHAT_UI_CHART_DEFAULTS} from './impl/ChatUiDefaults';
@@ -29,9 +31,8 @@ import {
     validateChartProps
 } from './impl/ChatUiChartData';
 import {ChatUiExpandModel, type ChatUiExpandRequest, expandDialog} from './impl/ChatUiExpand';
-import {CHAT_UI_DECIMALS_SCHEMA, CHAT_UI_NUMBER_FORMAT_SCHEMA} from './ChatUiFormat';
 import {chatUiExpandButton, chatUiFrame, chatUiSkeleton} from './ChatUiFrame';
-import type {ChatUiChartDefaults, ChatUiNumberFormat, ChatUiSpecOptions} from './Types';
+import type {ChatUiChartDefaults, ChatUiSpecOptions} from './Types';
 import './ChatUiChart.scss';
 
 /** Type of a {@link ChatUiChart}. */
@@ -79,11 +80,12 @@ export interface ChatUiChartSpecProps {
         /** Axis title. */
         title?: string;
 
-        /** How values display, on the axis and in tooltips. Default `number`. */
-        format?: ChatUiNumberFormat;
-
-        /** Decimal places for values. Default suits the value and the format. */
-        decimals?: number;
+        /**
+         * How values display, on the axis and in tooltips: a Hoist number format reference. On
+         * the axis, a large value of the `number` format shows in a compact form, such as `$1.2M`.
+         * Default `number`.
+         */
+        format?: FormatRef;
     };
 
     /** The data series. A pie chart takes exactly one. */
@@ -207,8 +209,7 @@ function createInlineSpec(opts: ChatUiChartSpecOptions): ChatUiComponentSpec<Cha
                     additionalProperties: false,
                     properties: {
                         title: {type: 'string', maxLength: 60},
-                        format: CHAT_UI_NUMBER_FORMAT_SCHEMA,
-                        decimals: CHAT_UI_DECIMALS_SCHEMA
+                        format: chatUiFormatSchema({type: 'number'})
                     }
                 },
                 series: {
@@ -251,7 +252,7 @@ function createInlineSpec(opts: ChatUiChartSpecOptions): ChatUiComponentSpec<Cha
             title: 'Monthly revenue',
             type: 'column',
             xAxis: {categories: ['Jan', 'Feb', 'Mar']},
-            yAxis: {title: 'USD', format: 'currency', decimals: 0},
+            yAxis: {title: 'USD', format: {name: 'number', prefix: '$', precision: 0}},
             series: [{name: 'Revenue', data: [182000, 205000, 231000]}]
         }
     };
@@ -275,7 +276,7 @@ function createRefSpec(opts: ChatUiChartSpecOptions): ChatUiComponentSpec<ChatUi
                     maxLength: 200,
                     description: 'Id of the artifact to chart - a result set a tool produced.'
                 },
-                ...CHAT_CHART_VIEW_PROPERTIES
+                ...chatChartViewProperties()
             }
         },
         dataProps: [{name: 'data', pageSize: maxRows, maxRows}],
@@ -297,7 +298,7 @@ function createRefSpec(opts: ChatUiChartSpecOptions): ChatUiComponentSpec<ChatUi
             type: 'line',
             x: 'date',
             y: ['pnl'],
-            units: 'millions'
+            format: {name: 'millions', precision: 1, prefix: '$', label: true}
         }
     };
 }
@@ -363,7 +364,7 @@ const DESCRIPTION =
 const REF_DESCRIPTION =
     'A chart of a result set that a tool produced - an artifact. Name the artifact by its id in ' +
     '`data`, and never copy its values. Pick the type, the x column and the numeric y columns - ' +
-    'one series each, or one per value of `groupBy`. Filter, sort and scale with the view props.';
+    'one series each, or one per value of `groupBy`. Filter, sort and format with the view props.';
 
 const VIEW_PROPS = [
     'type',
@@ -375,7 +376,7 @@ const VIEW_PROPS = [
     'sortBy',
     'filter',
     'top',
-    'units'
+    'format'
 ];
 
 const TYPE_ICONS: Partial<Record<ChatChartType, () => ReactElement>> = {
@@ -495,7 +496,7 @@ class ChatUiChartLocalModel extends ChatUiExpandModel {
             {
                 type: 'table',
                 artifactId: dataHandle.artifactId,
-                view: pick(view, ['sortBy', 'filter', 'top', 'units']),
+                view: pick(view, ['sortBy', 'filter', 'top']),
                 registry,
                 title
             },

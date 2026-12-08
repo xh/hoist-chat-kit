@@ -64,10 +64,12 @@ describe('ChatUiGrid', () => {
             expect(firstSymbol).toBe('S29');
         });
 
-        it('formats cells as the full grid does: ledger negatives, right-aligned numbers', () => {
+        it('formats cells as the full grid does: in their format, right-aligned numbers', () => {
             const {container} = renderInChat(
                 chatUiGrid({
-                    columns: [{field: 'pnl', type: 'number', decimals: 0}],
+                    columns: [
+                        {field: 'pnl', type: 'number', format: {name: 'number', ledger: true}}
+                    ],
                     rows: [{pnl: -1200}]
                 })
             );
@@ -258,8 +260,9 @@ describe('ChatUiGrid', () => {
         const spec = chatUiGridSpec({byReference: true});
         expect(spec.props.required).toEqual(['data']);
         expect(Object.keys(spec.props.properties)).toEqual(
-            expect.arrayContaining(['data', 'columns', 'sortBy', 'filter', 'top', 'units'])
+            expect.arrayContaining(['data', 'columns', 'sortBy', 'filter', 'top'])
         );
+        expect(spec.props.properties).not.toHaveProperty('units');
         expect(spec.dataProps).toEqual([{name: 'data', pageSize: 1000}]);
 
         // An app may set the defaults after it builds its catalog.
@@ -350,7 +353,7 @@ const DEFAULTS = {...ChatUiGrid.defaults};
 const COLUMNS: ChatUiGridColumn[] = [
     {field: 'symbol'},
     {field: 'desk'},
-    {field: 'qty', type: 'number', decimals: 0},
+    {field: 'qty', type: 'number', format: {name: 'number', precision: 0}},
     {field: 'price', type: 'number'},
     {field: 'date', type: 'date'},
     {field: 'open', type: 'boolean'},

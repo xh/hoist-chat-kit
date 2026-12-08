@@ -26,12 +26,9 @@ import {
     findRepeatedKeyProblems,
     getChartFrameFields,
     getSeriesColumnChecks,
-    isScaled,
     TIME_TYPES,
-    toAxisFormatRef,
     toChartSeriesSpecs,
-    toCheckFields,
-    toFormatRef
+    toCheckFields
 } from './ChatUiChartRows';
 
 /** The stacking of a category chart. */
@@ -219,11 +216,10 @@ const NO_HIGHCHARTS = {allowHighchartsConfig: false},
         'axis',
         'color',
         'colorBy',
+        'format',
         'sumField',
         'intermediateSumField'
     ],
-    // The id Hoist gives the one value axis of a chart that declares none.
-    DEFAULT_AXIS_ID = 'main',
     TYPE_NOUNS: Record<CategoryChartType, string> = {
         column: 'column',
         bar: 'bar',
@@ -242,23 +238,11 @@ function isWaterfall(
     return chartType !== 'pie' && (series.type ?? chartType) === 'waterfall';
 }
 
-// The value axes with their formats - see `toAxisFormatRef()`. Units scale every axis that is
-// not `percent`: the axis' own units, else the chart's. A chart with units and no axes declares
-// the one axis Hoist would add, to give it the format.
+// The value axes as the model wrote them, each with its format as is - Hoist takes the same
+// format references. Null for none, so that Hoist adds its own.
 function toAxisSpecs(props: Partial<ChatUiCategoryChartSpecProps>): ValueAxisSpec[] {
-    const {axes, units} = props,
-        declared = (isArray(axes) ? axes : []).filter(isPlainObject).map(
-            ({format, decimals, units: axisUnits, ...rest}) =>
-                omitBy(
-                    {
-                        ...rest,
-                        format: toAxisFormatRef({format, decimals, units: axisUnits}, units)
-                    },
-                    isNil
-                ) as ValueAxisSpec
-        );
-    if (!isEmpty(declared)) return declared;
-    return isScaled(units)
-        ? [{id: DEFAULT_AXIS_ID, format: toFormatRef('number', null, units)}]
-        : null;
+    const declared = (isArray(props.axes) ? props.axes : [])
+        .filter(isPlainObject)
+        .map(it => omitBy(it, isNil) as ValueAxisSpec);
+    return isEmpty(declared) ? null : declared;
 }

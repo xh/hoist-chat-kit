@@ -9,7 +9,6 @@ import {
     isPlainObject,
     isString,
     keyBy,
-    omit,
     omitBy,
     pick,
     uniq,
@@ -17,40 +16,22 @@ import {
 } from 'lodash';
 import type {PlainObject} from '@xh/hoist/core';
 import type {StoreConfig} from '@xh/hoist/data';
-import type {FormatRef} from '@xh/hoist/format';
 import {LocalDate} from '@xh/hoist/utils/datetime';
 import {
     applyDataView,
     CHAT_DATA_ROW_ID,
-    CHAT_DATA_VIEW_PROPERTIES,
     type ChatDataColumn,
     type ChatDataColumnType,
     type ChatDataFilter,
     type ChatDataFrame,
-    type ChatDataUnits,
+    chatUiFormatSchema,
     findDataViewProblems
 } from '../../../../genui';
-import {CHAT_UI_DECIMALS_SCHEMA, getNumberFormatRefOptions} from '../ChatUiFormat';
 import {toTimestamp} from './ChatUiChartData';
 
 // Rows, schemas and formats shared by the chart components over Hoist's declarative chart models:
 // `timeSeriesChart` and `categoryChart`. Each takes an artifact id or rows inline, series in the
-// same shorthand, value axes in the kit's number formats, and a filter.
-
-/**
- * How a value axis of a chart shows its values: the kit's number formats, without `none`.
- * `percent` takes fractions. `units` scales the others.
- */
-export type ChatUiChartAxisFormat = 'number' | 'percent' | 'currency';
-
-/** What a value axis of a chart sets for its format, as written by the model. */
-export interface ChatUiChartAxisFormatProps {
-    /** Default `number`, with any `units`. */
-    format?: ChatUiChartAxisFormat;
-    decimals?: number;
-    /** The unit of this axis, in place of the chart's `units`. Not used by a `percent` axis. */
-    units?: ChatDataUnits;
-}
+// same shorthand, value axes and series with Hoist format references, and a filter.
 
 //------------------
 // Schemas
@@ -75,22 +56,6 @@ export const CHART_ID_SCHEMA = {type: 'string', minLength: 1, maxLength: 40, pat
         'A numeric column, or {field, ...}. splitBy makes a series per value of a column. ' +
         'colorBy "sign" colors values by sign, as for P&L. Colors: positive, negative, neutral, ' +
         'series1 to series10.',
-    /**
-     * The format keys of a value axis, after its `id`, `pane` and `side`. The `units` of an axis
-     * take the place of the chart's.
-     * @internal
-     */
-    CHART_AXIS_FORMAT_PROPERTIES = {
-        title: CHART_LABEL_SCHEMA,
-        format: {
-            enum: ['number', 'percent', 'currency'],
-            description: '"percent" takes fractions: 0.05 shows as 5%.'
-        },
-        decimals: omit(CHAT_UI_DECIMALS_SCHEMA, 'description'),
-        units: omit(CHAT_DATA_VIEW_PROPERTIES.units, 'description'),
-        min: {type: 'number'},
-        max: {type: 'number'}
-    },
     /** @internal */
     CHART_VALUE_LINES_SCHEMA = {
         type: 'array',
@@ -108,12 +73,38 @@ export const CHART_ID_SCHEMA = {type: 'string', minLength: 1, maxLength: 40, pat
                 dashStyle: CHART_DASH_SCHEMA
             }
         }
-    },
-    /** @internal */
-    CHART_UNITS_SCHEMA = {
-        ...CHAT_DATA_VIEW_PROPERTIES.units,
-        description: 'Scales each value axis that is not "percent" and sets no units of its own.'
     };
+
+/**
+ * The format of a series, for its values in tooltips. It takes the format names registered when
+ * this runs.
+ * @internal
+ */
+export function chartSeriesFormatSchema(): PlainObject {
+    return chatUiFormatSchema({
+        type: 'number',
+        description: 'Number format of the values in tooltips. Default the format of the axis.'
+    });
+}
+
+/**
+ * The keys of a value axis after its `id`, `pane` and `side`: its title, its format and its
+ * range. The format takes the format names registered when this runs.
+ * @internal
+ */
+export function chartAxisProperties(): PlainObject {
+    return {
+        title: CHART_LABEL_SCHEMA,
+        format: chatUiFormatSchema({
+            type: 'number',
+            description:
+                'Number format of the axis and its series: a name, or {name, ...options}. ' +
+                'thousands, millions and billions scale the values. percent takes fractions.'
+        }),
+        min: {type: 'number'},
+        max: {type: 'number'}
+    };
+}
 
 /**
  * The schema of a `data` prop: an artifact id, or rows. It names no cap, as the cap depends on how
@@ -511,47 +502,6 @@ export function toChartSeriesSpecs<T>(series: unknown[], keys: string[]): T[] {
             } as T
         ];
     });
-}
-
-/** True for units that scale values. @internal */
-export function isScaled(units: ChatDataUnits): boolean {
-    return units != null && units !== 'none';
-}
-
-/**
- * The format ref of a value axis: its `format` in the kit's vocabulary, scaled by `units` unless
- * it is `percent`, with the same options as the kit's other components. A scaled format shows its
- * unit label, such as `m`. Null for none.
- * @internal
- */
-export function toFormatRef(
-    format: ChatUiChartAxisFormat,
-    decimals: number,
-    units: ChatDataUnits
-): FormatRef {
-    if (format == null) return null;
-    // A unit label draws as plain text, with no span, as in the kit's compact numbers.
-    const opts = {...getNumberFormatRefOptions(format, decimals), labelCls: null};
-    if (format === 'percent') return {name: 'percent', ...opts};
-    return isScaled(units) ? {name: units, ...opts, label: true} : {name: 'number', ...opts};
-}
-
-/**
- * The format ref of a value axis as the model wrote it: with its own `units`, else the chart's.
- * An axis with `decimals` or units and no `format` is a `number`. Null for none.
- * @internal
- */
-export function toAxisFormatRef(
-    axis: ChatUiChartAxisFormatProps,
-    chartUnits: ChatDataUnits
-): FormatRef {
-    const {format, decimals} = axis,
-        units = axis.units ?? chartUnits;
-    return toFormatRef(
-        format ?? (decimals != null || isScaled(units) ? 'number' : null),
-        decimals,
-        units
-    );
 }
 
 //------------------

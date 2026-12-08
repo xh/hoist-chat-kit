@@ -1,7 +1,7 @@
 import {LocalDate} from '@xh/hoist/utils/datetime';
 import {describe, expect, it} from 'vitest';
 import type {ChatUiChartSpecProps} from '../ChatUiChart';
-import type {ChatDataFrame} from '../../../../genui';
+import type {ChatChartView, ChatDataFrame} from '../../../../genui';
 import {
     limitChartProps,
     toChartArtifact,
@@ -17,7 +17,7 @@ describe('toHighchartsConfig', () => {
         const config = toHighchartsConfig({
             type: 'column',
             xAxis: {categories: ['Q1', 'Q2'], title: 'Quarter'},
-            yAxis: {title: 'Revenue', format: 'currency', decimals: 0}
+            yAxis: {title: 'Revenue', format: {name: 'number', prefix: '$', precision: 0}}
         });
         expect(config.chart.type).toBe('column');
         expect(config.xAxis).toEqual({
@@ -29,6 +29,20 @@ describe('toHighchartsConfig', () => {
         // Axis labels compact large values, while tooltips show them in full.
         expect(config.yAxis.labels.formatter.call({value: 1250000})).toBe('$1.25M');
         expect(config.yAxis.labels.formatter.call({value: 25000})).toBe('$25,000');
+    });
+
+    it('shows values in a scaled format as the model chose, with no compact form', () => {
+        const config = toHighchartsConfig({
+            type: 'line',
+            yAxis: {format: {name: 'millions', precision: 1, prefix: '$'}}
+        });
+        expect(config.yAxis.labels.formatter.call({value: 1250000})).toBe('$1.3');
+        // A format that is not a number format falls back to number.
+        expect(
+            toHighchartsConfig({type: 'line', yAxis: {format: 'date'}}).yAxis.labels.formatter.call(
+                {value: 1250000}
+            )
+        ).toBe('1.25M');
     });
 
     it('escapes categories and axis titles, which Highcharts reads as markup', () => {
@@ -80,7 +94,7 @@ describe('toHighchartsConfig', () => {
         const format = (type: 'line' | 'pie', point: object) =>
             toHighchartsConfig({
                 type,
-                yAxis: {format: 'currency', decimals: 0}
+                yAxis: {format: {name: 'number', prefix: '$', precision: 0}}
             }).tooltip.pointFormatter.call({color: '#123', ...point});
 
         expect(format('line', {y: 182000, series: {name: 'P&amp;L'}})).toBe(
@@ -338,7 +352,7 @@ describe('toChartProps', () => {
         columns: [
             {name: 'date', type: 'date'},
             {name: 'desk', type: 'string'},
-            {name: 'pnl', type: 'number', label: 'P&L', format: 'currency'},
+            {name: 'pnl', type: 'number', label: 'P&L', format: {name: 'number', prefix: '$'}},
             {name: 'gross', type: 'number'}
         ],
         rows: [
@@ -352,9 +366,18 @@ describe('toChartProps', () => {
     it('charts a date x column on a datetime axis, one series per y column', () => {
         const props = toChartProps(frame, {type: 'line', x: 'date', y: ['pnl', 'gross']});
         expect(props.xAxis.type).toBe('datetime');
-        expect(props.yAxis.format).toBe('currency');
+        expect(props.yAxis.format).toEqual({name: 'number', prefix: '$'});
         expect(props.series.map(it => it.name)).toEqual(['P&L', 'Gross']);
         expect(props.series[0].data[0]).toEqual(['2026-10-01', 1]);
+    });
+
+    it("takes the view's format over the first y column's", () => {
+        const view: ChatChartView = {type: 'line', x: 'date', y: ['pnl'], format: 'millions'};
+        expect(toChartProps(frame, view).yAxis.format).toBe('millions');
+        expect(toChartProps(frame, {...view, format: 'date'}).yAxis.format).toEqual({
+            name: 'number',
+            prefix: '$'
+        });
     });
 
     it('charts a text x column as categories, and one series per value of groupBy', () => {

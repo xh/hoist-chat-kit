@@ -15,6 +15,7 @@ import {
 } from 'lodash';
 import type {PlainObject} from '@xh/hoist/core';
 import {genDisplayName} from '@xh/hoist/data';
+import type {FormatRef} from '@xh/hoist/format';
 import {LocalDate} from '@xh/hoist/utils/datetime';
 import {
     applyDataView,
@@ -22,11 +23,11 @@ import {
     type ChatChartType,
     type ChatChartView,
     type ChatDataColumn,
-    type ChatDataFrame
+    type ChatDataFrame,
+    fmtChatUiValue
 } from '../../../../genui';
+import {toValidFormat} from '../../../../genui/impl/formatSupport';
 import type {ChatUiChartSpecProps, ChatUiChartPoint} from '../ChatUiChart';
-import {fmtChatUiNumber} from '../ChatUiFormat';
-import type {ChatUiNumberFormat} from '../Types';
 
 /**
  * The props of a chart, as the model writes them inline or as a view over an artifact makes them:
@@ -51,11 +52,10 @@ export function toHighchartsConfig(
     props: Pick<ChatUiChartLayoutProps, 'type' | 'xAxis' | 'yAxis' | 'stacking'>
 ): PlainObject {
     const {type = 'line', xAxis = {}, yAxis = {}, stacking} = props,
-        {format, decimals} = yAxis,
-        fmtValue = (v: number) => fmtChatUiNumber(v, format, decimals, {asHtml: true}),
+        format = toValidFormat(yAxis.format, 'number', 'number'),
+        fmtValue = (v: number) => fmtChatUiValue(v, format, {output: 'html'}),
         // Axis labels are short, so large values scale to K, M, B or T - tooltips show them in full.
-        fmtAxisValue = (v: number) =>
-            fmtChatUiNumber(v, format, decimals, {asHtml: true, compact: true});
+        fmtAxisValue = (v: number) => fmtChatUiValue(v, format, {output: 'html', compact: true});
 
     return {
         // The card behind the chart supplies the surface.
@@ -92,7 +92,7 @@ export function toHighchartsConfig(
                     // A slice also shows its share of the pie, as its data label does.
                     share =
                         type === 'pie' && isFinite(this.percentage)
-                            ? ` (${fmtChatUiNumber(this.percentage / 100, 'percent', 1, {asHtml: true})})`
+                            ? ` (${fmtChatUiValue(this.percentage / 100, PIE_SHARE_FORMAT, {output: 'html'})})`
                             : '';
                 return (
                     `<span style="color:${this.color}">●</span> ${label}` +
@@ -168,7 +168,7 @@ export function toSeries(
 /**
  * The props of a chart of a view over a frame: the view applied to the rows, then its x column as
  * the axis and its y columns as series - or the series of each value of `groupBy`. A date x column
- * makes a datetime axis.
+ * makes a datetime axis. The values take the view's format, else the first y column's.
  *
  * @throws if the view does not fit the frame's columns - see `findDataViewProblems()`.
  */
@@ -185,8 +185,7 @@ export function toChartProps(frame: ChatDataFrame, view: ChatChartView): ChatUiC
         first = yCols[0],
         yAxis = {
             title: yCols.length === 1 && !groupField ? getLabel(first) : null,
-            format: toNumberFormat(first.format),
-            decimals: isFinite(first.decimals) ? first.decimals : null
+            format: toValidFormat(view.format, 'number', null) ?? toNumberFormat(first.format)
         },
         xAxis = {type: isDatetime ? 'datetime' : 'category', title: getLabel(xCol)} as const;
 
@@ -270,8 +269,7 @@ export function toChartArtifact(props: ChatUiChartSpecProps): {
                 name: `s${idx}`,
                 type: 'number' as const,
                 label: it.name || `Series ${idx + 1}`,
-                format: yAxis.format,
-                decimals: yAxis.decimals
+                format: yAxis.format
             }))
         ],
         rowsByX = new Map<string | number, PlainObject>();
@@ -402,17 +400,16 @@ export function toTimestamp(value: unknown): number {
 //------------------
 const DATE_RE = /^\d{4}-\d{2}-\d{2}$/,
     LINE_TYPES: ChatChartType[] = ['line', 'area'],
-    NUMBER_FORMATS: ChatUiNumberFormat[] = ['number', 'percent', 'currency', 'none'],
+    PIE_SHARE_FORMAT: FormatRef = {name: 'percent', precision: 1},
     INLINE_CHART_ID = 'xh-inline-chart';
 
 function getLabel(column: ChatDataColumn): string {
     return column.label ?? genDisplayName(column.name);
 }
 
-function toNumberFormat(format: string): ChatUiNumberFormat {
-    return NUMBER_FORMATS.includes(format as ChatUiNumberFormat)
-        ? (format as ChatUiNumberFormat)
-        : 'number';
+// The format of a column, if it suits numbers. A column of an artifact may carry any format.
+function toNumberFormat(format: FormatRef): FormatRef {
+    return toValidFormat(format, 'number', 'number');
 }
 
 function toNumber(value: unknown): number {

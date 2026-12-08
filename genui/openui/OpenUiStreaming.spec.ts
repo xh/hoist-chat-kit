@@ -37,7 +37,8 @@ describe('OpenUI Lang streaming', () => {
         'format: {name: "millions", precision: 1, label: true}}, {label: "Rating", value: "A+"}], ' +
         '[@ToAssistant("Show my open trades with Acme Corp.")])\n' +
         'trend = Chart("Monthly revenue", "column", {categories: ["Jan", "Feb", "Mar"]}, ' +
-        '{title: "USD", format: "currency"}, [{name: "Revenue", data: [182000, -205000, 231000]}])';
+        '{title: "USD", format: {name: "number", prefix: "$", precision: 0}}, ' +
+        '[{name: "Revenue", data: [182000, -205000, 231000]}])';
 
     it.each<[string, Partial<OpenUiLangFormatOptions>]>([
         ['with no state', {}],

@@ -5,7 +5,7 @@ import {div, fragment} from '@xh/hoist/cmp/layout';
 import {hoistCmp, type HoistProps, type PlainObject, type HoistModel, uses} from '@xh/hoist/core';
 import {reaction} from '@xh/hoist/mobx';
 import {initTestAppAsync} from '@xh/hoist/test-support';
-import {Formats} from '@xh/hoist/format';
+import type {FormatRef} from '@xh/hoist/format';
 import {LocalDate} from '@xh/hoist/utils/datetime';
 import {
     afterAll,
@@ -23,7 +23,6 @@ import {
     CHAT_DATA_ROW_ID,
     ChatArtifactRegistry,
     type ChatArtifact,
-    type ChatDataUnits,
     ChatUiCatalog,
     type ChatUiDocumentContext,
     type ChatUiDocumentSegment
@@ -35,8 +34,7 @@ import {
     findDateValueProblems,
     inferChartFrame,
     toChartStoreConfig,
-    toEpochFrame,
-    toFormatRef
+    toEpochFrame
 } from './impl/ChatUiChartRows';
 import {
     fromHoistRange,
@@ -45,9 +43,9 @@ import {
     toHoistRange,
     toRebase,
     toSeriesSpecs,
-    toTimeSeriesSpec
+    toTimeSeriesSpec,
+    validateTimeSeriesChartProps
 } from './impl/ChatUiTimeSeriesData';
-import {fmtChatUiNumber} from './ChatUiFormat';
 import {ChatUiChartCardModel} from './impl/ChatUiChartCard';
 import type {ChatUiChartViewModel} from './impl/ChatUiExpandedChart';
 import {chatUiStackSpec} from './ChatUiStack';
@@ -86,8 +84,7 @@ describe('chatUiTimeSeriesChartSpec', () => {
                 'valueLines',
                 'timeBands',
                 'timeMarkers',
-                'filter',
-                'units'
+                'filter'
             ]);
             expect(spec.props.required).toEqual(['data', 'timeField', 'series']);
             expect(spec.dataProps).toEqual([{name: 'data', pageSize: 5000, maxRows: 5000}]);
@@ -100,8 +97,6 @@ describe('chatUiTimeSeriesChartSpec', () => {
                 'side',
                 'title',
                 'format',
-                'decimals',
-                'units',
                 'min',
                 'max',
                 'type'
@@ -294,127 +289,37 @@ describe('chatUiTimeSeriesChartSpec', () => {
             ).toEqual(['ytd', 'all']);
         });
 
-        it('formats axes in the kit vocabulary, with units on all but percent axes', () => {
-            const base = {timeField: 'd', series: ['v']};
-
-            expect(toTimeSeriesSpec({...base, units: 'millions'}).axes).toEqual([
-                {
-                    id: 'main',
-                    format: {name: 'millions', precision: 'auto', labelCls: null, label: true}
-                }
-            ]);
-            expect(
-                toTimeSeriesSpec({
-                    ...base,
-                    units: 'millions',
+        it('passes the format of each axis and series to Hoist as is', () => {
+            const thousands: FormatRef = {name: 'thousands', precision: 1, label: true},
+                spec = toTimeSeriesSpec({
+                    timeField: 'd',
+                    series: ['px', {field: 'vol', pane: 'volume', format: 'quantity'}],
+                    panes: [{id: 'price'}, {id: 'volume'}],
                     axes: [
-                        {id: 'a'},
-                        {id: 'b', format: 'percent', decimals: 1},
-                        {id: 'c', format: 'currency'}
+                        {id: 'px', pane: 'price', format: {name: 'price', prefix: '$'}},
+                        {id: 'vol', pane: 'volume', format: thousands}
                     ]
-                }).axes
-            ).toEqual([
-                {
-                    id: 'a',
-                    format: {name: 'millions', precision: 'auto', labelCls: null, label: true}
-                },
-                {id: 'b', format: {name: 'percent', precision: 1, labelCls: null}},
-                {
-                    id: 'c',
-                    format: {
-                        name: 'millions',
-                        prefix: '$',
-                        precision: 2,
-                        labelCls: null,
-                        label: true
-                    }
-                }
+                });
+
+            expect(spec.axes).toEqual([
+                {id: 'px', pane: 'price', format: {name: 'price', prefix: '$'}},
+                {id: 'vol', pane: 'volume', format: thousands}
             ]);
+            expect(spec.series[1]).toMatchObject({field: 'vol', format: 'quantity'});
+            expect(toTimeSeriesSpec({timeField: 'd', series: ['v']}).axes).toBeUndefined();
         });
 
-        it('gives units to a pane with no declared axis, and a number format to bare decimals', () => {
-            expect(
-                toTimeSeriesSpec({
-                    timeField: 'd',
-                    series: ['px', {field: 'vol', pane: 'volume'}],
-                    panes: [{id: 'price'}, {id: 'volume'}],
-                    axes: [{id: 'px', pane: 'price', format: 'currency'}],
-                    units: 'thousands'
-                }).axes
-            ).toEqual([
-                {
-                    id: 'px',
-                    pane: 'price',
-                    format: {
-                        name: 'thousands',
-                        prefix: '$',
-                        precision: 2,
-                        labelCls: null,
-                        label: true
-                    }
-                },
-                {
-                    id: 'volume',
-                    pane: 'volume',
-                    format: {name: 'thousands', precision: 'auto', labelCls: null, label: true}
-                }
-            ]);
-            expect(
-                toTimeSeriesSpec({timeField: 'd', series: ['v'], axes: [{id: 'a', decimals: 0}]})
-                    .axes
-            ).toEqual([{id: 'a', format: {name: 'number', precision: 0, labelCls: null}}]);
-        });
-
-        it('lets an axis set units of its own, over the units of the chart', () => {
-            expect(
-                toTimeSeriesSpec({
-                    timeField: 'd',
-                    series: ['px', {field: 'vol', pane: 'volume'}],
-                    panes: [{id: 'price'}, {id: 'volume'}],
-                    axes: [
-                        {id: 'px', pane: 'price', format: 'currency', units: 'none'},
-                        {id: 'vol', pane: 'volume', units: 'thousands'}
-                    ],
-                    units: 'millions'
-                }).axes
-            ).toEqual([
-                {
-                    id: 'px',
-                    pane: 'price',
-                    format: {name: 'number', prefix: '$', precision: 2, labelCls: null}
-                },
-                {
-                    id: 'vol',
-                    pane: 'volume',
-                    format: {name: 'thousands', precision: 'auto', labelCls: null, label: true}
-                }
-            ]);
-            expect(
-                toTimeSeriesSpec({
-                    timeField: 'd',
-                    series: ['v'],
-                    axes: [{id: 'a', format: 'percent', units: 'millions'}]
-                }).axes
-            ).toEqual([{id: 'a', format: {name: 'percent', precision: 1, labelCls: null}}]);
-        });
-
-        it('formats currency as the kit formats it elsewhere', () => {
-            const ref = toFormatRef('currency', null, 'none');
-
-            expect(String(Formats.format(-1234.5, ref))).toBe(
-                String(fmtChatUiNumber(-1234.5, 'currency'))
+        it("reports a format that is not a valid number format, with Hoist's check", () => {
+            const errors = validateTimeSeriesChartProps({
+                data: [{d: '2024-01-02', v: 1}],
+                timeField: 'd',
+                series: [{field: 'v', format: {name: 'number', precision: 13 as any}}],
+                axes: [{id: 'main', format: 'dateTime'}]
+            });
+            expect(errors.join('\n')).toContain(
+                "axes[0].format: 'dateTime' is not a number format"
             );
-        });
-
-        // Hoist's chart draws a format ref as Formats' HTML output.
-        it('shows the unit label on an axis scaled by units, as plain text', () => {
-            const fmt = (v: number, units: ChatDataUnits) =>
-                Formats.format(v, toFormatRef('number', 1, units), {output: 'html'});
-
-            expect(fmt(2_500_000, 'millions')).toBe('2.5m');
-            expect(fmt(2_500, 'thousands')).toBe('2.5k');
-            expect(fmt(2_500, 'none')).toBe('2,500.0');
-            expect(fmt(-2_500_000, 'millions')).toBe('-2.5m');
+            expect(errors.join('\n')).toContain('series[0].format.precision');
         });
     });
 

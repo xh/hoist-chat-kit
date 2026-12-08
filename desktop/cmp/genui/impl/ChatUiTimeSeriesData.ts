@@ -36,12 +36,9 @@ import {
     findRepeatedKeyProblems,
     getChartFrameFields,
     getSeriesColumnChecks,
-    isScaled,
     TIME_TYPES,
-    toAxisFormatRef,
     toChartSeriesSpecs,
-    toCheckFields,
-    toFormatRef
+    toCheckFields
 } from './ChatUiChartRows';
 
 /**
@@ -237,8 +234,6 @@ export function validateTimeSeriesChartProps(props: ChatUiTimeSeriesChartSpecPro
 // The model writes no Highcharts options, so a definition that holds any has a problem.
 const NO_HIGHCHARTS = {allowHighchartsConfig: false},
     DATE_RE = /^\d{4}-\d{2}-\d{2}$/,
-    // The id Hoist gives the one pane of a chart that declares none.
-    DEFAULT_PANE_ID = 'main',
     SERIES_KEYS = [
         'name',
         'type',
@@ -249,6 +244,7 @@ const NO_HIGHCHARTS = {allowHighchartsConfig: false},
         'color',
         'colorBy',
         'dashStyle',
+        'format',
         'excludeFromRebase'
     ],
     // Range buttons of the expanded chart, each kept only if the data spans longer.
@@ -263,39 +259,13 @@ const NO_HIGHCHARTS = {allowHighchartsConfig: false},
         '5y': 5 * 366 * DAY_MS
     };
 
-// The value axes with their formats - see `toAxisFormatRef()`. Units scale every axis that is
-// not `percent`: the axis' own units, else the chart's. Hoist adds an axis for each pane with
-// none, which is declared here to give it the chart's units.
+// The value axes as the model wrote them, each with its format as is - Hoist takes the same
+// format references. Null for none, so that Hoist adds one per pane.
 function toAxisSpecs(props: Partial<ChatUiTimeSeriesChartSpecProps>): TimeSeriesAxisSpec[] {
-    const {axes, panes, units} = props,
-        declared = (isArray(axes) ? axes : []).filter(isPlainObject).map(
-            ({format, decimals, units: axisUnits, ...rest}) =>
-                omitBy(
-                    {
-                        ...rest,
-                        format: toAxisFormatRef({format, decimals, units: axisUnits}, units)
-                    },
-                    isNil
-                ) as TimeSeriesAxisSpec
-        );
-    if (!isScaled(units)) return isEmpty(declared) ? null : declared;
-
-    const paneIds = isEmpty(panes) ? [DEFAULT_PANE_ID] : panes.map(it => it.id),
-        withAxis = declared.map(it => (paneIds.includes(it.pane) ? it.pane : paneIds[0])),
-        added = paneIds
-            .filter(id => !withAxis.includes(id))
-            .map(
-                id =>
-                    omitBy(
-                        {
-                            id,
-                            pane: isEmpty(panes) ? null : id,
-                            format: toFormatRef('number', null, units)
-                        },
-                        isNil
-                    ) as TimeSeriesAxisSpec
-            );
-    return [...declared, ...added];
+    const declared = (isArray(props.axes) ? props.axes : [])
+        .filter(isPlainObject)
+        .map(it => omitBy(it, isNil) as TimeSeriesAxisSpec);
+    return isEmpty(declared) ? null : declared;
 }
 
 function isDateText(value: unknown): boolean {

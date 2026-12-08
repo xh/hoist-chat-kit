@@ -3,6 +3,7 @@ import type {ReactElement} from 'react';
 import {CategoryChartModel} from '@xh/hoist/cmp/chart';
 import {div, fragment} from '@xh/hoist/cmp/layout';
 import {hoistCmp, type HoistProps, type PlainObject, type HoistModel, uses} from '@xh/hoist/core';
+import type {FormatRef} from '@xh/hoist/format';
 import {reaction} from '@xh/hoist/mobx';
 import {initTestAppAsync} from '@xh/hoist/test-support';
 import {afterEach, beforeAll, beforeEach, describe, expect, it, onTestFinished, vi} from 'vitest';
@@ -21,7 +22,8 @@ import {
     getCategoryTypeOptions,
     getCategoryFrameFields,
     toCategoryChartSpec,
-    toCategorySeriesSpecs
+    toCategorySeriesSpecs,
+    validateCategoryChartProps
 } from './impl/ChatUiCategoryData';
 import {inferChartFrame, toChartStoreConfig, toEpochFrame} from './impl/ChatUiChartRows';
 import {chatUiCategoryChartView} from './ChatUiCategoryChartView';
@@ -59,8 +61,7 @@ describe('chatUiCategoryChartSpec', () => {
                 'stacking',
                 'axes',
                 'valueLines',
-                'filter',
-                'units'
+                'filter'
             ]);
             expect(spec.props.required).toEqual(['data', 'categoryField', 'series']);
             expect(spec.dataProps).toEqual([{name: 'data', pageSize: 5000, maxRows: 5000}]);
@@ -71,8 +72,6 @@ describe('chatUiCategoryChartSpec', () => {
                 'side',
                 'title',
                 'format',
-                'decimals',
-                'units',
                 'min',
                 'max'
             ]);
@@ -236,65 +235,35 @@ describe('chatUiCategoryChartSpec', () => {
             ).toMatchObject({type: 'bar', stacking: 'percent'});
         });
 
-        it('formats axes in the kit vocabulary, with units on all but percent axes', () => {
-            const base = {categoryField: 'sector', series: ['pnl']};
+        it('passes the format of each axis and series to Hoist as is', () => {
+            const base = {categoryField: 'sector', series: ['pnl']},
+                millions: FormatRef = {name: 'millions', precision: 1, prefix: '$', label: true};
 
             expect(toCategoryChartSpec(base).axes).toBeUndefined();
-            expect(toCategoryChartSpec({...base, units: 'millions'}).axes).toEqual([
-                {
-                    id: 'main',
-                    format: {name: 'millions', precision: 'auto', labelCls: null, label: true}
-                }
+            const spec = toCategoryChartSpec({
+                ...base,
+                series: ['pnl', {field: 'weight', axis: 'pct', format: 'percent'}],
+                axes: [
+                    {id: 'main', format: millions},
+                    {id: 'pct', side: 'right', format: {name: 'percent', precision: 1}}
+                ]
+            });
+            expect(spec.axes).toEqual([
+                {id: 'main', format: millions},
+                {id: 'pct', side: 'right', format: {name: 'percent', precision: 1}}
             ]);
-            expect(
-                toCategoryChartSpec({
-                    ...base,
-                    units: 'millions',
-                    axes: [
-                        {id: 'main', format: 'currency'},
-                        {id: 'pct', side: 'right', format: 'percent', decimals: 1},
-                        {id: 'count', units: 'none', decimals: 0}
-                    ]
-                }).axes
-            ).toEqual([
-                {
-                    id: 'main',
-                    format: {
-                        name: 'millions',
-                        prefix: '$',
-                        precision: 2,
-                        labelCls: null,
-                        label: true
-                    }
-                },
-                {id: 'pct', side: 'right', format: {name: 'percent', precision: 1, labelCls: null}},
-                {id: 'count', format: {name: 'number', precision: 0, labelCls: null}}
-            ]);
+            expect(spec.series[1]).toMatchObject({field: 'weight', format: 'percent'});
         });
 
-        it('lets an axis set units of its own, with no units on the chart', () => {
-            expect(
-                toCategoryChartSpec({
-                    categoryField: 'sector',
-                    series: ['pnl', {field: 'mv', axis: 'mv'}],
-                    axes: [
-                        {id: 'main', format: 'currency'},
-                        {id: 'mv', format: 'currency', units: 'thousands'}
-                    ]
-                }).axes
-            ).toEqual([
-                {id: 'main', format: {name: 'number', prefix: '$', precision: 2, labelCls: null}},
-                {
-                    id: 'mv',
-                    format: {
-                        name: 'thousands',
-                        prefix: '$',
-                        precision: 2,
-                        labelCls: null,
-                        label: true
-                    }
-                }
-            ]);
+        it("reports a format that is not a valid number format, with Hoist's check", () => {
+            const errors = validateCategoryChartProps({
+                data: [{sector: 'Tech', pnl: 1}],
+                categoryField: 'sector',
+                series: [{field: 'pnl', format: 'date'}],
+                axes: [{id: 'main', format: {name: 'millions', precision: 13 as any}}]
+            });
+            expect(errors.join('\n')).toContain('axes[0].format.precision');
+            expect(errors.join('\n')).toContain("series[0].format: 'date' is not a number format");
         });
 
         it('offers the types that fit the series, and its own', () => {
@@ -428,7 +397,7 @@ describe('chatUiCategoryChartSpec', () => {
                     ...inlineProps(),
                     series: ['pnl', {field: 'ret', type: 'line', axis: 'pct'}],
                     axes: [
-                        {id: 'main', format: 'currency'},
+                        {id: 'main', format: {name: 'number', prefix: '$'}},
                         {id: 'pct', side: 'right', format: 'percent'}
                     ]
                 })
