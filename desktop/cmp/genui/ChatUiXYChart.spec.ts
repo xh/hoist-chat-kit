@@ -197,6 +197,11 @@ describe('chatUiXYChartSpec', () => {
             expect(screen.queryByText('Nothing to chart')).toBeNull();
         });
 
+        it('names the chart by its type while it builds', () => {
+            renderInHost(chatUiXYChart({...inlineProps(), title: undefined, isPartial: true}));
+            expect(screen.getByRole('status').textContent).toContain('Building scatter chart…');
+        });
+
         it('splits a series by a column, and sizes bubbles by a column', () => {
             const models = trackChartModels();
             renderInHost(

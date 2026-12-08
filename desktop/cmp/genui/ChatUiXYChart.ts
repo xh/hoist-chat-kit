@@ -479,7 +479,7 @@ function cardFrame(impl: ChatUiXYChartLocalModel, title: string, height: number)
         title,
         height,
         icon: Icon.chartLine(),
-        noun: 'XY chart',
+        noun,
         meta: null,
         ariaLabel: getChartAriaLabel(title, noun, impl.seriesCount),
         renderChart: () => xyChart({model: chartModel}),
