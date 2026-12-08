@@ -2,11 +2,19 @@ import {act, fireEvent, render, screen, within} from '@testing-library/react';
 import type {ReactElement} from 'react';
 import {GridModel} from '@xh/hoist/cmp/grid';
 import {div, fragment} from '@xh/hoist/cmp/layout';
-import {hoistCmp, type HoistProps, uses} from '@xh/hoist/core';
+import {hoistCmp, type HoistProps, type PlainObject, uses} from '@xh/hoist/core';
 import {initTestAppAsync} from '@xh/hoist/test-support';
 import {afterEach, beforeAll, beforeEach, describe, expect, it, onTestFinished, vi} from 'vitest';
 import {ChatModel, ChatSidePanelModel, type ChatTableRequest} from '../../../core';
-import {type ChatArtifact, ChatArtifactRegistry, type ChatDataSource} from '../../../genui';
+import {
+    type ChatArtifact,
+    ChatArtifactRegistry,
+    type ChatDataLoadSpec,
+    type ChatDataSource,
+    ChatUiCatalog,
+    type ChatUiDocumentContext,
+    toChatUiDocument
+} from '../../../genui';
 import {ScriptedChatTransport} from '../../../transport';
 import {ChatUiGrid, chatUiGrid, type ChatUiGridColumn, chatUiGridSpec} from './ChatUiGrid';
 
@@ -164,22 +172,61 @@ describe('ChatUiGrid', () => {
             expect(sidePanel.request).toBeNull();
             expect(document.querySelector('.xh-chat-ui-expand-dialog')).toBeTruthy();
         });
+    });
 
-        it('names the chat registry and the view for a table by reference', () => {
-            const sidePanel = createSidePanel(),
-                registry = createRegistry(artifact(40)),
-                view = {sortBy: 'qty|desc', columns: ['symbol', 'qty']};
-            renderInChat(
-                chatUiGrid({
-                    title: 'Positions',
-                    dataHandle: registry.getHandle('pos', {pageSize: 1000}),
-                    registry,
-                    view
-                }),
-                {sidePanel}
+    describe('by reference', () => {
+        beforeEach(() => vi.stubGlobal('IntersectionObserver', undefined));
+
+        it('loads the first preview columns of the view, in its sort, and says so', async () => {
+            const {source, container} = renderRef({
+                data: 'pos',
+                columns: ['qty', 'symbol', 'desk', 'price', 'date', 'open', 'book', 'trader'],
+                sortBy: 'qty|desc'
+            });
+
+            await vi.waitFor(() =>
+                expect(footerText(container)).toBe(
+                    'Showing 8 of 1,240 rows · Sorted by Qty · 6 of 8 columns'
+                )
             );
+            expect(source.specs).toMatchObject([
+                {
+                    columns: ['symbol', 'desk', 'qty', 'price', 'date', 'open'],
+                    offset: 0,
+                    limit: 8,
+                    sortBy: ['qty|desc']
+                }
+            ]);
+            expect(container.querySelector('thead th').textContent).toBe('Qty');
+            expect(container.querySelector('tbody td').textContent).toBe('123,900');
+        });
 
-            fireEvent.click(screen.getByRole('button', {name: 'View Full Table'}));
+        it('counts the rows a filter keeps', async () => {
+            const {container} = renderRef(
+                {data: 'pos', filter: [{field: 'qty', op: 'lt', value: 1000}]},
+                {totalRows: 30}
+            );
+            await vi.waitFor(() =>
+                expect(footerText(container)).toBe('Showing 8 of 10 matching rows · 6 of 8 columns')
+            );
+        });
+
+        it('says what a top kept', async () => {
+            const {container} = renderRef({data: 'pos', sortBy: 'qty|desc', top: 20});
+            await vi.waitFor(() =>
+                expect(footerText(container)).toBe(
+                    'Showing 8 of 20 rows · Top 20 by Qty · 6 of 8 columns'
+                )
+            );
+        });
+
+        it('opens the full grid with the chat registry and the view', async () => {
+            const sidePanel = createSidePanel(),
+                view = {sortBy: 'qty|desc', columns: ['symbol', 'qty']},
+                {registry} = renderRef({title: 'Positions', data: 'pos', ...view}, {sidePanel});
+
+            fireEvent.click(await screen.findByRole('button', {name: 'View Full Table'}));
+
             expect(sidePanel.request).toEqual({
                 type: 'table',
                 artifactId: 'pos',
@@ -188,86 +235,74 @@ describe('ChatUiGrid', () => {
                 title: 'Positions'
             });
         });
-    });
 
-    describe('by reference', () => {
-        it('applies the view to the first page, and counts the whole result', async () => {
-            const registry = createRegistry(artifact(1240), {source: pageSource(1240)});
-            await registry.loadRangeAsync('pos', 0, 1000);
-            const {container} = renderInChat(
-                chatUiGrid({
-                    dataHandle: registry.getHandle('pos', {pageSize: 1000}),
-                    registry,
-                    view: {columns: ['qty', 'symbol']}
-                })
-            );
+        it('says why it cannot expand when the full plan is refused, and cannot download', async () => {
+            ChatUiGrid.defaults.maxRows = 1000;
+            const {container} = renderRef({title: 'Positions', data: 'pos'}, {sorts: false});
 
-            expect(footerText(container)).toBe('Showing 8 of 1,240 rows · 2 of 8 columns');
-            expect(container.querySelector('thead th').textContent).toBe('Qty');
+            await screen.findByText('This result has 1,240 rows, and tables load up to 1,000.');
+            expect(container.querySelectorAll('tbody tr')).toHaveLength(8);
+            expect(screen.queryByRole('button', {name: 'View Full Table'})).toBeNull();
+            expect(screen.queryByRole('button', {name: 'Expand Positions'})).toBeNull();
+            expect(downloadButton('Positions').disabled).toBe(true);
         });
 
-        it('offers Retry for rows that failed to load, and keeps the counts it knows', async () => {
-            const loadAsync = vi.fn().mockRejectedValue(new Error('503')),
-                registry = createRegistry(artifact(1240), {source: {loadAsync}});
-            await registry.loadRangeAsync('pos', 0, 1000).catch(() => null);
-            const {container} = renderInChat(
-                chatUiGrid({
-                    title: 'Positions',
-                    dataHandle: registry.getHandle('pos', {pageSize: 1000}),
-                    registry
-                })
-            );
+        it('expands to a paged full grid, but cannot download one', async () => {
+            ChatUiGrid.defaults.maxRows = 1000;
+            renderRef({title: 'Positions', data: 'pos'});
 
-            expect(screen.getByText('Preview unavailable')).toBeTruthy();
-            fireEvent.click(screen.getByRole('button', {name: 'Retry'}));
-            expect(loadAsync).toHaveBeenCalledTimes(2);
-            expect(container.querySelector('.xh-chat-ui-grid__reserved')).toBeTruthy();
+            expect(await screen.findByRole('button', {name: 'View Full Table'})).toBeTruthy();
+            expect(downloadButton('Positions').disabled).toBe(true);
         });
 
-        it('offers no Retry for an artifact that is gone', () => {
-            const registry = createRegistry();
-            renderInChat(
-                chatUiGrid({
-                    title: 'Positions',
-                    dataHandle: registry.getHandle('gone', {pageSize: 1000}),
-                    registry
-                })
+        it('plans with the row limit of ChatUiGrid.defaults, read as it renders', async () => {
+            const spec = chatUiGridSpec({byReference: true});
+            expect(spec.props.required).toEqual(['data']);
+            expect(Object.keys(spec.props.properties)).toEqual(
+                expect.arrayContaining(['data', 'columns', 'sortBy', 'filter', 'top'])
             );
+            expect(spec.dataProps).toEqual([
+                {name: 'data', consumer: 'previewGrid', maxRows: 50_000}
+            ]);
+
+            // An app may set the defaults after it builds its catalog.
+            ChatUiGrid.defaults.maxRows = 100;
+            expect(spec.dataProps).toEqual([{name: 'data', consumer: 'previewGrid', maxRows: 100}]);
+            renderRef({data: 'pos', sortBy: 'qty'}, {sorts: false});
+            await screen.findByText(
+                'This result has 1,240 rows, and tables load up to 100. Its source cannot sort it.'
+            );
+        });
+
+        it('offers Retry for rows that failed to load', async () => {
+            const {source, container} = renderRef({title: 'Positions', data: 'pos'}, {fail: true});
+
+            fireEvent.click(await screen.findByRole('button', {name: 'Retry'}));
+
+            await vi.waitFor(() => expect(container.querySelectorAll('tbody tr')).toHaveLength(8));
+            expect(source.specs).toHaveLength(2);
+        });
+
+        it('offers no Retry for an artifact that is gone', async () => {
+            renderRef({title: 'Positions', data: 'gone'});
 
             expect(
-                screen.getByText('The data for this table is no longer available.')
+                await screen.findByText('The data for this table is no longer available.')
             ).toBeTruthy();
             expect(screen.queryByRole('button', {name: 'Retry'})).toBeNull();
         });
 
-        it('says so when the view names a column the result does not have', () => {
-            const registry = createRegistry(artifact(10, true));
-            renderInChat(
-                chatUiGrid({
-                    dataHandle: registry.getHandle('pos', {pageSize: 1000}),
-                    registry,
-                    view: {columns: ['nope']}
-                })
-            );
+        it('says so when the view names a column the result does not have', async () => {
+            const {source} = renderRef({data: 'pos', columns: ['nope']});
+
             expect(
-                screen.getByText('This table names a column that its result does not have.')
+                await screen.findByText(
+                    "The view does not fit its result: columns[0]: unknown column 'nope'."
+                )
             ).toBeTruthy();
             expect(screen.queryByRole('button', {name: 'Retry'})).toBeNull();
+            expect(source.specs).toHaveLength(0);
         });
-    });
-
-    it('takes an artifact id and a view by reference, and loads a full page for the preview', () => {
-        const spec = chatUiGridSpec({byReference: true});
-        expect(spec.props.required).toEqual(['data']);
-        expect(Object.keys(spec.props.properties)).toEqual(
-            expect.arrayContaining(['data', 'columns', 'sortBy', 'filter', 'top'])
-        );
-        expect(spec.props.properties).not.toHaveProperty('units');
-        expect(spec.dataProps).toEqual([{name: 'data', pageSize: 1000}]);
-
-        // An app may set the defaults after it builds its catalog.
-        ChatUiGrid.defaults.pageSize = 250;
-        expect(spec.dataProps).toEqual([{name: 'data', pageSize: 250}]);
     });
 
     it('keeps one resize observer as its rows stream', () => {
@@ -383,13 +418,63 @@ function artifact(totalRows: number, inline = false): ChatArtifact {
     };
 }
 
-function pageSource(totalRows: number): ChatDataSource {
-    return {
-        loadAsync: async ({offset, limit}) => {
-            const all = rows(totalRows);
-            return {columns: [], rows: all.slice(offset, offset + limit), totalRows};
+interface FakeSource extends ChatDataSource {
+    specs: ChatDataLoadSpec[];
+}
+
+/** A source over the rows of `rows()`, which sorts by qty if `sorts`, and may fail once. */
+function fakeSource(totalRows: number, opts: {sorts?: boolean; fail?: boolean}): FakeSource {
+    let fail = !!opts.fail;
+    const ret: FakeSource = {
+        specs: [],
+        sorts: opts.sorts ?? true,
+        loadAsync: async spec => {
+            ret.specs.push(spec);
+            if (fail) {
+                fail = false;
+                throw new Error('503');
+            }
+            const all = rows(totalRows),
+                sorted = spec.sortBy[0] === 'qty|desc' ? [...all].reverse() : all;
+            return {
+                columns: artifact(0).columns,
+                rows: sorted.slice(spec.offset, spec.offset + spec.limit),
+                totalRows
+            };
         }
     };
+    return ret;
+}
+
+/** Render a table by reference, through a catalog, over an artifact of 1,240 rows by default. */
+function renderRef(
+    props: PlainObject,
+    opts: {
+        totalRows?: number;
+        sorts?: boolean;
+        fail?: boolean;
+        sidePanel?: ChatSidePanelModel;
+    } = {}
+) {
+    const source = fakeSource(opts.totalRows ?? 1240, opts),
+        registry = createRegistry(artifact(opts.totalRows ?? 1240), {source}),
+        catalog = new ChatUiCatalog({
+            components: [chatUiGridSpec({byReference: true})],
+            artifacts: () => registry
+        }),
+        doc = toChatUiDocument('grid', props),
+        context: ChatUiDocumentContext = {
+            chatModel: null,
+            messageId: 'm1',
+            part: {type: 'data', id: 'd1', dataType: 'xh.chat.ui', data: null},
+            isPartial: false
+        },
+        result = renderInChat(fragment(catalog.renderDocument(doc, context)), opts);
+    return {...result, source, registry};
+}
+
+function downloadButton(title: string): HTMLButtonElement {
+    return screen.getByRole('button', {name: `Download ${title}`}) as HTMLButtonElement;
 }
 
 function createRegistry(

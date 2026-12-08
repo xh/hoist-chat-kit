@@ -1662,7 +1662,10 @@ const chatUiComponent = hoistCmp.factory<ChatUiComponentProps>({
             props = localProps
                 ? {...node.props, ...omit(localProps, Object.keys(bindings))}
                 : node.props,
-            dataProps = getDataProps(spec).filter(it => isString(props[it.name]) && props[it.name]),
+            // A reference prop with a consumer loads through `useChatDataLoad()`, so has no handle.
+            dataProps = getDataProps(spec).filter(
+                it => !it.consumer && isString(props[it.name]) && props[it.name]
+            ),
             handles: Record<string, ChatDataHandle> = {};
 
         dataProps.forEach(({name, pageSize = DEFAULT_PAGE_SIZE, maxRows}) => {
