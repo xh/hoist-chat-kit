@@ -139,7 +139,9 @@ describe('ChatUiTableView', () => {
             fireEvent.click(exportButton());
 
             await vi.waitFor(() => expect(exportAsync).toHaveBeenCalledOnce());
-            expect(exportAsync).toHaveBeenCalledWith({filename: 'Positions'});
+            expect((exportAsync.mock.contexts[0] as GridModel).exportOptions).toEqual({
+                filename: 'Positions'
+            });
             expect(loadAsync).toHaveBeenCalledOnce();
         });
 
@@ -244,6 +246,75 @@ describe('ChatUiTableView', () => {
             await vi.waitFor(() => expect(screen.queryByText(/Sorted by/)).toBeNull());
             await screen.findByText('Browsing 2,500 rows · Loaded 1,000');
             expect((loadData.mock.contexts.at(-1) as GridModel).sortBy).toEqual([]);
+        });
+    });
+
+    describe('fullGridConfig', () => {
+        it("merges the app's config over the kit's, as a context menu and export options", async () => {
+            const loadData = spyOnLoadData(),
+                openTrade = {text: 'Open Trade', actionFn: () => {}};
+            ChatUiGrid.defaults.fullGridConfig = {
+                contextMenu: ['copyCell', openTrade],
+                exportOptions: {type: 'csv'},
+                emptyText: 'Nothing here.'
+            };
+            const {request} = setup(10);
+            renderInHost(chatUiTableView({request: {...request, title: 'Positions'}}));
+            await screen.findByText('10 rows');
+
+            const gridModel = loadData.mock.contexts[0] as GridModel;
+            expect(gridModel.contextMenu).toEqual(['copyCell', openTrade]);
+            expect(gridModel.exportOptions).toEqual({filename: 'Positions', type: 'csv'});
+            expect(gridModel.emptyText).toBe('Nothing here.');
+            expect(gridModel.enableExport).toBe(true);
+        });
+
+        it('takes a function of the request, the artifact and the plan', async () => {
+            const loadData = spyOnLoadData(),
+                fullGridConfig = vi.fn(() => ({exportOptions: {filename: 'Book'}}));
+            ChatUiGrid.defaults.fullGridConfig = fullGridConfig;
+            const {request} = setup(10);
+            renderInHost(chatUiTableView({request}));
+            await screen.findByText('10 rows');
+
+            expect(fullGridConfig).toHaveBeenCalledWith(
+                expect.objectContaining({
+                    request,
+                    artifact: expect.objectContaining({id: 'pos'}),
+                    plan: expect.objectContaining({type: 'complete'})
+                })
+            );
+            expect((loadData.mock.contexts[0] as GridModel).exportOptions).toEqual({
+                filename: 'Book'
+            });
+        });
+
+        it('keeps the keys the load rule owns, so a paged grid sorts by source and never exports', async () => {
+            Object.assign(ChatUiGrid.defaults, {maxRows: 2000, pageSize: 1000});
+            const loadData = spyOnLoadData();
+            ChatUiGrid.defaults.fullGridConfig = {
+                externalSort: false,
+                enableExport: true,
+                sortBy: 'desk',
+                contextMenu: ['copyCell', 'export']
+            };
+            const {request} = setup(2500, {}, {sorts: true});
+            renderInHost(chatUiTableView({request}));
+            await screen.findByText('Browsing 2,500 rows · Loaded 1,000');
+
+            const gridModel = loadData.mock.contexts[0] as GridModel;
+            expect(gridModel.externalSort).toBe(true);
+            expect(gridModel.enableExport).toBe(false);
+            expect(gridModel.sortBy).toEqual([]);
+            expect(screen.queryByRole('button', {name: 'Export'})).toBeNull();
+        });
+
+        it('hides Export when the app turns export off', async () => {
+            ChatUiGrid.defaults.fullGridConfig = {enableExport: false};
+            const {request} = setup(10);
+            renderInHost(chatUiTableView({request}));
+            await screen.findByText('10 rows');
+            expect(screen.queryByRole('button', {name: 'Export'})).toBeNull();
         });
     });
 

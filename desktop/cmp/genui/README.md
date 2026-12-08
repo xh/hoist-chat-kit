@@ -298,6 +298,23 @@ result, against `ChatUiGrid.defaults.maxRows`:
 The full grid's column widths fit the rows on screen. A longer value further down shows cut off,
 with its full value in a tooltip, and the column menu's autosize widens the column.
 
+To change the full grid, set `ChatUiGrid.defaults.fullGridConfig` to a partial Hoist
+`GridConfig`, or to a function of the request, the artifact and the plan that returns one. The kit
+merges it over its own config:
+
+```typescript
+ChatUiGrid.defaults.fullGridConfig = ({request}) => ({
+    contextMenu: ['copyCell', openTradeAction, '-', 'colChooser', 'autosizeColumns'],
+    exportOptions: {filename: `${request.title ?? 'Positions'} export`}
+});
+```
+
+The app can set any key, such as `contextMenu`, `colChooserModel`, `autosizeOptions`, `emptyText`,
+`selModel` or `exportOptions`. Its `exportOptions` merge over the kit's, which keep the table's
+title as the filename. The kit keeps the keys the load rule owns: `store`, `columns`, `sortBy` and
+`externalSort`. A grid that pages never exports, whatever the config says. Set `enableExport:
+false` to hide Export on every full grid.
+
 The model's view must fit the result. Over the limit, it takes a sort from a source that sorts, a
 top within the limit, or both, and never a filter. See
 [Tell the model what a result allows](../../../genui/README.md#tell-the-model-what-a-result-allows).
@@ -999,6 +1016,7 @@ const catalog = new ChatUiCatalog({components});
 | `ChatUiGrid.defaults.previewRows` | 8 | Most rows the preview shows, and all a card by reference loads |
 | `ChatUiGrid.defaults.previewColumns` | 6 | Most columns the preview shows. A card by reference loads the first this many of the view. |
 | `ChatUiGrid.defaults.pageSize` | 1,000 | Rows per page of a full grid that pages a result over `maxRows` |
+| `ChatUiGrid.defaults.fullGridConfig` | null | A partial Hoist `GridConfig` for the full grid, or a function of the request, the artifact and the plan that returns one, merged over the kit's own. See [Show a table by reference](#show-a-table-by-reference). |
 | `ChatUiChart.defaults.maxRows` | 5,000 | Most rows a chart by reference loads, for the chart, the time series chart and the category chart, in the card and expanded. Set it before you build the catalog, which states it in its prompt. |
 | `ChatUiChart.defaults.maxInlineSeries` | 5 | Most series an inline chart draws |
 | `ChatUiChart.defaults.maxInlinePoints` | 500 | Most points per series an inline chart draws, sampled evenly |

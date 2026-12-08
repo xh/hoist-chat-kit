@@ -1,3 +1,7 @@
+import type {GridConfig} from '@xh/hoist/cmp/grid';
+import type {ChatTableRequest} from '../../../core';
+import type {ChatArtifact, ChatLoadPlan} from '../../../genui';
+
 /** Options shared by the factories of the built-in generative UI components. */
 export interface ChatUiSpecOptions {
     /**
@@ -40,6 +44,30 @@ export interface ChatUiGridDefaults {
 
     /** Rows per page of a full grid that pages a result over `maxRows`. Default 1,000. */
     pageSize: number;
+
+    /**
+     * Config for the full grid's Hoist `GridModel`, merged over the kit's own: a partial
+     * `GridConfig`, or a function of the request, the artifact and the plan that returns one. Read
+     * as each full grid builds its model. Default null.
+     *
+     * The app can set any key, such as `contextMenu`, `colChooserModel`, `autosizeOptions`,
+     * `emptyText`, `selModel` or `exportOptions`, which merge over the kit's, so its filename
+     * stays unless the app sets one. The kit keeps the keys the load rule owns: `store`,
+     * `columns`, `sortBy` and `externalSort`, and `enableExport` false for a grid that pages.
+     */
+    fullGridConfig: Partial<GridConfig> | ((context: ChatUiFullGridContext) => Partial<GridConfig>);
+}
+
+/** Passed to a `ChatUiGrid.defaults.fullGridConfig` function. */
+export interface ChatUiFullGridContext {
+    /** The table request the full grid shows. */
+    request: ChatTableRequest;
+
+    /** The artifact it shows. */
+    artifact: ChatArtifact;
+
+    /** The plan of its load - `paged` for a grid that pages. */
+    plan: ChatLoadPlan;
 }
 
 /** App-wide settings of the chart - see `ChatUiChart.defaults`. */

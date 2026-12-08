@@ -34,3 +34,5 @@
   columns, row count and the views it allows.
 * A component or document call whose view of an artifact cannot show now fails at `execute` with the
   reason, so the model can correct it.
+* Added `ChatUiGrid.defaults.fullGridConfig`, a partial Hoist `GridConfig` or a function that
+  returns one, merged over the full grid's own config, such as its context menu and export options.

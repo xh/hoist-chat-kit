@@ -1,4 +1,4 @@
-import {isEmpty, isEqual, isString, keyBy, omit} from 'lodash';
+import {isEmpty, isEqual, isFunction, isString, keyBy, omit} from 'lodash';
 import type {ReactNode} from 'react';
 import {errorMessage} from '@xh/hoist/cmp/error';
 import {grid, GridModel, type GridSorterSpec} from '@xh/hoist/cmp/grid';
@@ -103,7 +103,7 @@ export const [ChatUiTableView, chatUiTableView] = hoistCmp.withFactory<ChatUiTab
                           text: `Columns ${impl.visibleColumnCount} of ${impl.columns.length}`
                       })
                     : null,
-                gridModel && !isPaged
+                gridModel?.enableExport
                     ? exportButton({
                           text: 'Export',
                           disabled: load.state !== 'ready',
@@ -347,11 +347,9 @@ class ChatUiTableViewLocalModel extends HoistModel {
 
     /** Export the grid's rows, which are the whole result for a grid that does not page. */
     async exportAsync() {
-        const {gridModel, request} = this;
+        const {gridModel} = this;
         try {
-            await gridModel
-                .exportAsync({filename: request.title || 'Chat data'})
-                .linkTo(this.exportTask);
+            await gridModel.exportAsync().linkTo(this.exportTask);
         } catch (e) {
             XH.handleException(e, {title: 'Export failed'});
         }
@@ -370,8 +368,25 @@ class ChatUiTableViewLocalModel extends HoistModel {
         if (!artifact || !this.load.plan) return;
 
         const visibleCount = getViewColumns(artifact.columns, this.view).length,
-            visibleKeys = columns.slice(0, visibleCount).map(it => it.key);
+            visibleKeys = columns.slice(0, visibleCount).map(it => it.key),
+            {fullGridConfig} = CHAT_UI_GRID_DEFAULTS,
+            appConfig =
+                (isFunction(fullGridConfig)
+                    ? fullGridConfig({request, artifact, plan: this.load.plan})
+                    : fullGridConfig) ?? {};
         this.gridModel = new GridModel({
+            colChooserModel: true,
+            enableExport: true,
+            // An empty result must say so, as nothing else in the chat would.
+            emptyText: 'No rows.',
+            // Columns have no set widths, so the grid sizes them to their content as rows arrive.
+            // Only the rows on screen, as sizing every row of a large result takes seconds.
+            autosizeOptions: {mode: 'managed', renderedRowsOnly: true},
+            // No export in the menu, as a paged grid's export would skip the pages not loaded.
+            contextMenu: ['copyCell', '-', 'colChooser', 'autosizeColumns'],
+            ...appConfig,
+            exportOptions: {filename: request.title || 'Chat data', ...appConfig.exportOptions},
+            // The load rule owns these, so the app's config cannot change them.
             xhImpl: true,
             store: {idSpec: CHAT_DATA_ROW_ID, fields: toGridFieldSpecs(columns)},
             columns: toGridColumnSpecs(columns, visibleKeys).map(it =>
@@ -380,16 +395,7 @@ class ChatUiTableViewLocalModel extends HoistModel {
             ),
             sortBy: this.getSorter(),
             externalSort: isPaged,
-            colChooserModel: true,
-            enableExport: !isPaged,
-            exportOptions: {filename: request.title || 'Chat data'},
-            // An empty result must say so, as nothing else in the chat would.
-            emptyText: 'No rows.',
-            // Columns have no set widths, so the grid sizes them to their content as rows arrive.
-            // Only the rows on screen, as sizing every row of a large result takes seconds.
-            autosizeOptions: {mode: 'managed', renderedRowsOnly: true},
-            // No export in the menu, as a paged grid's export would skip the pages not loaded.
-            contextMenu: ['copyCell', '-', 'colChooser', 'autosizeColumns']
+            ...(isPaged ? {enableExport: false} : {})
         });
         this.gridModel.loadData(this.records);
     }
