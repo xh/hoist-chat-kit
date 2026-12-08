@@ -209,6 +209,24 @@ describe('OpenUI Lang prompt for the built-in components', () => {
             expect(prompt).toContain('use sample data');
             expect(prompt).toContain('AnyComp([children], "row")');
         });
+
+        it('defines the format types under the heading, or at the top, if the intro line changed', () => {
+            const intro = 'Arguments marked with ? are optional.',
+                reworded = rewriteStock(FORMATS.plain, stock =>
+                    stock.replace(intro, 'Optional arguments end with ?.')
+                );
+            expect(reworded.missing).toEqual([expect.stringContaining(intro)]);
+            expect(reworded.prompt).toContain(
+                '## Component Signatures\nTypes named in the signatures:\nNumberFormat = '
+            );
+
+            const noHeading = rewriteStock(FORMATS.plain, stock =>
+                stock
+                    .replace(intro, 'Optional arguments end with ?.')
+                    .replace('## Component Signatures', '## Calls')
+            );
+            expect(noHeading.prompt).toMatch(/^Types named in the signatures:\nNumberFormat = /);
+        });
     });
 
     describe('data by reference', () => {

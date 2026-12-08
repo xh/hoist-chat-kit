@@ -459,6 +459,23 @@ describe('toOpenUiLibrary', () => {
         ).toThrow(`'stack'`);
     });
 
+    it('throws when a component name or an alias is a type name of the prompt', () => {
+        ['ActionExpression', 'NumberFormat', 'DateFormat', 'Format'].forEach(type => {
+            expect(() =>
+                toOpenUiLibrary(createCatalog(), {
+                    root: 'Stack',
+                    componentName: spec => (spec.name === 'Metric' ? type : spec.name)
+                })
+            ).toThrow(`OpenUI name '${type}'`);
+            expect(() =>
+                toOpenUiLibrary(createCatalog(), {
+                    root: 'Stack',
+                    componentAliases: {[type]: 'Metric'}
+                })
+            ).toThrow(`OpenUI alias '${type}'`);
+        });
+    });
+
     it('throws when a component name is a call of OpenUI Lang itself', () => {
         expect(() =>
             toOpenUiLibrary(createCatalog(), {

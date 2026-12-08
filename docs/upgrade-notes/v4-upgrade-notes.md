@@ -358,6 +358,10 @@ format concepts are gone:
 - Date axes take a date format: `timeFormat` and `timeAxisFormat` on a time series chart,
   `categoryFormat` on a category chart, and `xAxis.format` on the inline chart. Each is new and
   optional, so no code needs to change.
+- An OpenUI signature names the type of a format prop: `NumberFormat`, `DateFormat`, or `Format`
+  for either. The kit's own prompt defines each name. A server that writes its own prompt from
+  `toExport().formats.openui.components` must also write the definitions in `types`, one line per
+  name, such as `NumberFormat = ...`.
 - `ChatUiNumberFormat`, `CHAT_UI_NUMBER_FORMAT_SCHEMA`, `CHAT_UI_DECIMALS_SCHEMA`,
   `fmtChatUiNumber()`, `getNumberFormatOptions()` and `ChatDataUnits` are gone, with no aliases.
   Use `chatUiFormatSchema()` and `fmtChatUiValue()`, now in `@xh/hoist-chat-kit/genui`.

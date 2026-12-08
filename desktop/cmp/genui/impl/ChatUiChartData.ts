@@ -60,8 +60,11 @@ export function toHighchartsConfig(
         // Axis labels are short, so large values scale to K, M, B or T - tooltips show them in full.
         fmtAxisValue = (v: number) => fmtChatUiValue(v, format, {output: 'html', compact: true}),
         // A date format of a datetime axis. Without one, Highcharts labels the axis and the
-        // tooltip by the zoom level.
-        timeFormat = xAxis.type === 'datetime' ? toValidFormat(xAxis.format, 'date', null) : null,
+        // tooltip by the zoom level. A pie has no axis: its tooltip names the slice.
+        timeFormat =
+            type !== 'pie' && xAxis.type === 'datetime'
+                ? toValidFormat(xAxis.format, 'date', null)
+                : null,
         fmtTime = (ms: number) => fmtChatUiValue(ms, timeFormat, {type: 'date', output: 'html'}),
         // A line of the tooltip: the point's series and value. The header over the points names
         // the category, the time or the slice. The name reaches Highcharts escaped - see

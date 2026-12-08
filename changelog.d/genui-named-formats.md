@@ -15,6 +15,9 @@
 * Result tables show negatives with a minus sign unless the format sets `ledger: true`.
 * Stored replies that use `currency`, `none`, `decimals` or `units` fail validation and show as
   fallbacks.
+* The OpenUI signatures in `toExport().formats.openui.components` name the format types
+  `NumberFormat`, `DateFormat` and `Format`. A server that writes its own prompt from them must
+  also write the definitions in `types`.
 
 ### 🎁 New Features
 
@@ -27,5 +30,6 @@
 * Date axes now take a date format: `timeFormat` and `timeAxisFormat` on time series charts,
   `categoryFormat` on category charts, and `xAxis.format` on the inline chart.
 * The OpenUI prompt names the type of a format prop, such as `NumberFormat`, and defines each name
-  once, ahead of the signatures. This makes the prompt about 10% shorter for every built-in
-  component. `OpenUiLibrary` and the format's export add `types`, the definition of each name.
+  once, ahead of the signatures. The prompt of a catalog of every built-in component drops from
+  30,797 to 27,713 characters. `OpenUiLibrary` and the format's export add `types`, the
+  definition of each name.

@@ -140,6 +140,12 @@ describe('toHighchartsConfig', () => {
         check({type: 'datetime', format: 'percent'});
         check({type: 'category', format: 'date'});
     });
+
+    it('leaves the tooltip of a pie to name its slice, whatever its x-axis', () => {
+        const config = toHighchartsConfig({type: 'pie', xAxis: {type: 'datetime', format: 'date'}});
+        expect(config.xAxis.labels).toBeUndefined();
+        expect(config.tooltip.formatter).toBeUndefined();
+    });
 });
 
 describe('toSeries', () => {

@@ -450,7 +450,7 @@ The kit also replaces single lines of lang-core's other sections:
 | Line | The kit writes |
 |------|----------------|
 | Arguments by position, in Syntax Rules | The root with the values of its `example`, right and then wrong, such as `Stack([children], "column", "medium")` |
-| The intro line, in Component Signatures | The same line, then the format types that the signatures name, such as `NumberFormat = "number" \| ...`. No types where no prop takes a format |
+| The intro line, in Component Signatures | The same line, then the format types that the signatures name, such as `NumberFormat = "number" \| ...`. If lang-core changes the line, the types go under the heading. No types where no prop takes a format |
 | The types of action props, in Component Signatures | The types that the signatures show, such as `@ToAssistant[]`. No line where no prop takes an action |
 | The `@Each` template, in Built-in Functions | The simplest component that shows a string, such as `Markdown(item.field)` |
 | The result and the refresh button, in Query | A result named `data`, and the catalog's own button |

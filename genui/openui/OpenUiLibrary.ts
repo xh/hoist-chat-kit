@@ -148,9 +148,9 @@ export function toOpenUiLibrary(catalog: ChatUiCatalog, opts: OpenUiLibraryOptio
         );
         const other = findKey(openUiNames, it => it === name);
         throwIf(
-            other != null || name === ACTION_DEF,
+            other != null || TYPE_NAMES.includes(name),
             `OpenUI name '${name}' of catalog component '${spec.name}' must be unique, and not ` +
-                `${ACTION_DEF}` +
+                `a type name of the prompt: ${TYPE_NAMES.join(', ')}` +
                 (other != null ? ` - catalog component '${other}' maps to it too.` : '.')
         );
         openUiNames[spec.name] = name;
@@ -171,8 +171,9 @@ export function toOpenUiLibrary(catalog: ChatUiCatalog, opts: OpenUiLibraryOptio
             `OpenUI alias '${alias}' is a call of OpenUI Lang itself, which the parser reads first.`
         );
         throwIf(
-            names.includes(alias) || alias === ACTION_DEF,
-            `OpenUI alias '${alias}' must not be the OpenUI name of a component, or ${ACTION_DEF}.`
+            names.includes(alias) || TYPE_NAMES.includes(alias),
+            `OpenUI alias '${alias}' must not be the OpenUI name of a component, or a type name ` +
+                `of the prompt: ${TYPE_NAMES.join(', ')}.`
         );
         const name = getOwn(openUiNames, target);
         throwIf(!name, `OpenUI alias '${alias}' names '${target}', which is not in the catalog.`);
@@ -330,7 +331,9 @@ const NAME_RE = /^[A-Z][A-Za-z0-9_]*$/,
     ACTION_REF = toRef(ACTION_DEF),
     PROPS_LABEL = 'Props: ',
     PROPS_SEPARATOR = '; ',
-    MAX_PROPS_LENGTH = 600;
+    MAX_PROPS_LENGTH = 600,
+    // The type names that signatures may show, which no component or alias may take.
+    TYPE_NAMES = [ACTION_DEF, ...Object.values(FORMAT_TYPE_NAMES)];
 
 // The action expression lang-core expects, as `library.toJSONSchema()` writes it.
 const ACTION_EXPRESSION: PlainObject = {
