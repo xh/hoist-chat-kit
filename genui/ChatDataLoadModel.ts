@@ -1,10 +1,11 @@
 import {HoistModel, useLocalModel} from '@xh/hoist/core';
-import {action, observableRef} from '@xh/hoist/mobx';
+import {action, computed, observableRef} from '@xh/hoist/mobx';
 import {throwIf} from '@xh/hoist/utils/js';
 import {createObservableRef, useOnMount} from '@xh/hoist/utils/react';
 import {useEffect} from 'react';
 import {isArray, isEmpty, isEqual, isString, omit, uniq, without} from 'lodash';
-import type {ChatArtifact, ChatArtifactRegistry} from './ChatArtifactRegistry';
+import type {ChatMessage, ChatTranscript} from '../core';
+import type {ChatArtifact, ChatArtifactRegistry, ChatDataResolution} from './ChatArtifactRegistry';
 import type {ChatDataFrame} from './ChatData';
 import type {ChatDataLease} from './ChatDataLease';
 import {
@@ -40,7 +41,7 @@ export function useChatDataLoad(
     prop: string,
     opts: ChatDataLoadOptions = {}
 ): ChatDataLoadModel {
-    const {catalog, element, artifacts, isPartial} = context,
+    const {catalog, element, artifacts, isPartial, host, chatModel, messageId} = context,
         spec = catalog.getComponent(element.component),
         entry = spec ? getDataProps(spec).find(it => it.name === prop) : null;
     throwIf(
@@ -58,7 +59,9 @@ export function useChatDataLoad(
             consumer: entry.consumer,
             maxRows: entry.maxRows,
             isComplete: !isPartial || element.isPartial === false,
-            isStreaming: isMessageStreaming(context)
+            isStreaming: isMessageStreaming(context),
+            transcript: host ?? chatModel ?? null,
+            messageId: messageId ?? null
         };
 
     // After each render, as a model must not change while its component renders.
@@ -70,13 +73,15 @@ export function useChatDataLoad(
 /**
  * Where a {@link ChatDataLoadModel} is:
  *
- *  - `waiting` - for complete props, for the artifact while the reply streams, or for the element
- *    to scroll into view.
- *  - `loading` - rows are loading.
+ *  - `waiting` - for complete props, for the artifact while the reply streams, for the reply to
+ *    end before a reference resolves, or for the element to scroll into view.
+ *  - `loading` - the reference is resolving, or rows are loading.
  *  - `ready` - the rows to show are in `frame`.
  *  - `refused` - the plan refused the view. `refusal` says why.
- *  - `missing` - no artifact has the id, and the reply is over.
- *  - `failed` - the load failed, with the reason in `error`. `retry()` loads again.
+ *  - `missing` - no artifact has the id, and the reply is over. Or the data source resolved the
+ *    reference to nothing.
+ *  - `failed` - the resolve or the load failed, with the reason in `error`. `retry()` runs it
+ *    again.
  */
 export type ChatDataLoadState = 'waiting' | 'loading' | 'ready' | 'refused' | 'missing' | 'failed';
 
@@ -87,9 +92,16 @@ export interface ChatDataLoadOptions {
 
     /**
      * The columns to load, by name. Default every column if the model holds its rows, else the
-     * view's columns - for a chart, with its x, y and groupBy columns.
+     * view's columns - for a chart, with its x, y and groupBy columns. Columns the result lacks
+     * are left out. If it has none of them, the default applies.
      */
     columns?: string[];
+
+    /**
+     * Most columns to load, the first ones, where neither `columns` nor the view names them. For
+     * a consumer that does not `hold`. Default every column.
+     */
+    maxColumns?: number;
 
     /**
      * True to keep the loaded rows, in `loaded`, while the model lives. False to keep only the
@@ -126,6 +138,14 @@ export interface ChatDataLoadConfig extends ChatDataLoadOptions {
 
     /** True while the reply that names the artifact streams, so that it may still arrive. */
     isStreaming: boolean;
+
+    /**
+     * The conversation that holds the reply, and the id of the reply's message. With a data
+     * source that has `resolveAsync()`, a reference the registry does not hold resolves in that
+     * message once its reply has ended. Default none, for no resolve.
+     */
+    transcript?: ChatTranscript;
+    messageId?: string;
 }
 
 /**
@@ -176,10 +196,17 @@ export class ChatDataLoadModel extends HoistModel {
     /** For a `paged` plan, the sort of the loaded pages. Observable. */
     @observableRef accessor sortBy: string[] = [];
 
-    /** The artifact, once known. Else null. */
+    /**
+     * The artifact, once known. Else null. A resolved artifact has the id the registry gave it,
+     * which a side panel can open it by.
+     */
     get artifact(): ChatArtifact {
         const {inputs} = this;
-        return inputs?.artifactId != null ? inputs.registry.get(inputs.artifactId) : null;
+        if (inputs?.artifactId == null) return null;
+        const ret = inputs.registry.get(inputs.artifactId);
+        if (ret) return ret;
+        const {resolution} = this;
+        return resolution?.state === 'resolved' ? inputs.registry.get(resolution.artifactId) : null;
     }
 
     /** Rows in the whole result, once the artifact is known. Else null. */
@@ -244,6 +271,10 @@ export class ChatDataLoadModel extends HoistModel {
             this.setSortBy(this.sortBy);
             return;
         }
+        if (this.resolution?.state === 'failed') {
+            this.inputs.registry.resolve(this.inputs.artifactId, this.message);
+            return;
+        }
         this.loadedInputs = null;
         this.sync();
     }
@@ -260,6 +291,8 @@ export class ChatDataLoadModel extends HoistModel {
                     this.inputs,
                     this.isVisible,
                     this.artifact,
+                    this.resolution,
+                    this.isReplyEnded,
                     this.leases.some(it => it.isStale)
                 ],
                 run: () => this.sync()
@@ -277,7 +310,8 @@ export class ChatDataLoadModel extends HoistModel {
         const prior = this.inputs;
         if (
             prior?.registry === config.registry &&
-            isEqual(omit(prior, 'registry'), omit(config, 'registry'))
+            (prior.transcript ?? null) === (config.transcript ?? null) &&
+            isEqual(omit(prior, IDENTITY_KEYS), omit(config, IDENTITY_KEYS))
         ) {
             return;
         }
@@ -322,6 +356,49 @@ export class ChatDataLoadModel extends HoistModel {
 
     private observer: IntersectionObserver = null;
 
+    // The message that holds the reference, if the model can resolve it. Replaced on every
+    // streamed change, so read only through `isReplyEnded` and at the resolve.
+    @computed
+    private get message(): ChatMessage {
+        const {inputs} = this;
+        if (
+            !inputs?.transcript ||
+            inputs.messageId == null ||
+            inputs.artifactId == null ||
+            !inputs.registry.dataSource?.resolveAsync
+        ) {
+            return null;
+        }
+        return inputs.transcript.messages.find(it => it.id === inputs.messageId) ?? null;
+    }
+
+    // True if the reference can resolve: the source resolves, and the message is known.
+    @computed
+    private get canResolve(): boolean {
+        return this.message != null;
+    }
+
+    // True once the reply that holds the reference has ended: complete, failed, or stopped. A
+    // paused reply resumes into the same message, and a detached one still runs on the server.
+    @computed
+    private get isReplyEnded(): boolean {
+        const {message} = this;
+        return (
+            message != null &&
+            ENDED_STATUSES.includes(message.status) &&
+            !message.metadata?.detached
+        );
+    }
+
+    // The resolve of the reference in its message, or null.
+    @computed
+    private get resolution(): ChatDataResolution {
+        const {inputs} = this;
+        return this.canResolve
+            ? inputs.registry.getResolution(inputs.artifactId, inputs.messageId)
+            : null;
+    }
+
     private observeElement(el: HTMLElement) {
         this.observer?.disconnect();
         this.observer = null;
@@ -354,7 +431,10 @@ export class ChatDataLoadModel extends HoistModel {
     private sync() {
         const {inputs, artifact} = this;
         if (!inputs?.isComplete) return this.reset('waiting');
-        if (!artifact) return this.reset(inputs.isStreaming ? 'waiting' : 'missing');
+        if (!artifact) {
+            if (this.canResolve) return this.syncResolve();
+            return this.reset(inputs.isStreaming ? 'waiting' : 'missing');
+        }
         if (!this.isVisible) return this.reset('waiting');
 
         // A stale lease reads first: one that turned stale while loading stays `loading`.
@@ -367,6 +447,28 @@ export class ChatDataLoadModel extends HoistModel {
             return;
         }
         this.start(inputs, artifact);
+    }
+
+    // Resolve the reference once its reply has ended and its element is in view.
+    @action
+    private syncResolve() {
+        if (!this.isReplyEnded || !this.isVisible) return this.reset('waiting');
+        const {inputs, resolution} = this;
+        if (!resolution) {
+            this.reset('loading');
+            inputs.registry.resolve(inputs.artifactId, this.message);
+            return;
+        }
+        switch (resolution.state) {
+            case 'resolving':
+                return this.reset('loading');
+            case 'failed':
+                this.reset('failed');
+                this.error = resolution.error;
+                return;
+            default:
+                return this.reset('missing');
+        }
     }
 
     @action
@@ -548,13 +650,17 @@ export class ChatDataLoadModel extends HoistModel {
 
     /** The columns the consumer shows, before any the view's filter and sort need. */
     private getShownColumns(artifact: ChatArtifact): string[] {
-        const {columns, view} = this.inputs;
-        if (columns) return columns;
-        if (this.isHold()) return artifact.columns.map(it => it.name);
+        const {columns, view, maxColumns} = this.inputs,
+            names = artifact.columns.map(it => it.name),
+            known = columns?.filter(it => names.includes(it));
+        if (!isEmpty(known)) return known;
+        if (this.isHold()) return names;
 
         const viewColumns = view?.columns?.map(getColumnName),
             chartColumns = isChartView(view) ? [view.x, ...view.y, view.groupBy] : [];
-        if (!viewColumns && !isChartView(view)) return artifact.columns.map(it => it.name);
+        if (!viewColumns && !isChartView(view)) {
+            return maxColumns != null ? names.slice(0, Math.max(1, maxColumns)) : names;
+        }
         return uniq([...(viewColumns ?? []), ...chartColumns].filter(it => it != null));
     }
 
@@ -583,7 +689,8 @@ export class ChatDataLoadModel extends HoistModel {
             const columns = view.columns.filter(it => requested.includes(getColumnName(it)));
             return {...ret, columns};
         }
-        return inputs.columns ? {...ret, columns: inputs.columns} : ret;
+        const columns = inputs.columns?.filter(it => requested.includes(it));
+        return isEmpty(columns) ? ret : {...ret, columns};
     }
 }
 
@@ -591,7 +698,10 @@ export class ChatDataLoadModel extends HoistModel {
 // Implementation
 //------------------
 const DEFAULT_PREVIEW_ROWS = 8,
-    DEFAULT_PAGE_SIZE = 1_000;
+    DEFAULT_PAGE_SIZE = 1_000,
+    ENDED_STATUSES = ['complete', 'error', 'aborted'],
+    // Config compared by identity, not by value.
+    IDENTITY_KEYS = ['registry', 'transcript'];
 
 function isChartView(view: ChatDataView): view is ChatChartView {
     return isArray((view as ChatChartView)?.y);
@@ -603,10 +713,12 @@ function getColumnName(column: string | {name: string}): string {
 
 /**
  * True if two configs load the same rows. `isStreaming` only decides `waiting` or `missing` for an
- * artifact not yet known, so the end of a reply never loads again.
+ * artifact not yet known, so the end of a reply never loads again. The transcript only finds the
+ * message to resolve in.
  */
 function isSameLoad(a: ChatDataLoadConfig, b: ChatDataLoadConfig): boolean {
     if (a === b) return true;
     if (!a || !b || a.registry !== b.registry) return false;
-    return isEqual(omit(a, 'registry', 'isStreaming'), omit(b, 'registry', 'isStreaming'));
+    const keys = [...IDENTITY_KEYS, 'isStreaming'];
+    return isEqual(omit(a, keys), omit(b, keys));
 }

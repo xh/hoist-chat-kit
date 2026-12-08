@@ -760,6 +760,53 @@ Each row gets a synthetic id in `CHAT_DATA_ROW_ID`: its position in the order it
 requested in. Use it as a store's `idSpec`, so a result with duplicate values in its own `id`
 column cannot break the store.
 
+#### Resolve references the app turns into artifacts
+
+Some backends announce no artifact. A tool stores its result and returns only a reference, such as
+a file path, and the result is final only when the reply ends. Give the data source
+`resolveAsync()`, and the kit asks it to turn each such reference into an artifact:
+
+```typescript
+dataSource: {
+    sorts: true,
+    loadAsync: async ({artifact, columns, offset, limit, sortBy, signal}) =>
+        fromColumnar(await fetchRowsAsync(artifact.metadata.version, columns, offset, limit, sortBy, signal)),
+    resolveAsync: async ({ref, message, signal}) => {
+        const result = await findResultAsync(ref, message.metadata.runId, signal);
+        return result
+            ? {id: `${ref}@${result.version}`, columns: result.columns, totalRows: result.totalRows, metadata: {version: result.version}}
+            : null;
+    }
+}
+```
+
+- **When.** A component waits while its reply streams, and the source gets no request. Once the
+  reply has ended - complete, failed or stopped - the kit asks once for each reference in each
+  message, as a component that shows it first scrolls into view. A paused reply and one the user
+  left running on the server have not ended.
+- **What to return.** An artifact with an id, the columns and the row count, and any
+  `metadata` the source needs to load it. Return null if the reference names nothing, and the
+  component shows `missing`. A rejected resolve shows `failed`, and `retry()` asks again.
+- **Ids.** Give each distinct result its own id, such as the file and its version, so two replies
+  that name one reference show their own rows. Two messages that resolve to the same id share the
+  artifact and its loaded rows. Resolved artifacts never meet announced ones, so an id need be
+  unique only among resolved results.
+- **Loads.** A resolved artifact then loads as an announced one does, with the same plan, row
+  limits, previews, full grid and leases. Each request carries the artifact in `artifact`, with
+  the `metadata` the source set.
+- **The message.** `resolveAsync()` gets the message that holds the reference. Pin a version by
+  what the server wrote on it, such as a run id in `metadata`. The kit gives a message its id in
+  the browser, so the id survives a reload only if the app's store saves it.
+- **Announced first.** A reference that names an announced artifact loads it, with no resolve.
+  Apps that announce their artifacts see no change.
+- **No correction.** The checks at a tool's `execute` and `describeArtifact()` need the artifact,
+  which does not exist while the reply streams. A view that does not fit the result reaches the
+  user, with the reason, and not the model. Give the model the columns and the row count in the
+  tool's result where it can.
+
+`clear()` and `loadMessages()` forget resolved references, so a reopened thread resolves each one
+again as it shows.
+
 #### Inline rows
 
 Inline data stays fine for small components, such as stat card strips and record cards, under schema
@@ -837,16 +884,19 @@ The hook returns a `ChatDataLoadModel`, which owns the rules:
 
 Render by `load.state`:
 
-- `waiting` - for the props to complete, for the artifact while the reply streams, or for the
-  element to scroll into view.
-- `loading` - the rows are loading.
+- `waiting` - for the props to complete, for the artifact while the reply streams, for the reply
+  to end before a reference resolves, or for the element to scroll into view.
+- `loading` - the reference is resolving, or the rows are loading.
 - `ready` - the rows to show, with the view applied, are in `frame`.
 - `refused` - the plan refused the view. `refusal` says why, for the user.
-- `missing` - no artifact has that id, and the reply is over.
-- `failed` - the load failed, with the reason in `error`. `retry()` loads again.
+- `missing` - no artifact has that id, and the reply is over. Or the data source resolved the
+  reference to nothing.
+- `failed` - the resolve or the load failed, with the reason in `error`. `retry()` runs it again.
 
-Options are `view`, `columns`, `hold`, `previewRows` and `pageSize`. `columns` names the columns
-to load: by default every column with `hold`, else the view's. With `hold`, the model keeps the
+Options are `view`, `columns`, `maxColumns`, `hold`, `previewRows` and `pageSize`. `columns` names
+the columns to load: by default every column with `hold`, else the view's. The load leaves out
+columns the result lacks, and takes the default if it has none of them. `maxColumns` loads only
+the first columns where neither `columns` nor the view names any, as a grid card does. With `hold`, the model keeps the
 rows as loaded in `loaded`, so a full grid can clear the model's filter. Without it, the model
 keeps only what it shows, and releases the rest at once. `hold` defaults to true for `fullGrid`
 only. `previewRows` and `pageSize` default to 8 and 1,000, not to `ChatUiGrid.defaults`. A
@@ -1425,8 +1475,9 @@ first. A parser that keeps state per part keys it by all three.
 | `totalRows` | `number` | Rows in the whole result, once the artifact is known. |
 | `matchingRows` | `number` | Rows that match the view's filter. A top the source applied counts as its rows. |
 | `refusal` | `string` | Why the plan was refused, for the user, if `refused`. `plan.reasonCode` codes it. |
-| `error` | `unknown` | Why the load failed, if `failed`. |
-| `retry()` | `() => void` | Load again after a failure, with a new lease. |
+| `artifact` | `ChatArtifact` | The artifact, once known. A resolved artifact has the id the registry gave it, which a side panel opens it by. |
+| `error` | `unknown` | Why the resolve or the load failed, if `failed`. |
+| `retry()` | `() => void` | Resolve or load again after a failure. |
 | `canLoadNext` | `boolean` | True if a `paged` plan has more rows to load, up to its limit. |
 | `loadNextAsync()` | `() => Promise<void>` | For a `paged` plan, load the next page. |
 | `setSortBy()` | `(sortBy: string[]) => void` | For a `paged` plan, load again from the first row in a new sort. |
