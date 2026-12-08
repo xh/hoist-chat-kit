@@ -205,6 +205,25 @@ describe('ChatUiChart tiers', () => {
             expect(specs).toHaveLength(0);
         });
 
+        it('bounds a request with no maxRows by the default chart limit', async () => {
+            const {registry, specs} = largeRegistry(6000);
+            renderInHost(
+                chatUiChartView({
+                    request: {
+                        type: 'chart',
+                        artifactId: 'big',
+                        registry,
+                        view: {type: 'line', x: 'n', y: ['v']}
+                    }
+                })
+            );
+
+            expect(
+                await screen.findByText('This result has 6,000 rows, and charts plot up to 5,000.')
+            ).toBeTruthy();
+            expect(specs).toHaveLength(0);
+        });
+
         it('switches the type in place, so that a zoom survives', async () => {
             const setSeries = vi.spyOn(ChartModel.prototype, 'setSeries'),
                 setConfig = vi.spyOn(ChartModel.prototype, 'setHighchartsConfig');

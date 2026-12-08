@@ -26,6 +26,7 @@ import {
 } from '../../../genui';
 import {loadNote} from './impl/ChatUiExpandedChart';
 import {chartMenuButton} from './impl/ChatUiChartMenu';
+import {DEFAULT_CHART_MAX_ROWS} from './impl/ChatUiDefaults';
 import {
     type ChatUiChartLayoutProps,
     toChartProps,
@@ -236,7 +237,7 @@ class ChatUiChartViewLocalModel extends HoistModel {
             registry,
             artifactId: registry ? artifactId : null,
             consumer: 'chart',
-            maxRows: maxRows ?? registry?.get(artifactId)?.totalRows ?? 0,
+            maxRows: maxRows ?? DEFAULT_CHART_MAX_ROWS,
             view,
             hold: true,
             isComplete: true,

@@ -823,6 +823,30 @@ describe('chatUiTimeSeriesChartSpec', () => {
             expect(models()[0].timeFormat).toEqual({name: 'date', fmt: 'MMM D'});
         });
 
+        it('bounds a request with no maxRows by the default chart limit', async () => {
+            const loadAsync = vi.fn(),
+                registry = new ChatArtifactRegistry({
+                    dataSource: {loadAsync},
+                    artifacts: [{...navRegistry().get('nav-1'), rows: undefined, totalRows: 6000}]
+                });
+            onTestFinished(() => registry.destroy());
+            renderInHost(
+                chatUiTimeSeriesChartView({
+                    request: {
+                        type: 'timeSeriesChart',
+                        artifactId: 'nav-1',
+                        registry,
+                        props: {timeField: 'date', series: ['nav']}
+                    }
+                })
+            );
+
+            expect(
+                await screen.findByText('This result has 6,000 rows, and charts plot up to 5,000.')
+            ).toBeTruthy();
+            expect(loadAsync).not.toHaveBeenCalled();
+        });
+
         it('loads the artifact, and destroys its chart when it unmounts', async () => {
             const registry = navRegistry(),
                 {modelRef, built} = trackViewChartModels();
