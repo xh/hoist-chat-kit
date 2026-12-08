@@ -95,6 +95,7 @@ import type {ChatUiCallBudget} from './ChatUiCallBudget';
 import {getCallBudget} from './impl/callBudget';
 import {isAllowedUrl, parseWebUrl} from '../impl/UrlUtils';
 import {hashJson} from './impl/hash';
+import {checkFormatSchema} from './ChatUiFormat';
 import {
     findSchemaProblems,
     formatError,
@@ -440,7 +441,8 @@ export class ChatUiCatalog {
      * Check props for a component against its `props` schema and the inline row cap and, if they
      * pass, its `validate` function. The schema check covers a subset of JSON Schema, listed in
      * the genui README. The constructor refuses a schema that uses a keyword outside it which
-     * affects validity.
+     * affects validity. A complete format prop, typed with `chatUiFormatSchema()`, is checked
+     * with Hoist's `Formats.validate()` in place of its schema.
      *
      * The row cap is for rows the model writes out: a prop's own `rowProps` cap, but never more
      * than `limits.maxInlineRows`. Set `queryRows` for props whose rows may come from a data query
@@ -1264,7 +1266,9 @@ export class ChatUiCatalog {
             schema = hasBound ? withoutProps(component.props, bound) : component.props,
             errors = validateSchema(hasBound ? omit(props, bound) : props, schema, {
                 isPartial,
-                path
+                path,
+                // A format prop takes any valid Hoist reference, not only what its schema shows.
+                check: checkFormatSchema
             });
 
         findRowCapOverflows(component, props, this.limits, queryRows).forEach(

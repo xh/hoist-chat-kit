@@ -7,6 +7,7 @@ export * from './ChatUiCatalog';
 export {ChatUiCallBudget} from './ChatUiCallBudget';
 export type * from './ChatUiComponentSpec';
 export * from './ChatUiDocument';
+export * from './ChatUiFormat';
 export * from './ChatUiState';
 export type * from './ChatUiTextFormat';
 export type * from './ChatUiTextSegment';
