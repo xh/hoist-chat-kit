@@ -1039,7 +1039,8 @@ An inline tool with no `renderer` shows the call's output itself, once it has on
 as markdown, and any other value as JSON. This suits a tool whose result is the answer.
 
 The tool's `captionItems` add the app's own items to that quiet row, before View input, such as a
-minimal button that acts on what the call showed. They show with the row, on hover or focus. The
+minimal button that acts on what the call showed. They show with the row, on hover or focus. A Hoist
+button in the row takes View input's look: muted text with no chrome, underlined on hover. The
 function runs as the call renders, so a button can read `chatModel.isBusy` and stay current:
 
 ```typescript
@@ -1047,7 +1048,6 @@ captionItems: (part, {chatModel}) => [
     button({
         key: 'pin',
         text: 'Pin',
-        minimal: true,
         disabled: chatModel?.isBusy,
         onClick: () => pinAnswer(part.id)
     })

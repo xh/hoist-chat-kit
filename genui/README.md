@@ -961,7 +961,8 @@ with the reason as its tooltip.
   the part's components and documents only, in order, as `documentsOf()` does. UI still streaming
   in as a placeholder, and UI that fell back, get no row.
 
-The function runs as the answer renders, so its items follow the observables they read.
+A Hoist button in either row takes the look of the call's View input. The function runs as the
+answer renders, so its items follow the observables they read.
 
 A renderer draws and reads with these methods of the catalog:
 
