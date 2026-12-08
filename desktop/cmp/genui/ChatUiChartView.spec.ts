@@ -15,6 +15,7 @@ import {
 } from '../../../genui';
 import {chatUiCategoryChartSpec} from './ChatUiCategoryChart';
 import {chatUiTimeSeriesChartSpec} from './ChatUiTimeSeriesChart';
+import {chatUiXYChartSpec} from './ChatUiXYChart';
 import {ScriptedChatTransport} from '../../../transport';
 import {ChatUiChart, chatUiChart, type ChatUiChartProps, chatUiChartSpec} from './ChatUiChart';
 import {chatUiChartView} from './ChatUiChartView';
@@ -57,12 +58,14 @@ describe('ChatUiChart tiers', () => {
         const specs = [
                 chatUiChartSpec({byReference: true}),
                 chatUiTimeSeriesChartSpec(),
-                chatUiCategoryChartSpec()
+                chatUiCategoryChartSpec(),
+                chatUiXYChartSpec()
             ],
             props = [
                 {data: 'big', type: 'line', x: 'n', y: ['v']},
                 {data: 'big', timeField: 'n', series: ['v']},
-                {data: 'big', categoryField: 'label', series: ['v']}
+                {data: 'big', categoryField: 'label', series: ['v']},
+                {data: 'big', xField: 'n', series: ['v']}
             ],
             {registry} = largeRegistry(3000),
             catalog = new ChatUiCatalog({components: specs, artifacts: () => registry});
@@ -85,10 +88,11 @@ describe('ChatUiChart tiers', () => {
         }
     });
 
-    it('caps inline rows only with the maxRows option of a time series or category chart', () => {
+    it('caps inline rows only with the maxRows option of a time series, category or XY chart', () => {
         [
             chatUiTimeSeriesChartSpec({maxRows: 100}),
-            chatUiCategoryChartSpec({maxRows: 100})
+            chatUiCategoryChartSpec({maxRows: 100}),
+            chatUiXYChartSpec({maxRows: 100})
         ].forEach(it => {
             expect(it.rowProps).toEqual([{name: 'data', maxInlineRows: 100}]);
             expect(it.dataProps).toEqual([{name: 'data', consumer: 'chart', maxRows: 5000}]);
