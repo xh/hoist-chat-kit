@@ -217,7 +217,9 @@ describe('OpenUI Lang prompt for the built-in components', () => {
                 );
             expect(reworded.missing).toEqual([expect.stringContaining(intro)]);
             expect(reworded.prompt).toContain(
-                '## Component Signatures\nTypes named in the signatures:\nNumberFormat = '
+                '## Component Signatures\nA number type with a range, such as `number(0.1..10)` or ' +
+                    '`number(>=1)`, takes only a value in that range.\nTypes named in the ' +
+                    'signatures:\nNumberFormat = '
             );
 
             const noHeading = rewriteStock(FORMATS.plain, stock =>
@@ -225,7 +227,9 @@ describe('OpenUI Lang prompt for the built-in components', () => {
                     .replace(intro, 'Optional arguments end with ?.')
                     .replace('## Component Signatures', '## Calls')
             );
-            expect(noHeading.prompt).toMatch(/^Types named in the signatures:\nNumberFormat = /);
+            expect(noHeading.prompt).toMatch(
+                /^A number type with a range[^\n]*\nTypes named in the signatures:\nNumberFormat = /
+            );
         });
     });
 

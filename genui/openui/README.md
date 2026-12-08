@@ -85,7 +85,8 @@ The format works in four steps:
    slots. A slot is an array of the components it accepts. A prop typed with `chatUiActionSchema()`
    takes an OpenUI action expression. A prop typed with `chatUiFormatSchema()` shows a type name:
    `NumberFormat`, `DateFormat`, or `Format` for either. The prompt defines each name in use once,
-   ahead of the signatures. The description adds a `Props:` line with the first line of each prop
+   ahead of the signatures. A number with bounds shows its range, such as `number(0.1..10)` or
+   `number(>=1)`, at any depth, and the prompt says the model must keep within it. The description adds a `Props:` line with the first line of each prop
    description, such as `cards[].value: A number...`.
 2. **Library to parser.** The gate checks the program - see
    [The gate and its limits](#the-gate-and-its-limits). lang-core's parser then reads it against
@@ -450,7 +451,7 @@ The kit also replaces single lines of lang-core's other sections:
 | Line | The kit writes |
 |------|----------------|
 | Arguments by position, in Syntax Rules | The root with the values of its `example`, right and then wrong, such as `Stack([children], "column", "medium")` |
-| The intro line, in Component Signatures | The same line, then the format types that the signatures name, such as `NumberFormat = "number" \| ...`. If lang-core changes the line, the types go under the heading. No types where no prop takes a format |
+| The intro line, in Component Signatures | The same line, then a line on number ranges where a signature shows one, then the format types that the signatures name, such as `NumberFormat = "number" \| ...`. If lang-core changes the line, these go under the heading. No types where no prop takes a format |
 | The types of action props, in Component Signatures | The types that the signatures show, such as `@ToAssistant[]`. No line where no prop takes an action |
 | The `@Each` template, in Built-in Functions | The simplest component that shows a string, such as `Markdown(item.field)` |
 | The result and the refresh button, in Query | A result named `data`, and the catalog's own button |

@@ -275,6 +275,23 @@ describe('ChatUiGrid', () => {
             );
         });
 
+        it("lets a top reach the grid's row limit, as set when the spec is built", () => {
+            // With the default limits, a top of 20,000 over a large result is valid.
+            const catalog = new ChatUiCatalog({components: [chatUiGridSpec({byReference: true})]});
+            expect(catalog.validate('grid', {data: 'pos', top: 20_000})).toEqual([]);
+            expect(catalog.validate('grid', {data: 'pos', top: 50_001})).toEqual([
+                'top: expected at most 50000, got 50001'
+            ]);
+
+            ChatUiGrid.defaults.maxRows = 30_000;
+            const lower = chatUiGridSpec({byReference: true});
+            expect(lower.props.properties.top.maximum).toBe(30_000);
+
+            // Charts keep their own limit.
+            const chart = chatUiChartSpec({byReference: true});
+            expect(chart.props.properties.top.maximum).toBe(ChatUiChart.defaults.maxRows);
+        });
+
         it('states the view rule in its description, with its row limit, as the catalog reads it', () => {
             const plain = chatUiGridSpec({byReference: true}),
                 sorts = chatUiGridSpec({byReference: true, sourceSorts: true});

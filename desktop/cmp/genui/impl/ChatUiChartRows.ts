@@ -67,7 +67,7 @@ export const CHART_ID_SCHEMA = {type: 'string', minLength: 1, maxLength: 40, pat
     CHART_LEGEND_SCHEMA = {
         type: 'object',
         additionalProperties: false,
-        description: 'Default shown for two or more series, at the bottom.',
+        description: 'Default shown for two or more series, at the bottom. A position shows it.',
         properties: {
             enabled: {type: 'boolean'},
             position: {enum: ['top', 'bottom', 'left', 'right']}
@@ -520,6 +520,18 @@ export function toChartStoreConfig(
  */
 export function toCheckFields(columns: ChatDataColumn[]): {name: string; type: string}[] {
     return columns.map(it => ({name: it.name, type: HOIST_TYPES[it.type] ?? 'auto'}));
+}
+
+/**
+ * The legend as the model wrote it, for Hoist. A legend with a `position` and no `enabled` shows,
+ * as the model placed it to see it. Hoist would show a legend only for two or more series. The
+ * app's config takes no such rule, so an app-wide position leaves a chart of one series as it is.
+ * @internal
+ */
+export function toModelLegend(legend: unknown): PlainObject {
+    if (!isPlainObject(legend)) return null;
+    const ret = legend as PlainObject;
+    return ret.position != null && ret.enabled === undefined ? {...ret, enabled: true} : ret;
 }
 
 //------------------

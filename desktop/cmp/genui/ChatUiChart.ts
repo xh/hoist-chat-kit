@@ -310,7 +310,8 @@ function createRefSpec(opts: ChatUiChartSpecOptions): ChatUiComponentSpec<ChatUi
                     maxLength: 200,
                     description: 'Id of the artifact to chart - a result set a tool produced.'
                 },
-                ...chatChartViewProperties(),
+                // A top can reach the chart's row limit, as set when this spec is built.
+                ...chatChartViewProperties({maxTop: CHAT_UI_CHART_DEFAULTS.maxRows}),
                 subtitle: {
                     type: 'string',
                     maxLength: 160,

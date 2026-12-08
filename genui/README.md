@@ -1034,7 +1034,9 @@ view takes one number `format` for its values. See
 Check it first with `findDataViewProblems()`, and describe its problems for the user and the
 model with `describeDataViewProblems()`. Merge `chatDataViewProperties()` or
 `chatChartViewProperties()` into a component's props schema to offer the grammar to the model.
-Call them as you build the spec, after the app registers its format presets. A chart and a table
+Call them as you build the spec, after the app registers its format presets. Pass `maxTop`, the
+most rows your component loads, so that the model may write any `top` the component can show.
+It defaults to 10,000. A chart and a table
 can show different views of one artifact.
 
 ### Format numbers and dates

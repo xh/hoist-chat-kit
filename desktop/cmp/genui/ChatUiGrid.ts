@@ -354,7 +354,8 @@ function createRefSpec(opts: ChatUiGridSpecOptions): ChatUiComponentSpec<ChatUiG
                     maxLength: 200,
                     description: 'Id of the artifact to show - a result set a tool produced.'
                 },
-                ...chatDataViewProperties()
+                // A top can reach the grid's row limit, as set when this spec is built.
+                ...chatDataViewProperties({maxTop: CHAT_UI_GRID_DEFAULTS.maxRows})
             }
         },
         // Read as the catalog renders, so that the load and the checks follow a default set after

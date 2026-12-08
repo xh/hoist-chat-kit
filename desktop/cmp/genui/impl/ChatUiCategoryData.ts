@@ -40,6 +40,7 @@ import {
     toChartSeriesSpecs,
     toCheckFields,
     withColumnFormats,
+    toModelLegend,
     withSplitSettings
 } from './ChatUiChartRows';
 import type {ChatUiValueColors} from '../Types';
@@ -151,7 +152,7 @@ function toBaseCategoryChartSpec(
             valueLines,
             categoryFormat: props.categoryFormat,
             subtitle: props.subtitle,
-            legend: props.legend,
+            legend: toModelLegend(props.legend),
             tooltip: props.tooltip
         },
         isNil

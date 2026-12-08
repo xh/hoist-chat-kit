@@ -101,10 +101,18 @@ export function rewritePromptSections(prompt: string, opts: PromptSectionOptions
     // Component Signatures.
     // The named types go after lang-core's intro line. If lang-core no longer writes it, they
     // go under the heading, or at the top, so that each name in a signature is defined.
-    const {types} = opts.library;
-    if (!isEmpty(types)) {
-        const defs = writeNamedTypes(types).join('\n');
-        stock.insertAfter('Component Signatures', SIGNATURES_INTRO, defs);
+    // A line on the ranges of numbers goes first, where a signature or a named type shows one.
+    const {types} = opts.library,
+        hasRanges = [
+            ...Object.values(opts.library.components).map(it => it.signature ?? ''),
+            ...Object.values(types ?? {})
+        ].some(it => RANGE_RE.test(it)),
+        defs = [
+            ...(hasRanges ? [RANGE_LINE] : []),
+            ...(isEmpty(types) ? [] : writeNamedTypes(types))
+        ];
+    if (!isEmpty(defs)) {
+        stock.insertAfter('Component Signatures', SIGNATURES_INTRO, defs.join('\n'));
     }
     stock.line(
         /Props typed `ActionExpression` accept one @step, or Action\(\[@steps\.\.\.\]\) for several\. See the Action section for available steps \([^)\n]*\)\./,
@@ -658,6 +666,12 @@ function writeNamedTypes(types: Record<string, string>): string[] {
         ...Object.entries(types).map(([name, type]) => `${name} = ${type}`)
     ];
 }
+
+// The line on the ranges that signatures show, such as `number(0.1..10)`.
+const RANGE_RE = /\bnumber\(/,
+    RANGE_LINE =
+        'A number type with a range, such as `number(0.1..10)` or `number(>=1)`, takes only a ' +
+        'value in that range.';
 
 // lang-core's first line under Component Signatures. The named types follow it.
 const SIGNATURES_INTRO =

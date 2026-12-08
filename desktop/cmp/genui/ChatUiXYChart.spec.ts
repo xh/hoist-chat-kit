@@ -397,6 +397,11 @@ describe('chatUiXYChartSpec', () => {
             expect(validateXYChartProps({data: 'funds-1', ...props})).toEqual([]);
         });
 
+        it("shows the model's legend where it gives a position", () => {
+            const props = {xField: 'vol', series: ['ret'], legend: {position: 'right' as const}};
+            expect(toXYChartSpec(props).legend).toEqual({position: 'right', enabled: true});
+        });
+
         it("applies the app's config under the props, in the card and expanded", async () => {
             const tiers: string[] = [];
             setDefault('xyChartConfig', ({tier}) => {

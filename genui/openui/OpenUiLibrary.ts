@@ -7,6 +7,7 @@ import {
     invert,
     isArray,
     isEmpty,
+    isFinite,
     isPlainObject,
     isString,
     takeWhile,
@@ -571,8 +572,10 @@ function toType(type: string, schema: PlainObject, namedTypes: NamedTypes, depth
         case 'null':
             return type;
         case 'number':
-        case 'integer':
-            return 'number';
+        case 'integer': {
+            const range = toRangeText(schema);
+            return range ? `number(${range})` : 'number';
+        }
         case 'object': {
             const {properties, required} = schema;
             if (!isPlainObject(properties) || isEmpty(properties) || depth >= MAX_TYPE_DEPTH) {
@@ -592,6 +595,19 @@ function toType(type: string, schema: PlainObject, namedTypes: NamedTypes, depth
         default:
             return 'any';
     }
+}
+
+// The range a number schema allows, as a signature shows it: `0.1..10`, `>=1` or `<=10`. Null for
+// a number with no bounds. Only `minimum` and `maximum`, the bounds the catalog checks. A bound of
+// a million or more shows in exponent form, such as `1e12`, to keep the signature short.
+function toRangeText(schema: PlainObject): string {
+    const {minimum: min, maximum: max} = schema,
+        fmt = (it: number) => (Math.abs(it) >= 1e6 ? it.toExponential().replace('+', '') : `${it}`),
+        hasMin = isFinite(min),
+        hasMax = isFinite(max);
+    if (hasMin && hasMax) return `${fmt(min)}..${fmt(max)}`;
+    if (hasMin) return `>=${fmt(min)}`;
+    return hasMax ? `<=${fmt(max)}` : null;
 }
 
 // The named types in use, each with its full type, in a fixed order.

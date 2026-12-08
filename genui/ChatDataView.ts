@@ -87,12 +87,23 @@ export interface ChatChartView extends ChatDataView {
     format?: FormatRef;
 }
 
+/** Options for {@link chatDataViewProperties} and {@link chatChartViewProperties}. */
+export interface ChatDataViewPropertiesOptions {
+    /**
+     * The largest `top` the model may write: the most rows the component that takes the view can
+     * load, such as `ChatUiGrid.defaults.maxRows`. Default 10,000.
+     */
+    maxTop?: number;
+}
+
 /**
  * JSON Schemas for the props of a {@link ChatDataView}, to merge into the `properties` of a
  * component that shows a table over an artifact. A column's format takes the format names
- * registered when this runs - see `chatUiFormatSchema()`.
+ * registered when this runs - see `chatUiFormatSchema()`. Pass `maxTop` with the row limit of the
+ * component, so that the model may write any `top` the component can load.
  */
-export function chatDataViewProperties(): PlainObject {
+export function chatDataViewProperties(opts: ChatDataViewPropertiesOptions = {}): PlainObject {
+    const {maxTop = 10_000} = opts;
     return registerViewSchemas({
         columns: {
             type: 'array',
@@ -114,7 +125,13 @@ export function chatDataViewProperties(): PlainObject {
                 ]
             }
         },
-        ...DATA_VIEW_PROPERTIES
+        ...DATA_VIEW_PROPERTIES,
+        top: {
+            type: 'integer',
+            minimum: 1,
+            maximum: maxTop,
+            description: 'Keep the first N rows, after sorting.'
+        }
     });
 }
 
@@ -123,9 +140,9 @@ export function chatDataViewProperties(): PlainObject {
  * component that charts an artifact. Mark `type`, `x` and `y` required. The format takes the
  * format names registered when this runs - see `chatUiFormatSchema()`.
  */
-export function chatChartViewProperties(): PlainObject {
+export function chatChartViewProperties(opts: ChatDataViewPropertiesOptions = {}): PlainObject {
     return registerViewSchemas({
-        ...chatDataViewProperties(),
+        ...chatDataViewProperties(opts),
         ...CHART_VIEW_PROPERTIES,
         format: chatUiFormatSchema({
             type: 'number',
@@ -280,12 +297,6 @@ const DATA_VIEW_PROPERTIES: PlainObject = {
                 }
             }
         }
-    },
-    top: {
-        type: 'integer',
-        minimum: 1,
-        maximum: 10000,
-        description: 'Keep the first N rows, after sorting.'
     }
 };
 

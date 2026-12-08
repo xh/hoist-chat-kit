@@ -407,7 +407,7 @@ Stock. Its props, in the order a model writes them in OpenUI Lang:
 | `rangePresets` | Range buttons, as range tokens. `[]` for none. Default none on the card, and the buttons that fit the span of the data in the expanded chart. |
 | `rebaseFrom` | The base of a rebase: `visibleStart` (default) or a `YYYY-MM-DD` date. |
 | `collapseGaps` | False for a true time scale, where gaps such as weekends show. Default true. |
-| `legend`, `tooltip`, `crosshair` | As in Hoist's `TimeSeriesChartConfig`. |
+| `legend`, `tooltip`, `crosshair` | As in Hoist's `TimeSeriesChartConfig`. A legend the model gives a `position` shows, unless it sets `enabled: false`. The app's config takes no such rule. |
 | `showRebaseSwitch` | False to hide the rebase switch of the expanded chart. Default `ChatUiChart.defaults.showRebaseSwitch`. |
 
 ```
@@ -494,7 +494,7 @@ such as P&L by sector. Its props, in the order a model writes them in OpenUI Lan
 | `categoryFormat` | A Hoist date format for a category column of dates, on the axis and in tooltips. Hoist keys a category on its label, so dates with the same label share a category. Default the format of the category column, if it keeps each date apart, else the ISO date. |
 | `subtitle` | Subtitle, as for a time series chart. |
 | `categoryTitle` | Title of the category axis. Default none, as the labels name the categories. |
-| `legend`, `tooltip` | As in Hoist's `CategoryChartConfig`. |
+| `legend`, `tooltip` | As in Hoist's `CategoryChartConfig`. A legend with a `position` shows, as for a time series chart. |
 | `showTypeSwitch`, `showStackingSwitch` | False to hide the type or stacking switch of the expanded chart. Default `ChatUiChart.defaults.showTypeSwitch` and `showStackingSwitch`. |
 
 ```
@@ -563,7 +563,7 @@ Lang:
 | `xLines` | Vertical lines at x values: `{value, label, color, dashStyle}`. A value is a number, or an ISO date on a date axis. |
 | `filter` | Conditions a row must meet, as in a `ChatDataView`. |
 | `subtitle` | Subtitle, as for a time series chart. |
-| `legend`, `tooltip` | As in Hoist's `XYChartConfig`. The tooltip shows one point, so it takes `enabled` only. |
+| `legend`, `tooltip` | As in Hoist's `XYChartConfig`. A legend with a `position` shows, as for a time series chart. The tooltip shows one point, so it takes `enabled` only. |
 
 ```
 funds = Query("get_fund_stats", {}, {rows: []})
@@ -1160,8 +1160,8 @@ and `description`, the text that tells the model when to use the component.
 
 Set these once at startup, in the app's `AppModel` or `Bootstrap.ts`, as for Hoist's own
 component defaults. Set `ChatUiGrid.defaults.maxRows` and `ChatUiChart.defaults.maxRows` before
-you build the catalog. The catalog writes each limit into its prompt and tool descriptions once,
-as it is built. The load and the checks at `execute` read the limits live, so a later change
+you build the specs and the catalog. Each limit is written once into the prompt and the tool
+descriptions, and into the largest `top` a spec's schema allows, as each is built. The load and the checks at `execute` read the limits live, so a later change
 would leave the prompt stating the old one.
 
 ```typescript
@@ -1174,7 +1174,7 @@ const catalog = new ChatUiCatalog({components});
 
 | Default | Value | Description |
 |---------|-------|-------------|
-| `ChatUiGrid.defaults.maxRows` | 50,000 | Most rows a table by reference loads, for its card and its full grid. A larger result previews, and pages from a source that sorts. Lower it for wide results. Set it before you build the catalog, which states it in its prompt. |
+| `ChatUiGrid.defaults.maxRows` | 50,000 | Most rows a table by reference loads, for its card and its full grid. A larger result previews, and pages from a source that sorts. Lower it for wide results. A grid's `top` can reach it. Set it before you build the specs and the catalog, which state it in the prompt and the schema. |
 | `ChatUiGrid.defaults.previewRows` | 8 | Most rows the preview shows, and all a card by reference loads |
 | `ChatUiGrid.defaults.previewColumns` | 6 | Most columns the preview shows. A card by reference loads the first this many of the view. |
 | `ChatUiGrid.defaults.pageSize` | 1,000 | Rows per page of a full grid that pages a result over `maxRows` |

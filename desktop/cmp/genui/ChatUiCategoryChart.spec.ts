@@ -1067,6 +1067,15 @@ describe('chatUiCategoryChartSpec', () => {
             expect(validateCategoryChartProps({data: 'pnl-1', ...props})).toEqual([]);
         });
 
+        it("shows the model's legend where it gives a position", () => {
+            const props = {
+                categoryField: 'sector',
+                series: ['pnl'],
+                legend: {position: 'top' as const}
+            };
+            expect(toCategoryChartSpec(props).legend).toEqual({position: 'top', enabled: true});
+        });
+
         it("puts the app's config between the kit's choices and the props", () => {
             setDefault('categoryChartConfig', {
                 categoryTitle: 'Sector',
@@ -1078,7 +1087,7 @@ describe('chatUiCategoryChartSpec', () => {
 
             const [model] = models();
             expect(model.categoryTitle).toBe('Sector');
-            expect(model.legend).toEqual({position: 'left'});
+            expect(model.legend).toEqual({position: 'left', enabled: true});
             // The app's Highcharts options merge over the card's own.
             expect(model.highchartsConfig).toMatchObject({
                 legend: {margin: 10, padding: 4},

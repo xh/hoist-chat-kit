@@ -11,7 +11,8 @@
 * Removed `ChatUiNumberFormat`, `ChatDataUnits`, `CHAT_UI_NUMBER_FORMAT_SCHEMA`,
   `CHAT_UI_DECIMALS_SCHEMA`, `fmtChatUiNumber()` and `getNumberFormatOptions()`.
 * Replaced `CHAT_DATA_VIEW_PROPERTIES` and `CHAT_CHART_VIEW_PROPERTIES` with
-  `chatDataViewProperties()` and `chatChartViewProperties()`.
+  `chatDataViewProperties()` and `chatChartViewProperties()`. Their `maxTop` option sets the largest
+  `top` the model may write.
 * Result tables show negatives with a minus sign unless the format sets `ledger: true`.
 * Stored replies that use `currency`, `none`, `decimals` or `units` fail validation and show as
   fallbacks.

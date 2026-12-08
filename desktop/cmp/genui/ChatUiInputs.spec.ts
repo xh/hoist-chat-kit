@@ -66,8 +66,8 @@ describe('built-in form components', () => {
 
             expect(signature('TextInput')).toBe(
                 'TextInput(name: string, label?: string, placeholder?: string, ' +
-                    'rules?: {required?: boolean; email?: boolean; minLength?: number; ' +
-                    'maxLength?: number}, value?: $binding<string>)'
+                    'rules?: {required?: boolean; email?: boolean; minLength?: number(0..100); ' +
+                    'maxLength?: number(1..100)}, value?: $binding<string>)'
             );
             expect(signature('Select')).toMatch(
                 /^Select\(name: string, options: .*, value\?: \$binding<string \| number \| \(string \| number\)\[\]>\)$/
@@ -77,7 +77,7 @@ describe('built-in form components', () => {
             );
             expect(signature('DateInput')).toMatch(/value\?: \$binding<string>\)$/);
             expect(signature('Slider')).toBe(
-                'Slider(name: string, min: number, max: number, label?: string, step?: number, ' +
+                'Slider(name: string, min: number(-1e12..1e12), max: number(-1e12..1e12), label?: string, step?: number, ' +
                     'format?: NumberFormat, range?: boolean, ' +
                     'value?: $binding<number | number[]>)'
             );

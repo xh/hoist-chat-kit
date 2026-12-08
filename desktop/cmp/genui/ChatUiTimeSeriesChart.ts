@@ -352,7 +352,14 @@ export function chatUiTimeSeriesChartSpec(
                         additionalProperties: false,
                         properties: {
                             id: CHART_ID_SCHEMA,
-                            size: {type: 'number', minimum: 0.1, maximum: 10},
+                            size: {
+                                type: 'number',
+                                minimum: 0.1,
+                                maximum: 100,
+                                description:
+                                    'Relative height. Panes share the height by size, such as 3 ' +
+                                    'and 1, or 75 and 25. Default 1.'
+                            },
                             title: CHART_LABEL_SCHEMA
                         }
                     }

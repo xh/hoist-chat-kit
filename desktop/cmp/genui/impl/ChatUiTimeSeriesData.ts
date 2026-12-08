@@ -45,6 +45,7 @@ import {
     TIME_TYPES,
     toChartSeriesSpecs,
     toCheckFields,
+    toModelLegend,
     withColumnFormats,
     withSplitSettings
 } from './ChatUiChartRows';
@@ -175,7 +176,7 @@ export function toTimeSeriesSpec(
                 showNavigator: isBoolean(props.showNavigator) ? props.showNavigator : null,
                 rebaseFrom: props.rebaseFrom,
                 collapseGaps: isBoolean(props.collapseGaps) ? props.collapseGaps : null,
-                legend: props.legend,
+                legend: toModelLegend(props.legend),
                 tooltip: props.tooltip,
                 crosshair: props.crosshair,
                 valueLines,

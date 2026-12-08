@@ -285,6 +285,24 @@ describe('chatUiTimeSeriesChartSpec', () => {
             });
         });
 
+        it('takes pane sizes as relative heights, so percentages work as well', () => {
+            const props = (sizes: number[]) => ({
+                data: 'nav-1',
+                timeField: 'date',
+                series: ['nav', {field: 'vol', pane: 'vol'}],
+                panes: [
+                    {id: 'main', size: sizes[0]},
+                    {id: 'vol', size: sizes[1]}
+                ]
+            });
+            const catalog = createCatalog();
+            expect(catalog.validate('timeSeriesChart', props([55, 45]))).toEqual([]);
+            expect(catalog.validate('timeSeriesChart', props([3, 1]))).toEqual([]);
+            expect(catalog.validate('timeSeriesChart', props([150, 1]))).toEqual([
+                'panes[0].size: expected at most 100, got 150'
+            ]);
+        });
+
         it("passes the model's settings for Hoist's chart through, as Hoist names them", () => {
             const props = {
                 timeField: 'date',
@@ -996,6 +1014,23 @@ describe('chatUiTimeSeriesChartSpec', () => {
 
             expect(models()[0].rebase).toBe('percent');
             expect(onPropChange).not.toHaveBeenCalled();
+        });
+
+        it("shows the model's legend where it gives a position, but not the app's", () => {
+            const base = {timeField: 'date', series: ['nav']};
+            expect(toTimeSeriesSpec({...base, legend: {position: 'top'}}).legend).toEqual({
+                position: 'top',
+                enabled: true
+            });
+            expect(
+                toTimeSeriesSpec({...base, legend: {position: 'top', enabled: false}}).legend
+            ).toEqual({position: 'top', enabled: false});
+
+            // An app-wide position applies only where Hoist shows a legend.
+            setDefault('timeSeriesChartConfig', {legend: {position: 'top'}});
+            const models = trackChartModels();
+            renderInHost(chatUiTimeSeriesChart(inlineProps()));
+            expect(models()[0].legend).toEqual({position: 'top'});
         });
 
         it("reads a bound rebase of none as none, over the app's default", () => {

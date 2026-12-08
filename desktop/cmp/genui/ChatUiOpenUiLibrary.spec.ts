@@ -16,6 +16,16 @@ import {chatUiStackSpec} from './ChatUiStack';
 import {chatUiTabContainerSpec} from './ChatUiTabContainer';
 import {chatUiMarkdownSpec} from './ChatUiMarkdown';
 import {chatUiTreeMapSpec} from './ChatUiTreeMap';
+import {chatUiCategoryChartSpec} from './ChatUiCategoryChart';
+import {chatUiChartSpec} from './ChatUiChart';
+import {chatUiGridSpec} from './ChatUiGrid';
+import {chatUiInputSpecs} from './ChatUiInput';
+import {chatUiRecordCardSpec} from './ChatUiRecordCard';
+import {chatUiStatCardStripSpec} from './ChatUiStatCardStrip';
+import {chatUiTimeSeriesChartSpec} from './ChatUiTimeSeriesChart';
+import {chatUiXYChartSpec} from './ChatUiXYChart';
+import {isChatUiFormatSchema} from '../../../genui/impl/formatSupport';
+import type {PlainObject} from '@xh/hoist/core';
 
 /**
  * Every built-in spec is also an OpenUI component. Apps that take OpenUI Lang rely on the
@@ -29,7 +39,7 @@ describe('built-in specs as an OpenUI library', () => {
         // The type that NumberFormat stands for.
         FORMAT =
             '"number" | "thousands" | "millions" | "billions" | "quantity" | "price" | ' +
-            '"percent" | {name: string; precision?: "auto" | number; prefix?: string; ' +
+            '"percent" | {name: string; precision?: "auto" | number(0..12); prefix?: string; ' +
             'label?: boolean | string; withCommas?: boolean; withPlusSign?: boolean; ' +
             'ledger?: boolean; colorSpec?: boolean}',
         CHILDREN =
@@ -57,7 +67,7 @@ describe('built-in specs as an OpenUI library', () => {
         );
         expect(components.PropertyTable.signature).toBe(
             'PropertyTable(entries: {label: string; value?: number | string | boolean; ' +
-                `format?: NumberFormat; intent?: ${INTENT}}[], columns?: number)`
+                `format?: NumberFormat; intent?: ${INTENT}}[], columns?: number(1..4))`
         );
         expect(components.ProgressBar.signature).toBe(
             'ProgressBar(label: string, value: number, max?: number, ' +
@@ -70,6 +80,77 @@ describe('built-in specs as an OpenUI library', () => {
 
         expect(components.TreeMap.signature).toContain('format?: NumberFormat, ');
         expect(types).toEqual({NumberFormat: FORMAT});
+    });
+
+    it('shows the range of each bounded number of every built-in spec in its signature', () => {
+        const catalog = new ChatUiCatalog({
+                components: [
+                    chatUiStackSpec(),
+                    chatUiMarkdownSpec(),
+                    chatUiTabContainerSpec(),
+                    chatUiCardSpec(),
+                    chatUiCalloutSpec(),
+                    chatUiBadgeSpec(),
+                    chatUiIconSpec(),
+                    chatUiSeparatorSpec(),
+                    chatUiTreeMapSpec(),
+                    chatUiPropertyTableSpec(),
+                    chatUiProgressBarSpec(),
+                    chatUiGridSpec(),
+                    chatUiGridSpec({name: 'refGrid', byReference: true}),
+                    chatUiChartSpec(),
+                    chatUiChartSpec({name: 'refChart', byReference: true}),
+                    chatUiTimeSeriesChartSpec(),
+                    chatUiCategoryChartSpec(),
+                    chatUiXYChartSpec(),
+                    chatUiStatCardStripSpec(),
+                    chatUiRecordCardSpec(),
+                    // The form and the button come with the inputs.
+                    ...chatUiInputSpecs()
+                ],
+                textFormats: [openUiLangFormat({root: 'stack'})],
+                modes: ['openui']
+            }),
+            {components, types} = toOpenUiLibrary(catalog, {root: 'stack'});
+
+        // The bounded number schemas a signature shows, as the library walks them. A format
+        // prop shows by its type name, and its own bounds in the named type.
+        const countBounds = (schema: PlainObject, depth = 0): number => {
+            if (!schema || typeof schema !== 'object' || isChatUiFormatSchema(schema)) return 0;
+            if (schema.enum || Object.hasOwn(schema, 'const')) return 0;
+            const branches = schema.anyOf ?? schema.oneOf;
+            if (branches) return branches.reduce((n, it) => n + countBounds(it, depth), 0);
+            const typeList = [schema.type].flat();
+            let ret = 0;
+            if (typeList.some(it => it === 'number' || it === 'integer')) {
+                const bounds = ['minimum', 'maximum', 'exclusiveMinimum', 'exclusiveMaximum'];
+                if (bounds.some(it => Number.isFinite(schema[it]))) ret++;
+            }
+            if (typeList.includes('array')) ret += countBounds(schema.items, depth);
+            if (typeList.includes('object') && depth < 3) {
+                Object.values<PlainObject>(schema.properties ?? {}).forEach(it => {
+                    ret += countBounds(it, depth + 1);
+                });
+            }
+            return ret;
+        };
+
+        let checked = 0;
+        catalog.components.forEach(spec => {
+            // OpenUI names are the catalog names with a capital, such as XYChart for xyChart.
+            const key = Object.keys(components).find(
+                    it => it.toLowerCase() === spec.name.toLowerCase()
+                ),
+                signature = components[key]?.signature ?? '',
+                expected = Object.values<PlainObject>(spec.props.properties ?? {}).reduce(
+                    (n, it) => n + countBounds(it),
+                    0
+                );
+            checked += expected;
+            expect(signature.match(/number\(/g)?.length ?? 0, spec.name).toBe(expected);
+        });
+        expect(checked).toBeGreaterThan(10);
+        expect(types.NumberFormat).toContain('precision?: "auto" | number(0..12)');
     });
 
     it('writes the icon with its name first, and renders it by name', () => {

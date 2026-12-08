@@ -29,6 +29,7 @@ import {
     toChartSeriesSpecs,
     toCheckFields,
     withColumnFormats,
+    toModelLegend,
     withSplitSettings
 } from './ChatUiChartRows';
 import type {ChatUiValueColors} from '../Types';
@@ -64,7 +65,7 @@ export function toXYChartSpec(
                 valueLines,
                 xLines,
                 subtitle,
-                legend: props.legend,
+                legend: toModelLegend(props.legend),
                 tooltip: props.tooltip
             },
             isNil
