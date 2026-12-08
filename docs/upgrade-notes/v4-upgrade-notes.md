@@ -1,6 +1,6 @@
 # Hoist Chat Kit v4 Upgrade Notes
 
-> **From:** v3.x → v4.0.0 | **Released:** unreleased | **Difficulty:** 🟠 MEDIUM
+> **From:** v3.x → v4.0.0 | **Released:** 2026-12-08 | **Difficulty:** 🟠 MEDIUM
 
 ## Overview
 

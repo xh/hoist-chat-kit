@@ -13,7 +13,50 @@
   3. Plain ASCII punctuation only. Use " - " for in-sentence breaks, never an em dash.
 -->
 
-## 4.0.0-SNAPSHOT - unreleased
+## 5.0.0-SNAPSHOT - unreleased
+
+## 4.0.0 - 2026-12-08
+
+Requires `@xh/hoist` 92.
+
+### 💥 Breaking Changes (upgrade difficulty: 🟠 MEDIUM - requires Hoist v92)
+
+See [`docs/upgrade-notes/v4-upgrade-notes.md`](docs/upgrade-notes/v4-upgrade-notes.md) for
+detailed, step-by-step upgrade instructions with before/after code examples.
+
+* Requires `@xh/hoist` 92, which removes Blueprint. The kit's styles target `xh-*` classes in place
+  of `bp6-*` ones. Run Hoist's `codemod-bp6-classes.mjs` on app CSS that overrides the kit.
+* Renamed `chatUiMetricsSpec()` to `chatUiStatCardStripSpec()` and `chatUiCardSpec()` to
+  `chatUiRecordCardSpec()`. `chatUiCardSpec()` now builds a new container, so a bare v3 call still
+  compiles.
+* Formats are now Hoist's `FormatRef`. Removed `decimals`, `units`, and the `currency` and `none`
+  formats.
+* Components by reference load their rows with `useChatDataLoad()`, in place of `ChatDataHandle`. A
+  data source must return exactly the columns and rows requested.
+* Removed `AgUiCodecConfig.state`. The chat now holds the agent's state.
+* Regenerate a server's catalog export. Stored replies that use old components or formats need a
+  catalog migration.
+
+### 🎁 New Features
+
+* Added generative UI components over Hoist's own: layouts, display components, forms with Hoist
+  inputs, and time series, category and XY charts with expanded views.
+* Added chart settings for the app, including any Hoist chart config: app-wide on
+  `ChatUiChart.defaults`, or per spec as options.
+* Added experimental OpenUI Lang support in `/genui/openui/`.
+* Added text formats, streaming partial documents and document state to generative UI.
+* Rebuilt data by reference. Components load only the rows and columns they show, and a view that
+  cannot show fails back to the model with the reason.
+* Added AG-UI shared state, as `ChatModel.agentState`.
+
+### 🐞 Bug Fixes
+
+* Fixed `ChatUiChart` to escape the text it passes to Highcharts, which reads it as markup.
+
+### 📚 Libraries
+
+* @xh/hoist `91 → 92`
+* @openuidev/lang-core `1.2` - a new optional peer for `/genui/openui/`, installed with `zod` 4.
 
 ## 3.1.1 - 2026-12-07
 
