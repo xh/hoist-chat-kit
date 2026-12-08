@@ -8,6 +8,7 @@ import {
     type ChatDataFrame
 } from './ChatData';
 import {chatUiFormatSchema} from './ChatUiFormat';
+import {compareValues, normalizeValue, parseSortBy} from '../impl/DataSortUtils';
 import {formatError} from '../impl/SchemaUtils';
 
 /** An operator of a {@link ChatDataFilter} - a closed set, so the kit never evaluates code. */
@@ -297,40 +298,13 @@ function getViewColumnName(column: string | ChatDataViewColumn): string {
     return isString(column) ? column : column?.name;
 }
 
-function parseSortBy(sortBy: string): {field: string; isDesc: boolean} {
-    const [field, dir] = sortBy.split('|');
-    return {field, isDesc: dir === 'desc'};
-}
-
 function isNumericType(type: ChatDataColumnType): boolean {
     return type === 'number' || type === 'integer';
 }
 
-/** A value converted to its column's type, for comparison - or null if empty. */
-function normalize(value: unknown, type: ChatDataColumnType): any {
-    if (value == null || value === '') return null;
-    switch (type) {
-        case 'number':
-        case 'integer': {
-            const num = isString(value) ? Number(value) : value;
-            return Number.isNaN(num) ? value : num;
-        }
-        case 'date':
-        case 'datetime': {
-            if (!isString(value)) return value;
-            const ms = Date.parse(value);
-            return Number.isNaN(ms) ? value : ms;
-        }
-        case 'boolean':
-            return value === 'true' ? true : value === 'false' ? false : value;
-        default:
-            return value;
-    }
-}
-
 function matchesFilter(value: unknown, filter: ChatDataFilter, type: ChatDataColumnType): boolean {
-    const actual = normalize(value, type),
-        expected = filter.op === 'in' ? null : normalize(filter.value, type);
+    const actual = normalizeValue(value, type),
+        expected = filter.op === 'in' ? null : normalizeValue(filter.value, type);
 
     switch (filter.op) {
         case 'eq':
@@ -338,7 +312,7 @@ function matchesFilter(value: unknown, filter: ChatDataFilter, type: ChatDataCol
         case 'neq':
             return actual !== expected;
         case 'in':
-            return (filter.value as unknown[]).some(it => actual === normalize(it, type));
+            return (filter.value as unknown[]).some(it => actual === normalizeValue(it, type));
         case 'notNull':
             return actual != null;
         default: {
@@ -349,21 +323,4 @@ function matchesFilter(value: unknown, filter: ChatDataFilter, type: ChatDataCol
             return {gt: cmp > 0, gte: cmp >= 0, lt: cmp < 0, lte: cmp <= 0}[filter.op];
         }
     }
-}
-
-/** Compare two values for sorting. Empty values sort last in either direction. */
-function compareValues(a: unknown, b: unknown, type: ChatDataColumnType, isDesc: boolean): number {
-    const left = normalize(a, type),
-        right = normalize(b, type);
-    if (left == null || right == null) return left == null ? (right == null ? 0 : 1) : -1;
-
-    const cmp =
-        isString(left) && isString(right)
-            ? left.localeCompare(right)
-            : left < right
-              ? -1
-              : left > right
-                ? 1
-                : 0;
-    return isDesc ? -cmp : cmp;
 }
