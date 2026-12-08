@@ -9,7 +9,6 @@ import {
 } from '@openuidev/lang-core';
 import {logWarn} from '@xh/hoist/utils/js';
 import {isFinite, isString, uniq} from 'lodash';
-import {getOwn} from '../../../impl/LangUtils';
 import type {OpenUiLibrary} from '../OpenUiLibrary';
 import {
     MAX_VALUES,
@@ -234,7 +233,7 @@ function checkExpansion(
         walk(statements.get(id).expr, node => {
             ret.values++;
             if (node.k === 'Str') ret.values += Math.floor(node.v.length / 64);
-            if (node.k === 'Comp' && getOwn(library.components, node.name)) ret.elements++;
+            if (node.k === 'Comp' && library.toCatalogName(node.name) != null) ret.elements++;
             if (node.k === 'Ref' && statements.get(node.n)?.kind === 'value') {
                 const target = countStatement(node.n);
                 ret.values += target.values;

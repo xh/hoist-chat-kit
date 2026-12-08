@@ -29,7 +29,10 @@ export interface ChatUiTextFormat {
      */
     parse(text: string, ctx: ChatUiFormatContext): ChatUiTextSegment[];
 
-    /** The prompt section for the format: its grammar and the components it can show. */
+    /**
+     * The prompt section for the format: its grammar and the components it can show. Leave out
+     * each component with `sendToModel: false` - see {@link ChatUiComponentSpec.sendToModel}.
+     */
     toPrompt(ctx: Pick<ChatUiFormatContext, 'catalog'>, opts: ChatUiPromptOptions): string;
 
     /** The format's own part of {@link ChatUiCatalog.toExport}, for a server, if it has one. */

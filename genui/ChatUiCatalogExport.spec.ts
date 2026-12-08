@@ -141,11 +141,21 @@ describe('ChatUiCatalog export', () => {
                 'a row cap',
                 {components: [{...GRID, rowProps: [{name: 'columns', maxInlineRows: 20}]}, STACK]}
             ],
+            [
+                'a component the model is not told about',
+                {components: [{...GRID, sendToModel: false}, STACK]}
+            ],
             ['the instructions', {instructions: 'Be brief.'}],
             ['the tag prefix', {tagPrefix: 'acme-'}],
             ['a limit', {limits: {maxElements: 10}}]
         ])('changes with %s', (_, config) => {
             expect(createCatalog(config).version).not.toBe(createCatalog().version);
+        });
+
+        it('stays the same for a component that sets sendToModel true', () => {
+            expect(createCatalog({components: [{...GRID, sendToModel: true}, STACK]}).version).toBe(
+                createCatalog().version
+            );
         });
     });
 

@@ -1,5 +1,5 @@
 import {act, fireEvent, render, screen, within} from '@testing-library/react';
-import {div, fragment} from '@xh/hoist/cmp/layout';
+import {div, fragment, span} from '@xh/hoist/cmp/layout';
 import {button} from '@xh/hoist/cmp/button';
 import {creates, hoistCmp, HoistModel, type HoistProps} from '@xh/hoist/core';
 import {initTestAppAsync} from '@xh/hoist/test-support';
@@ -17,7 +17,8 @@ import {
     type ChatToolCallPart,
     type ChatTranscript
 } from '../../../core';
-import {ChatUiCatalog} from '../../../genui';
+import {ChatUiCatalog, type ChatUiComponentSpec} from '../../../genui';
+import {chatUiCalloutSpec, chatUiMarkdownSpec, chatUiStackSpec} from '../genui';
 import {ScriptedChatTransport} from '../../../transport';
 import {chatMessageList, type ChatMessageListProps} from './ChatMessageList';
 
@@ -499,6 +500,39 @@ describe('ChatMessageList', () => {
             act(() => showLiveReply(chatModel, [streaming, SOURCES[0]]));
             expect(screen.getByRole('button', {name: /Source 1/})).toBeTruthy();
         });
+
+        it('holds markers as pending chips while the reply streams, until their sources arrive', () => {
+            const chatModel = createModel({}, []),
+                {container} = renderList(chatModel, {citationMarkers: true}),
+                content = 'Rates rose [1].\n\nSpreads held [2], said [3].',
+                textEl = () => container.querySelector('.xh-chat-message__text');
+
+            // The text is done, but the reply still streams, so its sources may still arrive.
+            act(() => showLiveReply(chatModel, [text('t1', content)]));
+            expect(screen.queryAllByRole('button', {name: /Source/})).toHaveLength(0);
+            expect(screen.getByRole('img', {name: 'Source 1, loading'})).toBeTruthy();
+            expect(textEl().textContent).toBe('Rates rose 1.Spreads held 2, said 3.');
+
+            act(() => showLiveReply(chatModel, [text('t1', content), ...SOURCES]));
+            expect(screen.getByRole('button', {name: 'Source 1: Rate outlook'})).toBeTruthy();
+            expect(screen.getByRole('button', {name: 'Source 2: Guideline 4.2'})).toBeTruthy();
+            expect(screen.getByRole('img', {name: 'Source 3, loading'})).toBeTruthy();
+
+            // Once the reply ends, a marker that still cites no source shows as written.
+            act(() => loadReply(chatModel, [text('t1', content), ...SOURCES]));
+            expect(screen.queryByRole('img', {name: /loading/})).toBeNull();
+            expect(textEl().textContent).toBe('Rates rose 1.Spreads held 2, said [3].');
+        });
+
+        it('renders markers of a finished reply with no sources as written', () => {
+            const chatModel = createModel({}, [reply([text('t1', 'Rates rose [1].')])]),
+                {container} = renderList(chatModel, {citationMarkers: true});
+
+            expect(container.querySelector('.xh-chat-message__text').textContent).toBe(
+                'Rates rose [1].'
+            );
+            expect(screen.queryByRole('img', {name: /loading/})).toBeNull();
+        });
     });
 
     it('applies markdownPlugins to assistant text', () => {
@@ -511,6 +545,229 @@ describe('ChatMessageList', () => {
             {container} = renderList(chatModel, {markdownPlugins: {rehype: [rehypeMark]}});
 
         expect(container.querySelector('.xh-chat-message__text p.app-plugin')).toBeTruthy();
+    });
+
+    describe('markdown in generative UI', () => {
+        const SOURCE: ChatSourcePart = {
+                type: 'source',
+                id: 's1',
+                url: 'https://a.example',
+                title: 'Rate outlook',
+                marker: 1
+            },
+            DOC = {
+                root: 's',
+                elements: {
+                    s: {component: 'stack', props: {}, children: ['m', 'c']},
+                    m: {component: 'markdown', props: {text: 'Rates **rose** [1].'}},
+                    c: {component: 'callout', props: {text: 'Mind the **gap**.'}}
+                }
+            },
+            rehypeMark = () => (tree: any) => {
+                tree.children.forEach(it => {
+                    if (it.tagName === 'p') it.properties.className = ['app-plugin'];
+                });
+            };
+
+        function createUiModel() {
+            const catalog = new ChatUiCatalog({
+                components: [chatUiStackSpec(), chatUiMarkdownSpec(), chatUiCalloutSpec()]
+            });
+            return createModel({catalog}, [
+                reply([{type: 'data', id: 'd1', dataType: 'xh.chat.ui', data: DOC}, SOURCE])
+            ]);
+        }
+
+        it("renders a markdown element and a callout's text with the reply's markdown settings", () => {
+            const strong = (props: any) =>
+                    span({className: 'app-strong', children: props.children}),
+                {container} = renderList(createUiModel(), {
+                    markdownPlugins: {rehype: [rehypeMark]},
+                    markdownComponents: {strong}
+                });
+
+            expect(container.querySelectorAll('.xh-chat-ui-markdown .app-strong')).toHaveLength(1);
+            expect(container.querySelectorAll('.xh-chat-ui-callout .app-strong')).toHaveLength(1);
+            expect(container.querySelector('.xh-chat-ui-markdown .app-plugin')).toBeTruthy();
+        });
+
+        it("renders citation markers in a markdown element for the reply's sources", () => {
+            const {container} = renderList(createUiModel(), {citationMarkers: true});
+
+            expect(
+                within(container.querySelector('.xh-chat-ui-markdown')).getByRole('button', {
+                    name: 'Source 1: Rate outlook'
+                })
+            ).toBeTruthy();
+        });
+
+        describe('with a list of sources in the document', () => {
+            const SOURCE_LIST: ChatUiComponentSpec<{items: {title: string; url: string}[]}> = {
+                    name: 'sourceList',
+                    description: 'The sources of the answer.',
+                    props: {
+                        type: 'object',
+                        required: ['items'],
+                        properties: {
+                            items: {
+                                type: 'array',
+                                items: {
+                                    type: 'object',
+                                    properties: {title: {type: 'string'}, url: {type: 'string'}}
+                                }
+                            }
+                        }
+                    },
+                    standalone: false,
+                    render: ({items}) =>
+                        span({className: 'app-source-list', children: `${items.length}`}),
+                    sources: ({items}, {messageId}) =>
+                        items.map((it, idx) => ({
+                            type: 'source',
+                            id: `${messageId}-${idx}`,
+                            title: it.title,
+                            url: it.url,
+                            snippet: `Blurb for ${it.title}`
+                        }))
+                },
+                LISTED = {
+                    root: 's',
+                    elements: {
+                        s: {component: 'stack', props: {}, children: ['m', 'c', 'list']},
+                        m: {component: 'markdown', props: {text: 'Rates rose [2].'}},
+                        c: {component: 'callout', props: {text: 'Spreads held [1].'}},
+                        list: {
+                            component: 'sourceList',
+                            props: {
+                                items: [
+                                    {title: 'Spread report', url: 'https://a.example'},
+                                    {title: 'Rate desk note', url: 'https://b.example'}
+                                ]
+                            }
+                        }
+                    }
+                };
+
+            function createListModel(parts: ChatPart[] = []) {
+                const catalog = new ChatUiCatalog({
+                    components: [
+                        chatUiStackSpec(),
+                        chatUiMarkdownSpec(),
+                        chatUiCalloutSpec(),
+                        SOURCE_LIST
+                    ]
+                });
+                return createModel({catalog}, [
+                    reply([
+                        {type: 'data', id: 'd1', dataType: 'xh.chat.ui', data: LISTED},
+                        ...parts
+                    ])
+                ]);
+            }
+
+            it('cites the sources that a list after the text holds, by position', () => {
+                const {container} = renderList(createListModel(), {citationMarkers: true});
+
+                expect(
+                    within(container.querySelector('.xh-chat-ui-markdown')).getByRole('button', {
+                        name: 'Source 2: Rate desk note'
+                    })
+                ).toBeTruthy();
+                expect(
+                    within(container.querySelector('.xh-chat-ui-callout')).getByRole('button', {
+                        name: 'Source 1: Spread report'
+                    })
+                ).toBeTruthy();
+            });
+
+            it("cites the reply's own sources in a reply that has source parts", () => {
+                const {container} = renderList(createListModel([SOURCE]), {citationMarkers: true}),
+                    callout = container.querySelector<HTMLElement>('.xh-chat-ui-callout');
+
+                expect(
+                    within(callout).getByRole('button', {name: 'Source 1: Rate outlook'})
+                ).toBeTruthy();
+                expect(within(callout).queryByRole('button', {name: /Spread report/})).toBeNull();
+            });
+
+            it('holds markers as pending chips while the list streams in a streaming reply', () => {
+                const catalog = new ChatUiCatalog({
+                        components: [
+                            chatUiStackSpec(),
+                            chatUiMarkdownSpec(),
+                            chatUiCalloutSpec(),
+                            SOURCE_LIST
+                        ]
+                    }),
+                    chatModel = createModel({catalog}, []),
+                    {container} = renderList(chatModel, {citationMarkers: true}),
+                    // The list is still streaming, so it lists no sources yet.
+                    partial = {
+                        ...LISTED,
+                        isPartial: true,
+                        elements: {
+                            s: {...LISTED.elements.s, isPartial: false},
+                            m: {...LISTED.elements.m, isPartial: false},
+                            c: {...LISTED.elements.c, isPartial: false},
+                            list: {...LISTED.elements.list, isPartial: true}
+                        }
+                    },
+                    markdownEl = () => container.querySelector<HTMLElement>('.xh-chat-ui-markdown'),
+                    calloutEl = () => container.querySelector<HTMLElement>('.xh-chat-ui-callout');
+
+                act(() =>
+                    showLiveReply(chatModel, [
+                        {type: 'data', id: 'd1', dataType: 'xh.chat.ui', data: partial}
+                    ])
+                );
+                expect(within(markdownEl()).queryByRole('button')).toBeNull();
+                expect(
+                    within(markdownEl()).getByRole('img', {name: 'Source 2, loading'})
+                ).toBeTruthy();
+                expect(
+                    within(calloutEl()).getByRole('img', {name: 'Source 1, loading'})
+                ).toBeTruthy();
+
+                act(() =>
+                    showLiveReply(chatModel, [
+                        {type: 'data', id: 'd1', dataType: 'xh.chat.ui', data: LISTED}
+                    ])
+                );
+                expect(
+                    within(markdownEl()).getByRole('button', {name: 'Source 2: Rate desk note'})
+                ).toBeTruthy();
+                expect(
+                    within(calloutEl()).getByRole('button', {name: 'Source 1: Spread report'})
+                ).toBeTruthy();
+                expect(
+                    container.querySelector('.xh-chat-markdown__citation-marker--pending')
+                ).toBeNull();
+            });
+
+            it('leaves markers as written with citation markers off', () => {
+                const {container} = renderList(createListModel());
+
+                expect(container.querySelector('.xh-chat-ui-markdown').textContent).toBe(
+                    'Rates rose [2].'
+                );
+                expect(container.querySelector('.xh-chat-ui-markdown button')).toBeNull();
+            });
+        });
+
+        it("loads an image in a markdown element only as the reply's image policy allows", () => {
+            const doc = {
+                    root: 'm',
+                    elements: {m: {component: 'markdown', props: {text: '![chart](/c.png)'}}}
+                },
+                catalog = new ChatUiCatalog({components: [chatUiMarkdownSpec()]}),
+                messages = [reply([{type: 'data', id: 'd1', dataType: 'xh.chat.ui', data: doc}])],
+                blocked = renderList(createModel({catalog}, messages));
+            expect(blocked.container.querySelector('img')).toBeNull();
+            blocked.unmount();
+
+            const allowed = renderList(createModel({catalog}, messages), {allowImages: true});
+            expect(allowed.container.querySelector('.xh-chat-ui-markdown img')).toBeTruthy();
+        });
     });
 
     describe('render errors', () => {

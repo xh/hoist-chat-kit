@@ -92,6 +92,94 @@ describe('ChatUiCatalog', () => {
             ).toBe('(hi)');
         });
 
+        describe('with a component that is not sent to the model', () => {
+            const NESTED = {
+                    root: 's',
+                    elements: {
+                        s: {component: 'stack', props: {}, children: ['n']},
+                        n: {component: 'note', props: {text: 'hi'}}
+                    }
+                },
+                MODES = ['tools', 'tags', 'document'];
+            const oldNote = (): ChatUiComponentSpec => ({...NOTE, sendToModel: false}),
+                createHiding = (note: ChatUiComponentSpec = oldNote()) =>
+                    createCatalog({components: [METRICS, note, STACK], modes: MODES});
+
+            it('names it in no prompt, tool schema or document tool', () => {
+                const shown = createHiding(NOTE),
+                    hidden = createHiding(),
+                    elementsOf = (it: ChatUiCatalog) =>
+                        it.documentTool.parameters.properties.elements.additionalProperties.anyOf;
+
+                expect(shown.instructions).toContain('#### add_note');
+                expect(shown.instructions).toContain('#### ui-note');
+                expect(hidden.instructions).not.toContain('add_note');
+                expect(hidden.instructions).not.toContain('ui-note');
+
+                expect(shown.documentTool.description).toContain('- note: A short note.');
+                expect(hidden.documentTool.description).not.toContain('note:');
+                expect(elementsOf(shown)).toHaveLength(3);
+                expect(elementsOf(hidden).map(it => it.properties.component.const)).toEqual([
+                    'metrics',
+                    'stack'
+                ]);
+
+                expect(hidden.toToolSchemas().map(it => it.name)).toEqual([
+                    'show_metrics',
+                    'show_stack',
+                    'show_ui'
+                ]);
+                expect(JSON.stringify(hidden.toExport())).not.toMatch(/note/i);
+            });
+
+            it('keeps its tool, which the chat does not send, to render its stored calls', () => {
+                const catalog = createHiding(),
+                    tool = catalog.tools.find(it => it.name === 'add_note'),
+                    part = {...callPart('output-available', {text: 'hi'}), toolName: 'add_note'};
+
+                expect(catalog.tools.map(it => it.name)).toEqual([
+                    'show_metrics',
+                    'add_note',
+                    'show_stack'
+                ]);
+                expect(tool.sendToModel).toBe(false);
+                expect(catalog.tools.find(it => it.name === 'show_metrics').sendToModel).toBe(
+                    undefined
+                );
+                expect(markup(tool.renderer(part, renderContext()))).toBe('(hi)');
+                expect(catalog.displayTools.find(it => it.name === 'add_note').renderer).toBeTypeOf(
+                    'function'
+                );
+            });
+
+            it('still checks, parses and renders it', async () => {
+                const catalog = createHiding(),
+                    tag = '<ui-note text="hi"/>';
+
+                expect(catalog.validate('note', {text: 'hi'})).toEqual([]);
+                expect(catalog.validateDocument(NESTED)).toEqual([]);
+                await expect(execute(catalog.documentTool, NESTED)).resolves.toContain('note');
+                expect(catalog.parseText(tag)).toMatchObject([
+                    {type: 'component', element: {component: 'note', props: {text: 'hi'}}}
+                ]);
+                expect(
+                    markup(
+                        catalog.documentTool.renderer(
+                            {...callPart('output-available', NESTED), toolName: 'show_ui'},
+                            renderContext()
+                        )
+                    )
+                ).toBe('[(hi)]');
+            });
+
+            it('throws when no component is sent to the model', () => {
+                expect(
+                    () =>
+                        new ChatUiCatalog({components: [oldNote(), {...STACK, sendToModel: false}]})
+                ).toThrow('at least one component that it sends to the model');
+            });
+        });
+
         it('requires unique component and tool names', () => {
             expect(() => new ChatUiCatalog({components: [METRICS, METRICS]})).toThrow('unique');
             expect(

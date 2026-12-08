@@ -1,6 +1,12 @@
 import type {PlainObject} from '@xh/hoist/core';
 import type {ReactNode} from 'react';
-import type {ChatDataPart, ChatPartRenderContext, ChatTextPart, ChatToolCallPart} from '../core';
+import type {
+    ChatDataPart,
+    ChatPartRenderContext,
+    ChatSourcePart,
+    ChatTextPart,
+    ChatToolCallPart
+} from '../core';
 import type {ChatArtifactRegistry, ChatDataHandle} from './ChatArtifactRegistry';
 import type {ChatUiAction} from './ChatUiAction';
 import type {ChatUiCatalog} from './ChatUiCatalog';
@@ -132,6 +138,22 @@ export interface ChatUiComponentSpec<P = PlainObject> {
     standalone?: boolean;
 
     /**
+     * False for a component that the model is never told about: no prompt, tool, schema or
+     * example names it. It still parses, validates and renders, for stored replies that use it,
+     * such as a component that a newer one replaced. As with a tool's `sendToModel`, this covers
+     * the spec only. A stored reply that used the component stays in the history. Default true.
+     */
+    sendToModel?: boolean;
+
+    /**
+     * The sources that an element lists, such as the entries of a list of sources, from its props.
+     * Citation markers in the markdown of the same document, such as `[1]`, then cite them. The
+     * catalog calls it with the props of each complete, valid element, each time the document
+     * renders, so keep it cheap. Default none.
+     */
+    sources?: (props: P, context: ChatUiDocumentContext) => ChatSourcePart[];
+
+    /**
      * True for a small component that sits beside text, such as an icon. Its fallback then takes
      * about the space of the component: a mark, with the caption on hover. Default false.
      */
@@ -234,6 +256,13 @@ export interface ChatUiDocumentContext extends ChatPartRenderContext {
      * it renders the document, and `state` actions run against it. Null for a document with none.
      */
     state?: ChatUiState;
+
+    /**
+     * The sources that the elements of the document list, through their spec's `sources`, root
+     * first and then depth first. The catalog sets it as it renders the document. Null for a
+     * document that lists none.
+     */
+    sources?: ChatSourcePart[];
 }
 
 /** Passed to {@link ChatUiCatalogConfig.fallback}: an element that cannot render. */
