@@ -365,6 +365,44 @@ describe('ChatUiCatalog', () => {
             );
         });
 
+        it("reads no view from props that are the component's own, and checks only the size", async () => {
+            const OWN: ChatUiComponentSpec<PlainObject> = {
+                    name: 'summary',
+                    description: 'A summary of a result, by reference.',
+                    props: {
+                        type: 'object',
+                        required: ['data'],
+                        properties: {
+                            data: {type: 'string'},
+                            columns: {type: 'integer', description: 'Columns of the layout.'},
+                            sortBy: {type: 'string', description: 'Order of the summary lines.'}
+                        }
+                    },
+                    dataProps: [{name: 'data', consumer: 'fullGrid', maxRows: 100}],
+                    render: () => null
+                },
+                small = new ChatArtifactRegistry({
+                    dataSource: {loadAsync: async () => null},
+                    artifacts: [{id: 'a', columns: [{name: 'n', type: 'integer'}], totalRows: 5}]
+                }),
+                large = new ChatArtifactRegistry({
+                    dataSource: {loadAsync: async () => null},
+                    artifacts: [{id: 'a', columns: [{name: 'n', type: 'integer'}], totalRows: 500}]
+                });
+            onTestFinished(() => [small, large].forEach(it => it.destroy()));
+
+            const tool = new ChatUiCatalog({components: [OWN], artifacts: () => small}).tools[0];
+            await expect(execute(tool, {data: 'a', columns: 3, sortBy: 'newest'})).resolves.toBe(
+                'Rendered summary for the user.'
+            );
+
+            const tooLarge = new ChatUiCatalog({components: [OWN], artifacts: () => large})
+                .tools[0];
+            await expect(execute(tooLarge, {data: 'a', columns: 3})).rejects.toThrow(
+                '- data: This result has 500 rows, and tables load up to 100.'
+            );
+        });
+
         it('checks each element of a document', async () => {
             const catalog = createRefCatalog();
             await expect(

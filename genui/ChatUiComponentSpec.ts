@@ -109,9 +109,10 @@ export interface ChatUiComponentSpec<P = PlainObject> {
      * its rows in `render` with `useChatDataLoad()`.
      *
      * At `execute`, the catalog checks the view of each artifact in the chat's registry: its
-     * columns, and the load plan for the consumer. It reads the view from the props `columns`,
-     * `sortBy`, `filter` and `top`, and a chart's `type`, `x`, `y` and `groupBy`. A view that
-     * cannot show fails the call with the reason, so the model can correct it.
+     * columns, and the load plan for the consumer. It reads the view only from props whose schemas
+     * came from `chatDataViewProperties()` or `chatChartViewProperties()`. A component with view
+     * props of its own gets the size check alone, with an empty view. A view that cannot show
+     * fails the call with the reason, so the model can correct it.
      */
     dataProps?: (string | ChatUiDataPropSpec)[];
 

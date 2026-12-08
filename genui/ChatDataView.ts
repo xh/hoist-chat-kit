@@ -10,6 +10,7 @@ import {
 import {chatUiFormatSchema} from './ChatUiFormat';
 import {compareValues, normalizeValue, parseSortBy} from '../impl/DataSortUtils';
 import {formatError} from '../impl/SchemaUtils';
+import {registerViewSchemas} from './impl/viewSchemaSupport';
 
 /** An operator of a {@link ChatDataFilter} - a closed set, so the kit never evaluates code. */
 export type ChatDataFilterOp = 'eq' | 'neq' | 'gt' | 'gte' | 'lt' | 'lte' | 'in' | 'notNull';
@@ -92,7 +93,7 @@ export interface ChatChartView extends ChatDataView {
  * registered when this runs - see `chatUiFormatSchema()`.
  */
 export function chatDataViewProperties(): PlainObject {
-    return {
+    return registerViewSchemas({
         columns: {
             type: 'array',
             maxItems: 50,
@@ -114,7 +115,7 @@ export function chatDataViewProperties(): PlainObject {
             }
         },
         ...DATA_VIEW_PROPERTIES
-    };
+    });
 }
 
 /**
@@ -123,7 +124,7 @@ export function chatDataViewProperties(): PlainObject {
  * format names registered when this runs - see `chatUiFormatSchema()`.
  */
 export function chatChartViewProperties(): PlainObject {
-    return {
+    return registerViewSchemas({
         ...chatDataViewProperties(),
         ...CHART_VIEW_PROPERTIES,
         format: chatUiFormatSchema({
@@ -132,7 +133,7 @@ export function chatChartViewProperties(): PlainObject {
                 'Number format of the values, on the axis and in tooltips. ' +
                 'thousands, millions and billions scale them. percent takes fractions.'
         })
-    };
+    });
 }
 
 /**

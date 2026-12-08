@@ -922,7 +922,9 @@ The model learns the rule three ways:
   row count and the columns, which it knows.
 - **The call is checked.** At `execute`, a component or document tool call that names an artifact
   in the chat's registry is checked for unknown columns and against `planLoad()` for the consumer
-  its spec declares. A view that cannot show fails the call with the reason, and the model
+  its spec declares. It reads the view only from props whose schemas came from
+  `chatDataViewProperties()` or `chatChartViewProperties()`, so a component's own prop of the
+  same name is not misread. A view that cannot show fails the call with the reason, and the model
   corrects it. The built-in grid declares `previewGrid`, so a card that previews but cannot expand
   is still a valid answer. A reference to an artifact not in the registry is not checked. Text
   formats and server mode have no such check, so the user sees the reason in place of the data.

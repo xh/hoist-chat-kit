@@ -104,6 +104,7 @@ import {getCallBudget} from './impl/callBudget';
 import {isAllowedUrl, parseWebUrl} from '../impl/UrlUtils';
 import {hashJson} from './impl/hash';
 import {getDataProps, isMessageStreaming} from './impl/renderSupport';
+import {isViewSchema} from './impl/viewSchemaSupport';
 import {checkFormatSchema} from './impl/formatSupport';
 import {
     findSchemaProblems,
@@ -1748,7 +1749,11 @@ function findDataProblems(
     path: string = null
 ): string[] {
     if (!component) return [];
-    const view = pick(props, VIEW_PROPS) as ChatDataView | ChatChartView,
+    // Only props whose schema came from the view grammar are a view. A component's own prop of the
+    // same name is not, so its view is empty and only the size is checked.
+    const schemas = component.props?.properties ?? {},
+        viewProps = VIEW_PROPS.filter(it => isViewSchema(schemas[it])),
+        view = pick(props, viewProps) as ChatDataView | ChatChartView,
         source = getDataSourceKind(registry.dataSource);
     return getDataProps(component).flatMap(({name, consumer, maxRows}) => {
         const id = props[name],
