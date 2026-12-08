@@ -136,13 +136,37 @@ export interface ChatCategoryChartRequest {
     onStateChange?: (state: {type: string; stacking: string}) => void;
 }
 
+/**
+ * A request to show an XY chart in the side panel, with zoom on both axes. The kit renders it -
+ * see `ChatUiXYChartView`.
+ */
+export interface ChatXYChartRequest {
+    type: 'xyChart';
+
+    /** Id of the result set, in `registry`. */
+    artifactId: string;
+
+    /** The chart's props as the model wrote them. */
+    props: PlainObject;
+
+    /** The registry that holds the artifact - see {@link ChatTableRequest.registry}. */
+    registry?: ChatArtifactRegistry;
+
+    /** Most rows the chart loads - the card's limit. Default `ChatUiChart.defaults.maxRows`. */
+    maxRows?: number;
+
+    /** Title for the panel - the card's title. */
+    title?: string;
+}
+
 /** What the side panel can show - see {@link ChatSidePanelHost}. */
 export type ChatSidePanelRequest =
     | ChatDocumentRequest
     | ChatTableRequest
     | ChatChartRequest
     | ChatTimeSeriesChartRequest
-    | ChatCategoryChartRequest;
+    | ChatCategoryChartRequest
+    | ChatXYChartRequest;
 
 /**
  * What a component needs to open content in the chat's side panel: the one open request, a check

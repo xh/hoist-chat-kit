@@ -55,6 +55,8 @@ Key features:
 - **Categories** - `chatUiCategoryChartSpec()` draws a Hoist `CategoryChartModel`: columns, bars,
   lines, areas, a pie or a waterfall, with combos, stacking and split series. Expand opens it with
   switches for the type and the stacking.
+- **XY** - `chatUiXYChartSpec()` draws a Hoist `XYChartModel`: one point per row, as a scatter, a
+  bubble or a line, with split series and point labels. Expand opens it with zoom on both axes.
 - **Streaming** - table rows and chart points fill in as the model writes them. A chart fills
   the same model. Nothing is rebuilt per update.
 - **Typed, formatted values** - the model declares a type and a Hoist named format, such as
@@ -151,6 +153,7 @@ A component that can show more than fits inline has two tiers:
 | Chart | A Hoist `Chart` at a fixed height: at most 5 series, each sampled down to 500 points | `ChatUiChartView`: every series in full, with switchers for the type and the axes |
 | Time series chart | A Hoist time series chart at a fixed height, with no navigator or range buttons | `ChatUiTimeSeriesChartView`: the same chart with its navigator, the range buttons that fit its data, and a rebase switch |
 | Category chart | A Hoist category chart at a fixed height | `ChatUiCategoryChartView`: the same chart of the whole artifact, with switches for the types that fit its series and for the stacking |
+| XY chart | A Hoist XY chart at a fixed height | `ChatUiXYChartView`: the same chart of the whole artifact, with zoom on both axes |
 
 The preview is not an ag-Grid instance, so a long thread with many tables stays light. Its cells
 use the same formatter as the full grid. A table whose result fits the preview has no full tier,
@@ -522,6 +525,56 @@ chart = CategoryChart(pnl.rows, "sector", ["pnl", {field: "return", type: "line"
   that shows two dates of one series as one label, such as a month with no year, is a problem too.
   Different series and split values share the categories, so `splitBy: 'year'` with a month format
   overlays the years, as a year-over-year chart wants. The card then says there is nothing to chart, lists each problem, and offers the table.
+
+### Show an XY chart
+
+`chatUiXYChartSpec()` draws Hoist's `XYChartModel`: one point per row, one numeric column against
+another, such as return against volatility. Its props, in the order a model writes them in OpenUI
+Lang:
+
+| Prop | Takes |
+|------|-------|
+| `data` | The id of an artifact, or rows: the result of a `Query()`, or a short list. Required. |
+| `xField` | The x column, of numbers or dates. Required. |
+| `series` | A numeric column name per series, or `{field, name, type, splitBy, sizeField, axis, color, format, showLabels}`. Required. |
+| `title` | Title in the header strip. |
+| `xAxis` | `{title, type, format, min, max}`. `type` is `linear`, `logarithmic` or `datetime`. Default `datetime` for an x column of dates, else `linear`. `format` is a number format, or a date format for dates. Default the format of the x column. |
+| `axes` | `{id, side, title, format, min, max, type}`, as for a time series chart. Default one axis, `main`. |
+| `labelField` | The column that names each point, at the head of its tooltip. |
+| `valueLines` | Horizontal lines, as for a time series chart. |
+| `xLines` | Vertical lines at x values: `{value, label, color, dashStyle}`. A value is a number, or an ISO date on a date axis. |
+| `filter` | Conditions a row must meet, as in a `ChatDataView`. |
+| `subtitle` | Subtitle, as for a time series chart. |
+
+```
+funds = Query("get_fund_stats", {}, {rows: []})
+chart = XyChart(funds.rows, "volatility", [{field: "return", splitBy: "strategy"}], "Return vs. volatility", {format: {name: "percent", precision: 1}}, null, "fund")
+```
+
+- **When.** The description tells the model to use it to show how two measures relate, to compare
+  items on two measures, or to find outliers. It says that values over time belong in a time
+  series chart, and one value per category in a category chart, by purpose, with no component
+  names.
+- **Rows.** Each row is one point, and rows never merge. Two rows with the same x are two points,
+  so the card has no check for repeated keys.
+- **Data.** As for a time series chart: an artifact id or rows, the same caps, and at most 50
+  distinct fields in rows inline. Numeric strings read as numbers in the x, value and size
+  columns. An x column of ISO dates reads as dates, and draws a date axis. Label and `splitBy`
+  columns keep their values as written. A series takes the format of its column, and the x axis
+  the format of the x column.
+- **Series.** `scatter` is the default. `bubble` sizes each point by `sizeField`, which a bubble
+  requires, and needs the Highcharts `highcharts-more` module. `line` and `spline` join the points
+  in order of x. `splitBy` draws one series per value of a column, up to 20. `showLabels` draws
+  each point's label, and needs `labelField`.
+- **Expanded.** The full chart of the whole artifact, which the user can zoom on both axes.
+- **Checks.** The catalog checks the schema, and what needs no data: a bubble with no
+  `sizeField`, `showLabels` with no `labelField`, and a series split by its own field. A date
+  format on the x axis and a line at a date wait for the data, unless `xAxis.type` is set. The card
+  checks the rest: an unknown column, an x column that is not numbers or dates, and a value or
+  size column that is not numeric.
+
+The legacy `chart` keeps its `scatter` type, which plots series the model writes out, or a chart
+view by reference. Use the XY chart for points from a result, with labels, splits and bubbles.
 
 ### Show a stat card strip and a record card
 
@@ -971,6 +1024,9 @@ and `description`, the text that tells the model when to use the component.
 | `chatUiCategoryChartSpec` | `maxRows` | `number` | Most rows inline, as from a `Query()`. Rows written out stop at `limits.maxInlineRows` if lower. A chart by reference loads up to `ChatUiChart.defaults.maxRows` instead. Default 5,000. |
 | | `maxSeries` | `number` | Most series the model may declare. Default 8. |
 | | `height` | `number` | Chart body height, in pixels. Default the `--xh-chat-chart-height` variable. |
+| `chatUiXYChartSpec` | `maxRows` | `number` | Most rows inline, as from a `Query()`. Rows written out stop at `limits.maxInlineRows` if lower. A chart by reference loads up to `ChatUiChart.defaults.maxRows` instead. Default 5,000. |
+| | `maxSeries` | `number` | Most series the model may declare. Default 8. |
+| | `height` | `number` | Chart body height, in pixels. Default the `--xh-chat-chart-height` variable. |
 | `chatUiStatCardStripSpec` | `maxItems` | `number` | Most figures. Default 4. |
 | | `maxTrendPoints` | `number` | Most values in the trend of a figure. Default 60. |
 | `chatUiRecordCardSpec` | `maxFields` | `number` | Most fields. Default 16. |
@@ -1126,10 +1182,11 @@ Highcharts. Install it in `Bootstrap.ts` with `installHighcharts()`.
 the app loaded base Highcharts only, the chart shows Hoist's error placeholder. See Hoist's
 `cmp/chart` README for how to load Stock.
 
-### Expecting a waterfall without `highcharts-more`
+### Expecting a waterfall or a bubble without `highcharts-more`
 
-`ChatUiCategoryChart` draws a waterfall with the Highcharts `highcharts-more` module. If the app
-has not imported it, a waterfall shows Hoist's error placeholder. Other category charts draw.
+`ChatUiCategoryChart` draws a waterfall, and `ChatUiXYChart` a bubble, with the Highcharts
+`highcharts-more` module. If the app has not imported it, a waterfall or a bubble shows Hoist's
+error placeholder. Other category and XY charts draw.
 
 ### Expecting a treemap without its Highcharts modules
 

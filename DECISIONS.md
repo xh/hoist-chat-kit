@@ -168,6 +168,7 @@ still in force, with their amendments. Do not read the whole file.
 | [D146](#d146-a-component-can-be-kept-from-the-model) | A component can be kept from the model | Accepted |
 | [D147](#d147-generative-ui-formats-values-with-hoists-named-formats) | Generative UI formats values with Hoist's named formats | Accepted |
 | [D148](#d148-one-rule-plans-every-load-by-reference) | One rule plans every load by reference | Accepted |
+| [D149](#d149-an-xy-chart-spec-beside-the-time-series-and-category-charts) | An XY chart spec beside the time series and category charts | Accepted |
 
 ## D1. A standalone package that follows Hoist's own conventions
 
@@ -3442,3 +3443,38 @@ hook fixes all three, and lets the model learn in advance which views a result a
 - Paged export. A file of the pages loaded so far is a partial result without its caveat.
 - References the app resolves, for apps whose backend announces no artifact. Parked until an app
   needs it. Announced artifacts cover the apps today.
+
+## D149. An XY chart spec beside the time series and category charts
+
+**Status.** Accepted.
+
+**Decision.** `chatUiXYChartSpec()` is the third declarative chart. It draws Hoist's
+`XYChartModel`, with one point per row, as a scatter, a bubble or a line.
+
+- **Name.** `xyChart`, with tool `show_xy_chart` and Lang name `XyChart`. The time series and
+  category specs take their names from the Hoist models they draw, and so does this one. It
+  covers scatter, bubble and line, so `scatterChart` would be too narrow.
+- **Same seams.** It takes data by reference or inline, and loads through `useChartCardLoad()`
+  up to `ChatUiChart.defaults.maxRows`. It expands to `ChatUiXYChartView` by a new `xyChart` side
+  panel request. Its props follow the siblings: `xField` and `xAxis` in place of a category or
+  date field, and series with `sizeField` and `showLabels`.
+- **No key check.** Rows never merge, so two rows with the same x are two points. The card has no
+  check for repeated keys.
+- **Checks that wait for the data.** A date format on the x axis, and a line at a date, are valid
+  only for an x column of dates. `validate` skips those checks unless `xAxis.type` is set, and the
+  card runs Hoist's full check once it knows the column types.
+- **The legacy `scatter` stays.** The legacy `chart` keeps its `scatter` type. Its description
+  does not point to the XY chart.
+
+**Why.** Points from a result, with labels, splits and bubble sizes, did not fit the category or
+time series chart. Hoist now draws them from a store, so the kit only maps props, as for the
+other two. The legacy `scatter` stays because a stored reply that uses it must still render, an
+app may not register the XY spec, and the generic description cannot name a spec that may be
+absent. The XY description carries the guidance on when to use it.
+
+**Alternatives.**
+
+- A `scatter` type on the category chart. Its rows merge by category, and its x is a category,
+  not a number.
+- Removing the legacy `scatter`. It breaks stored replies and apps without the XY spec.
+- An alias so that `XYChart` reads as `XyChart`. No model has written either name yet.

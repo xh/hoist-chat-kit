@@ -6,7 +6,11 @@ import {HoistModel, managed, type PlainObject, XH} from '@xh/hoist/core';
 import {panel, type PanelProps} from '@xh/hoist/desktop/cmp/panel';
 import {Icon} from '@xh/hoist/icon';
 import {action, computed, observableRef} from '@xh/hoist/mobx';
-import type {ChatCategoryChartRequest, ChatTimeSeriesChartRequest} from '../../../../core';
+import type {
+    ChatCategoryChartRequest,
+    ChatTimeSeriesChartRequest,
+    ChatXYChartRequest
+} from '../../../../core';
 import {type ChatDataColumn, type ChatDataFrame, ChatDataLoadModel} from '../../../../genui';
 import type {ChatUiStoreChartModel} from './ChatUiChartCard';
 import {chartMenuButton} from './ChatUiChartMenu';
@@ -17,7 +21,8 @@ import {filterChartFrame, findSplitOverflowNotes, toEpochFrame} from './ChatUiCh
 // whole artifact, in the side panel or a dialog. See `ChatUiChartCard` for the card tier.
 
 /** A request for an expanded chart: its artifact, registry, title and the card's props. @internal */
-export type ChatUiChartViewRequest = ChatTimeSeriesChartRequest | ChatCategoryChartRequest;
+export type ChatUiChartViewRequest =
+    ChatTimeSeriesChartRequest | ChatCategoryChartRequest | ChatXYChartRequest;
 
 /**
  * The local model of an expanded chart. It loads every column of the artifact, up to the card's
