@@ -152,7 +152,9 @@ class ChatUiCategoryChartViewLocalModel extends ChatUiChartViewModel<
         this.addReaction({
             track: () => [this.type, this.stacking] as const,
             run: ([type, stacking]) => {
-                this.chartModel?.setSpec(toCategoryChartSpec(this.props));
+                this.chartModel?.setSpec(
+                    toCategoryChartSpec(this.props, {columns: this.frame?.columns})
+                );
                 this.request.onStateChange?.({type, stacking});
             }
         });
@@ -172,7 +174,7 @@ class ChatUiCategoryChartViewLocalModel extends ChatUiChartViewModel<
     protected override createChartModel(rows: ChatDataFrame): CategoryChartModel {
         const {props} = this;
         return new CategoryChartModel({
-            ...toCategoryChartSpec(props),
+            ...toCategoryChartSpec(props, {columns: rows.columns}),
             store: toChartStoreConfig(
                 rows,
                 getCategoryStoreTypes(rows.columns, props.categoryField)

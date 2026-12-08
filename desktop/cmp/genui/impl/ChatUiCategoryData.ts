@@ -16,6 +16,10 @@ import {
     type CategoryChartSpec,
     validateCategoryChartSpec
 } from '@xh/hoist/cmp/chart/impl/CategoryChartSpec';
+import {
+    resolveCategoryAxes,
+    resolveCategorySeriesLayout
+} from '@xh/hoist/cmp/chart/impl/CategoryOptions';
 import {CATEGORY_CHART_TYPES} from '@xh/hoist/cmp/chart/impl/CategorySpecSupport';
 import type {ChatDataColumn, ChatDataFrame} from '../../../../genui';
 import type {ChatUiCategoryChartSpecProps, ChatUiCategorySeries} from '../ChatUiCategoryChart';
@@ -25,10 +29,12 @@ import {
     findInlineRowsProblem,
     findRepeatedKeyProblems,
     getChartFrameFields,
+    getColumnFormat,
     getSeriesColumnChecks,
     TIME_TYPES,
     toChartSeriesSpecs,
-    toCheckFields
+    toCheckFields,
+    withColumnFormats
 } from './ChatUiChartRows';
 
 /** The stacking of a category chart. */
@@ -66,13 +72,45 @@ export function toCategorySeriesSpecs(
  * The Hoist definition of a category chart from its props. A bound `type` or `stacking` that is
  * not valid is none. The category axis has no title, as its labels name the categories, and a
  * card has little height to spare.
+ *
+ * With the columns of the data, a series with no format, on an axis with none, takes its column's
+ * format, and a category column of dates its column's date format.
  * @internal
  */
 export function toCategoryChartSpec(
-    props: Partial<ChatUiCategoryChartSpecProps>
+    props: Partial<ChatUiCategoryChartSpecProps>,
+    opts: {columns?: ChatDataColumn[]} = {}
 ): CategoryChartSpec {
-    const {categoryField, series, valueLines} = props,
-        type = toChartType(props.type);
+    const ret = toBaseCategoryChartSpec(props, toChartType(props.type));
+    return opts.columns ? withCategoryColumnFormats(ret, opts.columns) : ret;
+}
+
+// The spec with the formats of the columns, where it sets none - see `toCategoryChartSpec()`.
+function withCategoryColumnFormats(
+    spec: CategoryChartSpec,
+    columns: ChatDataColumn[]
+): CategoryChartSpec {
+    const axes = resolveCategoryAxes(spec),
+        getAxisFormat = (series: CategorySeriesSpec) => {
+            const {axis} = resolveCategorySeriesLayout(series, spec, axes);
+            return axes.find(it => it.id === axis)?.format;
+        };
+    return omitBy(
+        {
+            ...spec,
+            series: withColumnFormats(spec.series, columns, getAxisFormat),
+            categoryFormat:
+                spec.categoryFormat ?? getColumnFormat(columns, spec.categoryField, 'date')
+        },
+        isNil
+    ) as unknown as CategoryChartSpec;
+}
+
+function toBaseCategoryChartSpec(
+    props: Partial<ChatUiCategoryChartSpecProps>,
+    type: CategoryChartType
+): CategoryChartSpec {
+    const {categoryField, series, valueLines} = props;
     return omitBy(
         {
             categoryField,

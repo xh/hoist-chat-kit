@@ -11,6 +11,7 @@ import {ChatModel, type ChatCategoryChartRequest, ChatSidePanelModel} from '../.
 import {
     ChatArtifactRegistry,
     type ChatArtifact,
+    type ChatDataColumn,
     ChatUiCatalog,
     type ChatUiDocumentContext,
     type ChatUiDocumentSegment
@@ -254,6 +255,46 @@ describe('chatUiCategoryChartSpec', () => {
                 {id: 'pct', side: 'right', format: {name: 'percent', precision: 1}}
             ]);
             expect(spec.series[1]).toMatchObject({field: 'weight', format: 'percent'});
+        });
+
+        it('takes the formats of the series and the categories from their columns, if valid', () => {
+            const columns: ChatDataColumn[] = [
+                    {name: 'month', type: 'date', format: {name: 'date', fmt: 'MMM YYYY'}},
+                    {name: 'pnl', type: 'number', format: 'millions'},
+                    {name: 'ret', type: 'number', format: {name: 'percent', precision: 1}},
+                    {name: 'qty', type: 'number', format: 'dateTime'}
+                ],
+                spec = toCategoryChartSpec(
+                    {categoryField: 'month', series: ['pnl', 'qty', {field: 'ret', axis: 'pct'}]},
+                    {columns}
+                );
+
+            // A column format that is not valid for numbers is ignored.
+            expect(spec.series.map(it => it.format)).toEqual([
+                'millions',
+                undefined,
+                {name: 'percent', precision: 1}
+            ]);
+            expect(spec.categoryFormat).toEqual({name: 'date', fmt: 'MMM YYYY'});
+
+            // The model's formats win: a series with none takes its axis' format, not its column's.
+            const own = toCategoryChartSpec(
+                {
+                    categoryField: 'month',
+                    series: ['pnl', {field: 'ret', axis: 'pct'}],
+                    axes: [
+                        {id: 'main', format: 'thousands'},
+                        {id: 'pct', side: 'right'}
+                    ],
+                    categoryFormat: 'date'
+                },
+                {columns}
+            );
+            expect(own.categoryFormat).toBe('date');
+            expect(own.series.map(it => it.format)).toEqual([
+                undefined,
+                {name: 'percent', precision: 1}
+            ]);
         });
 
         it('passes the date format of the categories to Hoist as is', () => {
@@ -684,6 +725,41 @@ describe('chatUiCategoryChartSpec', () => {
     });
 
     describe('expanded view', () => {
+        it("shows the formats of the artifact's columns", async () => {
+            const registry = sectorRegistry({pnl: 'millions'}),
+                {modelRef, built} = trackViewChartModels();
+            renderInHost(
+                chatUiCategoryChartView({
+                    modelRef,
+                    request: {
+                        type: 'categoryChart',
+                        artifactId: 'pnl-1',
+                        registry,
+                        props: {categoryField: 'sector', series: ['pnl']}
+                    }
+                })
+            );
+            await waitFor(() => expect(built.length).toBeGreaterThan(0));
+            expect(built[0].series[0].format).toBe('millions');
+
+            // A switch of type keeps the format.
+            act(() => fireEvent.click(screen.getByRole('radio', {name: 'Bar'})));
+            expect(built[0].series[0].format).toBe('millions');
+
+            const models = trackChartModels(),
+                handle = registry.getHandle('pnl-1', {pageSize: 100});
+            await handle.loadRangeAsync(0, 100);
+            renderInHost(
+                chatUiCategoryChart({
+                    categoryField: 'sector',
+                    series: ['pnl'],
+                    dataHandle: handle,
+                    registry
+                })
+            );
+            expect(models()[0].series[0].format).toBe('millions');
+        });
+
         it('loads the artifact, switches type in place, and destroys its chart when it unmounts', async () => {
             const registry = sectorRegistry(),
                 onStateChange = vi.fn(),
@@ -951,12 +1027,12 @@ function trackViewChartModels(): {
     };
 }
 
-function sectorRegistry(): ChatArtifactRegistry {
+function sectorRegistry(formats: Record<string, FormatRef> = {}): ChatArtifactRegistry {
     const artifact: ChatArtifact = {
             id: 'pnl-1',
             columns: [
                 {name: 'sector', type: 'string'},
-                {name: 'pnl', type: 'number'},
+                {name: 'pnl', type: 'number', format: formats.pnl},
                 {name: 'ret', type: 'number'}
             ],
             rows: SECTOR_ROWS,

@@ -90,7 +90,7 @@ export interface ChatUiTimeSeriesShorthand {
     dashStyle?: ChartDashStyle;
     /**
      * How the values display in tooltips: a Hoist number format reference. Default the format of
-     * its axis.
+     * its axis, else the format of its column.
      */
     format?: FormatRef;
 
@@ -159,8 +159,8 @@ export interface ChatUiTimeSeriesChartSpecProps {
 
     /**
      * How the time at the head of the tooltip displays: a Hoist date format reference, such as
-     * `{name: 'date', fmt: 'D MMM YYYY'}`. Default a long date, with the time of day when any point
-     * has one.
+     * `{name: 'date', fmt: 'D MMM YYYY'}`. Default the format of the time column, else a long
+     * date, with the time of day when any point has one.
      */
     timeFormat?: FormatRef;
 
@@ -308,7 +308,9 @@ export function chatUiTimeSeriesChartSpec(
                 filter: chatDataViewProperties().filter,
                 timeFormat: chatUiFormatSchema({
                     type: 'date',
-                    description: 'Date format of the time in tooltips. Default a long date.'
+                    description:
+                        'Date format of the time in tooltips. Default the format of the time ' +
+                        'column, else a long date.'
                 }),
                 timeAxisFormat: chatUiFormatSchema({
                     type: 'date',
@@ -480,8 +482,10 @@ class ChatUiTimeSeriesChartLocalModel extends ChatUiChartCardModel<TimeSeriesCha
     }
 
     // The definition without the state, which changes in place.
-    protected override toSpec(): TimeSeriesChartSpec {
-        return toTimeSeriesSpec(omit(this.props, [...CHART_CARD_PROPS, ...STATE_PROPS]));
+    protected override toSpec(columns: ChatDataColumn[]): TimeSeriesChartSpec {
+        return toTimeSeriesSpec(omit(this.props, [...CHART_CARD_PROPS, ...STATE_PROPS]), {
+            columns
+        });
     }
 
     protected override withState(spec: TimeSeriesChartSpec): TimeSeriesChartSpec {

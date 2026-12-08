@@ -27,6 +27,8 @@ import {
     chatUiFormatSchema,
     findDataViewProblems
 } from '../../../../genui';
+import type {FormatRef} from '@xh/hoist/format';
+import {toValidFormat} from '../../../../genui/impl/formatSupport';
 import {toTimestamp} from './ChatUiChartData';
 
 // Rows, schemas and formats shared by the chart components over Hoist's declarative chart models:
@@ -83,7 +85,9 @@ export const CHART_ID_SCHEMA = {type: 'string', minLength: 1, maxLength: 40, pat
 export function chartSeriesFormatSchema(): PlainObject {
     return chatUiFormatSchema({
         type: 'number',
-        description: 'Number format of the values in tooltips. Default the format of the axis.'
+        description:
+            'Number format of the values in tooltips. Default the format of the axis, else of ' +
+            'the column.'
     });
 }
 
@@ -501,6 +505,36 @@ export function toChartSeriesSpecs<T>(series: unknown[], keys: string[]): T[] {
                 ...(spec.splitBy ? {splitLimit: CHART_SPLIT_LIMIT} : {})
             } as T
         ];
+    });
+}
+
+/**
+ * The format of a column, if it is valid for the type, else null.
+ * @internal
+ */
+export function getColumnFormat(
+    columns: ChatDataColumn[],
+    field: string,
+    type: 'number' | 'date'
+): FormatRef {
+    return toValidFormat(find(columns, {name: field})?.format, type, null);
+}
+
+/**
+ * Series with the format of their column, where neither the series nor its axis sets one. So a
+ * chart shows the formats that a table of the same result shows, and the model's own format wins.
+ * @internal
+ */
+export function withColumnFormats<S extends {field?: string; format?: unknown}>(
+    series: S[],
+    columns: ChatDataColumn[],
+    getAxisFormat: (series: S) => unknown
+): S[] {
+    if (!isArray(series)) return series;
+    return series.map(it => {
+        if (it.format != null || getAxisFormat(it) != null) return it;
+        const format = getColumnFormat(columns, it.field, 'number');
+        return format ? {...it, format} : it;
     });
 }
 

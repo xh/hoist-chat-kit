@@ -29,6 +29,10 @@
 * A chart by reference, and the series of time series and category charts, now take a `format`.
 * Date axes now take a date format: `timeFormat` and `timeAxisFormat` on time series charts,
   `categoryFormat` on category charts, and `xAxis.format` on the inline chart.
+* Time series and category charts take the formats of their data's columns, as a table of the
+  same result does. A series with no format, on an axis with none, takes its column's format.
+  `timeFormat` and `categoryFormat` default to the format of their date column. The model's own
+  format wins, and a column format that is not valid is ignored.
 * The OpenUI prompt names the type of a format prop, such as `NumberFormat`, and defines each name
   once, ahead of the signatures. The prompt of a catalog of every built-in component drops from
   30,797 to 27,713 characters. `OpenUiLibrary` and the format's export add `types`, the
