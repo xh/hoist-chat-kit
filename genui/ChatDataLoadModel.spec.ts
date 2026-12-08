@@ -11,7 +11,7 @@ import {
     type ChatDataSource
 } from './ChatArtifactRegistry';
 import {CHAT_DATA_ROW_ID, type ChatDataFrame} from './ChatData';
-import {type ChatDataLoadInputs, ChatDataLoadModel, useChatDataLoad} from './ChatDataLoadModel';
+import {type ChatDataLoadConfig, ChatDataLoadModel, useChatDataLoad} from './ChatDataLoadModel';
 import {chatDataViewProperties, type ChatDataView} from './ChatDataView';
 import {ChatUiCatalog} from './ChatUiCatalog';
 import type {
@@ -52,7 +52,7 @@ describe('ChatDataLoadModel', () => {
             expect(model.state).toBe('waiting');
             expect(source.specs).toHaveLength(0);
 
-            model.setInputs(inputs({registry}));
+            model.configure(inputs({registry}));
             await settle(model);
 
             expect(model.state).toBe('ready');
@@ -95,7 +95,7 @@ describe('ChatDataLoadModel', () => {
                 model = createModel({registry, artifactId: 'later', isStreaming: true});
             expect(model.state).toBe('waiting');
 
-            model.setInputs(inputs({registry, artifactId: 'later'}));
+            model.configure(inputs({registry, artifactId: 'later'}));
             expect(model.state).toBe('missing');
 
             registry.add(artifact('later', 20));
@@ -272,7 +272,7 @@ describe('ChatDataLoadModel', () => {
                 model = createModel({registry, view: {top: 2}});
             await settle(model);
 
-            model.setInputs(inputs({registry, artifactId: 'b', view: {top: 2}}));
+            model.configure(inputs({registry, artifactId: 'b', view: {top: 2}}));
             await settle(model);
 
             expect(source.specs.map(it => it.artifactId)).toEqual(['a', 'b']);
@@ -492,11 +492,12 @@ function setup(opts: {sorts?: boolean; deferred?: boolean; artifacts?: ChatArtif
 }
 
 function inputs(
-    config: Partial<ChatDataLoadInputs> & {registry: ChatArtifactRegistry}
-): ChatDataLoadInputs {
+    config: Partial<ChatDataLoadConfig> & {registry: ChatArtifactRegistry}
+): ChatDataLoadConfig {
     return {
         artifactId: 'a',
         consumer: 'fullGrid',
+        maxRows: 50_000,
         isComplete: true,
         isStreaming: false,
         ...config
@@ -504,12 +505,12 @@ function inputs(
 }
 
 function createModel(
-    config: Partial<ChatDataLoadInputs> & {registry: ChatArtifactRegistry},
+    config: Partial<ChatDataLoadConfig> & {registry: ChatArtifactRegistry},
     opts: {mount?: boolean} = {}
 ): ChatDataLoadModel {
     const ret = new ChatDataLoadModel();
     onTestFinished(() => ret.destroy());
-    ret.setInputs(inputs(config));
+    ret.configure(inputs(config));
     if (opts.mount !== false) ret.noteMounted();
     return ret;
 }
@@ -616,7 +617,7 @@ describe('useChatDataLoad', () => {
         expect(source.specs[0].signal.aborted).toBe(true);
     });
 
-    it('needs a consumer on the data prop it loads', () => {
+    it('needs a consumer and maxRows on the data prop it loads', () => {
         const spec = {...RESULTS, dataProps: ['data']},
             {registry} = setup(),
             catalog = new ChatUiCatalog({components: [spec], artifacts: () => registry}),
@@ -629,7 +630,7 @@ describe('useChatDataLoad', () => {
 
         expect(() => useChatDataLoad(context, 'data')).toThrow(
             "useChatDataLoad() needs 'data' in the dataProps of component 'results', with a " +
-                'consumer.'
+                'consumer and maxRows.'
         );
     });
 });

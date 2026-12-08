@@ -44,14 +44,14 @@ export function useChatDataLoad(
         spec = catalog.getComponent(element.component),
         entry = spec ? getDataProps(spec).find(it => it.name === prop) : null;
     throwIf(
-        !entry?.consumer,
+        !entry?.consumer || entry.maxRows == null,
         `useChatDataLoad() needs '${prop}' in the dataProps of component ` +
-            `'${element.component}', with a consumer.`
+            `'${element.component}', with a consumer and maxRows.`
     );
 
     const model = useLocalModel(ChatDataLoadModel),
         value = element.props?.[prop],
-        inputs: ChatDataLoadInputs = {
+        config: ChatDataLoadConfig = {
             ...opts,
             registry: artifacts,
             artifactId: isString(value) && value ? value : null,
@@ -62,7 +62,7 @@ export function useChatDataLoad(
         };
 
     // After each render, as a model must not change while its component renders.
-    useEffect(() => model.setInputs(inputs));
+    useEffect(() => model.configure(config));
     useOnMount(() => model.noteMounted());
     return model;
 }
@@ -105,31 +105,33 @@ export interface ChatDataLoadOptions {
 }
 
 /**
- * What a {@link ChatDataLoadModel} loads for: the artifact, the consumer and its limit, and the
- * state of the props and the reply.
- * @internal
+ * What a {@link ChatDataLoadModel} loads: the artifact, the consumer and its limit, and the state
+ * of the props and the reply. `useChatDataLoad()` builds it from a component's render context.
  */
-export interface ChatDataLoadInputs extends ChatDataLoadOptions {
+export interface ChatDataLoadConfig extends ChatDataLoadOptions {
+    /** The registry that holds the artifact. */
     registry: ChatArtifactRegistry;
 
-    /** Id of the artifact, or null if the prop holds none. */
+    /** Id of the artifact, or null if there is none. */
     artifactId: string;
 
+    /** What shows the rows. */
     consumer: ChatDataConsumer;
 
-    /** Most rows the consumer loads. Default 50,000 for a grid, and 5,000 for a chart. */
-    maxRows?: number;
+    /** Most rows the consumer loads. */
+    maxRows: number;
 
-    /** True once the element's props are complete. */
+    /** True once the props that name the artifact and the view are complete. */
     isComplete: boolean;
 
-    /** True while the reply that holds the element streams. */
+    /** True while the reply that names the artifact streams, so that it may still arrive. */
     isStreaming: boolean;
 }
 
 /**
  * Loads the rows behind one reference prop of a component, by the load rule of
- * {@link planLoad}. Create one in a component's `render` with `useChatDataLoad()`.
+ * {@link planLoad}. Create one in a component's `render` with `useChatDataLoad()`. Elsewhere,
+ * create one, `configure()` it, and call `noteMounted()`.
  *
  * It waits for the element's props to complete and for the element to scroll into view, plans the
  * load, leases the rows, and applies the view in the browser where the plan says so. Without
@@ -265,20 +267,28 @@ export class ChatDataLoadModel extends HoistModel {
         );
     }
 
-    /** @internal - set by `useChatDataLoad()` as the component renders. */
+    /**
+     * Set what to load. `useChatDataLoad()` calls it after each render. Outside a catalog
+     * component, such as in a side panel, call it to load, and again on any change. A config equal
+     * to the current one changes nothing.
+     */
     @action
-    setInputs(inputs: ChatDataLoadInputs) {
+    configure(config: ChatDataLoadConfig) {
         const prior = this.inputs;
         if (
-            prior?.registry === inputs.registry &&
-            isEqual(omit(prior, 'registry'), omit(inputs, 'registry'))
+            prior?.registry === config.registry &&
+            isEqual(omit(prior, 'registry'), omit(config, 'registry'))
         ) {
             return;
         }
-        this.inputs = inputs;
+        this.inputs = config;
     }
 
-    /** @internal - called by `useChatDataLoad()` once the component mounts. */
+    /**
+     * Note that the element that shows the rows has mounted. If no element took `ref`, the model
+     * then loads at once. `useChatDataLoad()` calls it, and a host without an element calls it
+     * after `configure()`.
+     */
     @action
     noteMounted() {
         if (!this.ref.current) this.isVisible = true;
@@ -293,7 +303,7 @@ export class ChatDataLoadModel extends HoistModel {
     //------------------
     // Implementation
     //------------------
-    @observableRef private accessor inputs: ChatDataLoadInputs = null;
+    @observableRef private accessor inputs: ChatDataLoadConfig = null;
     @observableRef private accessor isVisible = false;
     @observableRef private accessor isLoadingNext = false;
 
@@ -304,7 +314,7 @@ export class ChatDataLoadModel extends HoistModel {
     private pages: ChatDataFrame[] = [];
 
     // What the current load is for, so that the model loads again only when that changes.
-    private loadedInputs: ChatDataLoadInputs = null;
+    private loadedInputs: ChatDataLoadConfig = null;
     private loadedArtifact: ChatArtifact = null;
 
     // True once a model without `hold` has shown its rows and released them.
@@ -375,7 +385,7 @@ export class ChatDataLoadModel extends HoistModel {
     }
 
     @action
-    private start(inputs: ChatDataLoadInputs, artifact: ChatArtifact) {
+    private start(inputs: ChatDataLoadConfig, artifact: ChatArtifact) {
         this.releaseLeases();
         this.pages = [];
         this.loadedInputs = inputs;
@@ -524,8 +534,7 @@ export class ChatDataLoadModel extends HoistModel {
     }
 
     private getMaxRows(): number {
-        const {maxRows, consumer} = this.inputs;
-        return maxRows ?? (consumer === 'chart' ? DEFAULT_CHART_MAX_ROWS : DEFAULT_GRID_MAX_ROWS);
+        return this.inputs.maxRows;
     }
 
     private getPagedLimit(): number {
@@ -581,9 +590,7 @@ export class ChatDataLoadModel extends HoistModel {
 // Implementation
 //------------------
 const DEFAULT_PREVIEW_ROWS = 8,
-    DEFAULT_PAGE_SIZE = 1_000,
-    DEFAULT_GRID_MAX_ROWS = 50_000,
-    DEFAULT_CHART_MAX_ROWS = 5_000;
+    DEFAULT_PAGE_SIZE = 1_000;
 
 function isChartView(view: ChatDataView): view is ChatChartView {
     return isArray((view as ChatChartView)?.y);

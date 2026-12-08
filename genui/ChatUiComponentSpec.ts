@@ -167,8 +167,8 @@ export interface ChatUiDataPropSpec {
     name: string;
 
     /**
-     * What shows the data: a grid's card, a full grid, or a chart. `useChatDataLoad()` plans its
-     * load for this consumer, and needs it.
+     * What shows the data: a grid's card, a full grid, or a chart. `useChatDataLoad()` needs it, and
+     * plans its load for this consumer.
      */
     consumer?: ChatDataConsumer;
 
@@ -181,9 +181,8 @@ export interface ChatUiDataPropSpec {
     pageSize?: number;
 
     /**
-     * Most rows the component loads. For `useChatDataLoad()`, default 50,000 for a grid and 5,000
-     * for a chart. For a handle in `context.data`, a larger artifact is `tooLarge`, and the default
-     * is no limit.
+     * Most rows the component loads. `useChatDataLoad()` needs it. For a handle in `context.data`,
+     * a larger artifact is `tooLarge`, and the default is no limit.
      */
     maxRows?: number;
 }
