@@ -16,8 +16,3 @@
   Highcharts has the `highcharts-more` module. With no Highcharts installed, as in a build script,
   they offer every type. A new `seriesTypes` option sets the types, for an app that installs only
   some modules.
-
-### ⚙️ Technical
-
-* Updated `@xh/hoist` to 92.0.0-SNAPSHOT.1796739431148, for `XYChartModel`,
-  `BaseStoreChartModel`, split counts and category colors on column charts.

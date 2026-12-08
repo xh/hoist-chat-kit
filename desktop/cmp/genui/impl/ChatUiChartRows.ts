@@ -435,8 +435,7 @@ export function getSplitNotes(model: {
     if (!model) return [];
     const {splitCounts} = model,
         notes = model.series.map(({id, splitBy}) => {
-            // An older Hoist keeps no counts, and loses only the note.
-            const counts = splitBy ? splitCounts?.[id] : null;
+            const counts = splitBy ? splitCounts[id] : null;
             return counts && counts.valueCount > counts.seriesCount
                 ? `${splitBy} has ${counts.valueCount} values - showing the first ` +
                       `${counts.seriesCount}`
