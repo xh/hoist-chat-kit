@@ -554,12 +554,10 @@ the report specifies what hoist-core should add.
 **Status.** Superseded. The kit went from snapshots straight to the 1.0.0 release, with no beta.
 `docs/build-and-publish.md` covers releases.
 
-**Decision.** The kit keeps publishing `-SNAPSHOT` builds under `next`. An app that needs stability
-pins an exact snapshot version, such as `1.0.0-SNAPSHOT.1791997893569`. The first tagged pre-release
-(`1.0.0-beta.1`) follows when the server-mode API settles.
+**Decision.** The kit keeps publishing `-SNAPSHOT` builds under `next`. The first tagged
+pre-release (`1.0.0-beta.1`) follows when the server-mode API settles.
 
-**Why.** Exact snapshot versions are immutable on npm, so apps can pin today with no release
-process. A tag earlier than that would promise a stability that the server-mode work is about to
+**Why.** A tag earlier than that would promise a stability that the server-mode work is about to
 break.
 
 ## D27. The Hoist floor is 89.0.0
