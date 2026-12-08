@@ -68,7 +68,7 @@ still in force, with their amendments. Do not read the whole file.
 | [D44](#d44-a-run-that-finishes-with-nothing-fails-coded-empty-response) | A run that finishes with nothing fails, coded `empty-response` | Amended by D64 |
 | [D45](#d45-the-thread-list-is-a-computed-overlay) | The thread list is a computed overlay | Accepted |
 | [D46](#d46-small-additions-to-the-thread-layer-spec) | Small additions to the thread layer spec | Accepted |
-| [D47](#d47-choices-in-the-generative-ui-core) | Choices in the generative UI core | Amended by D121, D137 |
+| [D47](#d47-choices-in-the-generative-ui-core) | Choices in the generative UI core | Amended by D121, D137, D147 |
 | [D48](#d48-only-the-latest-reply-with-changes-can-be-undone) | Only the latest reply with changes can be undone | Superseded by D92 |
 | [D49](#d49-choices-in-the-helper-agent-core-seams-and-chatcompletionscodec) | Choices in the helper agent core seams and `ChatCompletionsCodec` | Superseded in part by D52 |
 | [D50](#d50-chatservice-reads-chatconfig-and-its-prompt-is-static-text) | `ChatService` reads `chatConfig`, and its prompt is static text | Withdrawn by D81 |
@@ -77,7 +77,7 @@ still in force, with their amendments. Do not read the whole file.
 | [D53](#d53-preview-replaces-approvalpreview) | `preview` replaces `approvalPreview` | Superseded |
 | [D54](#d54-choices-in-the-generative-ui-wiring-of-chatmodel) | Choices in the generative UI wiring of `ChatModel` | Accepted |
 | [D55](#d55-fixes-from-review-5-of-server-mode) | Fixes from review 5 of server mode | Accepted |
-| [D56](#d56-fixes-from-review-5-of-generative-ui) | Fixes from review 5 of generative UI | Accepted |
+| [D56](#d56-fixes-from-review-5-of-generative-ui) | Fixes from review 5 of generative UI | Amended by D147 |
 | [D57](#d57-the-kit-is-usable-in-layers) | The kit is usable in layers | Accepted |
 | [D58](#d58-design-tokens-replace-the-kits-theme-variables) | Design tokens replace the kit's theme variables | Amended by D136 |
 | [D59](#d59-kit-wide-settings-live-in-chatkitdefaults) | Kit-wide settings live in `ChatKit.defaults` | Accepted |
@@ -161,6 +161,7 @@ still in force, with their amendments. Do not read the whole file.
 | [D139](#d139-an-answer-renderer-lays-out-a-catalogs-documents) | An answer renderer lays out a catalog's documents | Accepted |
 | [D140](#d140-every-built-in-spec-has-the-name-of-its-hoist-component) | Every built-in spec has the name of its Hoist component | Accepted |
 | [D141](#d141-the-kit-may-use-hoist-react-preview-apis) | The kit may use hoist-react preview APIs | Accepted. Revisit by Hoist v94 |
+| [D147](#d147-generative-ui-formats-values-with-hoists-named-formats) | Generative UI formats values with Hoist's named formats | Accepted |
 
 ## D1. A standalone package that follows Hoist's own conventions
 
@@ -838,7 +839,9 @@ by one list covers that case, and a newer rename survives an older one that fail
 **Status.** Amended by [D121](#d121-reply-text-reaches-the-catalog-through-ui-formats): the choices
 for tag attributes apply to the tag format, one of the catalog's text formats. Amended by
 [D137](#d137-an-allow-list-entry-matches-by-origin-and-path-prefix): an allow list entry matches
-by origin and path prefix.
+by origin and path prefix. Amended by
+[D147](#d147-generative-ui-formats-values-with-hoists-named-formats): a view has no `units`, and
+`applyDataView()` scales no column.
 
 **Decision.** WP 7 step 1 builds the generative UI core, with these choices where the spec is open
 or differs from the kit's conventions:
@@ -1052,7 +1055,8 @@ system message after the first.
 
 ## D56. Fixes from review 5 of generative UI
 
-**Status.** Accepted.
+**Status.** Amended by [D147](#d147-generative-ui-formats-values-with-hoists-named-formats): a
+view has no `units`, so it scales no column.
 
 **Decision.** Review 5 of generative UI led to these changes:
 
@@ -3216,3 +3220,49 @@ takes it.
 
 **Revisit.** By Hoist v94 at the latest. By then, hoist-react should make each preview API the
 kit uses public, or the kit should stop using it.
+
+## D147. Generative UI formats values with Hoist's named formats
+
+**Status.** Accepted.
+
+**Decision.** Every generative UI component takes Hoist's format reference, `FormatRef`, as its
+`format`, for numbers and dates. That covers the grid's columns, a view's columns, an artifact's
+columns, chart axes and series, stat cards, property tables, record cards, treemaps, progress bars
+and sliders. The kit's own concepts go: the `ChatUiNumberFormat` names `currency` and `none`,
+`decimals`, and `units`. A scaled format, such as `millions`, takes the place of `units`, and
+`precision` takes the place of `decimals`. No old name stays as an alias.
+
+- One schema, `chatUiFormatSchema()`, types every format prop. The model reads a short version of
+  Hoist's schema: the names of the type, and these options. For a number, `precision`, `prefix`,
+  `label`, `withCommas`, `withPlusSign`, `ledger` and `colorSpec`, typed as a boolean. For a date,
+  `fmt`. Each option has a one-line description. `nullDisplay` and the other options are left out.
+- Validation stays Hoist's. The catalog knows the schema by the object `chatUiFormatSchema()`
+  returned, as it knows an action schema. For a complete prop, it checks the value with
+  `Formats.validate()` and the schema's type, in place of the JSON Schema. So any valid Hoist
+  reference passes, including options the schema leaves out. While a prop streams, the JSON
+  Schema applies, so a name still being written passes. The object branch of the schema does not
+  set `additionalProperties: false`, so a server that checks the schema accepts the same options.
+- The schema lists the presets of its type registered when it is built. The kit's spec factories
+  build their schemas as they run, so an app registers presets before it builds its catalog. The
+  catalog's `version` hashes the props schemas, so it changes with the list.
+- An empty value shows as an empty string, whatever the format. The kit sets no `nullDisplay`.
+- A stat card, a progress bar, a slider and the inline chart's axis keep the kit's compact form,
+  as `$48.5B`, for the `number` format alone. Hoist's `quantity` shows `m` and `b` only, from a
+  million up, so it does not cover it.
+- Hoist's chart APIs take a `FormatRef` for value axes and series, so the kit passes the model's
+  reference through. Hoist takes no format for a time axis or a category axis of dates, so the
+  kit offers none there.
+
+**Why.** One format concept, Hoist's, for grids, charts and chat alike. A developer who knows
+Hoist's named formats knows the kit's, an app's presets reach the model, and the kit keeps no
+format code of its own. A short schema keeps the prompt small, since about a dozen props repeat
+it. Hoist's own check keeps a hand-written or stored reference valid wherever Hoist would render
+it.
+
+**Alternatives.** Keep `units` beside the format. It would be a second way to scale, and it
+scaled some columns of a view and not others by type and format, rules the model could not see.
+Add combined names, such as `currencyMillions`. Each mix of prefix and scale would need a name,
+and Hoist has a preset for that: an app registers the names it needs. Offer Hoist's full schema to
+the model. About 16 options in each format prop would bloat the prompt. Check the format props in
+each component's `validate`. Every component, and every app component, would repeat the same
+walk over its props, and the JSON Schema would refuse a valid reference before `validate` ran.

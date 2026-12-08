@@ -1,0 +1,26 @@
+### 💥 Breaking Changes
+
+* Generative UI components now take Hoist's `FormatRef` as their `format`, for numbers and dates,
+  as grid columns and charts do. See the v4 upgrade notes.
+* Removed `decimals`. Set `precision` in the format reference.
+* Removed the `currency` and `none` formats. Use `{name: 'number', prefix: '$'}` and
+  `{name: 'number', withCommas: false}`.
+* Removed `units` from `ChatDataView`, from time series and category charts and from their axes.
+  Use a scaled format, such as `millions`. A view no longer changes a value.
+* `ChatDataColumn.format` now takes a `FormatRef`. Removed `ChatDataColumn.decimals` and `units`.
+* Removed `ChatUiNumberFormat`, `ChatDataUnits`, `CHAT_UI_NUMBER_FORMAT_SCHEMA`,
+  `CHAT_UI_DECIMALS_SCHEMA`, `fmtChatUiNumber()` and `getNumberFormatOptions()`.
+* Replaced `CHAT_DATA_VIEW_PROPERTIES` and `CHAT_CHART_VIEW_PROPERTIES` with
+  `chatDataViewProperties()` and `chatChartViewProperties()`.
+* Result tables show negatives with a minus sign unless the format sets `ledger: true`.
+* Stored replies that use `currency`, `none`, `decimals` or `units` fail validation and show as
+  fallbacks.
+
+### 🎁 New Features
+
+* Added `chatUiFormatSchema()`, the schema of a format prop. It offers the model a short list of
+  options and the app's `Formats.register()` presets. The catalog checks a format with
+  `Formats.validate()`, so any valid Hoist reference renders.
+* Added `fmtChatUiValue()`, which formats a value with a `FormatRef` as the kit's components do.
+* Grid date columns and artifact date columns now take a date format.
+* A chart by reference, and the series of time series and category charts, now take a `format`.

@@ -585,7 +585,7 @@ root = Stack([region, total, refresh])
 $region = "emea"
 region = Select("region", ["emea", "apac"], "Region", null, null, null, $region)
 sales = Query("get_sales", {region: $region}, {total: 0})
-total = StatCardStrip([{label: "Sales", value: sales.total, format: "currency"}])
+total = StatCardStrip([{label: "Sales", value: sales.total, format: {name: "number", prefix: "$"}}])
 refresh = Button("Refresh", @Run(sales))
 ```
 

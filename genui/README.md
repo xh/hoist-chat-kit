@@ -9,7 +9,7 @@
 | [Overview](#overview) | What the catalog does, and the key features |
 | [Architecture](#architecture) | The catalog, the document model, the delivery modes and text formats, and the cost of a render |
 | [Configuration Pattern](#configuration-pattern) | Creating a catalog and wiring it to a `ChatModel` |
-| [Common Usage Patterns](#common-usage-patterns) | Components, partial props, state props, nested answers, tags, text formats, OpenUI Lang, data by reference, views, actions, export, adapters, documents with state |
+| [Common Usage Patterns](#common-usage-patterns) | Components, partial props, state props, nested answers, tags, text formats, OpenUI Lang, data by reference, views, number and date formats, actions, export, adapters, documents with state |
 | [Properties/API Reference](#propertiesapi-reference) | Catalog config and methods, component spec, render context, document, state, text formats and segments, adapters, limits, and the schema subset |
 | [Extension Points](#extension-points) | Your own components, text formats, fallbacks, action handlers and adapters |
 | [Common Pitfalls](#common-pitfalls) | Mistakes that compile but misbehave |
@@ -605,7 +605,7 @@ const resultGridSpec: ChatUiComponentSpec<{data: string} & ChatDataView> = {
         type: 'object',
         required: ['data'],
         additionalProperties: false,
-        properties: {data: {type: 'string', maxLength: 64}, ...CHAT_DATA_VIEW_PROPERTIES}
+        properties: {data: {type: 'string', maxLength: 64}, ...chatDataViewProperties()}
     },
     dataProps: [{name: 'data', pageSize: 200, maxRows: 100000}],
     render: ({data, ...view}, {data: handles}) => resultTable({handle: handles.data, view})
@@ -692,7 +692,8 @@ that such a prop takes the rows of a `Query()` result.
 ### Slice data with a view
 
 A view is the closed grammar the model uses to ask for a slice of an artifact. `applyDataView()`
-filters, sorts, keeps the top rows, scales numbers, and selects columns, in that order:
+filters, sorts, keeps the top rows, and selects columns with their labels and formats, in that
+order:
 
 ```typescript
 const view: ChatChartView = {
@@ -702,7 +703,7 @@ const view: ChatChartView = {
     filter: [{field: 'year', op: 'eq', value: 2024}],
     sortBy: 'sales|desc',
     top: 10,
-    units: 'millions'
+    format: {name: 'millions', precision: 1, label: true}
 };
 // A view must see every row, or its sort and top N work on the first page alone.
 const sliced = handle.isComplete ? applyDataView(handle.frame, view) : null;
@@ -714,12 +715,76 @@ when `handle.isComplete` is true. For a larger artifact, load all of it with `lo
 handle.totalRows)`, or have the server compute the slice and return it as a new artifact.
 
 Filters take `eq`, `neq`, `gt`, `gte`, `lt`, `lte`, `in` and `notNull`, and nothing else. A value
-converts to its column's type, so `"2024"` matches 2024. `units` scales the `y` columns of a
-chart, or the `number` columns of a table other than those formatted as `percent` or `none`.
-`integer` columns, which often hold years and counts, keep their values. A
-view that names an unknown column throws. Check it first with `findDataViewProblems()`. Merge
-`CHAT_DATA_VIEW_PROPERTIES` or `CHAT_CHART_VIEW_PROPERTIES` into a component's props schema to
-offer the grammar to the model. A chart and a table can show different views of one artifact.
+converts to its column's type, so `"2024"` matches 2024. A view never changes a value. A column
+of the view takes a `format`, a Hoist format reference of its type, such as `millions`. A chart
+view takes one number `format` for its values. See
+[Format numbers and dates](#format-numbers-and-dates). A view that names an unknown column throws.
+Check it first with `findDataViewProblems()`. Merge `chatDataViewProperties()` or
+`chatChartViewProperties()` into a component's props schema to offer the grammar to the model.
+Call them as you build the spec, after the app registers its format presets. A chart and a table
+can show different views of one artifact.
+
+### Format numbers and dates
+
+The kit formats numbers and dates with Hoist's named formats, as grid columns and charts do. A
+format is a Hoist format reference, `FormatRef`: a name, or an object with a `name` and the
+options of that format. See Named Formats in Hoist's `format/README.md` for every name and
+option.
+
+```typescript
+'millions'
+{name: 'millions', precision: 1, prefix: '$', label: true}
+{name: 'number', withCommas: false}
+{name: 'date', fmt: 'MMM D, YYYY'}
+```
+
+Give a format prop of your own component the schema of `chatUiFormatSchema()`. Pass `type:
+'number'` or `type: 'date'` to offer the names of that type only, and `description` to describe
+the prop:
+
+```typescript
+properties: {
+    pnl: {type: 'number'},
+    format: chatUiFormatSchema({type: 'number', description: 'Format of the P&L.'})
+}
+```
+
+The schema is what the model reads, so it stays short. It lists the names of the type and a few
+options:
+
+| Type | Options the schema offers |
+|------|---------------------------|
+| Number | `precision`, `prefix`, `label`, `withCommas`, `withPlusSign`, `ledger`, `colorSpec` (true only) |
+| Date | `fmt`, a Moment.js format string |
+
+Validation stays Hoist's. For a complete prop, the catalog checks the value with
+`Formats.validate()` and the type of the schema, in place of the schema. So any valid Hoist
+reference of the type passes, such as one with `zeroPad` or a `colorSpec` of class names. A hand
+written or stored reference renders as Hoist would render it. While the prop streams, the schema
+applies, so a name still being written passes. The catalog knows the schema by the object that
+`chatUiFormatSchema()` returned. Place that object in the props schema as is. A copy of it, such
+as `{...chatUiFormatSchema(), description}`, is plain JSON Schema to the catalog.
+
+**Presets.** An app registers its own formats with `Formats.register()`, such as a `pnl` preset.
+The schema lists every preset of its type that is registered when it is built. The kit's spec
+factories build their schemas when they run, so register presets before you build the catalog
+and its component specs. The catalog's `version` hashes the props schemas, so it changes when the
+list of presets changes. Describe each preset in the catalog's `instructions`, as the schema
+gives only its name.
+
+```typescript
+Formats.register({name: 'pnl', base: 'number', precision: 0, ledger: true, colorSpec: true});
+
+const catalog = new ChatUiCatalog({
+    components: [chatUiGridSpec(), chatUiStatCardStripSpec()],
+    instructions: 'Show P&L with the pnl format.'
+});
+```
+
+`fmtChatUiValue()` formats a value with a reference as the kit's components do. It shows an
+empty value as an empty string, whatever the format. With `compact`, a large value of the
+`number` format shows as `$48.5B`. Its `output` is `node`, `html` or `text`, as for
+`Formats.format()`. Use `text` for a tooltip, an export or a result for the model.
 
 ### Run actions
 
@@ -1117,9 +1182,8 @@ in `elements.chart.props.rows[3].value`. See `impl/validateSchema.ts` for the de
 ## Extension Points
 
 - **Your own components** - write a `ChatUiComponentSpec` for any Hoist component, as above. The
-  built-in `chatUiFrame`, `fmtChatUiNumber`, `CHAT_UI_NUMBER_FORMAT_SCHEMA` and
-  `CHAT_UI_DECIMALS_SCHEMA` give your components the same look and number formats as the
-  built-in ones.
+  built-in `chatUiFrame`, `fmtChatUiValue()` and `chatUiFormatSchema()` give your components the
+  same look and formats as the built-in ones.
 - **The built-in components** - `chatUiGridSpec()`, `chatUiChartSpec()`, `chatUiStatCardStripSpec()`,
   `chatUiRecordCardSpec()`, `chatUiStackSpec()`, `chatUiMarkdownSpec()`, `chatUiTabContainerSpec()`,
   `chatUiCardSpec()`, `chatUiCalloutSpec()`, `chatUiBadgeSpec()`, `chatUiIconSpec()`,
@@ -1233,8 +1297,8 @@ prompt on the server, and send only `catalog.version` from the browser.
 
 - [`/genui/openui/`](./openui/README.md) - the OpenUI Lang format and adapter
 - [`/desktop/cmp/genui/`](../desktop/cmp/genui/README.md) - the built-in grid, chart, stat card
-  strip, record card, stack and markdown components, the form, button and inputs, and the frame and
-  number formats for your own
+  strip, record card, stack and markdown components, the form, button and inputs, and the frame
+  for your own
 - [`/core/`](../core/README.md) - `ChatModel`, `ChatToolSpec` and data renderers
 - [`/desktop/cmp/chat/`](../desktop/cmp/chat/README.md) - the chat components that display tool
   calls, including inline ones
