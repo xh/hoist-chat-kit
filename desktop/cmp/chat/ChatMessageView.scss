@@ -281,6 +281,10 @@
     opacity: 1;
   }
 
+  @include hoist-button(null, '.xh-chat-message__ui-caption') {
+    @include chat-caption-button;
+  }
+
   &__data {
     min-width: 0;
 

@@ -136,3 +136,28 @@
   min-height: 18px;
   transition: opacity var(--xh-chat-motion-reveal) var(--xh-chat-motion-ease);
 }
+
+// A Hoist button in a caption row: muted meta text with no chrome, underlined on hover or focus.
+// Include within `hoist-button()`.
+@mixin chat-caption-button {
+  --xh-button-text-color: var(--xh-chat-meta-text-color);
+  --xh-button-bg-darker: transparent;
+
+  background-color: transparent;
+  font-size: var(--xh-chat-meta-font-size);
+  gap: calc(var(--xh-spacing) * 0.3);
+  min-height: 18px;
+  padding: 0;
+
+  > * {
+    margin: 0;
+  }
+
+  &:hover,
+  &:focus-visible {
+    --xh-button-text-color: var(--xh-chat-text-color);
+
+    background-color: transparent;
+    text-decoration: underline;
+  }
+}

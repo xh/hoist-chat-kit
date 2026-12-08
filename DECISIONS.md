@@ -3297,7 +3297,8 @@ row under an inline call, before View input. `ChatUiAnswerRenderer` takes an opt
 `captionItems(catalog, answer, context)`. The catalog sets it on every tool it makes, unless the
 document tool has its own. The message list draws the same items in a quiet row under each
 component or document of a text part, with the segment and its index among those, as
-`documentsOf()` counts them. A text answer with no items gets no row.
+`documentsOf()` counts them. A text answer with no items gets no row. A Hoist button in either row
+takes the look of View input, so an app's action needs no styles of its own.
 
 **Why.** An app that acts on each answer, such as adding it to a dashboard, needs its action beside
 the answer, with the same hover behavior wherever the answer came from. An answer reaches a reply as
