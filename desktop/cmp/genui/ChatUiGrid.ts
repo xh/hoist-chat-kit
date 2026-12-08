@@ -47,6 +47,7 @@ import {
     toTableRecords
 } from './impl/ChatUiTableData';
 import {canExportPlan, exportResultAsync, planFullGrid} from './impl/ChatUiTableExport';
+import {isAbortError} from '../../../impl/AbortUtils';
 import type {ChatUiGridDefaults, ChatUiSpecOptions} from './Types';
 import './ChatUiGrid.scss';
 
@@ -549,6 +550,9 @@ class ChatUiGridLocalModel extends ChatUiExpandModel {
         try {
             await exportResultAsync(request).linkTo(this.downloadTask);
         } catch (e) {
+            // An artifact that changed meanwhile aborts the load. The card shows the change, and
+            // the user can download again.
+            if (isAbortError(e)) return;
             XH.handleException(e, {title: 'Download failed'});
         }
     }

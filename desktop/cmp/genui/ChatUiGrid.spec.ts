@@ -2,7 +2,7 @@ import {act, fireEvent, render, screen, within} from '@testing-library/react';
 import type {ReactElement} from 'react';
 import {GridModel} from '@xh/hoist/cmp/grid';
 import {div, fragment} from '@xh/hoist/cmp/layout';
-import {hoistCmp, type HoistProps, type PlainObject, uses} from '@xh/hoist/core';
+import {hoistCmp, type HoistProps, type PlainObject, uses, XH} from '@xh/hoist/core';
 import {initTestAppAsync} from '@xh/hoist/test-support';
 import {afterEach, beforeAll, beforeEach, describe, expect, it, onTestFinished, vi} from 'vitest';
 import {ChatModel, ChatSidePanelModel, type ChatTableRequest} from '../../../core';
@@ -274,6 +274,26 @@ describe('ChatUiGrid', () => {
             );
         });
 
+        it('stays quiet when its download is aborted, as by a changed artifact', async () => {
+            const handleException = vi.spyOn(XH, 'handleException');
+            onTestFinished(() => handleException.mockRestore());
+            const {source, registry, container} = renderRef(
+                {title: 'Positions', data: 'pos'},
+                {totalRows: 30}
+            );
+            await vi.waitFor(() => expect(container.querySelectorAll('tbody tr')).toHaveLength(8));
+
+            source.hold = true;
+            fireEvent.click(downloadButton('Positions'));
+            await vi.waitFor(() => expect(source.specs).toHaveLength(2));
+            act(() => registry.add({...registry.get('pos'), metadata: {v: 2}}));
+
+            await vi.waitFor(() =>
+                expect(downloadButton('Positions').getAttribute('aria-busy')).toBeNull()
+            );
+            expect(handleException).not.toHaveBeenCalled();
+        });
+
         it('offers Retry for rows that failed to load', async () => {
             const {source, container} = renderRef({title: 'Positions', data: 'pos'}, {fail: true});
 
@@ -420,29 +440,37 @@ function artifact(totalRows: number, inline = false): ChatArtifact {
 
 interface FakeSource extends ChatDataSource {
     specs: ChatDataLoadSpec[];
+
+    /** True to hold each new load until the test calls `release()`. */
+    hold: boolean;
+    release(): void;
 }
 
 /** A source over the rows of `rows()`, which sorts by qty if `sorts`, and may fail once. */
 function fakeSource(totalRows: number, opts: {sorts?: boolean; fail?: boolean}): FakeSource {
     let fail = !!opts.fail;
-    const ret: FakeSource = {
-        specs: [],
-        sorts: opts.sorts ?? true,
-        loadAsync: async spec => {
-            ret.specs.push(spec);
-            if (fail) {
-                fail = false;
-                throw new Error('503');
+    const waiting: (() => void)[] = [],
+        ret: FakeSource = {
+            specs: [],
+            sorts: opts.sorts ?? true,
+            hold: false,
+            release: () => waiting.splice(0).forEach(it => it()),
+            loadAsync: async spec => {
+                ret.specs.push(spec);
+                if (ret.hold) await new Promise<void>(resolve => waiting.push(resolve));
+                if (fail) {
+                    fail = false;
+                    throw new Error('503');
+                }
+                const all = rows(totalRows),
+                    sorted = spec.sortBy[0] === 'qty|desc' ? [...all].reverse() : all;
+                return {
+                    columns: artifact(0).columns,
+                    rows: sorted.slice(spec.offset, spec.offset + spec.limit),
+                    totalRows
+                };
             }
-            const all = rows(totalRows),
-                sorted = spec.sortBy[0] === 'qty|desc' ? [...all].reverse() : all;
-            return {
-                columns: artifact(0).columns,
-                rows: sorted.slice(spec.offset, spec.offset + spec.limit),
-                totalRows
-            };
-        }
-    };
+        };
     return ret;
 }
 
