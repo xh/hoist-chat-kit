@@ -33,6 +33,7 @@ import {CHAT_UI_CHART_DEFAULTS} from './ChatUiDefaults';
 import {ChatUiExpandModel} from './ChatUiExpand';
 import type {ChatUiValueColors} from '../Types';
 import {planFullGrid} from './ChatUiTableExport';
+import {getMissingDataText} from './ChatUiDataText';
 
 // The card tier shared by the chart components over Hoist's declarative chart models: a compact
 // chart in the message. See `ChatUiExpandedChart` for the expanded tier.
@@ -425,7 +426,7 @@ export function chartCardFrame(
                         title: 'Chart unavailable',
                         message:
                             state === 'missing'
-                                ? 'The data for this chart is no longer available.'
+                                ? getMissingDataText('chart')
                                 : "The chart's rows could not be loaded.",
                         actionFn: canRetry ? () => impl.retry() : null,
                         actionButtonProps: canRetry ? {text: 'Retry', icon: Icon.refresh()} : null

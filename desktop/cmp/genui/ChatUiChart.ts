@@ -38,6 +38,7 @@ import {ChatUiExpandModel, type ChatUiExpandRequest, expandDialog} from './impl/
 import {chatUiExpandButton, chatUiFrame, chatUiSkeleton} from './ChatUiFrame';
 import type {ChatUiChartDefaults, ChatUiSpecOptions} from './Types';
 import './ChatUiChart.scss';
+import {getMissingDataText} from './impl/ChatUiDataText';
 
 /** Type of a {@link ChatUiChart}. */
 export type ChatUiChartType = 'line' | 'column' | 'bar' | 'area' | 'pie';
@@ -733,7 +734,7 @@ function nothingToChart(impl: ChatUiChartLocalModel, reason: string): ReactNode 
 function getUnavailableText(state: string, error: unknown): string {
     switch (state) {
         case 'missing':
-            return 'The data for this chart is no longer available.';
+            return getMissingDataText('chart');
         case 'failed':
             return "The chart's rows could not be loaded.";
         default:

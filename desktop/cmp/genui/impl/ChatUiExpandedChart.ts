@@ -17,6 +17,7 @@ import {chartMenuButton} from './ChatUiChartMenu';
 import {CHAT_UI_CHART_DEFAULTS} from './ChatUiDefaults';
 import type {ChatUiValueColors} from '../Types';
 import {filterChartFrame, getSplitNotes, toEpochFrame} from './ChatUiChartRows';
+import {getMissingDataText} from './ChatUiDataText';
 
 // The expanded tier shared by the chart components over Hoist's declarative chart models: the
 // whole artifact, in the side panel or a dialog. See `ChatUiChartCard` for the card tier.
@@ -207,7 +208,7 @@ export function loadNote(load: ChatDataLoadModel): ReactNode {
             return errorMessage({
                 error: {},
                 title: 'Chart unavailable',
-                message: 'The data for this chart is no longer available.'
+                message: getMissingDataText('chart')
             });
         case 'refused':
             return errorMessage({error: {}, title: 'Chart unavailable', message: load.refusal});

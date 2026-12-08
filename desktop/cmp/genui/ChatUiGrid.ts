@@ -52,6 +52,7 @@ import {canExportPlan, exportResultAsync, planFullGrid} from './impl/ChatUiTable
 import {isAbortError} from '../../../impl/AbortUtils';
 import type {ChatUiGridDefaults, ChatUiSpecOptions} from './Types';
 import './ChatUiGrid.scss';
+import {getMissingDataText} from './impl/ChatUiDataText';
 
 /** Type of the values in a {@link ChatUiGridColumn}. */
 export type ChatUiGridColumnType = 'string' | 'number' | 'date' | 'boolean';
@@ -773,7 +774,7 @@ function getUnavailableText(
 ): string {
     switch (state) {
         case 'missing':
-            return 'The data for this table is no longer available.';
+            return getMissingDataText('table');
         case 'refused':
             return impl.props.load.refusal;
         case 'failed':

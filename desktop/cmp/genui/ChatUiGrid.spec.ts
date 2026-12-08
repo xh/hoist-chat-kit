@@ -375,7 +375,7 @@ describe('ChatUiGrid', () => {
             renderRef({title: 'Positions', data: 'gone'});
 
             expect(
-                await screen.findByText('The data for this table is no longer available.')
+                await screen.findByText('The data for this table is not available.')
             ).toBeTruthy();
             expect(screen.queryByRole('button', {name: 'Retry'})).toBeNull();
         });

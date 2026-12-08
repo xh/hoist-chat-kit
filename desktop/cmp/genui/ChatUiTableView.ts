@@ -43,6 +43,7 @@ import {
     toTableRecords
 } from './impl/ChatUiTableData';
 import './ChatUiTableView.scss';
+import {getMissingDataText} from './impl/ChatUiDataText';
 
 /** Props for {@link ChatUiTableView}. */
 export interface ChatUiTableViewProps extends HoistProps {
@@ -144,7 +145,7 @@ function body(impl: ChatUiTableViewLocalModel): ReactNode {
             return errorMessage({
                 error: {},
                 title: 'Table unavailable',
-                message: 'The data for this table is no longer available.'
+                message: getMissingDataText('table')
             });
         case 'refused':
             return errorMessage({error: {}, title: 'Table unavailable', message: load.refusal});

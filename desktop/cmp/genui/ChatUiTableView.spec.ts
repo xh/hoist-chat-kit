@@ -344,9 +344,7 @@ describe('ChatUiTableView', () => {
             const registry = new ChatArtifactRegistry();
             onTestFinished(() => registry.destroy());
             renderInHost(chatUiTableView({request: {type: 'table', artifactId: 'gone', registry}}));
-            expect(
-                screen.getByText('The data for this table is no longer available.')
-            ).toBeTruthy();
+            expect(screen.getByText('The data for this table is not available.')).toBeTruthy();
         });
     });
 });

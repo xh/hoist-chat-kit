@@ -273,6 +273,21 @@ describe('chatUiXYChartSpec', () => {
             ).toBeTruthy();
         });
 
+        it('says the data is not available for an artifact the chat does not hold', () => {
+            const registry = fundRegistry();
+            renderInHost(
+                chatUiXYChart({
+                    title: 'Funds',
+                    xField: 'vol',
+                    series: ['ret'],
+                    load: loadFor(registry, 'nope'),
+                    registry
+                })
+            );
+
+            expect(screen.getByText('The data for this chart is not available.')).toBeTruthy();
+        });
+
         it('says an artifact past its row limit is too large, and offers the table', () => {
             const registry = fundRegistry();
             renderInHost(
