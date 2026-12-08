@@ -98,12 +98,14 @@ export function toValidFormat(
 //------------------
 // Implementation
 //------------------
-// Options that leave the digits of a number plain, over any a preset sets.
+// Options that leave the digits of a number plain, over any a preset sets. A stopgap until Hoist
+// gives the base of a preset, as a `Formats.getBase(name)` would.
 const PERCENT_PROBE: PlainObject = {
     precision: 0,
     zeroPad: false,
     withCommas: false,
     withPlusSign: false,
+    withSignGlyph: false,
     ledger: false,
     prefix: '',
     label: '',
