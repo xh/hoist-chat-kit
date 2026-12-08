@@ -98,9 +98,9 @@ leaves it there, and 2.0.0 moves it to `3.0.0-SNAPSHOT`.
 1. Make sure `develop` is green in CI and holds everything the release needs.
 2. Pick the version. A release with breaking changes is the major version that `develop` holds.
    Any other release is the next minor or patch from the latest `v*` tag, such as `1.1.0`.
-   If the `@xh/hoist` peer still names a snapshot, as `^92.0.0-SNAPSHOT` does, release that
-   Hoist version first, then set the peer to `^92.0.0`. The peer is capped at one Hoist major. A
-   later release widens it, as `^92.0.0 || ^93.0.0`, once the kit works on the new major.
+   If the `@xh/hoist` peer still names a snapshot, as `^93.0.0-SNAPSHOT` would, release that
+   Hoist version first, then set the peer to `^93.0.0`. The peer is capped at one Hoist major. A
+   later release widens it, as `^93.0.0 || ^94.0.0`, once the kit works on the new major.
 3. On `develop`, run `pnpm changelog release <version>`, as in `pnpm changelog release 1.1.0`. It
    assembles the fragments in `changelog.d/` into a new `## 1.1.0 - <today>` block in
    `CHANGELOG.md`. Review and curate the block. For a major release, also set the `Released` date

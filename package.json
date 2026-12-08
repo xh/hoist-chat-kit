@@ -63,7 +63,7 @@
   },
   "peerDependencies": {
     "@openuidev/lang-core": "1.2.1",
-    "@xh/hoist": "^92.0.0-SNAPSHOT",
+    "@xh/hoist": "^92.0.0",
     "react": "^19.3.0",
     "react-dom": "^19.3.0"
   },
@@ -82,7 +82,7 @@
     "@types/react-dom": "^19.3.0",
     "@vitest/ui": "^5.1.2",
     "@xh/eslint-config": "^8.2.0",
-    "@xh/hoist": "next",
+    "@xh/hoist": "^92.0.0",
     "@xh/hoist-dev-utils": "^17.0.0",
     "@xh/hoist-docs-builder": "^1.1.0",
     "ag-grid-community": "~36.3.0",

@@ -1,12 +1,12 @@
 # Hoist Chat Kit v4 Upgrade Notes
 
-> **From:** v3.x → v4.0.0 | **Released:** unreleased | **Difficulty:** 🟢 LOW
+> **From:** v3.x → v4.0.0 | **Released:** unreleased | **Difficulty:** 🟠 MEDIUM
 
 ## Overview
 
 Hoist Chat Kit v4 moves the kit to `@xh/hoist` v92, which removes Blueprint, and grows its
-generative UI layer with new components over Hoist's own. Every app takes Steps 1 to 3. The other
-steps apply only to apps that use the API they name.
+generative UI layer with new components over Hoist's own. Every app takes Step 1. The other steps
+apply only to apps that use the API they name.
 
 - **Hoist v92 (required)** - upgrade the app to Hoist v92 first - see Prerequisites.
 - **The kit version (required)** - see Step 1.
@@ -74,15 +74,24 @@ chatThreadList({
 });
 ```
 
+`ChatThreadListProps.newChatButtonProps`, `rowMenuProps` and `chatClearButton()` now take Hoist's
+button props, from `@xh/hoist/cmp/button`, in place of Blueprint's. A Blueprint-only prop, such as
+`small`, fails to compile. Map it as the button table in Hoist's v92 notes shows.
+
 ### 3. Update App CSS That Overrides the Kit
 
 The kit's styles now target Hoist's `xh-*` classes, such as `xh-button__text` and
 `xh-control__indicator`. App CSS that overrides the kit through a `bp6-*` class no longer applies.
 Run hoist-react's v92 codemod, `codemod-bp6-classes.mjs`, as its upgrade notes describe. It also
-renames the selectors that target the kit's markup.
+renames the selectors that target the kit's markup. If you ran it for Hoist's notes, it already
+covered this.
 
 v4 removes `--xh-chat-mention-bg`. In v3, it fed only `--xh-chat-rated-bg`, the tint of the chosen
 feedback thumb and of an active composer pill. Set `--xh-chat-rated-bg` in its place.
+
+`--xh-chat-meta-font-size` and `--xh-chat-code-font-size` no longer follow `--xh-font-size`. They
+are whole pixels, as Hoist 92's text sizes are. An app that changes Hoist's text sizes should set
+them too.
 
 ### 4. Update Protocol Adapters
 
@@ -126,9 +135,9 @@ const adapter: ChatUiAdapter = {
 If the app exports its catalog for a server, regenerate the export and deploy it with the
 server. Skip this step if the app exports no catalog.
 
-- The prompt changed. The kit's shared rules for lists changed, though a catalog's `version` does
-  not cover the prompt text. A server that keeps a v3 export reports no drift, but sends the
-  model the old prompt.
+- The tools, schemas and prompt all changed. Most catalogs get a new `version`, as every built-in
+  spec's schema changed. A catalog of only the app's own components may keep its version, but
+  still needs the new prompt.
 - A catalog with the metrics or card spec has a new `version` and new tool names. See Steps 6
   and 8.
 - Optionally, switch the export script to `catalog.toExport()`, which returns the version, tools
@@ -235,7 +244,8 @@ See [Share state with an agent](../../core/README.md#share-state-with-an-agent).
 
 `chatUiCardSpec()` is now `chatUiRecordCardSpec()`, and `ChatUiCard` is now `ChatUiRecordCard`.
 Its catalog name is now `recordCard`, its tool `show_record_card`, and its class
-`xh-chat-ui-record-card`. Its props do not change. It now renders a Hoist `Card` that holds a
+`xh-chat-ui-record-card`. Its props are the same, except as Step 11 describes: a field's `format`
+takes a Hoist `FormatRef`, and `decimals` is gone. It now renders a Hoist `Card` that holds a
 `PropertyTable`, so the kit's own field markup is gone.
 
 `chatUiCardSpec()`, `ChatUiCardSpecProps`, the catalog name `card` and the class
@@ -278,17 +288,76 @@ new ChatUiCatalog({components: [chatUiRecordCardSpec({maxFields: 8})]});
 
 #### Render stored v3 replies
 
-A reply stored under v3 still names `card` or `metrics`. The new `card` refuses its props, and no
-component is named `metrics`, so each shows as a fallback. The catalog's `migrations` option
-upgrades a stored document from the `catalogVersion` its reply records in
-`metadata.catalogVersion`. Add an entry keyed by the `catalog.version` of the app's v3 catalog. If
-that catalog changed while on v3, add an entry for each version.
+A reply stored under v3 still names `card` or `metrics`, and may use the v3 formats `currency` and
+`none`, `decimals` and `units` - see Step 11. Each fails validation and shows as a fallback. The
+catalog's `migrations` option upgrades a stored document from the `catalogVersion` its reply
+records in `metadata.catalogVersion`. Add an entry keyed by the `catalog.version` of the app's v3
+catalog. If that catalog changed while on v3, add an entry for each version.
 
 ```typescript
-import {mapValues} from 'lodash';
+import type {PlainObject} from '@xh/hoist/core';
+import type {FormatRef} from '@xh/hoist/format';
+import {isPlainObject, mapValues} from 'lodash';
+import {ChatUiCatalog, type ChatUiElement} from '@xh/hoist-chat-kit/genui';
 
 // The `catalog.version` of the app's v3 catalog, as its stored replies record it.
 const V3_VERSION = 'd41c7e2a';
+
+// A v3 `format` and `decimals` pair as one Hoist format reference, with v3's default decimals.
+function toFormatRef(format: string, decimals: number): FormatRef {
+    const ref: PlainObject =
+        format === 'currency'
+            ? {name: 'number', prefix: '$', precision: 2}
+            : format === 'none'
+              ? {name: 'number', withCommas: false}
+              : format === 'percent'
+                ? {name: 'percent', precision: 1}
+                : {name: 'number'};
+    return (decimals == null ? ref : {...ref, precision: decimals}) as FormatRef;
+}
+
+// Move the `format` and `decimals` of a field, metric, column or axis into one reference.
+function migrateFormat(it: unknown): unknown {
+    if (!isPlainObject(it)) return it;
+    const {format, decimals, deltaFormat, ...rest} = it as PlainObject;
+    return {
+        ...rest,
+        ...(format != null || decimals != null ? {format: toFormatRef(format, decimals)} : {}),
+        ...(deltaFormat != null ? {deltaFormat: toFormatRef(deltaFormat, null)} : {})
+    };
+}
+
+function mapItems(props: PlainObject, key: string, fn: (it: unknown) => unknown): PlainObject {
+    return Array.isArray(props[key]) ? {...props, [key]: props[key].map(fn)} : props;
+}
+
+// The kit's default component names. Use the app's own if it set `name` on a spec.
+function migrateElement(el: ChatUiElement): ChatUiElement {
+    const props = el.props ?? {};
+    switch (el.component) {
+        case 'card':
+            return {...el, component: 'recordCard', props: mapItems(props, 'fields', migrateFormat)};
+        case 'metrics': {
+            const {metrics, ...rest} = props;
+            return {
+                ...el,
+                component: 'statCardStrip',
+                props: mapItems({...rest, cards: metrics}, 'cards', migrateFormat)
+            };
+        }
+        case 'grid': {
+            // A view no longer scales values, so `units` goes and values show unscaled.
+            const {units, ...rest} = props;
+            return {...el, props: mapItems(rest, 'columns', migrateFormat)};
+        }
+        case 'chart': {
+            const {units, ...rest} = props;
+            return {...el, props: rest.yAxis ? {...rest, yAxis: migrateFormat(rest.yAxis)} : rest};
+        }
+        default:
+            return el;
+    }
+}
 
 new ChatUiCatalog({
     components,
@@ -296,22 +365,17 @@ new ChatUiCatalog({
         [V3_VERSION]: doc => ({
             ...doc,
             catalogVersion: null,
-            elements: mapValues(doc.elements, el => {
-                if (el.component === 'card') return {...el, component: 'recordCard'};
-                if (el.component !== 'metrics') return el;
-                const {metrics, ...rest} = el.props;
-                return {...el, component: 'statCardStrip', props: {...rest, cards: metrics}};
-            })
+            elements: mapValues(doc.elements, migrateElement)
         })
     }
 });
 ```
 
-A `null` version ends the chain of migrations. The entry upgrades `card` and `metrics` elements in
-a `show_ui` document or an `xh.chat.ui` data part, and `<ui-card/>` and `<ui-metrics/>` tags in the
-text of a reply. It does not reach a stored call to the `show_card` or `show_metrics` tool. The v4
-catalog has no such tool. The chat shows that call as it shows any tool with no spec: a quiet row
-that opens to its input and output.
+A `null` version ends the chain of migrations. The entry upgrades `card`, `metrics`, `grid` and
+`chart` elements in a `show_ui` document or an `xh.chat.ui` data part, and `<ui-card/>` and
+`<ui-metrics/>` tags in the text of a reply. It does not reach a stored call to the `show_card` or
+`show_metrics` tool. The v4 catalog has no such tool. The chat shows that call as it shows any tool
+with no spec: a quiet row that opens to its input and output.
 
 ### 9. Check URL Allow List Entries with a Path
 
@@ -334,9 +398,14 @@ Some kit types gained members. Code that builds one by hand, or that covers ever
   over action types.
 - `ChatUiTextSegment` gained `ChatUiDocumentSegment`, of type `document`. Add a case for it to an
   exhaustive `switch` over segment types.
-- `ChatSidePanelRequest` gained `timeSeriesChart`, `categoryChart` and `xyChart` requests. Handle
-  each in an app's own `ChatSidePanelHost`. The kit renders an `xyChart` request with
-  `ChatUiXYChartView`.
+- `ChatSidePanelRequest` gained `timeSeriesChart`, `categoryChart` and `xyChart` requests, which
+  those charts open when the user expands a card. An app that shows the kit's `ChatSidePanel`
+  needs no change. An app with its own `ChatSidePanelHost` view must draw each new type with
+  `chatUiTimeSeriesChartView({request})`, `chatUiCategoryChartView({request})` or
+  `chatUiXYChartView({request})`, from `@xh/hoist-chat-kit/desktop/cmp/genui`. Or make
+  `canRender()` return false for a type it does not draw, so the chart expands in a dialog. A host
+  whose `canRender()` accepts any request with a `registry`, as `ChatSidePanelModel` does, shows
+  an empty panel for a type its view does not draw. `tsc` flags only an exhaustive `switch`.
 
 ### 11. Move Formats to Hoist's `FormatRef`
 
@@ -349,27 +418,28 @@ format concepts are gone:
   `thousands`, `millions`, `billions`, `quantity` and `price` join them. `percent` still takes a
   fraction, and now shows two decimals by default.
 - `decimals` is gone. Set `precision` in the reference.
-- `units` is gone from `ChatDataView`, from the time series and category charts, and from their
-  axes. A scaled format takes its place, such as `millions`. A view no longer changes a value,
+- `units` is gone from `ChatDataView` and `ChatChartView`, the views of a table or chart by
+  reference. A scaled format takes its place, such as `millions`. A view no longer changes a value,
   and `ChatDataColumn` no longer has `units`.
 - `ChatDataColumn.format` takes a reference, and its `decimals` is gone. A column format that is
   not valid for the column's type shows in the default format of the type.
 - A grid date column takes a date format, default `date`, and a `datetime` column defaults to
   `dateTime` as `YYYY-MM-DD HH:mm`, as before. A grid shows negatives with a minus sign unless the
   format sets `ledger: true`.
-- A chart view takes a number `format`. Category and time series chart series take one too.
-- Date axes take a date format: `timeFormat` and `timeAxisFormat` on a time series chart,
-  `categoryFormat` on a category chart, and `xAxis.format` on the inline chart. Each is new and
-  optional, so no code needs to change.
-- An OpenUI signature names the type of a format prop: `NumberFormat`, `DateFormat`, or `Format`
-  for either. The kit's own prompt defines each name. A server that writes its own prompt from
-  `toExport().formats.openui.components` must also write the definitions in `types`, one line per
-  name, such as `NumberFormat = ...`.
-- `ChatUiNumberFormat`, `CHAT_UI_NUMBER_FORMAT_SCHEMA`, `CHAT_UI_DECIMALS_SCHEMA`,
-  `fmtChatUiNumber()`, `getNumberFormatOptions()` and `ChatDataUnits` are gone, with no aliases.
-  Use `chatUiFormatSchema()` and `fmtChatUiValue()`, now in `@xh/hoist-chat-kit/genui`.
+- A chart by reference takes a number `format` for its values.
+- `ChatUiNumberFormat`, `ChatUiNumberFormatOptions`, `CHAT_UI_NUMBER_FORMAT_SCHEMA`,
+  `CHAT_UI_DECIMALS_SCHEMA`, `fmtChatUiNumber()`, `getNumberFormatOptions()` and `ChatDataUnits` are
+  gone, with no aliases. Use `chatUiFormatSchema()` and `fmtChatUiValue()`, now in
+  `@xh/hoist-chat-kit/genui`. The old ones were in `@xh/hoist-chat-kit/desktop/cmp/genui`. For
+  example, `fmtChatUiNumber(v, 'currency', 0, {compact: true})` becomes `fmtChatUiValue(v, {name:
+  'number', prefix: '$', precision: 0}, {compact: true})`. For an app grid column built with
+  `getNumberFormatOptions()`, set the Hoist column's `format` to the same reference.
 - `CHAT_DATA_VIEW_PROPERTIES` and `CHAT_CHART_VIEW_PROPERTIES` are now the functions
-  `chatDataViewProperties()` and `chatChartViewProperties()`.
+  `chatDataViewProperties()` and `chatChartViewProperties()`. Call them after
+  `Formats.register()`, as a column format takes the names registered then. Spread the result into
+  `properties` as is. The catalog reads a view prop only from the object these return, so a copied
+  or rebuilt `top` or `columns` is not part of the view. Pass `maxTop` with the component's row
+  limit. Default 10,000, as in v3.
 
 **Find affected code:**
 
@@ -432,13 +502,15 @@ say why they cannot. One rule, `planLoad()`, decides every load. See
   `useChatDataLoad(context, prop, opts)` in `render`. Lower-level code takes rows with
   `registry.lease(request)`.
 - A `dataProps` entry takes a `consumer` (`previewGrid`, `fullGrid` or `chart`) and a `maxRows`,
-  which `useChatDataLoad()` requires. `pageSize` is gone.
+  which `useChatDataLoad()` requires. `pageSize` is gone. A bare name, such as `'data'`, still
+  compiles, but `useChatDataLoad()` throws at render.
 - A host with no render context, such as a side panel view, creates a `ChatDataLoadModel`, calls
   `configure()`, then calls `noteMounted()` in `afterLinked()`.
 - The catalog no longer loads a reference itself.
-- `ChatDataLoadSpec` adds `columns` and `sortBy`. A source must return every requested column, in
-  a frame that lists its columns. A missing column fails the load, and the registry drops any
-  other. A source must return exactly the rows requested. A different count fails the load.
+- `ChatDataLoadSpec` adds `columns`, `sortBy` and `artifact`, the artifact with its `metadata`. A
+  source must return every requested column, in a frame that lists its columns. A missing column
+  fails the load, and the registry drops any other. A source must return exactly the rows requested.
+  A different count fails the load.
 - A source that applies `sortBy` sets `sorts: true`. A source that ignores both new fields still
   loads, but a result over the limit then takes no sort, and the full grid never pages it.
 - A view that its plan refuses now fails with the reason, where it used to run over the rows
@@ -449,12 +521,13 @@ say why they cannot. One rule, `planLoad()`, decides every load. See
   as a whole grid is capped at `maxRows` and a paged grid does not export.
 - `chatUiGrid()` and the chart cards take `load`, a `ChatDataLoadModel`, in place of `dataHandle`.
 - Charts by reference load up to one app-wide limit, `ChatUiChart.defaults.maxRows`, default
-  5,000, for the chart, the time series chart and the category chart, in the card and expanded.
+  5,000, in the card and expanded.
   The expanded chart's silent cap of 10,000 rows is gone. A chart request with no `maxRows` takes
   the default.
-- `chatUiChartSpec()` no longer takes `maxRows`. Set `ChatUiChart.defaults.maxRows` at startup
-  instead. The `maxRows` option of `chatUiTimeSeriesChartSpec()` and `chatUiCategoryChartSpec()`
-  now caps inline rows only, such as the rows of a `Query()`.
+- `chatUiChartSpec()` no longer takes `maxRows`. Set `ChatUiChart.defaults.maxRows` at startup,
+  before you build the catalog.
+- A table or chart by reference with no data behind it says "The data for this table is not
+  available", not "no longer available". Update any test that asserts the old text.
 - Give each version of a result its own id. A changed artifact added under the same id drops the
   rows loaded for it, and changes what every earlier reply that names it shows.
 
@@ -465,9 +538,11 @@ grep -rnE "ChatDataHandle|getHandle|loadRangeAsync|dataHandle|context\.data|expo
 ```
 
 - Replace each read of `context.data` with `useChatDataLoad()`, and render by `load.state`.
-- Give each `dataProps` entry a `consumer` and a `maxRows`, and drop its `pageSize`.
+- Give each `dataProps` entry a `consumer` and a `maxRows`, and drop its `pageSize`. Turn a bare
+  name, such as `'data'`, into an object.
 - Have the data source read `columns` and `sortBy`, return the requested columns, and set
-  `sorts: true` if it sorts. Return whole results in column form, through `fromColumnar()`.
+  `sorts: true` if it sorts. A source that holds results in column form can return them through
+  `fromColumnar()`.
 - Remove any setting of `ChatUiGrid.defaults.exportConfirmAbove`.
 - When the source sorts, set `ChatKit.defaults.sourceSorts = true` at startup, before you build
   the catalog. The table and chart specs by reference then tell the model that a large result
