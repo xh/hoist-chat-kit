@@ -1,13 +1,14 @@
 import {LocalDate} from '@xh/hoist/utils/datetime';
 import {describe, expect, it} from 'vitest';
 import type {ChatUiChartSpecProps} from '../ChatUiChart';
-import type {ChatDataFrame} from '../../../../genui';
+import type {ChatChartView, ChatDataColumn, ChatDataFrame} from '../../../../genui';
 import {
     limitChartProps,
     toChartArtifact,
     toChartProps,
     toHighchartsConfig,
     toSeries,
+    toTableView,
     toTimestamp,
     validateChartProps
 } from './ChatUiChartData';
@@ -17,7 +18,7 @@ describe('toHighchartsConfig', () => {
         const config = toHighchartsConfig({
             type: 'column',
             xAxis: {categories: ['Q1', 'Q2'], title: 'Quarter'},
-            yAxis: {title: 'Revenue', format: 'currency', decimals: 0}
+            yAxis: {title: 'Revenue', format: {name: 'number', prefix: '$', precision: 0}}
         });
         expect(config.chart.type).toBe('column');
         expect(config.xAxis).toEqual({
@@ -29,6 +30,20 @@ describe('toHighchartsConfig', () => {
         // Axis labels compact large values, while tooltips show them in full.
         expect(config.yAxis.labels.formatter.call({value: 1250000})).toBe('$1.25M');
         expect(config.yAxis.labels.formatter.call({value: 25000})).toBe('$25,000');
+    });
+
+    it('shows values in a scaled format as the model chose, with no compact form', () => {
+        const config = toHighchartsConfig({
+            type: 'line',
+            yAxis: {format: {name: 'millions', precision: 1, prefix: '$'}}
+        });
+        expect(config.yAxis.labels.formatter.call({value: 1250000})).toBe('$1.3');
+        // A format that is not a number format falls back to number.
+        expect(
+            toHighchartsConfig({type: 'line', yAxis: {format: 'date'}}).yAxis.labels.formatter.call(
+                {value: 1250000}
+            )
+        ).toBe('1.25M');
     });
 
     it('escapes categories and axis titles, which Highcharts reads as markup', () => {
@@ -80,7 +95,7 @@ describe('toHighchartsConfig', () => {
         const format = (type: 'line' | 'pie', point: object) =>
             toHighchartsConfig({
                 type,
-                yAxis: {format: 'currency', decimals: 0}
+                yAxis: {format: {name: 'number', prefix: '$', precision: 0}}
             }).tooltip.pointFormatter.call({color: '#123', ...point});
 
         expect(format('line', {y: 182000, series: {name: 'P&amp;L'}})).toBe(
@@ -98,6 +113,38 @@ describe('toHighchartsConfig', () => {
     it('shares the tooltip across series, except for a pie', () => {
         expect(toHighchartsConfig({type: 'line'}).tooltip.shared).toBe(true);
         expect(toHighchartsConfig({type: 'pie'}).tooltip.shared).toBe(false);
+    });
+
+    it('shows the dates of a datetime axis in its format, on the axis and in the tooltip', () => {
+        const ms = new Date(2026, 9, 1).getTime(),
+            config = toHighchartsConfig({
+                type: 'line',
+                xAxis: {type: 'datetime', format: {name: 'date', fmt: 'MMM D'}},
+                yAxis: {format: {name: 'number', precision: 0}}
+            });
+        expect(config.xAxis.labels.formatter.call({value: ms})).toBe('Oct 1');
+
+        const point = {color: '#123', y: 42, series: {name: 'NAV'}};
+        expect(config.tooltip.formatter.call({x: ms, points: [point]})).toBe(
+            '<span>Oct 1</span><br/><span style="color:#123">●</span> NAV: <b>42</b><br/>'
+        );
+    });
+
+    it('leaves the dates to Highcharts with no format, or a format that is not a date', () => {
+        const check = (xAxis: ChatUiChartSpecProps['xAxis']) => {
+            const config = toHighchartsConfig({type: 'line', xAxis});
+            expect(config.xAxis.labels).toBeUndefined();
+            expect(config.tooltip.formatter).toBeUndefined();
+        };
+        check({type: 'datetime'});
+        check({type: 'datetime', format: 'percent'});
+        check({type: 'category', format: 'date'});
+    });
+
+    it('leaves the tooltip of a pie to name its slice, whatever its x-axis', () => {
+        const config = toHighchartsConfig({type: 'pie', xAxis: {type: 'datetime', format: 'date'}});
+        expect(config.xAxis.labels).toBeUndefined();
+        expect(config.tooltip.formatter).toBeUndefined();
     });
 });
 
@@ -338,7 +385,7 @@ describe('toChartProps', () => {
         columns: [
             {name: 'date', type: 'date'},
             {name: 'desk', type: 'string'},
-            {name: 'pnl', type: 'number', label: 'P&L', format: 'currency'},
+            {name: 'pnl', type: 'number', label: 'P&L', format: {name: 'number', prefix: '$'}},
             {name: 'gross', type: 'number'}
         ],
         rows: [
@@ -352,9 +399,34 @@ describe('toChartProps', () => {
     it('charts a date x column on a datetime axis, one series per y column', () => {
         const props = toChartProps(frame, {type: 'line', x: 'date', y: ['pnl', 'gross']});
         expect(props.xAxis.type).toBe('datetime');
-        expect(props.yAxis.format).toBe('currency');
+        expect(props.yAxis.format).toEqual({name: 'number', prefix: '$'});
         expect(props.series.map(it => it.name)).toEqual(['P&L', 'Gross']);
         expect(props.series[0].data[0]).toEqual(['2026-10-01', 1]);
+    });
+
+    it("takes the view's format over the first y column's", () => {
+        const view: ChatChartView = {type: 'line', x: 'date', y: ['pnl'], format: 'millions'};
+        expect(toChartProps(frame, view).yAxis.format).toBe('millions');
+        expect(toChartProps(frame, {...view, format: 'date'}).yAxis.format).toEqual({
+            name: 'number',
+            prefix: '$'
+        });
+    });
+
+    it("formats a datetime axis as its x column's dates", () => {
+        const dated: ChatDataFrame = {
+            ...frame,
+            columns: frame.columns.map(it =>
+                it.name === 'date' ? {...it, format: {name: 'date', fmt: 'MMM D'}} : it
+            )
+        };
+        expect(toChartProps(dated, {type: 'line', x: 'date', y: ['pnl']}).xAxis.format).toEqual({
+            name: 'date',
+            fmt: 'MMM D'
+        });
+        expect(toChartProps(frame, {type: 'line', x: 'date', y: ['pnl']}).xAxis).not.toHaveProperty(
+            'format'
+        );
     });
 
     it('charts a text x column as categories, and one series per value of groupBy', () => {
@@ -424,6 +496,15 @@ describe('toChartArtifact', () => {
         expect(artifact.columns[0].type).toBe('datetime');
         expect(artifact.rows.map(it => it.s0)).toEqual([1, 2]);
     });
+
+    it('keeps the date format of a datetime axis on its x column', () => {
+        const {artifact} = toChartArtifact({
+            type: 'line',
+            xAxis: {type: 'datetime', format: 'date'},
+            series: [{name: 'NAV', data: [['2026-10-01', 1]]}]
+        });
+        expect(artifact.columns[0]).toMatchObject({type: 'datetime', format: 'date'});
+    });
 });
 
 describe('limitChartProps', () => {
@@ -455,5 +536,57 @@ describe('limitChartProps', () => {
         expect(props.xAxis.categories).toHaveLength(10);
         expect(props.series[0].data[9]).toBe(99);
         expect(props.xAxis.categories[9]).toBe('C99');
+    });
+});
+
+describe('toTableView', () => {
+    const columns: ChatDataColumn[] = [
+        {name: 'date', type: 'date'},
+        {name: 'pnl', type: 'number'},
+        {name: 'gross', type: 'number'}
+    ];
+
+    it("gives the chart's y columns its format, and keeps every column", () => {
+        const view: ChatChartView = {
+            type: 'line',
+            x: 'date',
+            y: ['pnl'],
+            sortBy: 'date',
+            top: 10,
+            format: 'millions'
+        };
+        expect(toTableView(view, columns)).toEqual({
+            sortBy: 'date',
+            top: 10,
+            columns: ['date', {name: 'pnl', format: 'millions'}, 'gross']
+        });
+    });
+
+    it('names no columns when the artifact has none to name', () => {
+        const view: ChatChartView = {type: 'line', x: 'date', y: ['pnl'], format: 'millions'};
+        expect(toTableView(view, [])).toEqual({});
+        expect(toTableView(view, null)).toEqual({});
+    });
+
+    it("starts from the chart view's own columns, and formats only y columns with none", () => {
+        const view: ChatChartView = {
+            type: 'line',
+            x: 'date',
+            y: ['pnl', 'gross'],
+            columns: [{name: 'pnl', label: 'P&L', format: 'thousands'}, 'gross', 'date'],
+            format: 'millions'
+        };
+        expect(toTableView(view, columns).columns).toEqual([
+            {name: 'pnl', label: 'P&L', format: 'thousands'},
+            {name: 'gross', format: 'millions'},
+            'date'
+        ]);
+        expect(toTableView({...view, format: null}, columns).columns).toEqual(view.columns);
+    });
+
+    it('names no columns for a chart with no format of its own', () => {
+        const view: ChatChartView = {type: 'line', x: 'date', y: ['pnl'], filter: []};
+        expect(toTableView(view, columns)).toEqual({filter: []});
+        expect(toTableView({...view, format: 'date'}, columns)).toEqual({filter: []});
     });
 });

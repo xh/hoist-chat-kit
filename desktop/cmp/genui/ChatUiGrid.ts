@@ -16,16 +16,17 @@ import {button} from '@xh/hoist/cmp/button';
 import {Icon} from '@xh/hoist/icon';
 import {action, computed, observable} from '@xh/hoist/mobx';
 import {useComposedRefs, useOnResize} from '@xh/hoist/utils/react';
+import type {FormatRef} from '@xh/hoist/format';
 import {
-    CHAT_DATA_VIEW_PROPERTIES,
     ChatArtifactRegistry,
+    chatDataViewProperties,
     type ChatDataFrame,
     type ChatDataHandle,
     type ChatDataView,
-    type ChatUiComponentSpec
+    type ChatUiComponentSpec,
+    chatUiFormatSchema
 } from '../../../genui';
 import classNames from 'classnames';
-import {CHAT_UI_DECIMALS_SCHEMA, CHAT_UI_NUMBER_FORMAT_SCHEMA} from './ChatUiFormat';
 import {chatUiExpandButton, chatUiFrame} from './ChatUiFrame';
 import {CHAT_UI_GRID_DEFAULTS} from './impl/ChatUiDefaults';
 import {ChatUiExpandModel, expandDialog} from './impl/ChatUiExpand';
@@ -39,7 +40,7 @@ import {
     toTablePreview
 } from './impl/ChatUiTableData';
 import {exportResultAsync} from './impl/ChatUiTableExport';
-import type {ChatUiGridDefaults, ChatUiNumberFormat, ChatUiSpecOptions} from './Types';
+import type {ChatUiGridDefaults, ChatUiSpecOptions} from './Types';
 import './ChatUiGrid.scss';
 
 /** Type of the values in a {@link ChatUiGridColumn}. */
@@ -56,11 +57,11 @@ export interface ChatUiGridColumn {
     /** Type of the values. Dates are `YYYY-MM-DD` strings. Default `string`. */
     type?: ChatUiGridColumnType;
 
-    /** How numbers display, for a `number` column. Default `number`. */
-    format?: ChatUiNumberFormat;
-
-    /** Decimal places, for a `number` column. Default suits the value and the format. */
-    decimals?: number;
+    /**
+     * How the values display, for a `number` or `date` column: a Hoist format reference of the
+     * column's type. Default `number` for numbers, and `date` for dates.
+     */
+    format?: FormatRef;
 }
 
 /** Props of a {@link ChatUiGrid}, as written by the model. */
@@ -100,9 +101,9 @@ export interface ChatUiGridSpecOptions extends ChatUiSpecOptions {
 
     /**
      * True for a table by reference: the model names an artifact a tool produced, with a view
-     * over it - its columns, sort, filter and units - and the chat loads the rows from the chat's
-     * artifact registry. The props are then {@link ChatUiGridRefSpecProps}. Default false - the
-     * model writes the columns and rows.
+     * over it - its columns and their formats, sort and filter - and the chat loads the rows from
+     * the chat's artifact registry. The props are then {@link ChatUiGridRefSpecProps}. Default
+     * false - the model writes the columns and rows.
      */
     byReference?: boolean;
 }
@@ -149,7 +150,7 @@ export interface ChatUiGridProps extends HoistProps, Partial<ChatUiGridSpecProps
     /** The registry that holds the artifact of `dataHandle`, for the full grid. */
     registry?: ChatArtifactRegistry;
 
-    /** The view over the artifact of `dataHandle`: its columns, sort, filter and units. */
+    /** The view over the artifact of `dataHandle`: its columns, sort and filter. */
     view?: ChatDataView;
 }
 
@@ -191,20 +192,20 @@ const DESCRIPTION =
     'A data table - records with typed columns. Use it for lists of records, such as ' +
     'positions, trades or orders, and for any table of more than a few rows. The chat shows the ' +
     'first rows inline, and the user can open the whole table. Declare each column with its type ' +
-    'and number format, then send the rows as objects keyed by column field.';
+    'and format, then send the rows as objects keyed by column field.';
 
 const REF_DESCRIPTION =
     'A data table of a result set that a tool produced - an artifact. Name the artifact by its ' +
-    'id in `data`, and never copy its rows. Choose and order the columns, sort, filter and scale ' +
-    'numbers with the view props. The chat shows the first rows inline, and the user can open ' +
-    'the whole result.';
+    'id in `data`, and never copy its rows. Choose, order and format the columns, sort and filter ' +
+    'with the view props. The chat shows the first rows inline, and the user can open the whole ' +
+    'result.';
 
 // Width each preview column needs, and the width below which the card is compact.
 const COLUMN_WIDTH = 110,
     COMPACT_WIDTH = 420,
     COMPACT_COLUMNS = 3;
 
-const VIEW_PROPS = ['columns', 'sortBy', 'filter', 'top', 'units'];
+const VIEW_PROPS = ['columns', 'sortBy', 'filter', 'top'];
 
 function createInlineSpec(opts: ChatUiGridSpecOptions): ChatUiComponentSpec<ChatUiGridSpecProps> {
     const {name = 'grid', description = DESCRIPTION, maxRows = 100, maxColumns = 12} = opts;
@@ -246,11 +247,13 @@ function createInlineSpec(opts: ChatUiGridSpecOptions): ChatUiComponentSpec<Chat
                                     'Type of the values. Dates are "YYYY-MM-DD" strings. ' +
                                     'Default "string".'
                             },
-                            format: {
-                                ...CHAT_UI_NUMBER_FORMAT_SCHEMA,
-                                description: `For number columns. ${CHAT_UI_NUMBER_FORMAT_SCHEMA.description}`
-                            },
-                            decimals: CHAT_UI_DECIMALS_SCHEMA
+                            format: chatUiFormatSchema({
+                                description:
+                                    'For number and date columns: a name, or {name, ...options}. ' +
+                                    'A number format for numbers - thousands, millions and ' +
+                                    'billions scale them, and percent takes fractions. A date ' +
+                                    'format for dates.'
+                            })
                         }
                     }
                 },
@@ -275,13 +278,32 @@ function createInlineSpec(opts: ChatUiGridSpecOptions): ChatUiComponentSpec<Chat
             title: 'Top positions',
             columns: [
                 {field: 'symbol', headerName: 'Symbol'},
-                {field: 'pnl', headerName: 'P&L', type: 'number', format: 'currency', decimals: 0},
-                {field: 'weight', type: 'number', format: 'percent'}
+                {
+                    field: 'pnl',
+                    headerName: 'P&L ($M)',
+                    type: 'number',
+                    format: {name: 'millions', precision: 2, prefix: '$', ledger: true}
+                },
+                {field: 'price', type: 'number', format: 'price'},
+                {field: 'weight', type: 'number', format: {name: 'percent', precision: 1}},
+                {field: 'tradeDate', type: 'date', format: {name: 'date', fmt: 'MMM D'}}
             ],
             sortBy: 'pnl|desc',
             rows: [
-                {symbol: 'AAPL', pnl: 125000, weight: 0.082},
-                {symbol: 'MSFT', pnl: -42000, weight: 0.064}
+                {
+                    symbol: 'AAPL',
+                    pnl: 1250000,
+                    price: 227.52,
+                    weight: 0.082,
+                    tradeDate: '2026-03-31'
+                },
+                {
+                    symbol: 'MSFT',
+                    pnl: -420000,
+                    price: 412.3,
+                    weight: 0.064,
+                    tradeDate: '2026-03-30'
+                }
             ]
         }
     };
@@ -305,7 +327,7 @@ function createRefSpec(opts: ChatUiGridSpecOptions): ChatUiComponentSpec<ChatUiG
                     maxLength: 200,
                     description: 'Id of the artifact to show - a result set a tool produced.'
                 },
-                ...CHAT_DATA_VIEW_PROPERTIES
+                ...chatDataViewProperties()
             }
         },
         // The first page holds the rows the preview sorts and filters, and the full grid's first.
@@ -324,9 +346,13 @@ function createRefSpec(opts: ChatUiGridSpecOptions): ChatUiComponentSpec<ChatUiG
         example: {
             title: 'Largest positions',
             data: 'positions-1',
-            columns: ['symbol', 'desk', 'gross', 'pnl'],
-            sortBy: 'gross|desc',
-            units: 'millions'
+            columns: [
+                'symbol',
+                'desk',
+                {name: 'gross', label: 'Gross ($M)', format: {name: 'millions', precision: 1}},
+                {name: 'pnl', format: {name: 'number', prefix: '$', precision: 0, ledger: true}}
+            ],
+            sortBy: 'gross|desc'
         }
     };
 }

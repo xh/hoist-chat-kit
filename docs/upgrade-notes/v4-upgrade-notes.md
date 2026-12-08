@@ -26,6 +26,9 @@ steps apply only to apps that use the API they name.
   Step 8.
 - **URL allow list (required if an entry has a path)** - see Step 9.
 - **Types built or switched on by hand (required if used)** - see Step 10.
+- **Number formats (required if used)** - `format`, `decimals` and `units` give way to Hoist's
+  format reference, `FormatRef`, for numbers and dates. Stored replies with the old props show as
+  fallbacks - see Step 11.
 
 ## Prerequisites
 
@@ -151,7 +154,7 @@ grep -rnE "chatUiMetrics|ChatUiMetric|xh-chat-ui-metrics|show_metrics|xh-chat-ti
   tool or the `metrics` prop. Use `statCardStrip`, `show_stat_card_strip` and `cards`.
 - Regenerate a catalog export for a server, as the tool name changed - see Step 5.
 - Replace a direct `chatUiMetrics()` call with Hoist's `statCardStrip()` and `statCard()`, from
-  `@xh/hoist/cmp/statcard`. Format each value with `fmtChatUiNumber()` to match the chat.
+  `@xh/hoist/cmp/statcard`. Format each value with `fmtChatUiValue()` to match the chat.
 - Move style overrides of the `xh-chat-ui-metrics__*` classes to Hoist's `--xh-stat-card-*`
   variables, set under `.xh-chat-ui-stat-card-strip`.
 - Move an override of `--xh-chat-tile-min-width` or `--xh-chat-tile-value-font-size`, both
@@ -172,7 +175,7 @@ chatUiMetrics({metrics: [{label: 'Revenue', value: 1250000, format: 'currency'}]
 statCardStrip(
     statCard({
         title: 'Revenue',
-        value: fmtChatUiNumber(1250000, 'currency', null, {compact: true})
+        value: fmtChatUiValue(1250000, {name: 'number', prefix: '$'}, {compact: true})
     })
 );
 ```
@@ -332,6 +335,88 @@ Some kit types gained members. Code that builds one by hand, or that covers ever
 - `ChatSidePanelRequest` gained `timeSeriesChart` and `categoryChart` requests. Handle both in an
   app's own `ChatSidePanelHost`.
 
+### 11. Move Formats to Hoist's `FormatRef`
+
+Every component now takes Hoist's format reference, `FormatRef`, as its `format`, for numbers and
+dates alike. It is the same format that Hoist grid columns and chart axes take: a name, or an
+object with a `name` and options. See Named Formats in Hoist's `format/README.md`. The kit's own
+format concepts are gone:
+
+- The kit's `format` names `currency` and `none` are gone. `number` and `percent` stay, and Hoist's
+  `thousands`, `millions`, `billions`, `quantity` and `price` join them. `percent` still takes a
+  fraction, and now shows two decimals by default.
+- `decimals` is gone. Set `precision` in the reference.
+- `units` is gone from `ChatDataView`, from the time series and category charts, and from their
+  axes. A scaled format takes its place, such as `millions`. A view no longer changes a value,
+  and `ChatDataColumn` no longer has `units`.
+- `ChatDataColumn.format` takes a reference, and its `decimals` is gone. A column format that is
+  not valid for the column's type shows in the default format of the type.
+- A grid date column takes a date format, default `date`, and a `datetime` column defaults to
+  `dateTime` as `YYYY-MM-DD HH:mm`, as before. A grid shows negatives with a minus sign unless the
+  format sets `ledger: true`.
+- A chart view takes a number `format`. Category and time series chart series take one too.
+- Date axes take a date format: `timeFormat` and `timeAxisFormat` on a time series chart,
+  `categoryFormat` on a category chart, and `xAxis.format` on the inline chart. Each is new and
+  optional, so no code needs to change.
+- An OpenUI signature names the type of a format prop: `NumberFormat`, `DateFormat`, or `Format`
+  for either. The kit's own prompt defines each name. A server that writes its own prompt from
+  `toExport().formats.openui.components` must also write the definitions in `types`, one line per
+  name, such as `NumberFormat = ...`.
+- `ChatUiNumberFormat`, `CHAT_UI_NUMBER_FORMAT_SCHEMA`, `CHAT_UI_DECIMALS_SCHEMA`,
+  `fmtChatUiNumber()`, `getNumberFormatOptions()` and `ChatDataUnits` are gone, with no aliases.
+  Use `chatUiFormatSchema()` and `fmtChatUiValue()`, now in `@xh/hoist-chat-kit/genui`.
+- `CHAT_DATA_VIEW_PROPERTIES` and `CHAT_CHART_VIEW_PROPERTIES` are now the functions
+  `chatDataViewProperties()` and `chatChartViewProperties()`.
+
+**Find affected code:**
+
+```bash
+grep -rnE "ChatUiNumberFormat|CHAT_UI_(NUMBER_FORMAT|DECIMALS)_SCHEMA|fmtChatUiNumber|getNumberFormatOptions|ChatDataUnits|CHAT_(DATA|CHART)_VIEW_PROPERTIES|decimals|units|'currency'" client-app/src/
+```
+
+- Replace each `format` and `decimals` pair with one reference. `currency` becomes
+  `{name: 'number', prefix: '$', precision: 2}`, and `none` becomes
+  `{name: 'number', withCommas: false}`.
+- Replace `units: 'millions'` with a `millions` format on each column, axis or chart view that
+  showed scaled values. Add `label: true` for the unit label, or put the unit in the header.
+- Give each schema of your own components `chatUiFormatSchema({type: 'number'})` in place of the
+  old schema constants. Place the returned object as is.
+- Register any format presets, with `Formats.register()`, before you build the catalog.
+- Update prompts, examples and stored programs that write the old props.
+- Regenerate a catalog export for a server, as every format schema changed - see Step 5.
+
+**Before:**
+
+```typescript
+chatUiGrid({
+    columns: [
+        {field: 'pnl', type: 'number', format: 'currency', decimals: 0},
+        {field: 'weight', type: 'number', format: 'percent'}
+    ],
+    rows
+});
+// Props of a table by reference, scaled to millions.
+const tableProps = {data: 'positions-1', columns: ['symbol', 'gross'], units: 'millions'};
+```
+
+**After:**
+
+```typescript
+chatUiGrid({
+    columns: [
+        {field: 'pnl', type: 'number', format: {name: 'number', prefix: '$', precision: 0}},
+        {field: 'weight', type: 'number', format: {name: 'percent', precision: 1}}
+    ],
+    rows
+});
+// Props of a table by reference, with the column in millions.
+const tableProps = {data: 'positions-1', columns: ['symbol', {name: 'gross', format: 'millions'}]};
+```
+
+Stored v1 to v3 replies that use `currency`, `none`, `decimals` or `units` fail validation, and
+show as fallbacks. To show them, add a migration that rewrites the old props into references, as
+in [Render stored v3 replies](#render-stored-v3-replies).
+
 ## Verification Checklist
 
 - [ ] The chat shows its usual spacing, frames and colors in light and dark themes.
@@ -348,3 +433,6 @@ Some kit types gained members. Code that builds one by hand, or that covers ever
       each run.
 - [ ] If `urlAllowList` has an entry with a path, each `openUrl` action and link the app relies
       on still opens.
+- [ ] A search finds no `decimals`, `units`, `currency` or `none` format left in the app's
+      components, prompts or examples.
+- [ ] Grids, stat cards and charts show numbers and dates in the formats the model chose.

@@ -9,7 +9,6 @@ import {
     isPlainObject,
     isString,
     keyBy,
-    omit,
     omitBy,
     pick,
     uniq,
@@ -17,40 +16,24 @@ import {
 } from 'lodash';
 import type {PlainObject} from '@xh/hoist/core';
 import type {StoreConfig} from '@xh/hoist/data';
-import type {FormatRef} from '@xh/hoist/format';
 import {LocalDate} from '@xh/hoist/utils/datetime';
 import {
     applyDataView,
     CHAT_DATA_ROW_ID,
-    CHAT_DATA_VIEW_PROPERTIES,
     type ChatDataColumn,
     type ChatDataColumnType,
     type ChatDataFilter,
     type ChatDataFrame,
-    type ChatDataUnits,
+    chatUiFormatSchema,
     findDataViewProblems
 } from '../../../../genui';
-import {CHAT_UI_DECIMALS_SCHEMA, getNumberFormatRefOptions} from '../ChatUiFormat';
+import type {FormatRef} from '@xh/hoist/format';
+import {toValidFormat} from '../../../../genui/impl/formatSupport';
 import {toTimestamp} from './ChatUiChartData';
 
 // Rows, schemas and formats shared by the chart components over Hoist's declarative chart models:
 // `timeSeriesChart` and `categoryChart`. Each takes an artifact id or rows inline, series in the
-// same shorthand, value axes in the kit's number formats, and a filter.
-
-/**
- * How a value axis of a chart shows its values: the kit's number formats, without `none`.
- * `percent` takes fractions. `units` scales the others.
- */
-export type ChatUiChartAxisFormat = 'number' | 'percent' | 'currency';
-
-/** What a value axis of a chart sets for its format, as written by the model. */
-export interface ChatUiChartAxisFormatProps {
-    /** Default `number`, with any `units`. */
-    format?: ChatUiChartAxisFormat;
-    decimals?: number;
-    /** The unit of this axis, in place of the chart's `units`. Not used by a `percent` axis. */
-    units?: ChatDataUnits;
-}
+// same shorthand, value axes and series with Hoist format references, and a filter.
 
 //------------------
 // Schemas
@@ -75,22 +58,6 @@ export const CHART_ID_SCHEMA = {type: 'string', minLength: 1, maxLength: 40, pat
         'A numeric column, or {field, ...}. splitBy makes a series per value of a column. ' +
         'colorBy "sign" colors values by sign, as for P&L. Colors: positive, negative, neutral, ' +
         'series1 to series10.',
-    /**
-     * The format keys of a value axis, after its `id`, `pane` and `side`. The `units` of an axis
-     * take the place of the chart's.
-     * @internal
-     */
-    CHART_AXIS_FORMAT_PROPERTIES = {
-        title: CHART_LABEL_SCHEMA,
-        format: {
-            enum: ['number', 'percent', 'currency'],
-            description: '"percent" takes fractions: 0.05 shows as 5%.'
-        },
-        decimals: omit(CHAT_UI_DECIMALS_SCHEMA, 'description'),
-        units: omit(CHAT_DATA_VIEW_PROPERTIES.units, 'description'),
-        min: {type: 'number'},
-        max: {type: 'number'}
-    },
     /** @internal */
     CHART_VALUE_LINES_SCHEMA = {
         type: 'array',
@@ -108,12 +75,40 @@ export const CHART_ID_SCHEMA = {type: 'string', minLength: 1, maxLength: 40, pat
                 dashStyle: CHART_DASH_SCHEMA
             }
         }
-    },
-    /** @internal */
-    CHART_UNITS_SCHEMA = {
-        ...CHAT_DATA_VIEW_PROPERTIES.units,
-        description: 'Scales each value axis that is not "percent" and sets no units of its own.'
     };
+
+/**
+ * The format of a series, for its values in tooltips. It takes the format names registered when
+ * this runs.
+ * @internal
+ */
+export function chartSeriesFormatSchema(): PlainObject {
+    return chatUiFormatSchema({
+        type: 'number',
+        description:
+            'Number format of the values in tooltips. Default the format of the axis, else of ' +
+            'the column.'
+    });
+}
+
+/**
+ * The keys of a value axis after its `id`, `pane` and `side`: its title, its format and its
+ * range. The format takes the format names registered when this runs.
+ * @internal
+ */
+export function chartAxisProperties(): PlainObject {
+    return {
+        title: CHART_LABEL_SCHEMA,
+        format: chatUiFormatSchema({
+            type: 'number',
+            description:
+                'Number format of the axis and its series: a name, or {name, ...options}. ' +
+                'thousands, millions and billions scale the values. percent takes fractions.'
+        }),
+        min: {type: 'number'},
+        max: {type: 'number'}
+    };
+}
 
 /**
  * The schema of a `data` prop: an artifact id, or rows. It names no cap, as the cap depends on how
@@ -386,30 +381,45 @@ export const CHART_SPLIT_LIMIT = 20;
  * per category, the last, and draws repeated times as a jagged line. So rows that hold one value
  * per sector and fund, charted by sector, would show one fund's value as the sector's. A split
  * series is checked per split value. Reads the rows that pass the filter.
+ *
+ * Hoist keys a category on its label. With `labelKey`, two dates that show the same label, as a
+ * date format without the year would, are the same category too.
  * @internal
  */
 export function findRepeatedKeyProblems(
     frame: ChatDataFrame,
     keyField: string,
     series: unknown[],
-    noun: 'category' | 'time'
+    noun: 'category' | 'time',
+    labelKey: (key: unknown) => string = null
 ): string[] {
     const keyType = find(frame.columns, {name: keyField})?.type;
     return toSeriesShapes(series).flatMap(({field, splitBy, idx}) => {
-        const seen = new Set<string>();
+        // The first key of each id, by id.
+        const seen = new Map<string, unknown>();
         for (const row of frame.rows) {
             const key = row[keyField];
             if (!isFinite(row[field]) || key == null || key === '') continue;
             const split = splitBy ? toLabel(row[splitBy]) : '',
-                id = `${split}|${key}`;
+                id = `${split}|${labelKey ? labelKey(key) : key}`;
             if (!seen.has(id)) {
-                seen.add(id);
+                seen.set(id, key);
                 continue;
             }
-            const label = formatKey(key, keyType),
-                where = splitBy ? ` for ${splitBy} '${split}'` : '',
-                fix = splitBy ? 'aggregate them first' : 'aggregate them first, or set splitBy';
-            return [`series[${idx}]: rows repeat ${noun} '${label}'${where} - ${fix}`];
+            const first = seen.get(id),
+                where = splitBy ? ` for ${splitBy} '${split}'` : '';
+            // Keys that differ but print the same, such as 2024 and '2024', are repeats.
+            if (labelKey && first !== key) {
+                return [
+                    `series[${idx}]: dates '${formatKey(first, keyType)}' and ` +
+                        `'${formatKey(key, keyType)}' both show as ${noun} '${labelKey(key)}'` +
+                        `${where} - use a ${noun}Format that keeps them apart`
+                ];
+            }
+            const fix = splitBy ? 'aggregate them first' : 'aggregate them first, or set splitBy';
+            return [
+                `series[${idx}]: rows repeat ${noun} '${formatKey(key, keyType)}'${where} - ${fix}`
+            ];
         }
         return [];
     });
@@ -513,45 +523,34 @@ export function toChartSeriesSpecs<T>(series: unknown[], keys: string[]): T[] {
     });
 }
 
-/** True for units that scale values. @internal */
-export function isScaled(units: ChatDataUnits): boolean {
-    return units != null && units !== 'none';
+/**
+ * The format of a column, if it is valid for the type, else null.
+ * @internal
+ */
+export function getColumnFormat(
+    columns: ChatDataColumn[],
+    field: string,
+    type: 'number' | 'date'
+): FormatRef {
+    return toValidFormat(find(columns, {name: field})?.format, type, null);
 }
 
 /**
- * The format ref of a value axis: its `format` in the kit's vocabulary, scaled by `units` unless
- * it is `percent`, with the same options as the kit's other components. A scaled format shows its
- * unit label, such as `m`. Null for none.
+ * Series with the format of their column, where neither the series nor its axis sets one. So a
+ * chart shows the formats that a table of the same result shows, and the model's own format wins.
  * @internal
  */
-export function toFormatRef(
-    format: ChatUiChartAxisFormat,
-    decimals: number,
-    units: ChatDataUnits
-): FormatRef {
-    if (format == null) return null;
-    // A unit label draws as plain text, with no span, as in the kit's compact numbers.
-    const opts = {...getNumberFormatRefOptions(format, decimals), labelCls: null};
-    if (format === 'percent') return {name: 'percent', ...opts};
-    return isScaled(units) ? {name: units, ...opts, label: true} : {name: 'number', ...opts};
-}
-
-/**
- * The format ref of a value axis as the model wrote it: with its own `units`, else the chart's.
- * An axis with `decimals` or units and no `format` is a `number`. Null for none.
- * @internal
- */
-export function toAxisFormatRef(
-    axis: ChatUiChartAxisFormatProps,
-    chartUnits: ChatDataUnits
-): FormatRef {
-    const {format, decimals} = axis,
-        units = axis.units ?? chartUnits;
-    return toFormatRef(
-        format ?? (decimals != null || isScaled(units) ? 'number' : null),
-        decimals,
-        units
-    );
+export function withColumnFormats<S extends {field?: string; format?: unknown}>(
+    series: S[],
+    columns: ChatDataColumn[],
+    getAxisFormat: (series: S) => unknown
+): S[] {
+    if (!isArray(series)) return series;
+    return series.map(it => {
+        if (it.format != null || getAxisFormat(it) != null) return it;
+        const format = getColumnFormat(columns, it.field, 'number');
+        return format ? {...it, format} : it;
+    });
 }
 
 //------------------

@@ -26,7 +26,12 @@ describe('built-in specs as an OpenUI library', () => {
     beforeAll(() => initTestAppAsync());
 
     const INTENT = '"none" | "primary" | "success" | "warning" | "danger"',
-        FORMAT = '"number" | "percent" | "currency" | "none"',
+        // The type that NumberFormat stands for.
+        FORMAT =
+            '"number" | "thousands" | "millions" | "billions" | "quantity" | "price" | ' +
+            '"percent" | {name: string; precision?: "auto" | number; prefix?: string; ' +
+            'label?: boolean | string; withCommas?: boolean; withPlusSign?: boolean; ' +
+            'ledger?: boolean; colorSpec?: boolean}',
         CHILDREN =
             '(Stack | Markdown | TabContainer | Card | Callout | Badge | Separator | TreeMap | ' +
             'PropertyTable | ProgressBar)[]';
@@ -48,17 +53,23 @@ describe('built-in specs as an OpenUI library', () => {
         expect(components.Separator.signature).toBe('Separator(label?: string)');
         expect(components.TreeMap.signature).toBe(
             'TreeMap(title?: string, nodes: {label: string; value: number; heat?: number}[], ' +
-                `format?: ${FORMAT}, decimals?: number, heatLabel?: string, ` +
-                `heatFormat?: ${FORMAT})`
+                'format?: NumberFormat, heatLabel?: string, heatFormat?: NumberFormat)'
         );
         expect(components.PropertyTable.signature).toBe(
             'PropertyTable(entries: {label: string; value?: number | string | boolean; ' +
-                `format?: ${FORMAT}; decimals?: number; intent?: ${INTENT}}[], columns?: number)`
+                `format?: NumberFormat; intent?: ${INTENT}}[], columns?: number)`
         );
         expect(components.ProgressBar.signature).toBe(
             'ProgressBar(label: string, value: number, max?: number, ' +
-                `format?: ${FORMAT}, intent?: ${INTENT}, target?: number)`
+                `format?: NumberFormat, intent?: ${INTENT}, target?: number)`
         );
+    });
+
+    it('names the type of a format prop, and defines each name in use once', () => {
+        const {components, types} = toOpenUiLibrary(createCatalog(), {root: 'stack'});
+
+        expect(components.TreeMap.signature).toContain('format?: NumberFormat, ');
+        expect(types).toEqual({NumberFormat: FORMAT});
     });
 
     it('writes the icon with its name first, and renders it by name', () => {

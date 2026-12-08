@@ -10,6 +10,7 @@ import {
 } from 'lodash';
 import type {PlainObject} from '@xh/hoist/core';
 import {genDisplayName} from '@xh/hoist/data';
+import {Formats} from '@xh/hoist/format';
 import {LocalDate} from '@xh/hoist/utils/datetime';
 import {CHAT_DATA_ROW_ID, type ChatDataFrame, type ChatDataView} from '../../../../genui';
 import type {ChatUiGridColumn, ChatUiGridColumnType, ChatUiGridSpecProps} from '../ChatUiGrid';
@@ -48,8 +49,7 @@ export function toInlineFrame(
             name: it.field,
             type: it.type ?? 'string',
             label: getHeaderName(it),
-            format: it.format,
-            decimals: it.decimals
+            format: it.format
         })),
         rows: frameRows,
         totalRows: frameRows.length
@@ -66,7 +66,7 @@ export function toInlineView(sortBy: string, columns: ChatUiGridColumn[]): ChatD
 
 /**
  * Checks on complete grid props that the schema cannot express: unique fields, a `sortBy` that
- * names a column, and values that fit their column's type.
+ * names a column, a format of the column's type, and values that fit their column's type.
  *
  * @returns a message for each problem - at most a few for the rows, so that the model gets a
  *      short, readable list.
@@ -82,6 +82,16 @@ export function validateGridProps(props: ChatUiGridSpecProps): string[] {
     if (sortBy && !isSortField(sortBy, columns)) {
         errors.push(`sortBy: '${sortBy.split('|')[0]}' is not a column field`);
     }
+
+    columns.forEach(({type = 'string', format}, idx) => {
+        if (format == null) return;
+        const path = `columns[${idx}].format`;
+        if (type === 'number' || type === 'date') {
+            errors.push(...Formats.validate(format, {type, path}));
+        } else {
+            errors.push(`${path}: only number and date columns take a format`);
+        }
+    });
 
     const rowErrors: string[] = [];
     rows.forEach((row, rowIdx) => {

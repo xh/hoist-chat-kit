@@ -5,7 +5,7 @@ import {div, fragment} from '@xh/hoist/cmp/layout';
 import {hoistCmp, type HoistProps, type PlainObject, type HoistModel, uses} from '@xh/hoist/core';
 import {reaction} from '@xh/hoist/mobx';
 import {initTestAppAsync} from '@xh/hoist/test-support';
-import {Formats} from '@xh/hoist/format';
+import type {FormatRef} from '@xh/hoist/format';
 import {LocalDate} from '@xh/hoist/utils/datetime';
 import {
     afterAll,
@@ -23,7 +23,7 @@ import {
     CHAT_DATA_ROW_ID,
     ChatArtifactRegistry,
     type ChatArtifact,
-    type ChatDataUnits,
+    type ChatDataColumn,
     ChatUiCatalog,
     type ChatUiDocumentContext,
     type ChatUiDocumentSegment
@@ -35,8 +35,7 @@ import {
     findDateValueProblems,
     inferChartFrame,
     toChartStoreConfig,
-    toEpochFrame,
-    toFormatRef
+    toEpochFrame
 } from './impl/ChatUiChartRows';
 import {
     fromHoistRange,
@@ -45,9 +44,9 @@ import {
     toHoistRange,
     toRebase,
     toSeriesSpecs,
-    toTimeSeriesSpec
+    toTimeSeriesSpec,
+    validateTimeSeriesChartProps
 } from './impl/ChatUiTimeSeriesData';
-import {fmtChatUiNumber} from './ChatUiFormat';
 import {ChatUiChartCardModel} from './impl/ChatUiChartCard';
 import type {ChatUiChartViewModel} from './impl/ChatUiExpandedChart';
 import {chatUiStackSpec} from './ChatUiStack';
@@ -87,8 +86,11 @@ describe('chatUiTimeSeriesChartSpec', () => {
                 'timeBands',
                 'timeMarkers',
                 'filter',
-                'units'
+                'timeFormat',
+                'timeAxisFormat',
+                'subtitle'
             ]);
+            expect(spec.props.properties.subtitle).toMatchObject({type: 'string', maxLength: 160});
             expect(spec.props.required).toEqual(['data', 'timeField', 'series']);
             expect(spec.dataProps).toEqual([{name: 'data', pageSize: 5000, maxRows: 5000}]);
             expect(spec.rowProps).toEqual([{name: 'data', maxInlineRows: 5000}]);
@@ -100,8 +102,6 @@ describe('chatUiTimeSeriesChartSpec', () => {
                 'side',
                 'title',
                 'format',
-                'decimals',
-                'units',
                 'min',
                 'max',
                 'type'
@@ -294,127 +294,103 @@ describe('chatUiTimeSeriesChartSpec', () => {
             ).toEqual(['ytd', 'all']);
         });
 
-        it('formats axes in the kit vocabulary, with units on all but percent axes', () => {
-            const base = {timeField: 'd', series: ['v']};
-
-            expect(toTimeSeriesSpec({...base, units: 'millions'}).axes).toEqual([
-                {
-                    id: 'main',
-                    format: {name: 'millions', precision: 'auto', labelCls: null, label: true}
-                }
-            ]);
-            expect(
-                toTimeSeriesSpec({
-                    ...base,
-                    units: 'millions',
+        it('passes the format of each axis and series to Hoist as is', () => {
+            const thousands: FormatRef = {name: 'thousands', precision: 1, label: true},
+                spec = toTimeSeriesSpec({
+                    timeField: 'd',
+                    series: ['px', {field: 'vol', pane: 'volume', format: 'quantity'}],
+                    panes: [{id: 'price'}, {id: 'volume'}],
                     axes: [
-                        {id: 'a'},
-                        {id: 'b', format: 'percent', decimals: 1},
-                        {id: 'c', format: 'currency'}
+                        {id: 'px', pane: 'price', format: {name: 'price', prefix: '$'}},
+                        {id: 'vol', pane: 'volume', format: thousands}
                     ]
-                }).axes
-            ).toEqual([
-                {
-                    id: 'a',
-                    format: {name: 'millions', precision: 'auto', labelCls: null, label: true}
-                },
-                {id: 'b', format: {name: 'percent', precision: 1, labelCls: null}},
-                {
-                    id: 'c',
-                    format: {
-                        name: 'millions',
-                        prefix: '$',
-                        precision: 2,
-                        labelCls: null,
-                        label: true
-                    }
-                }
+                });
+
+            expect(spec.axes).toEqual([
+                {id: 'px', pane: 'price', format: {name: 'price', prefix: '$'}},
+                {id: 'vol', pane: 'volume', format: thousands}
             ]);
+            expect(spec.series[1]).toMatchObject({field: 'vol', format: 'quantity'});
+            expect(toTimeSeriesSpec({timeField: 'd', series: ['v']}).axes).toBeUndefined();
         });
 
-        it('gives units to a pane with no declared axis, and a number format to bare decimals', () => {
-            expect(
-                toTimeSeriesSpec({
-                    timeField: 'd',
-                    series: ['px', {field: 'vol', pane: 'volume'}],
-                    panes: [{id: 'price'}, {id: 'volume'}],
-                    axes: [{id: 'px', pane: 'price', format: 'currency'}],
-                    units: 'thousands'
-                }).axes
-            ).toEqual([
-                {
-                    id: 'px',
-                    pane: 'price',
-                    format: {
-                        name: 'thousands',
-                        prefix: '$',
-                        precision: 2,
-                        labelCls: null,
-                        label: true
-                    }
-                },
-                {
-                    id: 'volume',
-                    pane: 'volume',
-                    format: {name: 'thousands', precision: 'auto', labelCls: null, label: true}
-                }
-            ]);
-            expect(
-                toTimeSeriesSpec({timeField: 'd', series: ['v'], axes: [{id: 'a', decimals: 0}]})
-                    .axes
-            ).toEqual([{id: 'a', format: {name: 'number', precision: 0, labelCls: null}}]);
+        it('passes the date formats of the tooltip and the time axis to Hoist as is', () => {
+            const base = {timeField: 'd', series: ['v']},
+                spec = toTimeSeriesSpec({
+                    ...base,
+                    timeFormat: {name: 'date', fmt: 'D MMM YYYY'},
+                    timeAxisFormat: 'compactDate'
+                });
+
+            expect(spec.timeFormat).toEqual({name: 'date', fmt: 'D MMM YYYY'});
+            expect(spec.timeAxisFormat).toBe('compactDate');
+            expect(toTimeSeriesSpec(base)).not.toHaveProperty('timeFormat');
+            expect(toTimeSeriesSpec(base)).not.toHaveProperty('timeAxisFormat');
         });
 
-        it('lets an axis set units of its own, over the units of the chart', () => {
-            expect(
-                toTimeSeriesSpec({
-                    timeField: 'd',
-                    series: ['px', {field: 'vol', pane: 'volume'}],
-                    panes: [{id: 'price'}, {id: 'volume'}],
-                    axes: [
-                        {id: 'px', pane: 'price', format: 'currency', units: 'none'},
-                        {id: 'vol', pane: 'volume', units: 'thousands'}
-                    ],
-                    units: 'millions'
-                }).axes
-            ).toEqual([
-                {
-                    id: 'px',
-                    pane: 'price',
-                    format: {name: 'number', prefix: '$', precision: 2, labelCls: null}
-                },
-                {
-                    id: 'vol',
-                    pane: 'volume',
-                    format: {name: 'thousands', precision: 'auto', labelCls: null, label: true}
-                }
+        it('takes the formats of the series and the time from their columns, if valid', () => {
+            const columns: ChatDataColumn[] = [
+                    {name: 'date', type: 'date', format: {name: 'date', fmt: 'MMM D'}},
+                    {name: 'nav', type: 'number', format: {name: 'number', prefix: '$'}},
+                    {name: 'vol', type: 'number', format: 'date'},
+                    {name: 'px', type: 'number', format: 'price'}
+                ],
+                spec = toTimeSeriesSpec(
+                    {timeField: 'date', series: ['nav', 'vol', {field: 'px', format: 'quantity'}]},
+                    {columns}
+                );
+
+            // A column format that is not valid for numbers is ignored.
+            expect(spec.series.map(it => it.format)).toEqual([
+                {name: 'number', prefix: '$'},
+                undefined,
+                'quantity'
             ]);
-            expect(
-                toTimeSeriesSpec({
-                    timeField: 'd',
-                    series: ['v'],
-                    axes: [{id: 'a', format: 'percent', units: 'millions'}]
-                }).axes
-            ).toEqual([{id: 'a', format: {name: 'percent', precision: 1, labelCls: null}}]);
-        });
+            expect(spec.timeFormat).toEqual({name: 'date', fmt: 'MMM D'});
+            // The time axis keeps Hoist's labels, which change with the zoom level.
+            expect(spec).not.toHaveProperty('timeAxisFormat');
 
-        it('formats currency as the kit formats it elsewhere', () => {
-            const ref = toFormatRef('currency', null, 'none');
-
-            expect(String(Formats.format(-1234.5, ref))).toBe(
-                String(fmtChatUiNumber(-1234.5, 'currency'))
+            // The model's formats win: a series with none takes its axis' format, not its column's.
+            const own = toTimeSeriesSpec(
+                {
+                    timeField: 'date',
+                    series: ['nav', {field: 'px', pane: 'lower'}],
+                    panes: [{id: 'main'}, {id: 'lower'}],
+                    axes: [{id: 'main', format: 'millions'}],
+                    timeFormat: 'dateTime'
+                },
+                {columns}
             );
+            expect(own.timeFormat).toBe('dateTime');
+            expect(own.series.map(it => it.format)).toEqual([undefined, 'price']);
+            expect(
+                toTimeSeriesSpec({timeField: 'date', series: ['nav']}).series[0].format
+            ).toBeUndefined();
         });
 
-        // Hoist's chart draws a format ref as Formats' HTML output.
-        it('shows the unit label on an axis scaled by units, as plain text', () => {
-            const fmt = (v: number, units: ChatDataUnits) =>
-                Formats.format(v, toFormatRef('number', 1, units), {output: 'html'});
+        it("reports a time format that is not a valid date format, with Hoist's check", () => {
+            const errors = validateTimeSeriesChartProps({
+                data: [{d: '2024-01-02', v: 1}],
+                timeField: 'd',
+                series: ['v'],
+                timeFormat: 'percent',
+                timeAxisFormat: {name: 'date', fmt: 5 as any}
+            });
+            expect(errors.join('\n')).toContain("timeFormat: 'percent' is not a date format");
+            expect(errors.join('\n')).toContain('timeAxisFormat.fmt');
+        });
 
-            expect(fmt(2_500_000, 'millions')).toBe('2.5m');
-            expect(fmt(2_500, 'thousands')).toBe('2.5k');
-            expect(fmt(2_500, 'none')).toBe('2,500.0');
-            expect(fmt(-2_500_000, 'millions')).toBe('-2.5m');
+        it("reports a format that is not a valid number format, with Hoist's check", () => {
+            const errors = validateTimeSeriesChartProps({
+                data: [{d: '2024-01-02', v: 1}],
+                timeField: 'd',
+                series: [{field: 'v', format: {name: 'number', precision: 13 as any}}],
+                axes: [{id: 'main', format: 'dateTime'}]
+            });
+            expect(errors.join('\n')).toContain(
+                "axes[0].format: 'dateTime' is not a number format"
+            );
+            expect(errors.join('\n')).toContain('series[0].format.precision');
         });
     });
 
@@ -479,6 +455,31 @@ describe('chatUiTimeSeriesChartSpec', () => {
     });
 
     describe('card', () => {
+        it("shows a subtitle in Hoist's chart, in the card and when expanded", async () => {
+            const models = trackChartModels();
+            renderInHost(chatUiTimeSeriesChart({...inlineProps(), subtitle: 'Net of fees'}));
+            expect(models()[0].subtitle).toBe('Net of fees');
+            expect(
+                toTimeSeriesSpec({timeField: 'date', series: ['nav'], subtitle: 'Net'}).subtitle
+            ).toBe('Net');
+
+            const {modelRef, built} = trackViewChartModels();
+            render(
+                chatUiTimeSeriesChartView({
+                    modelRef,
+                    request: {
+                        type: 'timeSeriesChart',
+                        artifactId: 'nav-1',
+                        registry: navRegistry(),
+                        title: 'NAV',
+                        props: {timeField: 'date', series: ['nav'], subtitle: 'Net of fees'}
+                    }
+                })
+            );
+            await waitFor(() => expect(built.length).toBeGreaterThan(0));
+            expect(built[0].subtitle).toBe('Net of fees');
+        });
+
         it('renders a time series chart, named for screen readers', () => {
             renderInHost(chatUiTimeSeriesChart(inlineProps()));
 
@@ -784,6 +785,42 @@ describe('chatUiTimeSeriesChartSpec', () => {
     });
 
     describe('expanded view', () => {
+        it("shows the formats of the artifact's columns", async () => {
+            const registry = navRegistry({
+                    date: {name: 'date', fmt: 'MMM D'},
+                    nav: {name: 'number', prefix: '$'}
+                }),
+                {modelRef, built} = trackViewChartModels();
+            render(
+                chatUiTimeSeriesChartView({
+                    modelRef,
+                    request: {
+                        type: 'timeSeriesChart',
+                        artifactId: 'nav-1',
+                        registry,
+                        props: {timeField: 'date', series: ['nav']}
+                    }
+                })
+            );
+            await waitFor(() => expect(built.length).toBeGreaterThan(0));
+            expect(built[0].series[0].format).toEqual({name: 'number', prefix: '$'});
+            expect(built[0].timeFormat).toEqual({name: 'date', fmt: 'MMM D'});
+
+            const models = trackChartModels(),
+                handle = registry.getHandle('nav-1', {pageSize: 100});
+            await handle.loadRangeAsync(0, 100);
+            renderInHost(
+                chatUiTimeSeriesChart({
+                    timeField: 'date',
+                    series: ['nav'],
+                    dataHandle: handle,
+                    registry
+                })
+            );
+            expect(models()[0].series[0].format).toEqual({name: 'number', prefix: '$'});
+            expect(models()[0].timeFormat).toEqual({name: 'date', fmt: 'MMM D'});
+        });
+
         it('loads the artifact, and destroys its chart when it unmounts', async () => {
             const registry = navRegistry(),
                 {modelRef, built} = trackViewChartModels();
@@ -1077,12 +1114,12 @@ function createCatalog(opts: {maxRows?: number} = {}): ChatUiCatalog {
     return new ChatUiCatalog({components: [chatUiTimeSeriesChartSpec(opts)]});
 }
 
-function navRegistry(): ChatArtifactRegistry {
+function navRegistry(formats: Record<string, FormatRef> = {}): ChatArtifactRegistry {
     const artifact: ChatArtifact = {
             id: 'nav-1',
             columns: [
-                {name: 'date', type: 'date'},
-                {name: 'nav', type: 'number'}
+                {name: 'date', type: 'date', format: formats.date},
+                {name: 'nav', type: 'number', format: formats.nav}
             ],
             rows: NAV_ROWS,
             totalRows: NAV_ROWS.length

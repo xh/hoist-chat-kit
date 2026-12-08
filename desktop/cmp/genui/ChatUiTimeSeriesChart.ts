@@ -22,12 +22,13 @@ import {div} from '@xh/hoist/cmp/layout';
 import {hoistCmp, type PlainObject, useLocalModel, uses} from '@xh/hoist/core';
 import {Icon} from '@xh/hoist/icon';
 import {action} from '@xh/hoist/mobx';
+import type {FormatRef} from '@xh/hoist/format';
 import {
-    CHAT_DATA_VIEW_PROPERTIES,
+    chatDataViewProperties,
+    chatUiFormatSchema,
     type ChatDataColumn,
     type ChatDataFilter,
     type ChatDataFrame,
-    type ChatDataUnits,
     type ChatUiComponentSpec
 } from '../../../genui';
 import type {ChatTimeSeriesChartRequest} from '../../../core';
@@ -39,18 +40,16 @@ import {
     getChartAriaLabel
 } from './impl/ChatUiChartCard';
 import {
-    CHART_AXIS_FORMAT_PROPERTIES,
     CHART_COLOR_SCHEMA,
     CHART_DASH_SCHEMA,
     CHART_FIELD_SCHEMA,
     CHART_ID_SCHEMA,
     CHART_LABEL_SCHEMA,
     CHART_SERIES_DESCRIPTION,
-    CHART_UNITS_SCHEMA,
     CHART_VALUE_LINES_SCHEMA,
     CHART_DATA_SCHEMA,
-    type ChatUiChartAxisFormat,
-    type ChatUiChartAxisFormatProps,
+    chartAxisProperties,
+    chartSeriesFormatSchema,
     type ChatUiChartFrameFields
 } from './impl/ChatUiChartRows';
 import {expandDialog} from './impl/ChatUiExpand';
@@ -89,22 +88,29 @@ export interface ChatUiTimeSeriesShorthand {
     /** `sign` to color values at or above zero positive, and those below negative, as for P&L. */
     colorBy?: 'sign';
     dashStyle?: ChartDashStyle;
+    /**
+     * How the values display in tooltips: a Hoist number format reference. Default the format of
+     * its axis, else the format of its column.
+     */
+    format?: FormatRef;
+
     /** True to keep the values of this series while the chart rebases, as for a volume. */
     excludeFromRebase?: boolean;
 }
 
-/**
- * How a value axis of a {@link ChatUiTimeSeriesChart} shows its values: the kit's number formats,
- * without `none`. `percent` takes fractions. `units` scales the others.
- */
-export type ChatUiTimeSeriesFormat = ChatUiChartAxisFormat;
-
 /** A value axis of a {@link ChatUiTimeSeriesChart}, as written by the model. */
-export interface ChatUiTimeSeriesAxis extends ChatUiChartAxisFormatProps {
+export interface ChatUiTimeSeriesAxis {
     id: string;
     pane?: string;
     side?: 'left' | 'right';
     title?: string;
+
+    /**
+     * How the axis and its series show their values: a Hoist number format reference, such as
+     * `{name: 'millions', label: true}`. Default the format of its first series, else `number`.
+     */
+    format?: FormatRef;
+
     min?: number;
     max?: number;
     type?: 'linear' | 'logarithmic';
@@ -152,10 +158,20 @@ export interface ChatUiTimeSeriesChartSpecProps {
     filter?: ChatDataFilter[];
 
     /**
-     * The unit of every value axis that is not `percent`, unless the axis sets its own. Default
-     * `none`.
+     * How the time at the head of the tooltip displays: a Hoist date format reference, such as
+     * `{name: 'date', fmt: 'D MMM YYYY'}`. Default the format of the time column, else a long
+     * date, with the time of day when any point has one.
      */
-    units?: ChatDataUnits;
+    timeFormat?: FormatRef;
+
+    /**
+     * How the time axis labels display: a Hoist date format reference. One format applies at every
+     * zoom level. Default labels that change with the zoom level.
+     */
+    timeAxisFormat?: FormatRef;
+
+    /** Subtitle, shown in the chart under the title. */
+    subtitle?: string;
 }
 
 /** Options for {@link chatUiTimeSeriesChartSpec}. */
@@ -224,7 +240,7 @@ export function chatUiTimeSeriesChartSpec(
                     minItems: 1,
                     maxItems: maxSeries,
                     description: CHART_SERIES_DESCRIPTION,
-                    items: {anyOf: [CHART_FIELD_SCHEMA, SERIES_SCHEMA]}
+                    items: {anyOf: [CHART_FIELD_SCHEMA, seriesSchema()]}
                 },
                 title: {type: 'string', maxLength: 120, description: 'Short title.'},
                 range: {
@@ -264,7 +280,7 @@ export function chatUiTimeSeriesChartSpec(
                             id: CHART_ID_SCHEMA,
                             pane: CHART_ID_SCHEMA,
                             side: {enum: ['left', 'right']},
-                            ...CHART_AXIS_FORMAT_PROPERTIES,
+                            ...chartAxisProperties(),
                             type: {enum: ['linear', 'logarithmic']}
                         }
                     }
@@ -292,8 +308,24 @@ export function chatUiTimeSeriesChartSpec(
                         properties: {date: DATE_SCHEMA, label: CHART_LABEL_SCHEMA}
                     }
                 },
-                filter: CHAT_DATA_VIEW_PROPERTIES.filter,
-                units: CHART_UNITS_SCHEMA
+                filter: chatDataViewProperties().filter,
+                timeFormat: chatUiFormatSchema({
+                    type: 'date',
+                    description:
+                        'Date format of the time in tooltips. Default the format of the time ' +
+                        'column, else a long date.'
+                }),
+                timeAxisFormat: chatUiFormatSchema({
+                    type: 'date',
+                    description:
+                        'Date format of the time axis labels, at every zoom level. Default ' +
+                        'labels that fit the zoom level.'
+                }),
+                subtitle: {
+                    type: 'string',
+                    maxLength: 160,
+                    description: 'Short subtitle, shown in the chart under the title.'
+                }
             }
         },
         dataProps: [{name: 'data', pageSize: maxRows, maxRows}],
@@ -369,7 +401,15 @@ const RANGE_TOKENS = Object.keys(TIME_SERIES_RANGE_TOKENS),
         additionalProperties: false,
         properties: {start: DATE_SCHEMA, end: DATE_SCHEMA}
     },
-    SERIES_SCHEMA = {
+    REBASE_LABELS: Record<TimeSeriesRebase, string> = {
+        percent: 'Change since start',
+        index100: 'Index, start = 100'
+    },
+    STATE_PROPS = ['range', 'rebase'];
+
+// A series as an object. Its format takes the format names registered when this runs.
+function seriesSchema(): PlainObject {
+    return {
         type: 'object',
         required: ['field'],
         additionalProperties: false,
@@ -383,17 +423,14 @@ const RANGE_TOKENS = Object.keys(TIME_SERIES_RANGE_TOKENS),
             color: CHART_COLOR_SCHEMA,
             colorBy: {enum: ['sign']},
             dashStyle: CHART_DASH_SCHEMA,
+            format: chartSeriesFormatSchema(),
             excludeFromRebase: {
                 type: 'boolean',
                 description: 'True to keep raw values while rebased, as for a volume.'
             }
         }
-    },
-    REBASE_LABELS: Record<TimeSeriesRebase, string> = {
-        percent: 'Change since start',
-        index100: 'Index, start = 100'
-    },
-    STATE_PROPS = ['range', 'rebase'];
+    };
+}
 
 class ChatUiTimeSeriesChartLocalModel extends ChatUiChartCardModel<TimeSeriesChartModel> {
     override get props(): ChatUiTimeSeriesChartProps {
@@ -453,8 +490,10 @@ class ChatUiTimeSeriesChartLocalModel extends ChatUiChartCardModel<TimeSeriesCha
     }
 
     // The definition without the state, which changes in place.
-    protected override toSpec(): TimeSeriesChartSpec {
-        return toTimeSeriesSpec(omit(this.props, [...CHART_CARD_PROPS, ...STATE_PROPS]));
+    protected override toSpec(frame: ChatDataFrame): TimeSeriesChartSpec {
+        return toTimeSeriesSpec(omit(this.props, [...CHART_CARD_PROPS, ...STATE_PROPS]), {
+            columns: frame.columns
+        });
     }
 
     protected override withState(spec: TimeSeriesChartSpec): TimeSeriesChartSpec {

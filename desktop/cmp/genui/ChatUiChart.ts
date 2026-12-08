@@ -7,14 +7,16 @@ import {hoistCmp, type HoistProps, managed, useLocalModel, uses, XH} from '@xh/h
 import {button} from '@xh/hoist/cmp/button';
 import {Icon} from '@xh/hoist/icon';
 import {action, computed, observableRef} from '@xh/hoist/mobx';
+import type {FormatRef} from '@xh/hoist/format';
 import {
-    CHAT_CHART_VIEW_PROPERTIES,
+    chatChartViewProperties,
     ChatArtifactRegistry,
     type ChatChartType,
     type ChatChartView,
     type ChatDataColumn,
     type ChatDataHandle,
     type ChatUiComponentSpec,
+    chatUiFormatSchema,
     findDataViewProblems
 } from '../../../genui';
 import {CHAT_UI_CHART_DEFAULTS} from './impl/ChatUiDefaults';
@@ -26,12 +28,12 @@ import {
     toChartProps,
     toHighchartsConfig,
     toSeries,
+    toTableView,
     validateChartProps
 } from './impl/ChatUiChartData';
 import {ChatUiExpandModel, type ChatUiExpandRequest, expandDialog} from './impl/ChatUiExpand';
-import {CHAT_UI_DECIMALS_SCHEMA, CHAT_UI_NUMBER_FORMAT_SCHEMA} from './ChatUiFormat';
 import {chatUiExpandButton, chatUiFrame, chatUiSkeleton} from './ChatUiFrame';
-import type {ChatUiChartDefaults, ChatUiNumberFormat, ChatUiSpecOptions} from './Types';
+import type {ChatUiChartDefaults, ChatUiSpecOptions} from './Types';
 import './ChatUiChart.scss';
 
 /** Type of a {@link ChatUiChart}. */
@@ -59,6 +61,9 @@ export interface ChatUiChartSpecProps {
     /** Title shown above the chart. */
     title?: string;
 
+    /** Subtitle, shown in the chart under the title. */
+    subtitle?: string;
+
     /** Type of chart. A `bar` chart is horizontal, a `column` chart vertical. */
     type: ChatUiChartType;
 
@@ -72,6 +77,13 @@ export interface ChatUiChartSpecProps {
 
         /** Axis title. */
         title?: string;
+
+        /**
+         * How a `datetime` axis shows its dates, on the axis and at the head of the tooltip: a
+         * Hoist date format reference, such as `{name: 'date', fmt: 'MMM D'}`. Default labels that
+         * change with the zoom level.
+         */
+        format?: FormatRef;
     };
 
     /** The y-axis. */
@@ -79,11 +91,12 @@ export interface ChatUiChartSpecProps {
         /** Axis title. */
         title?: string;
 
-        /** How values display, on the axis and in tooltips. Default `number`. */
-        format?: ChatUiNumberFormat;
-
-        /** Decimal places for values. Default suits the value and the format. */
-        decimals?: number;
+        /**
+         * How values display, on the axis and in tooltips: a Hoist number format reference. On
+         * the axis, a large value of the `number` format shows in a compact form, such as `$1.2M`.
+         * Default `number`.
+         */
+        format?: FormatRef;
     };
 
     /** The data series. A pie chart takes exactly one. */
@@ -97,6 +110,9 @@ export interface ChatUiChartSpecProps {
 export interface ChatUiChartRefSpecProps extends ChatChartView {
     /** Title shown above the chart. */
     title?: string;
+
+    /** Subtitle, shown in the chart under the title. */
+    subtitle?: string;
 
     /** Id of the artifact to chart. */
     data: string;
@@ -199,7 +215,11 @@ function createInlineSpec(opts: ChatUiChartSpecOptions): ChatUiComponentSpec<Cha
                             description:
                                 'Names of the points, in order, for a category axis or a pie.'
                         },
-                        title: {type: 'string', maxLength: 60}
+                        title: {type: 'string', maxLength: 60},
+                        format: chatUiFormatSchema({
+                            type: 'date',
+                            description: 'Date format of a datetime axis and its tooltips.'
+                        })
                     }
                 },
                 yAxis: {
@@ -207,8 +227,7 @@ function createInlineSpec(opts: ChatUiChartSpecOptions): ChatUiComponentSpec<Cha
                     additionalProperties: false,
                     properties: {
                         title: {type: 'string', maxLength: 60},
-                        format: CHAT_UI_NUMBER_FORMAT_SCHEMA,
-                        decimals: CHAT_UI_DECIMALS_SCHEMA
+                        format: chatUiFormatSchema({type: 'number'})
                     }
                 },
                 series: {
@@ -242,6 +261,11 @@ function createInlineSpec(opts: ChatUiChartSpecOptions): ChatUiComponentSpec<Cha
                             }
                         }
                     }
+                },
+                subtitle: {
+                    type: 'string',
+                    maxLength: 160,
+                    description: 'Short subtitle, shown in the chart under the title.'
                 }
             }
         },
@@ -251,7 +275,7 @@ function createInlineSpec(opts: ChatUiChartSpecOptions): ChatUiComponentSpec<Cha
             title: 'Monthly revenue',
             type: 'column',
             xAxis: {categories: ['Jan', 'Feb', 'Mar']},
-            yAxis: {title: 'USD', format: 'currency', decimals: 0},
+            yAxis: {title: 'USD', format: {name: 'number', prefix: '$', precision: 0}},
             series: [{name: 'Revenue', data: [182000, 205000, 231000]}]
         }
     };
@@ -275,13 +299,19 @@ function createRefSpec(opts: ChatUiChartSpecOptions): ChatUiComponentSpec<ChatUi
                     maxLength: 200,
                     description: 'Id of the artifact to chart - a result set a tool produced.'
                 },
-                ...CHAT_CHART_VIEW_PROPERTIES
+                ...chatChartViewProperties(),
+                subtitle: {
+                    type: 'string',
+                    maxLength: 160,
+                    description: 'Short subtitle, shown in the chart under the title.'
+                }
             }
         },
         dataProps: [{name: 'data', pageSize: maxRows, maxRows}],
         render: (props, {isPartial, data, artifacts}) =>
             chatUiChart({
                 title: props.title,
+                subtitle: props.subtitle,
                 dataHandle: data.data ?? null,
                 registry: artifacts,
                 view:
@@ -297,7 +327,7 @@ function createRefSpec(opts: ChatUiChartSpecOptions): ChatUiComponentSpec<ChatUi
             type: 'line',
             x: 'date',
             y: ['pnl'],
-            units: 'millions'
+            format: {name: 'millions', precision: 1, prefix: '$', label: true}
         }
     };
 }
@@ -363,7 +393,7 @@ const DESCRIPTION =
 const REF_DESCRIPTION =
     'A chart of a result set that a tool produced - an artifact. Name the artifact by its id in ' +
     '`data`, and never copy its values. Pick the type, the x column and the numeric y columns - ' +
-    'one series each, or one per value of `groupBy`. Filter, sort and scale with the view props.';
+    'one series each, or one per value of `groupBy`. Filter, sort and format with the view props.';
 
 const VIEW_PROPS = [
     'type',
@@ -375,7 +405,7 @@ const VIEW_PROPS = [
     'sortBy',
     'filter',
     'top',
-    'units'
+    'format'
 ];
 
 const TYPE_ICONS: Partial<Record<ChatChartType, () => ReactElement>> = {
@@ -385,7 +415,10 @@ const TYPE_ICONS: Partial<Record<ChatChartType, () => ReactElement>> = {
     pie: () => Icon.chartPie()
 };
 
-type ChartLayout = Pick<ChatUiChartLayoutProps, 'type' | 'xAxis' | 'yAxis' | 'stacking'>;
+type ChartLayout = Pick<
+    ChatUiChartLayoutProps,
+    'type' | 'xAxis' | 'yAxis' | 'stacking' | 'subtitle'
+>;
 
 /** What the card can draw: props, or why not. */
 interface ChartSource {
@@ -448,7 +481,7 @@ class ChatUiChartLocalModel extends ChatUiExpandModel {
         const {props} = this.limited;
         if (!props) return null;
         const {type, xAxis, yAxis, stacking} = props;
-        return {type, xAxis, yAxis, stacking};
+        return {type, xAxis, yAxis, stacking, subtitle: this.props.subtitle};
     }
 
     @computed
@@ -495,7 +528,7 @@ class ChatUiChartLocalModel extends ChatUiExpandModel {
             {
                 type: 'table',
                 artifactId: dataHandle.artifactId,
-                view: pick(view, ['sortBy', 'filter', 'top', 'units']),
+                view: toTableView(view, registry.get(dataHandle.artifactId)?.columns ?? []),
                 registry,
                 title
             },
@@ -511,10 +544,17 @@ class ChatUiChartLocalModel extends ChatUiExpandModel {
     }
 
     private createRequest(): ChatUiExpandRequest {
-        const {dataHandle, registry, view, title} = this.props;
+        const {dataHandle, registry, view, title, subtitle} = this.props;
         if (dataHandle) {
             return registry && view
-                ? {type: 'chart', artifactId: dataHandle.artifactId, view, registry, title}
+                ? {
+                      type: 'chart',
+                      artifactId: dataHandle.artifactId,
+                      view,
+                      registry,
+                      title,
+                      subtitle
+                  }
                 : null;
         }
 
@@ -531,7 +571,8 @@ class ChatUiChartLocalModel extends ChatUiExpandModel {
                     registry: this.setInlineRegistry(
                         new ChatArtifactRegistry({artifacts: [artifact]})
                     ),
-                    title
+                    title,
+                    subtitle
                 }
             };
         }

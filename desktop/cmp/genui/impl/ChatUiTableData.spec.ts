@@ -20,28 +20,56 @@ import {
 describe('ChatUiTableData', () => {
     beforeAll(() => initTestAppAsync());
 
-    const [qty, price, pct, date, ts, open, name] = toTableColumns([
+    const [qty, price, pct, date, ts, open, name, gross, trade] = toTableColumns([
         {name: 'qty', type: 'integer'},
-        {name: 'price', type: 'number', decimals: 2},
-        {name: 'weight', type: 'number', format: 'percent'},
+        {name: 'price', type: 'number', format: {name: 'price', precision: 2, ledger: true}},
+        {name: 'weight', type: 'number', format: {name: 'percent', precision: 1}},
         {name: 'date', type: 'date'},
         {name: 'at', type: 'datetime'},
         {name: 'open', type: 'boolean'},
-        {name: 'name', type: 'string', label: 'Instrument'}
+        {name: 'name', type: 'string', label: 'Instrument'},
+        {name: 'gross', type: 'number', format: {name: 'millions', prefix: '$', label: true}},
+        {name: 'trade', type: 'date', format: {name: 'date', fmt: 'MMM D, YYYY'}}
     ]);
 
+    describe('toTableColumns', () => {
+        it('gives a number or date column its format, or the default for its type', () => {
+            expect([qty, price, date, ts, open].map(it => it.format)).toEqual([
+                {name: 'number', precision: 0},
+                {name: 'price', precision: 2, ledger: true},
+                'date',
+                {name: 'dateTime', fmt: 'YYYY-MM-DD HH:mm'},
+                null
+            ]);
+        });
+
+        it('takes the default for a format that is not valid for the type', () => {
+            const columns = toTableColumns([
+                {name: 'a', type: 'number', format: 'currency' as any},
+                {name: 'b', type: 'number', format: 'date'},
+                {name: 'c', type: 'date', format: 'millions'},
+                {name: 'd', type: 'string', format: 'millions'}
+            ]);
+            expect(columns.map(it => it.format)).toEqual(['number', 'number', 'date', null]);
+        });
+    });
+
     describe('formatTableCell', () => {
-        it('formats numbers by column, with ledger negatives', () => {
+        it('formats numbers in their column format', () => {
             expect(formatTableText(180000000, qty)).toBe('180,000,000');
             expect(formatTableText(-0.41, price)).toBe('(0.41)');
             expect(formatTableText(0.341, pct)).toBe('34.1%');
+            expect(formatTableText(-4250000, gross)).toBe('-$4.25m');
+            expect(formatTableText('1250', qty)).toBe('1,250');
         });
 
-        it('shows dates as YYYY-MM-DD, and timestamps with the time', () => {
+        it('shows dates and timestamps in their format, YYYY-MM-DD dates in any time zone', () => {
             expect(formatTableText('2026-09-18', date)).toBe('2026-09-18');
+            expect(formatTableText('2026-09-18', trade)).toBe('Sep 18, 2026');
             expect(formatTableText(new Date(2026, 9, 9, 15, 0).getTime(), ts)).toBe(
                 '2026-10-09 15:00'
             );
+            expect(formatTableText('soon', date)).toBe('soon');
         });
 
         it('shows true as a check icon and false as nothing', () => {
@@ -54,6 +82,15 @@ describe('ChatUiTableData', () => {
             [null, undefined, ''].forEach(v => expect(formatTableText(v, qty)).toBe(''));
             expect(formatTableText('n/a', qty)).toBe('');
             expect(formatTableText(null, name)).toBe('');
+        });
+
+        it('exports dates in the default form of their type, whatever their format', () => {
+            const [tradeSpec, tsSpec, priceSpec] = toGridColumnSpecs([trade, ts, price]);
+            expect((tradeSpec.exportValue as any)('2026-09-18')).toBe('2026-09-18');
+            expect((tsSpec.exportValue as any)(new Date(2026, 9, 9, 15, 0).getTime())).toBe(
+                '2026-10-09 15:00'
+            );
+            expect(priceSpec.exportValue).toBeNull();
         });
 
         it('renders the full grid with the same formatter', () => {

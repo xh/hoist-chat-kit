@@ -28,6 +28,14 @@ export interface ValidateSchemaOptions {
      * `elements.chart.props`. Default none.
      */
     path?: string;
+
+    /**
+     * A check that takes the place of the schema for some of its subschemas, such as Hoist's own
+     * check of a format reference. Called for each subschema, before the schema applies, with
+     * `isPartial`. Return the problems of the value, or null to check it against the subschema as
+     * usual. Default none.
+     */
+    check?: (value: unknown, schema: PlainObject, path: string, isPartial: boolean) => string[];
 }
 
 /**
@@ -47,7 +55,7 @@ export function validateSchema(
     opts: ValidateSchemaOptions = {}
 ): string[] {
     const errors: string[] = [];
-    checkValue(value, schema, opts.path ?? '', !!opts.isPartial, errors);
+    checkValue(value, schema, opts.path ?? '', toContext(opts), errors);
     return errors;
 }
 
@@ -188,14 +196,29 @@ const UNSUPPORTED_KEYWORDS = [
 
 type JsonType = 'object' | 'array' | 'string' | 'number' | 'integer' | 'boolean' | 'null';
 
+interface CheckContext {
+    isPartial: boolean;
+    check: ValidateSchemaOptions['check'];
+}
+
+function toContext(opts: ValidateSchemaOptions): CheckContext {
+    return {isPartial: !!opts.isPartial, check: opts.check ?? null};
+}
+
 function checkValue(
     value: unknown,
     schema: PlainObject,
     path: string,
-    isPartial: boolean,
+    ctx: CheckContext,
     errors: string[]
 ) {
     if (!isPlainObject(schema)) return;
+    const {isPartial, check} = ctx,
+        checked = check ? check(value, schema, path, isPartial) : null;
+    if (checked) {
+        errors.push(...checked);
+        return;
+    }
     const fail = (msg: string) => errors.push(formatError(path, msg));
 
     // A value of the wrong type fails here alone - its other checks would only add noise.
@@ -212,9 +235,9 @@ function checkValue(
     }
 
     if (isPlainObject(value)) {
-        checkObject(value as PlainObject, schema, path, isPartial, errors);
+        checkObject(value as PlainObject, schema, path, ctx, errors);
     } else if (isArray(value)) {
-        checkArray(value, schema, path, isPartial, errors);
+        checkArray(value, schema, path, ctx, errors);
     } else if (isString(value)) {
         const {minLength, maxLength, pattern} = schema;
         if (!isPartial && minLength != null && value.length < minLength) {
@@ -243,20 +266,20 @@ function checkValue(
         }
     }
 
-    if (schema.anyOf) checkAnyOf(value, schema.anyOf, path, isPartial, errors);
-    if (schema.oneOf) checkOneOf(value, schema.oneOf, path, isPartial, errors);
+    if (schema.anyOf) checkAnyOf(value, schema.anyOf, path, ctx, errors);
+    if (schema.oneOf) checkOneOf(value, schema.oneOf, path, ctx, errors);
 }
 
 function checkObject(
     value: PlainObject,
     schema: PlainObject,
     path: string,
-    isPartial: boolean,
+    ctx: CheckContext,
     errors: string[]
 ) {
     const {properties = {}, required = [], additionalProperties} = schema;
 
-    if (!isPartial) {
+    if (!ctx.isPartial) {
         required.forEach(key => {
             if (value[key] === undefined) errors.push(formatError(propPath(path, key), 'required'));
         });
@@ -266,11 +289,11 @@ function checkObject(
         if (propValue === undefined) return;
         const keyPath = propPath(path, key);
         if (Object.hasOwn(properties, key)) {
-            checkValue(propValue, properties[key], keyPath, isPartial, errors);
+            checkValue(propValue, properties[key], keyPath, ctx, errors);
         } else if (additionalProperties === false) {
             errors.push(formatError(keyPath, 'unknown property'));
         } else if (isPlainObject(additionalProperties)) {
-            checkValue(propValue, additionalProperties, keyPath, isPartial, errors);
+            checkValue(propValue, additionalProperties, keyPath, ctx, errors);
         }
     });
 }
@@ -279,20 +302,20 @@ function checkArray(
     value: unknown[],
     schema: PlainObject,
     path: string,
-    isPartial: boolean,
+    ctx: CheckContext,
     errors: string[]
 ) {
     const {items, minItems, maxItems} = schema,
         fail = (msg: string) => errors.push(formatError(path, msg));
 
-    if (!isPartial && minItems != null && value.length < minItems) {
+    if (!ctx.isPartial && minItems != null && value.length < minItems) {
         fail(`expected at least ${pluralize('item', minItems, true)}, got ${value.length}`);
     }
     if (maxItems != null && value.length > maxItems) {
         fail(`expected at most ${pluralize('item', maxItems, true)}, got ${value.length}`);
     }
     if (isPlainObject(items)) {
-        value.forEach((it, idx) => checkValue(it, items, `${path}[${idx}]`, isPartial, errors));
+        value.forEach((it, idx) => checkValue(it, items, `${path}[${idx}]`, ctx, errors));
     }
 }
 
@@ -301,10 +324,10 @@ function checkAnyOf(
     value: unknown,
     branches: PlainObject[],
     path: string,
-    isPartial: boolean,
+    ctx: CheckContext,
     errors: string[]
 ) {
-    const results = branches.map(it => validateBranch(value, it, path, isPartial));
+    const results = branches.map(it => validateBranch(value, it, path, ctx));
     if (results.some(isEmpty)) return;
     errors.push(...closestErrors(value, branches, results));
 }
@@ -314,15 +337,15 @@ function checkOneOf(
     value: unknown,
     branches: PlainObject[],
     path: string,
-    isPartial: boolean,
+    ctx: CheckContext,
     errors: string[]
 ) {
-    const results = branches.map(it => validateBranch(value, it, path, isPartial)),
+    const results = branches.map(it => validateBranch(value, it, path, ctx)),
         matchCount = results.filter(isEmpty).length;
 
     if (matchCount === 0) {
         errors.push(...closestErrors(value, branches, results));
-    } else if (matchCount > 1 && !isPartial) {
+    } else if (matchCount > 1 && !ctx.isPartial) {
         errors.push(formatError(path, 'matches more than one allowed schema'));
     }
 }
@@ -331,10 +354,10 @@ function validateBranch(
     value: unknown,
     schema: PlainObject,
     path: string,
-    isPartial: boolean
+    ctx: CheckContext
 ): string[] {
     const errors: string[] = [];
-    checkValue(value, schema, path, isPartial, errors);
+    checkValue(value, schema, path, ctx, errors);
     return errors;
 }
 

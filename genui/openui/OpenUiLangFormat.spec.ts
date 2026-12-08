@@ -359,6 +359,7 @@ describe('openUiLangFormat', () => {
             root: 'Stack',
             schema: expect.objectContaining({$defs: expect.any(Object)}),
             components: expect.objectContaining({StatCardStrip: expect.any(Object)}),
+            types: {NumberFormat: expect.stringContaining('"thousands"')},
             prompt: expect.stringContaining('## Syntax Rules')
         });
     });

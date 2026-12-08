@@ -36,7 +36,10 @@ export interface ChatTableRequest {
     /** Id of the result set, in `registry`. */
     artifactId: string;
 
-    /** How to show it: the columns, sort, filter and units of the card. Default all, unsorted. */
+    /**
+     * How to show it: the columns of the card, with their labels and formats, and its sort and
+     * filter. Default all, unsorted.
+     */
     view?: ChatDataView;
 
     /**
@@ -67,6 +70,9 @@ export interface ChatChartRequest {
 
     /** Title for the panel - the card's title. */
     title?: string;
+
+    /** Subtitle of the chart - the card's subtitle. */
+    subtitle?: string;
 }
 
 /**

@@ -3,13 +3,17 @@ import type {ReactElement} from 'react';
 import {CategoryChartModel} from '@xh/hoist/cmp/chart';
 import {div, fragment} from '@xh/hoist/cmp/layout';
 import {hoistCmp, type HoistProps, type PlainObject, type HoistModel, uses} from '@xh/hoist/core';
+import type {FormatRef} from '@xh/hoist/format';
 import {reaction} from '@xh/hoist/mobx';
 import {initTestAppAsync} from '@xh/hoist/test-support';
+import {LocalDate} from '@xh/hoist/utils/datetime';
 import {afterEach, beforeAll, beforeEach, describe, expect, it, onTestFinished, vi} from 'vitest';
 import {ChatModel, type ChatCategoryChartRequest, ChatSidePanelModel} from '../../../core';
 import {
     ChatArtifactRegistry,
     type ChatArtifact,
+    type ChatDataColumn,
+    type ChatDataFrame,
     ChatUiCatalog,
     type ChatUiDocumentContext,
     type ChatUiDocumentSegment
@@ -17,11 +21,13 @@ import {
 import {openUiLangFormat} from '../../../genui/openui';
 import {ScriptedChatTransport, textEvents} from '../../../transport';
 import {
+    findCategoryRowProblems,
     getCategoryStoreTypes,
     getCategoryTypeOptions,
     getCategoryFrameFields,
     toCategoryChartSpec,
-    toCategorySeriesSpecs
+    toCategorySeriesSpecs,
+    validateCategoryChartProps
 } from './impl/ChatUiCategoryData';
 import {inferChartFrame, toChartStoreConfig, toEpochFrame} from './impl/ChatUiChartRows';
 import {chatUiCategoryChartView} from './ChatUiCategoryChartView';
@@ -60,8 +66,10 @@ describe('chatUiCategoryChartSpec', () => {
                 'axes',
                 'valueLines',
                 'filter',
-                'units'
+                'categoryFormat',
+                'subtitle'
             ]);
+            expect(spec.props.properties.subtitle).toMatchObject({type: 'string', maxLength: 160});
             expect(spec.props.required).toEqual(['data', 'categoryField', 'series']);
             expect(spec.dataProps).toEqual([{name: 'data', pageSize: 5000, maxRows: 5000}]);
             expect(spec.rowProps).toEqual([{name: 'data', maxInlineRows: 5000}]);
@@ -71,8 +79,6 @@ describe('chatUiCategoryChartSpec', () => {
                 'side',
                 'title',
                 'format',
-                'decimals',
-                'units',
                 'min',
                 'max'
             ]);
@@ -236,65 +242,125 @@ describe('chatUiCategoryChartSpec', () => {
             ).toMatchObject({type: 'bar', stacking: 'percent'});
         });
 
-        it('formats axes in the kit vocabulary, with units on all but percent axes', () => {
-            const base = {categoryField: 'sector', series: ['pnl']};
+        it('passes the format of each axis and series to Hoist as is', () => {
+            const base = {categoryField: 'sector', series: ['pnl']},
+                millions: FormatRef = {name: 'millions', precision: 1, prefix: '$', label: true};
 
             expect(toCategoryChartSpec(base).axes).toBeUndefined();
-            expect(toCategoryChartSpec({...base, units: 'millions'}).axes).toEqual([
-                {
-                    id: 'main',
-                    format: {name: 'millions', precision: 'auto', labelCls: null, label: true}
-                }
+            const spec = toCategoryChartSpec({
+                ...base,
+                series: ['pnl', {field: 'weight', axis: 'pct', format: 'percent'}],
+                axes: [
+                    {id: 'main', format: millions},
+                    {id: 'pct', side: 'right', format: {name: 'percent', precision: 1}}
+                ]
+            });
+            expect(spec.axes).toEqual([
+                {id: 'main', format: millions},
+                {id: 'pct', side: 'right', format: {name: 'percent', precision: 1}}
             ]);
-            expect(
-                toCategoryChartSpec({
-                    ...base,
-                    units: 'millions',
-                    axes: [
-                        {id: 'main', format: 'currency'},
-                        {id: 'pct', side: 'right', format: 'percent', decimals: 1},
-                        {id: 'count', units: 'none', decimals: 0}
-                    ]
-                }).axes
-            ).toEqual([
+            expect(spec.series[1]).toMatchObject({field: 'weight', format: 'percent'});
+        });
+
+        it('takes the formats of the series and the categories from their columns, if valid', () => {
+            const columns: ChatDataColumn[] = [
+                    {name: 'month', type: 'date', format: {name: 'date', fmt: 'MMM YYYY'}},
+                    {name: 'pnl', type: 'number', format: 'millions'},
+                    {name: 'ret', type: 'number', format: {name: 'percent', precision: 1}},
+                    {name: 'qty', type: 'number', format: 'dateTime'}
+                ],
+                spec = toCategoryChartSpec(
+                    {categoryField: 'month', series: ['pnl', 'qty', {field: 'ret', axis: 'pct'}]},
+                    {frame: {columns, rows: [], totalRows: 0}}
+                );
+
+            // A column format that is not valid for numbers is ignored.
+            expect(spec.series.map(it => it.format)).toEqual([
+                'millions',
+                undefined,
+                {name: 'percent', precision: 1}
+            ]);
+            expect(spec.categoryFormat).toEqual({name: 'date', fmt: 'MMM YYYY'});
+
+            // The model's formats win: a series with none takes its axis' format, not its column's.
+            const own = toCategoryChartSpec(
                 {
-                    id: 'main',
-                    format: {
-                        name: 'millions',
-                        prefix: '$',
-                        precision: 2,
-                        labelCls: null,
-                        label: true
-                    }
+                    categoryField: 'month',
+                    series: ['pnl', {field: 'ret', axis: 'pct'}],
+                    axes: [
+                        {id: 'main', format: 'thousands'},
+                        {id: 'pct', side: 'right'}
+                    ],
+                    categoryFormat: 'date'
                 },
-                {id: 'pct', side: 'right', format: {name: 'percent', precision: 1, labelCls: null}},
-                {id: 'count', format: {name: 'number', precision: 0, labelCls: null}}
+                {frame: {columns, rows: [], totalRows: 0}}
+            );
+            expect(own.categoryFormat).toBe('date');
+            expect(own.series.map(it => it.format)).toEqual([
+                undefined,
+                {name: 'percent', precision: 1}
             ]);
         });
 
-        it('lets an axis set units of its own, with no units on the chart', () => {
+        it('takes a date format from the category column only if it keeps each date apart', () => {
+            const base = {categoryField: 'month', series: ['pnl']};
+
+            expect(toCategoryChartSpec(base, {frame: monthFrame('MMM')})).not.toHaveProperty(
+                'categoryFormat'
+            );
             expect(
-                toCategoryChartSpec({
-                    categoryField: 'sector',
-                    series: ['pnl', {field: 'mv', axis: 'mv'}],
-                    axes: [
-                        {id: 'main', format: 'currency'},
-                        {id: 'mv', format: 'currency', units: 'thousands'}
-                    ]
-                }).axes
+                toCategoryChartSpec(base, {frame: monthFrame('MMM YYYY')}).categoryFormat
+            ).toEqual({name: 'date', fmt: 'MMM YYYY'});
+        });
+
+        it('says when a date format shows two dates as one category', () => {
+            const base = {categoryField: 'month', series: ['pnl']},
+                frame = monthFrame(null);
+
+            expect(
+                findCategoryRowProblems(
+                    {...base, categoryFormat: {name: 'date', fmt: 'MMM'}},
+                    frame
+                )
             ).toEqual([
-                {id: 'main', format: {name: 'number', prefix: '$', precision: 2, labelCls: null}},
-                {
-                    id: 'mv',
-                    format: {
-                        name: 'thousands',
-                        prefix: '$',
-                        precision: 2,
-                        labelCls: null,
-                        label: true
-                    }
-                }
+                "series[0]: dates '2024-01-31' and '2025-01-31' both show as category 'Jan' - " +
+                    'use a categoryFormat that keeps them apart'
             ]);
+            expect(findCategoryRowProblems(base, frame)).toEqual([]);
+            expect(
+                findCategoryRowProblems(
+                    {...base, categoryFormat: {name: 'date', fmt: 'MMM YY'}},
+                    frame
+                )
+            ).toEqual([]);
+        });
+
+        it('passes the date format of the categories to Hoist as is', () => {
+            const base = {categoryField: 'month', series: ['pnl']};
+
+            expect(
+                toCategoryChartSpec({...base, categoryFormat: {name: 'date', fmt: 'MMM YYYY'}})
+                    .categoryFormat
+            ).toEqual({name: 'date', fmt: 'MMM YYYY'});
+            expect(toCategoryChartSpec(base)).not.toHaveProperty('categoryFormat');
+            expect(
+                validateCategoryChartProps({
+                    data: [{month: '2024-01-31', pnl: 1}],
+                    ...base,
+                    categoryFormat: 'millions'
+                }).join('\n')
+            ).toContain("categoryFormat: 'millions' is not a date format");
+        });
+
+        it("reports a format that is not a valid number format, with Hoist's check", () => {
+            const errors = validateCategoryChartProps({
+                data: [{sector: 'Tech', pnl: 1}],
+                categoryField: 'sector',
+                series: [{field: 'pnl', format: 'date'}],
+                axes: [{id: 'main', format: {name: 'millions', precision: 13 as any}}]
+            });
+            expect(errors.join('\n')).toContain('axes[0].format.precision');
+            expect(errors.join('\n')).toContain("series[0].format: 'date' is not a number format");
         });
 
         it('offers the types that fit the series, and its own', () => {
@@ -394,6 +460,30 @@ describe('chatUiCategoryChartSpec', () => {
     });
 
     describe('card', () => {
+        it("shows a subtitle in Hoist's chart, in the card and when expanded", async () => {
+            const models = trackChartModels();
+            renderInHost(chatUiCategoryChart({...inlineProps(), subtitle: 'Month to date'}));
+            expect(models()[0].subtitle).toBe('Month to date');
+
+            const {modelRef, built} = trackViewChartModels();
+            renderInHost(
+                chatUiCategoryChartView({
+                    modelRef,
+                    request: {
+                        type: 'categoryChart',
+                        artifactId: 'pnl-1',
+                        registry: sectorRegistry(),
+                        props: {categoryField: 'sector', series: ['pnl'], subtitle: 'Month to date'}
+                    }
+                })
+            );
+            await waitFor(() => expect(built.length).toBeGreaterThan(0));
+            expect(built[0].subtitle).toBe('Month to date');
+            // A switch of type keeps it.
+            act(() => fireEvent.click(screen.getByRole('radio', {name: 'Bar'})));
+            expect(built[0].subtitle).toBe('Month to date');
+        });
+
         it('renders a category chart, named for screen readers by its type', () => {
             renderInHost(chatUiCategoryChart({...inlineProps(), type: 'bar'}));
 
@@ -428,7 +518,7 @@ describe('chatUiCategoryChartSpec', () => {
                     ...inlineProps(),
                     series: ['pnl', {field: 'ret', type: 'line', axis: 'pct'}],
                     axes: [
-                        {id: 'main', format: 'currency'},
+                        {id: 'main', format: {name: 'number', prefix: '$'}},
                         {id: 'pct', side: 'right', format: 'percent'}
                     ]
                 })
@@ -524,6 +614,47 @@ describe('chatUiCategoryChartSpec', () => {
                 })
             );
             expect(screen.getByRole('img', {name: 'P&L: column chart of 1 series'})).toBeTruthy();
+        });
+
+        it('says when its date format shows two dates as one category, rather than merge them', () => {
+            renderInHost(
+                chatUiCategoryChart({
+                    title: 'P&L',
+                    categoryField: 'month',
+                    series: ['pnl'],
+                    categoryFormat: {name: 'date', fmt: 'MMM'},
+                    rows: [
+                        {month: '2024-01-31', pnl: 1},
+                        {month: '2025-01-31', pnl: 2}
+                    ]
+                })
+            );
+            expect(screen.getByText('Nothing to chart')).toBeTruthy();
+            expect(
+                screen.getByText(
+                    "series[0]: dates '2024-01-31' and '2025-01-31' both show as category 'Jan' - " +
+                        'use a categoryFormat that keeps them apart'
+                )
+            ).toBeTruthy();
+        });
+
+        it('says rows repeat a category whose values differ only in type', () => {
+            renderInHost(
+                chatUiCategoryChart({
+                    ...inlineProps(),
+                    categoryField: 'year',
+                    rows: [
+                        {year: 2024, pnl: 1},
+                        {year: '2024', pnl: 2}
+                    ]
+                })
+            );
+            expect(screen.getByText('Nothing to chart')).toBeTruthy();
+            expect(
+                screen.getByText(
+                    "series[0]: rows repeat category '2024' - aggregate them first, or set splitBy"
+                )
+            ).toBeTruthy();
         });
 
         it('says when rows repeat a category for one value of a split', () => {
@@ -697,6 +828,41 @@ describe('chatUiCategoryChartSpec', () => {
     });
 
     describe('expanded view', () => {
+        it("shows the formats of the artifact's columns", async () => {
+            const registry = sectorRegistry({pnl: 'millions'}),
+                {modelRef, built} = trackViewChartModels();
+            renderInHost(
+                chatUiCategoryChartView({
+                    modelRef,
+                    request: {
+                        type: 'categoryChart',
+                        artifactId: 'pnl-1',
+                        registry,
+                        props: {categoryField: 'sector', series: ['pnl']}
+                    }
+                })
+            );
+            await waitFor(() => expect(built.length).toBeGreaterThan(0));
+            expect(built[0].series[0].format).toBe('millions');
+
+            // A switch of type keeps the format.
+            act(() => fireEvent.click(screen.getByRole('radio', {name: 'Bar'})));
+            expect(built[0].series[0].format).toBe('millions');
+
+            const models = trackChartModels(),
+                handle = registry.getHandle('pnl-1', {pageSize: 100});
+            await handle.loadRangeAsync(0, 100);
+            renderInHost(
+                chatUiCategoryChart({
+                    categoryField: 'sector',
+                    series: ['pnl'],
+                    dataHandle: handle,
+                    registry
+                })
+            );
+            expect(models()[0].series[0].format).toBe('millions');
+        });
+
         it('loads the artifact, switches type in place, and destroys its chart when it unmounts', async () => {
             const registry = sectorRegistry(),
                 onStateChange = vi.fn(),
@@ -964,12 +1130,27 @@ function trackViewChartModels(): {
     };
 }
 
-function sectorRegistry(): ChatArtifactRegistry {
+// Rows of one series over the same month of two years, with a date format on the month column.
+function monthFrame(fmt: string): ChatDataFrame {
+    return {
+        columns: [
+            {name: 'month', type: 'date', format: fmt ? {name: 'date', fmt} : undefined},
+            {name: 'pnl', type: 'number'}
+        ],
+        rows: [
+            {month: LocalDate.get('2024-01-31').timestamp, pnl: 1},
+            {month: LocalDate.get('2025-01-31').timestamp, pnl: 2}
+        ],
+        totalRows: 2
+    };
+}
+
+function sectorRegistry(formats: Record<string, FormatRef> = {}): ChatArtifactRegistry {
     const artifact: ChatArtifact = {
             id: 'pnl-1',
             columns: [
                 {name: 'sector', type: 'string'},
-                {name: 'pnl', type: 'number'},
+                {name: 'pnl', type: 'number', format: formats.pnl},
                 {name: 'ret', type: 'number'}
             ],
             rows: SECTOR_ROWS,

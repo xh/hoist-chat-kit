@@ -1,12 +1,13 @@
 import type {PlainObject} from '@xh/hoist/core';
+import type {FormatRef} from '@xh/hoist/format';
 import {isArray, isEmpty, isString, keyBy, pick, uniq} from 'lodash';
 import {
     CHAT_DATA_ROW_ID,
     type ChatDataColumn,
     type ChatDataColumnType,
-    type ChatDataFrame,
-    type ChatDataUnits
+    type ChatDataFrame
 } from './ChatData';
+import {chatUiFormatSchema} from './ChatUiFormat';
 import {formatError} from '../impl/SchemaUtils';
 
 /** An operator of a {@link ChatDataFilter} - a closed set, so the kit never evaluates code. */
@@ -31,13 +32,15 @@ export interface ChatDataFilter {
 export interface ChatDataViewColumn {
     name: string;
     label?: string;
-    format?: string;
+
+    /** A Hoist format reference of the column's type, such as `millions` for numbers. */
+    format?: FormatRef;
 }
 
 /**
  * A view over tabular data, as the model writes it for a table or a chart: which rows, in what
- * order, which columns, and the unit for numbers. Apply one with {@link applyDataView}. Views
- * over one artifact are independent, so a chart can show a different slice than a table.
+ * order, and which columns, with their labels and formats. Apply one with {@link applyDataView}.
+ * Views over one artifact are independent, so a chart can show a different slice than a table.
  */
 export interface ChatDataView {
     /** The columns to show, in order. Default all, in the frame's order. */
@@ -51,9 +54,6 @@ export interface ChatDataView {
 
     /** Keep the first N rows, after sorting. Default all. */
     top?: number;
-
-    /** Scale numbers to this unit. Default `none`. */
-    units?: ChatDataUnits;
 }
 
 /** The type of a {@link ChatChartView}. */
@@ -77,94 +77,62 @@ export interface ChatChartView extends ChatDataView {
 
     /** Color each point of a single series by its sign. */
     colorBySign?: boolean;
+
+    /**
+     * How the values display, on the axis and in tooltips: a Hoist number format reference, such
+     * as `millions`. Default the format of the first `y` column.
+     */
+    format?: FormatRef;
 }
 
 /**
  * JSON Schemas for the props of a {@link ChatDataView}, to merge into the `properties` of a
- * component that shows a table over an artifact.
+ * component that shows a table over an artifact. A column's format takes the format names
+ * registered when this runs - see `chatUiFormatSchema()`.
  */
-export const CHAT_DATA_VIEW_PROPERTIES: PlainObject = {
-    columns: {
-        type: 'array',
-        maxItems: 50,
-        description: 'The columns to show, in order. Default all.',
-        items: {
-            anyOf: [
-                {type: 'string', maxLength: 100},
-                {
-                    type: 'object',
-                    required: ['name'],
-                    additionalProperties: false,
-                    properties: {
-                        name: {type: 'string', maxLength: 100},
-                        label: {type: 'string', maxLength: 100},
-                        format: {type: 'string', maxLength: 40}
+export function chatDataViewProperties(): PlainObject {
+    return {
+        columns: {
+            type: 'array',
+            maxItems: 50,
+            description: 'The columns to show, in order. Default all.',
+            items: {
+                anyOf: [
+                    {type: 'string', maxLength: 100},
+                    {
+                        type: 'object',
+                        required: ['name'],
+                        additionalProperties: false,
+                        properties: {
+                            name: {type: 'string', maxLength: 100},
+                            label: {type: 'string', maxLength: 100},
+                            format: chatUiFormatSchema()
+                        }
                     }
-                }
-            ]
-        }
-    },
-    sortBy: {
-        type: 'string',
-        maxLength: 110,
-        pattern: '^[^|]+(\\|(asc|desc))?$',
-        description: "A column to sort by - 'field' ascending, or 'field|desc'."
-    },
-    filter: {
-        type: 'array',
-        maxItems: 10,
-        description: 'Conditions a row must all meet.',
-        items: {
-            type: 'object',
-            required: ['field', 'op'],
-            additionalProperties: false,
-            properties: {
-                field: {type: 'string', maxLength: 100},
-                op: {enum: ['eq', 'neq', 'gt', 'gte', 'lt', 'lte', 'in', 'notNull']},
-                value: {
-                    type: ['string', 'number', 'boolean', 'null', 'array'],
-                    maxItems: 100,
-                    items: {type: ['string', 'number', 'boolean', 'null']},
-                    description: "A list of values for 'in'. None for 'notNull'."
-                }
+                ]
             }
-        }
-    },
-    top: {
-        type: 'integer',
-        minimum: 1,
-        maximum: 10000,
-        description: 'Keep the first N rows, after sorting.'
-    },
-    units: {
-        enum: ['none', 'thousands', 'millions', 'billions'],
-        description: 'Scale numbers to this unit.'
-    }
-};
+        },
+        ...DATA_VIEW_PROPERTIES
+    };
+}
 
 /**
  * JSON Schemas for the props of a {@link ChatChartView}, to merge into the `properties` of a
- * component that charts an artifact. Mark `type`, `x` and `y` required.
+ * component that charts an artifact. Mark `type`, `x` and `y` required. The format takes the
+ * format names registered when this runs - see `chatUiFormatSchema()`.
  */
-export const CHAT_CHART_VIEW_PROPERTIES: PlainObject = {
-    ...CHAT_DATA_VIEW_PROPERTIES,
-    type: {enum: ['line', 'column', 'bar', 'area', 'pie', 'scatter']},
-    x: {type: 'string', maxLength: 100, description: 'The column for the x-axis.'},
-    y: {
-        type: 'array',
-        minItems: 1,
-        maxItems: 10,
-        items: {type: 'string', maxLength: 100},
-        description: 'The numeric columns to plot, one series each.'
-    },
-    groupBy: {
-        type: 'string',
-        maxLength: 100,
-        description: 'A column whose values each make a series of the first y column.'
-    },
-    stacking: {enum: ['normal', 'percent']},
-    colorBySign: {type: 'boolean', description: 'Color a single series by the sign of each point.'}
-};
+export function chatChartViewProperties(): PlainObject {
+    return {
+        ...chatDataViewProperties(),
+        ...CHART_VIEW_PROPERTIES,
+        format: chatUiFormatSchema({
+            type: 'number',
+            description:
+                'Number format of the values, on the axis and in tooltips. ' +
+                'thousands, millions and billions scale them. percent takes fractions.'
+        })
+    };
+}
 
 /**
  * Check that a view fits the columns of the data it applies to: that each column it names exists,
@@ -210,11 +178,8 @@ export function findDataViewProblems(
 }
 
 /**
- * Apply a view to a frame: filter, then sort, then keep the top rows, then scale numbers to the
- * unit, then select the columns. A pure function - the frame is left as it was.
- *
- * Numbers scale in the columns a view plots - the `y` columns of a chart, or the `number` columns
- * of a table but those formatted as `percent` or `none`. A scaled column notes its `units`.
+ * Apply a view to a frame: filter, then sort, then keep the top rows, then select the columns,
+ * with their labels and formats. A pure function - the frame is left as it was.
  *
  * A view sees only the rows of the frame it is given. Apply it to a complete frame - one whose
  * rows are all of the artifact's, as {@link ChatDataHandle.isComplete} reports - or the filter,
@@ -245,19 +210,6 @@ export function applyDataView(
     if (view.top != null) rows = rows.slice(0, view.top);
 
     let columns = frame.columns;
-    const divisor = UNIT_DIVISORS[view.units ?? 'none'];
-    if (divisor !== 1) {
-        const scaled = columns.filter(it => isScaled(it, view)).map(it => it.name);
-        rows = rows.map(row => ({
-            ...row,
-            ...Object.fromEntries(
-                scaled.map(name => [name, row[name] == null ? null : row[name] / divisor])
-            )
-        }));
-        columns = columns.map(it =>
-            scaled.includes(it.name) ? {...it, type: 'number', units: view.units} : it
-        );
-    }
 
     if (view.columns) {
         const selected = view.columns.map(it => {
@@ -281,14 +233,61 @@ export function applyDataView(
 //------------------
 // Implementation
 //------------------
-const RANGE_OPS: ChatDataFilterOp[] = ['gt', 'gte', 'lt', 'lte'],
-    UNIT_DIVISORS: Record<ChatDataUnits, number> = {
-        none: 1,
-        thousands: 1e3,
-        millions: 1e6,
-        billions: 1e9
+const DATA_VIEW_PROPERTIES: PlainObject = {
+    sortBy: {
+        type: 'string',
+        maxLength: 110,
+        pattern: '^[^|]+(\\|(asc|desc))?$',
+        description: "A column to sort by - 'field' ascending, or 'field|desc'."
     },
-    UNSCALED_FORMATS = ['percent', 'none'];
+    filter: {
+        type: 'array',
+        maxItems: 10,
+        description: 'Conditions a row must all meet.',
+        items: {
+            type: 'object',
+            required: ['field', 'op'],
+            additionalProperties: false,
+            properties: {
+                field: {type: 'string', maxLength: 100},
+                op: {enum: ['eq', 'neq', 'gt', 'gte', 'lt', 'lte', 'in', 'notNull']},
+                value: {
+                    type: ['string', 'number', 'boolean', 'null', 'array'],
+                    maxItems: 100,
+                    items: {type: ['string', 'number', 'boolean', 'null']},
+                    description: "A list of values for 'in'. None for 'notNull'."
+                }
+            }
+        }
+    },
+    top: {
+        type: 'integer',
+        minimum: 1,
+        maximum: 10000,
+        description: 'Keep the first N rows, after sorting.'
+    }
+};
+
+const CHART_VIEW_PROPERTIES: PlainObject = {
+    type: {enum: ['line', 'column', 'bar', 'area', 'pie', 'scatter']},
+    x: {type: 'string', maxLength: 100, description: 'The column for the x-axis.'},
+    y: {
+        type: 'array',
+        minItems: 1,
+        maxItems: 10,
+        items: {type: 'string', maxLength: 100},
+        description: 'The numeric columns to plot, one series each.'
+    },
+    groupBy: {
+        type: 'string',
+        maxLength: 100,
+        description: 'A column whose values each make a series of the first y column.'
+    },
+    stacking: {enum: ['normal', 'percent']},
+    colorBySign: {type: 'boolean', description: 'Color a single series by the sign of each point.'}
+};
+
+const RANGE_OPS: ChatDataFilterOp[] = ['gt', 'gte', 'lt', 'lte'];
 
 function isChartView(view: ChatDataView): view is ChatChartView {
     return isArray((view as ChatChartView).y);
@@ -305,12 +304,6 @@ function parseSortBy(sortBy: string): {field: string; isDesc: boolean} {
 
 function isNumericType(type: ChatDataColumnType): boolean {
     return type === 'number' || type === 'integer';
-}
-
-function isScaled(column: ChatDataColumn, view: ChatDataView): boolean {
-    if (isChartView(view)) return view.y.includes(column.name);
-    // Integer columns hold years, counts and ids more often than amounts, so they keep their values.
-    return column.type === 'number' && !UNSCALED_FORMATS.includes(column.format);
 }
 
 /** A value converted to its column's type, for comparison - or null if empty. */

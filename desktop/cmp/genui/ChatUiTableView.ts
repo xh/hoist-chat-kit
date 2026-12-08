@@ -53,7 +53,7 @@ export interface ChatUiTableViewProps extends HoistProps {
  * rows a model wrote inline. The chat's side panel shows it for a table request, and a dialog
  * shows it where the chat has no side panel.
  *
- * It keeps the card's view: its filter, units, sort and column order. Columns the card left out
+ * It keeps the card's view: its filter, formats, sort and column order. Columns the card left out
  * start hidden, in the column chooser. Sort and Find cover the rows loaded so far, and the status
  * bar says so. Load Next loads the next page - the grid never loads more on scroll. Export loads
  * every row first, and asks above `ChatUiGrid.defaults.exportConfirmAbove` rows. Each waits for
@@ -141,7 +141,7 @@ class ChatUiTableViewLocalModel extends HoistModel {
     @observable accessor isExporting = false;
     @observableRef accessor loadError: unknown = null;
 
-    /** Every column of the result, with the view's units and labels, in the view's order. */
+    /** Every column of the result, with the view's labels and formats, in the view's order. */
     columns: ChatUiTableColumn[] = [];
 
     get request(): ChatTableRequest {
@@ -169,7 +169,7 @@ class ChatUiTableViewLocalModel extends HoistModel {
         return this.gridModel?.getVisibleLeafColumns().length ?? 0;
     }
 
-    /** The loaded rows through the view's filter, units and limit - its sort is the grid's. */
+    /** The loaded rows through the view's filter and limit - its sort is the grid's. */
     @computed
     get records(): PlainObject[] {
         const {registry, artifactId, view} = this.request,
@@ -274,7 +274,7 @@ class ChatUiTableViewLocalModel extends HoistModel {
             artifact = registry?.get(artifactId);
         if (!artifact) return;
 
-        // The view's units and labels, from the view applied to no rows.
+        // The view's labels and formats, from the view applied to no rows.
         const applied = applyDataView(
                 {columns: artifact.columns, rows: [], totalRows: 0},
                 omit(view ?? {}, 'columns')

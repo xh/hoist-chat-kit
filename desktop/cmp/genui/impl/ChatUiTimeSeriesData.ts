@@ -25,6 +25,10 @@ import {
     type TimeSeriesChartSpec,
     validateTimeSeriesChartSpec
 } from '@xh/hoist/cmp/chart/impl/TimeSeriesChartSpec';
+import {
+    resolveSeriesAxis,
+    resolveTimeSeriesLayout
+} from '@xh/hoist/cmp/chart/impl/TimeSeriesOptions';
 import type {ChatDataColumn, ChatDataFrame} from '../../../../genui';
 import {getOwn} from '../../../../impl/LangUtils';
 import type {ChatUiTimeSeriesChartSpecProps, ChatUiTimeSeriesRange} from '../ChatUiTimeSeriesChart';
@@ -35,13 +39,12 @@ import {
     findInlineRowsProblem,
     findRepeatedKeyProblems,
     getChartFrameFields,
+    getColumnFormat,
     getSeriesColumnChecks,
-    isScaled,
     TIME_TYPES,
-    toAxisFormatRef,
     toChartSeriesSpecs,
     toCheckFields,
-    toFormatRef
+    withColumnFormats
 } from './ChatUiChartRows';
 
 /**
@@ -118,32 +121,40 @@ export function toSeriesSpecs(series: ChatUiTimeSeriesChartSpecProps['series']):
 /**
  * The Hoist definition of a chart from its props. The card draws no navigator or range buttons.
  * The expanded chart shows both, with the range buttons that fit the span of its data.
+ *
+ * With the columns of the data, a series with no format, on an axis with none, takes its column's
+ * format, and the tooltip's time takes the format of the time column. The time axis keeps Hoist's
+ * labels, which change with the zoom level, as one column format cannot fit every zoom level.
  * @internal
  */
 export function toTimeSeriesSpec(
     props: Partial<ChatUiTimeSeriesChartSpecProps>,
-    opts: {isExpanded?: boolean; frame?: ChatDataFrame} = {}
+    opts: {isExpanded?: boolean; frame?: ChatDataFrame; columns?: ChatDataColumn[]} = {}
 ): TimeSeriesChartSpec {
-    const {isExpanded = false, frame = null} = opts,
-        {timeField, series, rebase, range, panes, valueLines, timeBands, timeMarkers} = props;
-    return omitBy(
-        {
-            timeField,
-            series: toSeriesSpecs(series),
-            panes,
-            axes: toAxisSpecs(props),
-            rebase: toRebase(rebase),
-            range: toHoistRange(range),
-            rangePresets: isExpanded
-                ? getRangePresets(frame, timeField).map(it => toHoistRange(it))
-                : null,
-            showNavigator: isExpanded,
-            valueLines,
-            timeBands,
-            timeMarkers
-        },
-        isNil
-    ) as unknown as TimeSeriesChartSpec;
+    const {isExpanded = false, frame = null, columns = frame?.columns ?? null} = opts,
+        {timeField, series, rebase, range, panes, valueLines, timeBands, timeMarkers} = props,
+        ret = omitBy(
+            {
+                timeField,
+                series: toSeriesSpecs(series),
+                panes,
+                axes: toAxisSpecs(props),
+                rebase: toRebase(rebase),
+                range: toHoistRange(range),
+                rangePresets: isExpanded
+                    ? getRangePresets(frame, timeField).map(it => toHoistRange(it))
+                    : null,
+                showNavigator: isExpanded,
+                valueLines,
+                timeBands,
+                timeMarkers,
+                timeFormat: props.timeFormat,
+                timeAxisFormat: props.timeAxisFormat,
+                subtitle: props.subtitle
+            },
+            isNil
+        ) as unknown as TimeSeriesChartSpec;
+    return columns ? withTimeSeriesColumnFormats(ret, columns) : ret;
 }
 
 /**
@@ -237,8 +248,6 @@ export function validateTimeSeriesChartProps(props: ChatUiTimeSeriesChartSpecPro
 // The model writes no Highcharts options, so a definition that holds any has a problem.
 const NO_HIGHCHARTS = {allowHighchartsConfig: false},
     DATE_RE = /^\d{4}-\d{2}-\d{2}$/,
-    // The id Hoist gives the one pane of a chart that declares none.
-    DEFAULT_PANE_ID = 'main',
     SERIES_KEYS = [
         'name',
         'type',
@@ -249,6 +258,7 @@ const NO_HIGHCHARTS = {allowHighchartsConfig: false},
         'color',
         'colorBy',
         'dashStyle',
+        'format',
         'excludeFromRebase'
     ],
     // Range buttons of the expanded chart, each kept only if the data spans longer.
@@ -263,39 +273,31 @@ const NO_HIGHCHARTS = {allowHighchartsConfig: false},
         '5y': 5 * 366 * DAY_MS
     };
 
-// The value axes with their formats - see `toAxisFormatRef()`. Units scale every axis that is
-// not `percent`: the axis' own units, else the chart's. Hoist adds an axis for each pane with
-// none, which is declared here to give it the chart's units.
+// The value axes as the model wrote them, each with its format as is - Hoist takes the same
+// format references. Null for none, so that Hoist adds one per pane.
 function toAxisSpecs(props: Partial<ChatUiTimeSeriesChartSpecProps>): TimeSeriesAxisSpec[] {
-    const {axes, panes, units} = props,
-        declared = (isArray(axes) ? axes : []).filter(isPlainObject).map(
-            ({format, decimals, units: axisUnits, ...rest}) =>
-                omitBy(
-                    {
-                        ...rest,
-                        format: toAxisFormatRef({format, decimals, units: axisUnits}, units)
-                    },
-                    isNil
-                ) as TimeSeriesAxisSpec
-        );
-    if (!isScaled(units)) return isEmpty(declared) ? null : declared;
+    const declared = (isArray(props.axes) ? props.axes : [])
+        .filter(isPlainObject)
+        .map(it => omitBy(it, isNil) as TimeSeriesAxisSpec);
+    return isEmpty(declared) ? null : declared;
+}
 
-    const paneIds = isEmpty(panes) ? [DEFAULT_PANE_ID] : panes.map(it => it.id),
-        withAxis = declared.map(it => (paneIds.includes(it.pane) ? it.pane : paneIds[0])),
-        added = paneIds
-            .filter(id => !withAxis.includes(id))
-            .map(
-                id =>
-                    omitBy(
-                        {
-                            id,
-                            pane: isEmpty(panes) ? null : id,
-                            format: toFormatRef('number', null, units)
-                        },
-                        isNil
-                    ) as TimeSeriesAxisSpec
-            );
-    return [...declared, ...added];
+// The spec with the formats of the columns, where it sets none - see `toTimeSeriesSpec()`.
+function withTimeSeriesColumnFormats(
+    spec: TimeSeriesChartSpec,
+    columns: ChatDataColumn[]
+): TimeSeriesChartSpec {
+    const layout = resolveTimeSeriesLayout(spec),
+        getAxisFormat = (series: TimeSeriesSpec) =>
+            layout.axes.find(it => it.id === resolveSeriesAxis(series, layout).axis)?.format;
+    return omitBy(
+        {
+            ...spec,
+            series: withColumnFormats(spec.series, columns, getAxisFormat),
+            timeFormat: spec.timeFormat ?? getColumnFormat(columns, spec.timeField, 'date')
+        },
+        isNil
+    ) as unknown as TimeSeriesChartSpec;
 }
 
 function isDateText(value: unknown): boolean {

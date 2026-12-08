@@ -19,13 +19,14 @@ import {div} from '@xh/hoist/cmp/layout';
 import {hoistCmp, type PlainObject, useLocalModel, uses} from '@xh/hoist/core';
 import {Icon} from '@xh/hoist/icon';
 import {action} from '@xh/hoist/mobx';
+import type {FormatRef} from '@xh/hoist/format';
 import type {ChatCategoryChartRequest} from '../../../core';
 import {
-    CHAT_DATA_VIEW_PROPERTIES,
+    chatDataViewProperties,
+    chatUiFormatSchema,
     type ChatDataColumn,
     type ChatDataFilter,
     type ChatDataFrame,
-    type ChatDataUnits,
     type ChatUiComponentSpec
 } from '../../../genui';
 import {
@@ -48,16 +49,15 @@ import {
     getChartAriaLabel
 } from './impl/ChatUiChartCard';
 import {
-    CHART_AXIS_FORMAT_PROPERTIES,
     CHART_COLOR_SCHEMA,
     CHART_FIELD_SCHEMA,
     CHART_ID_SCHEMA,
     CHART_LABEL_SCHEMA,
     CHART_SERIES_DESCRIPTION,
-    CHART_UNITS_SCHEMA,
     CHART_VALUE_LINES_SCHEMA,
     CHART_DATA_SCHEMA,
-    type ChatUiChartAxisFormatProps,
+    chartAxisProperties,
+    chartSeriesFormatSchema,
     type ChatUiChartFrameFields
 } from './impl/ChatUiChartRows';
 import {expandDialog} from './impl/ChatUiExpand';
@@ -78,6 +78,11 @@ export interface ChatUiCategorySeries {
     color?: ChartColor;
     /** `sign` to color values at or above zero positive, and those below negative, as for P&L. */
     colorBy?: 'sign';
+    /**
+     * How the values display in tooltips: a Hoist number format reference. Default the format of
+     * its axis, else the format of its column.
+     */
+    format?: FormatRef;
     /** A waterfall's boolean column that marks a total row: the sum of every value before it. */
     sumField?: string;
     /** A waterfall's boolean column that marks a subtotal row: the sum since the last one. */
@@ -85,10 +90,17 @@ export interface ChatUiCategorySeries {
 }
 
 /** A value axis of a {@link ChatUiCategoryChart}, as written by the model. */
-export interface ChatUiCategoryAxis extends ChatUiChartAxisFormatProps {
+export interface ChatUiCategoryAxis {
     id: string;
     side?: 'left' | 'right';
     title?: string;
+
+    /**
+     * How the axis and its series show their values: a Hoist number format reference, such as
+     * `{name: 'millions', label: true}`. Default the format of its first series, else `number`.
+     */
+    format?: FormatRef;
+
     min?: number;
     max?: number;
 }
@@ -123,10 +135,14 @@ export interface ChatUiCategoryChartSpecProps {
     filter?: ChatDataFilter[];
 
     /**
-     * The unit of every value axis that is not `percent`, unless the axis sets its own. Default
-     * `none`.
+     * How a category column of dates displays, on the axis and in tooltips: a Hoist date format
+     * reference, such as `{name: 'date', fmt: 'MMM YYYY'}`. Dates that show the same label share
+     * one category. Default the format of the category column, else the ISO date.
      */
-    units?: ChatDataUnits;
+    categoryFormat?: FormatRef;
+
+    /** Subtitle, shown in the chart under the title. */
+    subtitle?: string;
 }
 
 /** Options for {@link chatUiCategoryChartSpec}. */
@@ -200,7 +216,7 @@ export function chatUiCategoryChartSpec(
                         ' A type and axis make a combo, such as a line on a right axis. ' +
                         'sumField, intermediateSumField: boolean columns that mark waterfall ' +
                         'totals and subtotals.',
-                    items: {anyOf: [CHART_FIELD_SCHEMA, SERIES_SCHEMA]}
+                    items: {anyOf: [CHART_FIELD_SCHEMA, seriesSchema()]}
                 },
                 title: {type: 'string', maxLength: 120, description: 'Short title.'},
                 type: {
@@ -224,13 +240,23 @@ export function chatUiCategoryChartSpec(
                         properties: {
                             id: CHART_ID_SCHEMA,
                             side: {enum: ['left', 'right']},
-                            ...CHART_AXIS_FORMAT_PROPERTIES
+                            ...chartAxisProperties()
                         }
                     }
                 },
                 valueLines: CHART_VALUE_LINES_SCHEMA,
-                filter: CHAT_DATA_VIEW_PROPERTIES.filter,
-                units: CHART_UNITS_SCHEMA
+                filter: chatDataViewProperties().filter,
+                categoryFormat: chatUiFormatSchema({
+                    type: 'date',
+                    description:
+                        'Date format of a category column of dates. Dates with the same label ' +
+                        'share a category. Default the format of the column.'
+                }),
+                subtitle: {
+                    type: 'string',
+                    maxLength: 160,
+                    description: 'Short subtitle, shown in the chart under the title.'
+                }
             }
         },
         dataProps: [{name: 'data', pageSize: maxRows, maxRows}],
@@ -305,22 +331,26 @@ const CARD_HIGHCHARTS_CONFIG = {
     legend: {margin: 4, padding: 4}
 };
 
-const SERIES_SCHEMA = {
-    type: 'object',
-    required: ['field'],
-    additionalProperties: false,
-    properties: {
-        field: CHART_FIELD_SCHEMA,
-        name: CHART_LABEL_SCHEMA,
-        type: {enum: [...CATEGORY_SERIES_TYPES]},
-        splitBy: CHART_FIELD_SCHEMA,
-        axis: CHART_ID_SCHEMA,
-        color: CHART_COLOR_SCHEMA,
-        colorBy: {enum: ['sign']},
-        sumField: CHART_FIELD_SCHEMA,
-        intermediateSumField: CHART_FIELD_SCHEMA
-    }
-};
+// A series as an object. Its format takes the format names registered when this runs.
+function seriesSchema(): PlainObject {
+    return {
+        type: 'object',
+        required: ['field'],
+        additionalProperties: false,
+        properties: {
+            field: CHART_FIELD_SCHEMA,
+            name: CHART_LABEL_SCHEMA,
+            type: {enum: [...CATEGORY_SERIES_TYPES]},
+            splitBy: CHART_FIELD_SCHEMA,
+            axis: CHART_ID_SCHEMA,
+            color: CHART_COLOR_SCHEMA,
+            colorBy: {enum: ['sign']},
+            format: chartSeriesFormatSchema(),
+            sumField: CHART_FIELD_SCHEMA,
+            intermediateSumField: CHART_FIELD_SCHEMA
+        }
+    };
+}
 
 class ChatUiCategoryChartLocalModel extends ChatUiChartCardModel<CategoryChartModel> {
     override get props(): ChatUiCategoryChartProps {
@@ -357,8 +387,8 @@ class ChatUiCategoryChartLocalModel extends ChatUiChartCardModel<CategoryChartMo
         return findCategoryRowProblems(this.props, frame);
     }
 
-    protected override toSpec(): CategoryChartSpec {
-        return toCategoryChartSpec(omit(this.props, CHART_CARD_PROPS));
+    protected override toSpec(frame: ChatDataFrame): CategoryChartSpec {
+        return toCategoryChartSpec(omit(this.props, CHART_CARD_PROPS), {frame});
     }
 
     protected override withState(spec: CategoryChartSpec): CategoryChartSpec {
@@ -381,11 +411,10 @@ class ChatUiCategoryChartLocalModel extends ChatUiChartCardModel<CategoryChartMo
             {onPropChange} = props;
         chartModel?.setSpec(
             this.withState(
-                toCategoryChartSpec({
-                    ...omit(props, CHART_CARD_PROPS),
-                    type,
-                    stacking
-                } as PlainObject)
+                toCategoryChartSpec(
+                    {...omit(props, CHART_CARD_PROPS), type, stacking} as PlainObject,
+                    {frame: this.chartInput?.frame}
+                )
             )
         );
         if (!onPropChange) return;

@@ -178,24 +178,52 @@ describe('toOpenUiLibrary', () => {
                     chatUiRecordCardSpec()
                 ]
             }),
-            {components} = toOpenUiLibrary(catalog, {root: 'stack'}),
-            formats = '"number" | "percent" | "currency" | "none"';
+            {components} = toOpenUiLibrary(catalog, {root: 'stack'});
 
         expect(components.StatCardStrip.signature).toContain(
-            `StatCardStrip(cards: {label: string; value: number | string; format?: ${formats}; ` +
-                'decimals?: number; delta?: number;'
+            'StatCardStrip(cards: {label: string; value: number | string; format?: NumberFormat; ' +
+                'delta?: number; deltaFormat?: NumberFormat;'
         );
         expect(components.StatCardStrip.signature).toContain('; trend?: number[]}[])');
         expect(components.Chart.signature).toContain(
-            'xAxis?: {type?: "category" | "datetime"; categories?: string[]; title?: string}'
+            'xAxis?: {type?: "category" | "datetime"; categories?: string[]; title?: string; ' +
+                'format?: DateFormat}'
         );
         expect(components.Chart.signature).toContain(
             'series: {name: string; data: (number | (number | string)[])[]}[]'
         );
         expect(components.RecordCard.signature).toContain(
-            `fields: {label: string; value: number | string; format?: ${formats}; ` +
-                'decimals?: number}[]'
+            'fields: {label: string; value: number | string; format?: NumberFormat}[]'
         );
+    });
+
+    it('names each format type once, with its full type, and only the names in use', () => {
+        const catalog = new ChatUiCatalog({
+                components: [chatUiStackSpec(), chatUiStatCardStripSpec(), chatUiChartSpec()]
+            }),
+            {types} = toOpenUiLibrary(catalog, {root: 'stack'}),
+            names =
+                '"number" | "thousands" | "millions" | "billions" | "quantity" | "price" | "percent"';
+
+        // No signature here takes a format of either type.
+        expect(Object.keys(types)).toEqual(['NumberFormat', 'DateFormat']);
+        expect(types.NumberFormat).toBe(
+            `${names} | {name: string; precision?: "auto" | number; prefix?: string; ` +
+                'label?: boolean | string; withCommas?: boolean; withPlusSign?: boolean; ' +
+                'ledger?: boolean; colorSpec?: boolean}'
+        );
+        expect(types.DateFormat).toBe(
+            '"date" | "dateTime" | "dateTimeSec" | "time" | "compactDate" | ' +
+                '{name: string; fmt?: string}'
+        );
+        // The parse schema keeps the full format schema.
+        expect(
+            toOpenUiLibrary(catalog, {root: 'stack'}).schema.$defs.Chart.properties.yAxis
+        ).toEqual(chatUiChartSpec().props.properties.yAxis);
+    });
+
+    it('names no types for a catalog with no format props', () => {
+        expect(toOpenUiLibrary(createCatalog(), {root: 'Stack'}).types).toEqual({});
     });
 
     it('adds a Props line to the description, with the first line of each prop description', () => {
@@ -208,8 +236,8 @@ describe('toOpenUiLibrary', () => {
         expect(description).toBe(chatUiStatCardStripSpec().description);
         expect(props).toMatch(/^Props: /);
         expect(props).toContain(
-            'cards[].value: A number, or short text shown as is. Send the full number - a ' +
-                'large value is shown in a compact form, such as $48.5B.'
+            'cards[].value: A number, or short text shown as is. Send the full number - with ' +
+                'the number format, a large value shows in a compact form, such as $48.5B.'
         );
         expect(props).toContain('; cards[].delta: Change in the value');
         // A prop with no description is left out.
@@ -429,6 +457,23 @@ describe('toOpenUiLibrary', () => {
                 componentName: spec => spec.name.toLowerCase()
             })
         ).toThrow(`'stack'`);
+    });
+
+    it('throws when a component name or an alias is a type name of the prompt', () => {
+        ['ActionExpression', 'NumberFormat', 'DateFormat', 'Format'].forEach(type => {
+            expect(() =>
+                toOpenUiLibrary(createCatalog(), {
+                    root: 'Stack',
+                    componentName: spec => (spec.name === 'Metric' ? type : spec.name)
+                })
+            ).toThrow(`OpenUI name '${type}'`);
+            expect(() =>
+                toOpenUiLibrary(createCatalog(), {
+                    root: 'Stack',
+                    componentAliases: {[type]: 'Metric'}
+                })
+            ).toThrow(`OpenUI alias '${type}'`);
+        });
     });
 
     it('throws when a component name is a call of OpenUI Lang itself', () => {

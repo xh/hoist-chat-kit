@@ -3,20 +3,20 @@ import type {ReactNode} from 'react';
 import type {ColumnSpec} from '@xh/hoist/cmp/grid';
 import type {PlainObject} from '@xh/hoist/core';
 import {type FieldSpec, type FieldType, genDisplayName} from '@xh/hoist/data';
-import {fmtDate, fmtNumber} from '@xh/hoist/format';
+import {type FormatRef, fmtNumber} from '@xh/hoist/format';
 import {Icon} from '@xh/hoist/icon';
+import {LocalDate} from '@xh/hoist/utils/datetime';
 import {
     applyDataView,
     CHAT_DATA_ROW_ID,
     type ChatDataColumn,
     type ChatDataColumnType,
     type ChatDataFrame,
-    type ChatDataUnits,
     type ChatDataView,
-    findDataViewProblems
+    findDataViewProblems,
+    fmtChatUiValue
 } from '../../../../genui';
-import {fmtChatUiNumber} from '../ChatUiFormat';
-import type {ChatUiNumberFormat} from '../Types';
+import {toValidFormat} from '../../../../genui/impl/formatSupport';
 
 /**
  * A column of a result table, as both tiers show it: the inline preview and the full grid. Each
@@ -31,16 +31,16 @@ export interface ChatUiTableColumn {
     /** Name of the column in the data. */
     name: string;
 
-    /** Header, with the unit of scaled numbers, such as `Gross (M)`. */
+    /** Header - the column's label, or its name, humanized. */
     label: string;
 
     type: ChatDataColumnType;
 
-    /** How numbers display - one of the kit's formats. */
-    format: ChatUiNumberFormat;
-
-    /** Decimal places for numbers, or null for the format's default. */
-    decimals: number;
+    /**
+     * How numbers and dates display: the column's format if it is valid for the type, else the
+     * default for the type. Null for other types.
+     */
+    format: FormatRef;
 }
 
 /** What the inline preview of a result shows, and what it leaves for the full grid. @internal */
@@ -67,20 +67,24 @@ export interface ChatUiTablePreview {
     hasMore: boolean;
 }
 
-/** Columns for a frame's columns, in order, keyed by position. @internal */
+/**
+ * Columns for a frame's columns, in order, keyed by position. A number or date column takes its
+ * format if it is valid for its type, else the default: `number` for numbers, whole numbers for
+ * integers, `date` for dates, and `dateTime` as `YYYY-MM-DD HH:mm` for date-times.
+ * @internal
+ */
 export function toTableColumns(columns: ChatDataColumn[]): ChatUiTableColumn[] {
     return columns.map((column, idx) => {
-        const label = column.label ?? genDisplayName(column.name),
-            unit = column.units ? UNIT_LABELS[column.units] : null;
+        const type = column.type ?? 'string',
+            defaultFormat = DEFAULT_FORMATS[type] ?? null;
         return {
             key: `col${idx}`,
             name: column.name,
-            label: unit ? `${label} (${unit})` : label,
-            type: column.type ?? 'string',
-            format: NUMBER_FORMATS.includes(column.format as ChatUiNumberFormat)
-                ? (column.format as ChatUiNumberFormat)
-                : 'number',
-            decimals: isFinite(column.decimals) ? column.decimals : null
+            label: column.label ?? genDisplayName(column.name),
+            type,
+            format: defaultFormat
+                ? toValidFormat(column.format, FORMAT_TYPES[type], defaultFormat)
+                : null
         };
     });
 }
@@ -115,9 +119,8 @@ export function toTableRecords(rows: PlainObject[], columns: ChatUiTableColumn[]
 }
 
 /**
- * A value formatted for a cell, in the preview and the full grid alike: numbers in their column's
- * format with ledger negatives, dates as `YYYY-MM-DD`, timestamps as `YYYY-MM-DD HH:mm`, true as a
- * check, and nothing for an empty value.
+ * A value formatted for a cell, in the preview and the full grid alike: numbers and dates in their
+ * column's format, true as a check, and nothing for an empty value.
  * @internal
  */
 export function formatTableCell(value: unknown, column: ChatUiTableColumn): ReactNode {
@@ -127,11 +130,13 @@ export function formatTableCell(value: unknown, column: ChatUiTableColumn): Reac
         case 'integer': {
             const num = toNumber(value);
             if (num == null) return null;
-            return fmtChatUiNumber(num, column.format, getDecimals(column), {ledger: true});
+            return fmtChatUiValue(num, column.format);
         }
         case 'date':
-        case 'datetime':
-            return formatDateValue(value, column.type);
+        case 'datetime': {
+            const date = toDate(value, column.type);
+            return date == null ? toText(value) : fmtChatUiValue(date, column.format, DATE_OPTS);
+        }
         case 'boolean':
             return value === true ? Icon.check() : null;
         default:
@@ -147,15 +152,15 @@ export function formatTableText(value: unknown, column: ChatUiTableColumn): stri
         case 'integer': {
             const num = toNumber(value);
             if (num == null) return '';
-            return fmtChatUiNumber(num, column.format, getDecimals(column), {
-                ledger: true,
-                forceLedgerAlign: false,
-                asHtml: true
-            }) as string;
+            return fmtChatUiValue(num, column.format, {output: 'text'});
         }
         case 'date':
-        case 'datetime':
-            return (formatDateValue(value, column.type) as string) ?? '';
+        case 'datetime': {
+            const date = toDate(value, column.type);
+            return date == null
+                ? toText(value)
+                : fmtChatUiValue(date, column.format, {...DATE_OPTS, output: 'text'});
+        }
         case 'boolean':
             return value === true ? 'true' : '';
         default:
@@ -187,7 +192,8 @@ export function toGridFieldSpecs(columns: ChatUiTableColumn[]): FieldSpec[] {
 
 /**
  * Hoist column specs for the full grid, formatted as the preview formats its cells. Columns not
- * in `visibleKeys` start hidden, for the user to add from the column chooser.
+ * in `visibleKeys` start hidden, for the user to add from the column chooser. An export takes
+ * numbers as values, and dates as text in the default form of their type, such as `YYYY-MM-DD`.
  * @internal
  */
 export function toGridColumnSpecs(
@@ -196,7 +202,8 @@ export function toGridColumnSpecs(
 ): ColumnSpec[] {
     return columns.map(column => {
         const isNumber = column.type === 'number' || column.type === 'integer',
-            isDate = column.type === 'date' || column.type === 'datetime';
+            isDate = column.type === 'date' || column.type === 'datetime',
+            exportColumn = {...column, format: DEFAULT_FORMATS[column.type]};
         return {
             field: column.key,
             headerName: column.label,
@@ -206,8 +213,9 @@ export function toGridColumnSpecs(
             minWidth: isNumber ? NUMBER_MIN_WIDTH : TEXT_MIN_WIDTH,
             maxWidth: isNumber || isDate ? null : TEXT_MAX_WIDTH,
             renderer: v => formatTableCell(v, column),
-            // Dates may arrive as epoch millis - export them as they show.
-            exportValue: isDate ? v => formatTableText(v, column) : null,
+            // Dates may arrive as epoch millis. Export them in the full default form of their
+            // type, whatever format they show in, so that a spreadsheet keeps the whole date.
+            exportValue: isDate ? v => formatTableText(v, exportColumn) : null,
             tooltip: column.type === 'string' ? v => toText(v) : null
         };
     });
@@ -298,14 +306,19 @@ export function fmtCount(count: number): string {
 //------------------
 // Implementation
 //------------------
-const NUMBER_FORMATS: ChatUiNumberFormat[] = ['number', 'percent', 'currency', 'none'];
-
-const UNIT_LABELS: Record<ChatDataUnits, string> = {
-    none: null,
-    thousands: 'K',
-    millions: 'M',
-    billions: 'B'
-};
+const DEFAULT_FORMATS: Partial<Record<ChatDataColumnType, FormatRef>> = {
+        number: 'number',
+        integer: {name: 'number', precision: 0},
+        date: 'date',
+        // A 24-hour time, so that a cell and its export read as a date-time in a spreadsheet.
+        datetime: {name: 'dateTime', fmt: 'YYYY-MM-DD HH:mm'}
+    },
+    FORMAT_TYPES: Partial<Record<ChatDataColumnType, 'number' | 'date'>> = {
+        number: 'number',
+        integer: 'number',
+        date: 'date',
+        datetime: 'date'
+    };
 
 const FIELD_TYPES: Partial<Record<ChatDataColumnType, FieldType>> = {
     number: 'number',
@@ -318,13 +331,8 @@ const NUMBER_MIN_WIDTH = 70,
     TEXT_MAX_WIDTH = 320;
 
 const DATE_RE = /^\d{4}-\d{2}-\d{2}$/,
-    DATE_FMT = 'YYYY-MM-DD',
-    DATETIME_FMT = 'YYYY-MM-DD HH:mm';
-
-function getDecimals(column: ChatUiTableColumn): number {
-    if (column.decimals != null) return column.decimals;
-    return column.type === 'integer' && column.format !== 'percent' ? 0 : null;
-}
+    // A date may be epoch millis, which would otherwise read as a number.
+    DATE_OPTS = {type: 'date'} as const;
 
 function toNumber(value: unknown): number {
     const ret = isString(value) && value.trim() !== '' ? Number(value) : value;
@@ -336,10 +344,16 @@ function toText(value: unknown): string {
     return isPlainObject(value) || isArray(value) ? JSON.stringify(value) : String(value);
 }
 
-// Dates arrive as epoch millis, or as strings: a `YYYY-MM-DD` date shows as written.
-function formatDateValue(value: unknown, type: 'date' | 'datetime'): ReactNode {
-    if (type === 'date' && isString(value) && DATE_RE.test(value)) return value;
+// Dates arrive as epoch millis, or as strings. A `YYYY-MM-DD` date is a day, in any time zone.
+// Null for a value that is not a date.
+function toDate(value: unknown, type: 'date' | 'datetime'): LocalDate | number {
+    if (type === 'date' && isString(value) && DATE_RE.test(value)) {
+        try {
+            return LocalDate.get(value);
+        } catch {
+            return null;
+        }
+    }
     const ms = isFinite(value) ? (value as number) : isString(value) ? Date.parse(value) : NaN;
-    if (!Number.isFinite(ms)) return toText(value);
-    return fmtDate(ms, {fmt: type === 'date' ? DATE_FMT : DATETIME_FMT, asHtml: true});
+    return Number.isFinite(ms) ? ms : null;
 }

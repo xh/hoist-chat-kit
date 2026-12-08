@@ -22,7 +22,7 @@ export interface ChatUiFrameProps extends HoistProps {
     icon?: ReactElement;
 
     /**
-     * Muted text after the title, such as a row count or the units. A narrow frame cuts it to fit,
+     * Muted text after the title, such as a row count. A narrow frame cuts it to fit,
      * and a string shows whole in a tooltip.
      */
     meta?: ReactNode;

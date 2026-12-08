@@ -99,6 +99,13 @@ export function rewritePromptSections(prompt: string, opts: PromptSectionOptions
     );
 
     // Component Signatures.
+    // The named types go after lang-core's intro line. If lang-core no longer writes it, they
+    // go under the heading, or at the top, so that each name in a signature is defined.
+    const {types} = opts.library;
+    if (!isEmpty(types)) {
+        const defs = writeNamedTypes(types).join('\n');
+        stock.insertAfter('Component Signatures', SIGNATURES_INTRO, defs);
+    }
     stock.line(
         /Props typed `ActionExpression` accept one @step, or Action\(\[@steps\.\.\.\]\) for several\. See the Action section for available steps \([^)\n]*\)\./,
         writer.actionTypes(),
@@ -644,6 +651,19 @@ class SectionWriter {
     }
 }
 
+// The lines that define the named types of the signatures, such as `NumberFormat = ...`.
+function writeNamedTypes(types: Record<string, string>): string[] {
+    return [
+        'Types named in the signatures:',
+        ...Object.entries(types).map(([name, type]) => `${name} = ${type}`)
+    ];
+}
+
+// lang-core's first line under Component Signatures. The named types follow it.
+const SIGNATURES_INTRO =
+    'Arguments marked with ? are optional. Sub-components can be inline or referenced; prefer ' +
+    'references for better streaming.';
+
 // lang-core's prompt, as the kit changes it. Each change names the stock text that it expects.
 // A text that is expected and not there goes to `missing`, and the prompt stays as it is.
 class StockPrompt {
@@ -663,6 +683,20 @@ class StockPrompt {
         }
         this.text =
             this.text.slice(0, at.start) + (text ? `${text}\n\n` : '') + this.text.slice(at.end);
+    }
+
+    // Insert text on the lines after a stock sentence of a section. If the sentence is missing,
+    // after the heading of the section, else at the start.
+    insertAfter(heading: string, stock: string, text: string) {
+        if (this.text.includes(stock)) {
+            this.text = this.text.replace(stock, () => `${stock}\n${text}`);
+            return;
+        }
+        this.missing.push(stock);
+        const at = findSection(this.text, heading),
+            lineEnd = at ? this.text.indexOf('\n', at.start) : -1,
+            end = at ? (lineEnd < 0 ? this.text.length : lineEnd + 1) : 0;
+        this.text = this.text.slice(0, end) + `${text}\n` + this.text.slice(end);
     }
 
     // Replace each occurrence of a stock line or sentence. Null removes it, with the line

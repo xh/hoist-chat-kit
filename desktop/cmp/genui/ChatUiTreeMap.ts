@@ -12,14 +12,10 @@ import {
 import {Store, type StoreRecord} from '@xh/hoist/data';
 import {Icon} from '@xh/hoist/icon';
 import {computed} from '@xh/hoist/mobx';
-import type {ChatUiComponentSpec} from '../../../genui';
-import {
-    CHAT_UI_DECIMALS_SCHEMA,
-    CHAT_UI_NUMBER_FORMAT_SCHEMA,
-    fmtChatUiNumber
-} from './ChatUiFormat';
+import type {FormatRef} from '@xh/hoist/format';
+import {chatUiFormatSchema, type ChatUiComponentSpec, fmtChatUiValue} from '../../../genui';
 import {chatUiFrame, chatUiSkeleton} from './ChatUiFrame';
-import type {ChatUiNumberFormat, ChatUiSpecOptions} from './Types';
+import type {ChatUiSpecOptions} from './Types';
 import './ChatUiTreeMap.scss';
 
 /** One box of a {@link ChatUiTreeMap}, as written by the model. */
@@ -45,17 +41,14 @@ export interface ChatUiTreeMapSpecProps {
     /** The boxes. */
     nodes: ChatUiTreeMapNode[];
 
-    /** How a value displays in the tooltip. Default `number`. */
-    format?: ChatUiNumberFormat;
-
-    /** Decimal places for a value. Default suits the value and the format. */
-    decimals?: number;
+    /** How a value displays in the tooltip: a Hoist format reference. Default `number`. */
+    format?: FormatRef;
 
     /** What the heat measures, such as `Day change`. Names it in the tooltip. Default `Heat`. */
     heatLabel?: string;
 
-    /** How a heat displays in the tooltip. Default `number`. */
-    heatFormat?: ChatUiNumberFormat;
+    /** How a heat displays in the tooltip: a Hoist format reference. Default `number`. */
+    heatFormat?: FormatRef;
 }
 
 /** Options for {@link chatUiTreeMapSpec}. */
@@ -119,17 +112,16 @@ export function chatUiTreeMapSpec(
                         }
                     }
                 },
-                format: CHAT_UI_NUMBER_FORMAT_SCHEMA,
-                decimals: CHAT_UI_DECIMALS_SCHEMA,
+                format: chatUiFormatSchema({type: 'number'}),
                 heatLabel: {
                     type: 'string',
                     maxLength: 40,
                     description: 'What the heat measures - e.g. "Day change".'
                 },
-                heatFormat: {
-                    ...CHAT_UI_NUMBER_FORMAT_SCHEMA,
-                    description: 'How to display the heat. Default "number".'
-                }
+                heatFormat: chatUiFormatSchema({
+                    type: 'number',
+                    description: 'Format of the heat, as for format. Default number.'
+                })
             }
         },
         render: (props, {isPartial}) => chatUiTreeMap({...props, height, isPartial}),
@@ -140,10 +132,9 @@ export function chatUiTreeMapSpec(
                 {label: 'Credit', value: 2600000, heat: -0.008},
                 {label: 'FX', value: 1100000}
             ],
-            format: 'currency',
-            decimals: 0,
+            format: {name: 'millions', prefix: '$', precision: 1, label: true},
             heatLabel: 'Day change',
-            heatFormat: 'percent'
+            heatFormat: {name: 'percent', precision: 1}
         }
     };
 }
@@ -272,7 +263,7 @@ class ChatUiTreeMapLocalModel extends HoistModel {
 
     // Hoist's own tooltip markup, with the model's label for the heat and the chat's formats.
     private renderTooltip(record: StoreRecord): string {
-        const {format, decimals, heatLabel, heatFormat} = this.props,
+        const {format, heatLabel, heatFormat} = this.props,
             {name, value, heat} = record.data,
             row = (label: string, html: unknown) =>
                 `<div class='xh-treemap-tooltip__row'><div>${label}:</div><div>${html}</div></div>`;
@@ -280,11 +271,14 @@ class ChatUiTreeMapLocalModel extends HoistModel {
         return (
             `<div class='xh-treemap-tooltip'>` +
             `<div class='xh-treemap-tooltip__label'>${name}</div>` +
-            row('Value', fmtChatUiNumber(value, format, decimals, {asHtml: true})) +
+            row('Value', fmtChatUiValue(value, format, {output: 'html'})) +
             (isFinite(heat)
                 ? row(
                       escape(heatLabel || 'Heat'),
-                      fmtChatUiNumber(heat, heatFormat, null, {asHtml: true, withSignGlyph: true})
+                      fmtChatUiValue(heat, heatFormat, {
+                          output: 'html',
+                          options: {withSignGlyph: true}
+                      })
                   )
                 : '') +
             `</div>`
