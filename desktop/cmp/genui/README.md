@@ -598,9 +598,9 @@ ChatUiChart.defaults.valueColors = {
 
 - **Split series.** A time series, category or XY series split by a listed column colors each
   split by its value. A series colored by sign keeps its sign colors.
-- **Pie slices.** A pie colors each slice by the value of its category column. Hoist colors
-  categories only in a pie, so a column chart of sectors keeps one color per series. Key a date
-  category by its label, as it shows.
+- **Pie slices.** A pie colors each slice by the value of its category column. A column, bar,
+  line or area chart does not color its categories. Hoist colors categories only in a pie. Key a
+  date category by its label, as it shows.
 - **Other values.** A value not listed takes a palette color.
 - **Per spec.** A spec's `valueColors` option replaces the default for its charts. Pass `{}` for
   none.
