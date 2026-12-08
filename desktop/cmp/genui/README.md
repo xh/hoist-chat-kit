@@ -243,11 +243,11 @@ and 3 at compact density. The footer always states what the preview leaves out, 
 30 rows · 6 of 8 columns". Numbers align right, and a long text cell shows its full value in a
 tooltip.
 
-The download in the footer exports every row of the result, not just the preview, with Hoist's
-grid export. The full grid's Export does the same for the rows its view shows, and waits for Load
-Next to finish. An export keeps each number as a value, and each date in the full default form of
-its type, such as `YYYY-MM-DD`, whatever format the column shows. Above `exportConfirmAbove` rows, either one asks the user first, as it loads every
-row into the browser.
+The download in the footer exports every row of the result, not just the preview, with Hoist's grid
+export. The full grid's Export does the same for the rows its view shows, and waits for Load Next to
+finish. An export keeps each number as a value, and each date in the full default form of its type,
+such as `YYYY-MM-DD`, whatever format the column shows. Above `exportConfirmAbove` rows, either one
+asks the user first, as it loads every row into the browser.
 
 ### Show a table by reference
 
@@ -465,20 +465,19 @@ chart = CategoryChart(pnl.rows, "sector", ["pnl", {field: "return", type: "line"
 
 The stat card strip spec renders Hoist's `StatCardStrip`, with a `StatCard` per figure. Cards are
 outlined, at least 150 px wide, and wrap to an even grid before a value is cut short. Style them
-through Hoist's `--xh-stat-card-*` variables, under `.xh-chat-ui-stat-card-strip`.
-A delta shows after the value with an arrow, in Hoist's positive color when up and its negative color when down.
-A screen reader hears the delta in words, such as "up 1.2%", as the arrow alone does not say which
-way the value moved.
-With `invert`, for a figure where up is bad, a rise shows in the negative color. It takes the
-format of its value, unless the model sets `deltaFormat`. Its `deltaLabel` shows
-under the value. A `trend`, the past values of that same figure with the oldest first, shows on
-the same line as a Hoist `Sparkline`. The model takes it from tool data, and leaves it out when no
-tool gives that history. The trend has no color of its own, and needs at least two numbers. Its
-accessible name gives the figure and its first and last values. An `intent` colors the card's
-outline. A large value of the `number` format, from 100,000 up, shows to three significant digits
-with a `K`, `M`, `B` or `T` suffix, after any `prefix`. Its tooltip shows the full value. The
-model sends the full number. A value with a scaled format, such as `millions`, a `label`, or
-`withCommas: false`, shows as its format says.
+through Hoist's `--xh-stat-card-*` variables, under `.xh-chat-ui-stat-card-strip`. A delta shows
+after the value with an arrow, in Hoist's positive color when up and its negative color when down. A
+screen reader hears the delta in words, such as "up 1.2%", as the arrow alone does not say which way
+the value moved. With `invert`, for a figure where up is bad, a rise shows in the negative color. It
+takes the format of its value, unless the model sets `deltaFormat`. Its `deltaLabel` shows under the
+value. A `trend`, the past values of that same figure with the oldest first, shows on the same line
+as a Hoist `Sparkline`. The model takes it from tool data, and leaves it out when no tool gives that
+history. The trend has no color of its own, and needs at least two numbers. Its accessible name
+gives the figure and its first and last values. An `intent` colors the card's outline. A large value
+of the `number` format, from 100,000 up, shows to three significant digits with a `K`, `M`, `B` or
+`T` suffix, after any `prefix`. Its tooltip shows the full value. The model sends the full number. A
+value with a scaled format, such as `millions`, a `label`, or `withCommas: false`, shows as its
+format says.
 
 A record card shows one record. It renders Hoist's `Card`, with the title and a muted subtitle in its
 header, and its fields in a Hoist `PropertyTable`. A numeric field takes a number `format`, and a
@@ -688,10 +687,10 @@ task. It nests in a document. The model puts several in a stack, which lays them
 The spec renders a Hoist `ProgressBar`. Its `value` runs from 0 to `max`, 100 by default. With no
 `format`, the figure over the bar is the value as a whole percent of `max`. With a `format`, it is
 the value and `max` in that format, such as `$7,200 of $10,000`. The `percent` format, or an app
-preset of it, shows one figure, the share of `max`, which is 1 by default. So a fraction alone and
-a raw value with its `max` both read right. A `target` marks a goal on the bar, and an `intent` colors the fill. A value
-outside the range shows an empty or a full bar. A bar with no number shows nothing, as Hoist would
-draw it empty.
+preset of it, shows one figure, the share of `max`, which is 1 by default. So a fraction alone and a
+raw value with its `max` both read right. A `target` marks a goal on the bar, and an `intent` colors
+the fill. A value outside the range shows an empty or a full bar. A bar with no number shows
+nothing, as Hoist would draw it empty.
 
 Style a bar through Hoist's `--xh-progress-bar-*` variables, under `.xh-chat-ui-progress-bar`.
 Hoist's `ProgressBar` has no compact size, so a bar looks the same in a compact chat.
@@ -1005,8 +1004,9 @@ shared types.
   chart request. Mount one in your own layout, or publish your own `ChatSidePanelModel`.
 - **Match the look** - `chatUiFrame` draws the bordered surface, header strip and footer of the
   built-in components, and `chatUiSkeleton` their placeholder. `fmtChatUiValue()` formats a value
-  with a format reference as they do, optionally `compact`. `chatUiFormatSchema()` declares the
-  same format props in your own schemas. Both are in [`/genui/`](../../../genui/README.md#format-numbers-and-dates).
+  with a format reference as they do, optionally `compact`. `chatUiFormatSchema()` declares the same
+  format props in your own schemas. Both are in
+  [`/genui/`](../../../genui/README.md#format-numbers-and-dates).
 
 - **Write an input of your own** - list the prop that the user changes in `stateProps`, and
   write it with `context.setProp()`. See

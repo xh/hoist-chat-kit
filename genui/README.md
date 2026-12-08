@@ -836,10 +836,10 @@ options:
 Validation stays Hoist's. For a complete prop, the catalog checks the value with
 `Formats.validate()` and the type of the schema, in place of the schema. So any valid Hoist
 reference of the type passes, such as one with `zeroPad` or a `colorSpec` of class names. A hand
-written or stored reference renders as Hoist would render it. While the prop streams, any name
-or object passes, as a name or an option may be cut short. The catalog knows the schema by the object that
-`chatUiFormatSchema()` returned. Place that object in the props schema as is. A copy of it, such
-as `{...chatUiFormatSchema(), description}`, is plain JSON Schema to the catalog.
+written or stored reference renders as Hoist would render it. While the prop streams, any name or
+object passes, as a name or an option may be cut short. The catalog knows the schema by the object
+that `chatUiFormatSchema()` returned. Place that object in the props schema as is. A copy of it,
+such as `{...chatUiFormatSchema(), description}`, is plain JSON Schema to the catalog.
 
 **Presets.** An app registers its own formats with `Formats.register()`, such as a `pnl` preset.
 The schema lists every preset of its type that is registered when it is built. The kit's spec
@@ -857,15 +857,14 @@ const catalog = new ChatUiCatalog({
 });
 ```
 
-`fmtChatUiValue()` formats a value with a reference as the kit's components do. It shows an
-empty value as an empty string, whatever the format. It uses a format only if `Formats.validate()`
-accepts it for the type of the value. Otherwise a number takes `number`, and any other value shows
-as plain text, with no warning. So a format still streaming in shows the value plainly. Pass
-`type: 'date'` for a date as epoch milliseconds, and `options` for Hoist options over the
-format's, such as `withSignGlyph`. With `compact`, a large value of the `number` format shows as
-`$48.5B`, unless the format sets a `label` or `withCommas: false`. Its `output` is `node`, `html`
-or `text`, as for `Formats.format()`. Use `text` for a tooltip, an export or a result for the
-model.
+`fmtChatUiValue()` formats a value with a reference as the kit's components do. It shows an empty
+value as an empty string, whatever the format. It uses a format only if `Formats.validate()` accepts
+it for the type of the value. Otherwise a number takes `number`, and any other value shows as plain
+text, with no warning. So a format still streaming in shows the value plainly. Pass `type: 'date'`
+for a date as epoch milliseconds, and `options` for Hoist options over the format's, such as
+`withSignGlyph`. With `compact`, a large value of the `number` format shows as `$48.5B`, unless the
+format sets a `label` or `withCommas: false`. Its `output` is `node`, `html` or `text`, as for
+`Formats.format()`. Use `text` for a tooltip, an export or a result for the model.
 
 ### Run actions
 
