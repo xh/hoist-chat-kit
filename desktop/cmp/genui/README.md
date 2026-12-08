@@ -230,7 +230,7 @@ Column types decide how the preview and the full grid show each cell:
 |------|--------|----------|
 | `string` | Any value | Text |
 | `number`, `integer` | Numbers | The column's number `format`, right-aligned. Default `number`, and whole numbers for an `integer` |
-| `date`, `datetime` | `YYYY-MM-DD` strings, or ISO date-times | The column's date `format`. Default `date` or `dateTime` |
+| `date`, `datetime` | `YYYY-MM-DD` strings, or ISO date-times | The column's date `format`. Default `YYYY-MM-DD`, or `YYYY-MM-DD HH:mm` for a `datetime` |
 | `boolean` | `true` or `false` | A check mark for `true`, blank otherwise |
 
 A value that does not fit its column's type fails the call, so the model can correct it. So
@@ -861,8 +861,8 @@ every name and option.
 
 `percent` takes a fraction: `0.125` shows as `12.50%`. `thousands`, `millions` and `billions`
 scale the value, and `label: true` adds their unit, such as `m`. A grid column with no format takes
-`number`, whole numbers for an `integer` column, `date`, or `dateTime`. Any other value with no
-format takes `number`.
+`number`, whole numbers for an `integer` column, `date`, or `dateTime` as `YYYY-MM-DD HH:mm`.
+Any other value with no format takes `number`.
 
 The schema the model reads, `chatUiFormatSchema()`, offers a short list of options: `precision`,
 `prefix`, `label`, `withCommas`, `withPlusSign`, `ledger` and `colorSpec` for numbers, and `fmt`

@@ -70,7 +70,7 @@ export interface ChatUiTablePreview {
 /**
  * Columns for a frame's columns, in order, keyed by position. A number or date column takes its
  * format if it is valid for its type, else the default: `number` for numbers, whole numbers for
- * integers, `date` for dates and `dateTime` for date-times.
+ * integers, `date` for dates, and `dateTime` as `YYYY-MM-DD HH:mm` for date-times.
  * @internal
  */
 export function toTableColumns(columns: ChatDataColumn[]): ChatUiTableColumn[] {
@@ -310,7 +310,8 @@ const DEFAULT_FORMATS: Partial<Record<ChatDataColumnType, FormatRef>> = {
         number: 'number',
         integer: {name: 'number', precision: 0},
         date: 'date',
-        datetime: 'dateTime'
+        // A 24-hour time, so that a cell and its export read as a date-time in a spreadsheet.
+        datetime: {name: 'dateTime', fmt: 'YYYY-MM-DD HH:mm'}
     },
     FORMAT_TYPES: Partial<Record<ChatDataColumnType, 'number' | 'date'>> = {
         number: 'number',

@@ -38,7 +38,7 @@ describe('ChatUiTableData', () => {
                 {name: 'number', precision: 0},
                 {name: 'price', precision: 2, ledger: true},
                 'date',
-                'dateTime',
+                {name: 'dateTime', fmt: 'YYYY-MM-DD HH:mm'},
                 null
             ]);
         });
@@ -67,7 +67,7 @@ describe('ChatUiTableData', () => {
             expect(formatTableText('2026-09-18', date)).toBe('2026-09-18');
             expect(formatTableText('2026-09-18', trade)).toBe('Sep 18, 2026');
             expect(formatTableText(new Date(2026, 9, 9, 15, 0).getTime(), ts)).toBe(
-                '2026-10-09 3:00pm'
+                '2026-10-09 15:00'
             );
             expect(formatTableText('soon', date)).toBe('soon');
         });
@@ -88,7 +88,7 @@ describe('ChatUiTableData', () => {
             const [tradeSpec, tsSpec, priceSpec] = toGridColumnSpecs([trade, ts, price]);
             expect((tradeSpec.exportValue as any)('2026-09-18')).toBe('2026-09-18');
             expect((tsSpec.exportValue as any)(new Date(2026, 9, 9, 15, 0).getTime())).toBe(
-                '2026-10-09 3:00pm'
+                '2026-10-09 15:00'
             );
             expect(priceSpec.exportValue).toBeNull();
         });

@@ -352,7 +352,7 @@ format concepts are gone:
 - `ChatDataColumn.format` takes a reference, and its `decimals` is gone. A column format that is
   not valid for the column's type shows in the default format of the type.
 - A grid date column takes a date format, default `date`, and a `datetime` column defaults to
-  `dateTime`. A grid shows negatives with a minus sign unless the format sets `ledger: true`.
+  `dateTime` as `YYYY-MM-DD HH:mm`, as before. A grid shows negatives with a minus sign unless the format sets `ledger: true`.
 - A chart view takes a number `format`. Category and time series chart series take one too.
 - `ChatUiNumberFormat`, `CHAT_UI_NUMBER_FORMAT_SCHEMA`, `CHAT_UI_DECIMALS_SCHEMA`,
   `fmtChatUiNumber()`, `getNumberFormatOptions()` and `ChatDataUnits` are gone, with no aliases.
