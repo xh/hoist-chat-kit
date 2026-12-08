@@ -550,7 +550,7 @@ Lang:
 
 ```
 funds = Query("get_fund_stats", {}, {rows: []})
-chart = XyChart(funds.rows, "volatility", [{field: "return", splitBy: "strategy"}], "Return vs. volatility", {format: {name: "percent", precision: 1}}, null, "fund")
+chart = XYChart(funds.rows, "volatility", [{field: "return", splitBy: "strategy"}], "Return vs. volatility", {format: {name: "percent", precision: 1}}, null, "fund")
 ```
 
 - **When.** The description tells the model to use it to show how two measures relate, to compare

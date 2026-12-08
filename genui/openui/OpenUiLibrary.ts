@@ -32,7 +32,8 @@ export interface OpenUiLibraryOptions {
     /**
      * The OpenUI name of a catalog component. lang-core reads a lowercase call such as `stack()`
      * as a variable reference, so each name must start with an uppercase letter. Default the
-     * catalog name with its first letter in uppercase, such as `Stack` for `stack`. The catalog's
+     * catalog name with its first letter in uppercase, such as `Stack` for `stack`, and `XYChart`
+     * for the kit's `xyChart`. The catalog's
      * `version` does not cover this function, so rebuild a server's catalog export when the names
      * change.
      */
@@ -124,7 +125,7 @@ export interface OpenUiLibrary {
 export function toOpenUiLibrary(catalog: ChatUiCatalog, opts: OpenUiLibraryOptions): OpenUiLibrary {
     const {
             root,
-            componentName = spec => upperFirst(spec.name),
+            componentName = toDefaultOpenUiName,
             componentAliases = {},
             slotAccepts = {},
             bindings = false,
@@ -607,4 +608,11 @@ function holdsActionSchema(schema: unknown, depth: number = 0): boolean {
     if (schema == null || typeof schema !== 'object' || depth > 20) return false;
     if (isChatUiActionSchema(schema)) return true;
     return Object.values(schema).some(it => holdsActionSchema(it, depth + 1));
+}
+
+// Kit components whose name holds an acronym that upperFirst() would not keep.
+const KIT_OPENUI_NAMES: Record<string, string> = {xyChart: 'XYChart'};
+
+function toDefaultOpenUiName(spec: ChatUiComponentSpec): string {
+    return getOwn(KIT_OPENUI_NAMES, spec.name) ?? upperFirst(spec.name);
 }

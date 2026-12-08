@@ -729,7 +729,7 @@ writes its own prompt reads the signatures in `components`, and the format types
 ### Map component names for a client's prompts
 
 By default, each OpenUI name is the catalog name with its first letter in uppercase, such as
-`Stack` for `stack`. A client whose prompts and evals use other names can map them. This one keeps
+`Stack` for `stack`. The kit's `xyChart` is `XYChart`, to keep its acronym. A client whose prompts and evals use other names can map them. This one keeps
 the names `Table` and `BarChart`:
 
 ```typescript
@@ -855,7 +855,7 @@ Options for `openUiLangFormat()`. Extends `OpenUiLibraryOptions`.
 | Property | Type | Description |
 |----------|------|-------------|
 | `root` | `string` | Catalog name of the root component, a container with a `default` slot. Required. |
-| `componentName` | `(spec) => string` | The OpenUI name of a catalog component. Default the catalog name with its first letter in uppercase. The catalog's `version` does not cover this function, so rebuild a server's catalog export when the names change. |
+| `componentName` | `(spec) => string` | The OpenUI name of a catalog component. Default the catalog name with its first letter in uppercase, and `XYChart` for `xyChart`. The catalog's `version` does not cover this function, so rebuild a server's catalog export when the names change. |
 | `componentAliases` | `Record<string, string>` | More OpenUI names that read as a catalog component, by OpenUI name, such as `{TextContent: 'markdown'}`. The parser reads them, and the prompt never shows them. Default none. |
 | `slotAccepts` | `Record<string, Record<string, string[]>>` | The components each slot accepts, by catalog name: component, then slot. Default every component, for every slot. |
 | `inline` | `boolean` | True to read fenced programs and keep the text around them as markdown. False to read the whole text as one program. Default true. |

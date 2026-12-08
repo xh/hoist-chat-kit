@@ -3454,9 +3454,12 @@ hook fixes all three, and lets the model learn in advance which views a result a
 **Decision.** `chatUiXYChartSpec()` is the third declarative chart. It draws Hoist's
 `XYChartModel`, with one point per row, as a scatter, a bubble or a line.
 
-- **Name.** `xyChart`, with tool `show_xy_chart` and Lang name `XyChart`. The time series and
+- **Name.** `xyChart`, with tool `show_xy_chart` and Lang name `XYChart`. The time series and
   category specs take their names from the Hoist models they draw, and so does this one. It
-  covers scatter, bubble and line, so `scatterChart` would be too narrow.
+  covers scatter, bubble and line, so `scatterChart` would be too narrow. The default Lang name,
+  `upperFirst()` of the catalog name, would give `XyChart`. The kit's default `componentName`
+  maps `xyChart` to `XYChart`, to match Hoist's `XYChartModel` and the kit's own type names. An
+  app that passes its own `componentName` picks every name.
 - **Same seams.** It takes data by reference or inline, and loads through `useChartCardLoad()`
   up to `ChatUiChart.defaults.maxRows`. It expands to `ChatUiXYChartView` by a new `xyChart` side
   panel request. Its props follow the siblings: `xField` and `xAxis` in place of a category or
@@ -3483,7 +3486,9 @@ absent. The XY description carries the guidance on when to use it.
 - A `scatter` type on the category chart. Its rows merge by category, and its x is a category,
   not a number.
 - Removing the legacy `scatter`. It breaks stored replies and apps without the XY spec.
-- An alias so that `XYChart` reads as `XyChart`. No model has written either name yet.
+- `XyChart`, from the default rule. It is the only place either library spells the name that
+  way.
+- An alias so that `XyChart` also reads as the XY chart. No stored reply uses it yet.
 
 ## D150. The app colors values by column, not the model
 

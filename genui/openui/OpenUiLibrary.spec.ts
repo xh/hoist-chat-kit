@@ -7,7 +7,8 @@ import {
     chatUiChartSpec,
     chatUiStatCardStripSpec,
     chatUiStackSpec,
-    chatUiMarkdownSpec
+    chatUiMarkdownSpec,
+    chatUiXYChartSpec
 } from '../../desktop/cmp/genui';
 import {chatUiActionSchema} from '../ChatUiAction';
 import {ChatUiCatalog} from '../ChatUiCatalog';
@@ -295,6 +296,17 @@ describe('toOpenUiLibrary', () => {
             'Odd(id?: string | number, size?: number | "auto", meta?: {"x-y"?: boolean}, ' +
                 'loose?: any)'
         );
+    });
+
+    it('names the XY chart XYChart by default, to keep its acronym', () => {
+        const library = toOpenUiLibrary(
+            new ChatUiCatalog({components: [chatUiStackSpec(), chatUiXYChartSpec()]}),
+            {root: 'stack'}
+        );
+
+        expect(Object.keys(library.components)).toEqual(['Stack', 'XYChart']);
+        expect(library.toCatalogName('XYChart')).toBe('xyChart');
+        expect(library.toCatalogName('XyChart')).toBeNull();
     });
 
     it('maps component names both ways with componentName', () => {
