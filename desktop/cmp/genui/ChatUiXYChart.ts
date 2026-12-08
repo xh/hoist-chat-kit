@@ -92,8 +92,12 @@ export interface ChatUiXYAxis {
      * Default the format of the x column.
      */
     format?: FormatRef;
-    min?: number;
-    max?: number;
+
+    /** Lowest x shown: a number, or an ISO date or date-time on a date axis. */
+    min?: number | string;
+
+    /** Highest x shown: a number, or an ISO date or date-time on a date axis. */
+    max?: number | string;
 }
 
 /** A value axis of a {@link ChatUiXYChart}, as written by the model. */
@@ -255,8 +259,8 @@ export function chatUiXYChartSpec(
                                 'Format of the x values: a number format, or a date format for ' +
                                 'dates. Default the format of the column.'
                         }),
-                        min: {type: 'number'},
-                        max: {type: 'number'}
+                        min: X_VALUE_SCHEMA,
+                        max: X_VALUE_SCHEMA
                     }
                 },
                 axes: {
@@ -289,7 +293,7 @@ export function chatUiXYChartSpec(
                         required: ['value'],
                         additionalProperties: false,
                         properties: {
-                            value: {anyOf: [{type: 'number'}, DATE_SCHEMA]},
+                            value: X_VALUE_SCHEMA,
                             label: CHART_LABEL_SCHEMA,
                             color: CHART_VALUE_COLOR_SCHEMA,
                             dashStyle: CHART_DASH_SCHEMA
@@ -390,7 +394,9 @@ const SERIES_DESCRIPTION =
         'A numeric column, or {field, ...}. splitBy makes a series per value of a column, such ' +
         'as one color per sector. Colors: positive, negative, neutral, series1 to series10.',
     // A "YYYY-MM-DD" date, or an ISO date-time.
-    DATE_SCHEMA = {type: 'string', maxLength: 30, pattern: '^\\d{4}-\\d{2}-\\d{2}'};
+    DATE_SCHEMA = {type: 'string', maxLength: 30, pattern: '^\\d{4}-\\d{2}-\\d{2}'},
+    // An x value: a number, or a date on a date axis.
+    X_VALUE_SCHEMA = {anyOf: [{type: 'number'}, DATE_SCHEMA]};
 
 // A series as an object. Its format takes the format names registered when this runs.
 function seriesSchema(types: XYSeriesType[]): PlainObject {

@@ -125,6 +125,21 @@ describe('chatUiXYChartSpec', () => {
                     xLines: [{value: '2024-06-30'}]
                 })
             ).toEqual([]);
+            // So do the bounds of the x axis, which may be dates.
+            expect(
+                validateXYChartProps({
+                    ...base,
+                    series: ['ret'],
+                    xAxis: {min: '2024-01-01', max: '2024-12-31T00:00:00'}
+                })
+            ).toEqual([]);
+        });
+
+        it('bounds the x axis with a number or a date, as its lines take', () => {
+            const {xAxis, xLines} = chatUiXYChartSpec().props.properties;
+            expect(xAxis.properties.min).toEqual(xLines.items.properties.value);
+            expect(xAxis.properties.max).toEqual(xLines.items.properties.value);
+            expect(xAxis.properties.min.anyOf).toHaveLength(2);
         });
     });
 
@@ -213,6 +228,24 @@ describe('chatUiXYChartSpec', () => {
             const [model] = models();
             expect(model.store.getField('date').type).toBe('date');
             expect(model.store.count).toBe(2);
+        });
+
+        it('bounds a date axis with dates, and says why a date cannot bound a numeric axis', () => {
+            const models = trackChartModels();
+            renderInHost(
+                chatUiXYChart({
+                    title: 'Trades',
+                    xField: 'date',
+                    series: ['price'],
+                    xAxis: {min: '2024-01-01'},
+                    rows: [{date: '2024-01-02', price: 10}]
+                })
+            );
+            expect(models()[0].xAxis.min).toBe('2024-01-01');
+
+            renderInHost(chatUiXYChart({...inlineProps(), xAxis: {min: '2024-01-01'}}));
+            expect(screen.getByText('Nothing to chart')).toBeTruthy();
+            expect(screen.getByText(/xAxis\.min/)).toBeTruthy();
         });
 
         it('says there is nothing to chart, and why, for an x column that is not numeric', () => {

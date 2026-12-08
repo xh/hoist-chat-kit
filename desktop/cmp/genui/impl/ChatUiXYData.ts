@@ -135,7 +135,8 @@ export function findXYDataProblems(
  * Checks on complete props that the schema cannot express, and that need no data: rows passed
  * inline with too many fields, a series split by its own field, and Hoist's own check of the
  * definition, such as a bubble with no size column. Checks of x values that depend on whether
- * the x axis holds dates wait for the data, unless the props set the axis type.
+ * the x axis holds dates - its format, its bounds and its lines - wait for the data, unless the
+ * props set the axis type.
  * @internal
  */
 export function validateXYChartProps(props: ChatUiXYChartSpecProps): string[] {
@@ -151,7 +152,9 @@ export function validateXYChartProps(props: ChatUiXYChartSpecProps): string[] {
             ? spec
             : ({
                   ...spec,
-                  xAxis: spec.xAxis ? omitBy({...spec.xAxis, format: null}, isNil) : undefined,
+                  xAxis: spec.xAxis
+                      ? omitBy({...spec.xAxis, format: null, min: null, max: null}, isNil)
+                      : undefined,
                   xLines: undefined
               } as XYChartSpec);
     return [...ret, ...validateXYChartSpec(omitBy(checked, isNil) as XYChartSpec, NO_HIGHCHARTS)];

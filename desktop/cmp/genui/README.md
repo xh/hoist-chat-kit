@@ -539,7 +539,7 @@ Lang:
 | `xField` | The x column, of numbers or dates. Required. |
 | `series` | A numeric column name per series, or `{field, name, type, splitBy, sizeField, axis, color, format, showLabels}`. Required. |
 | `title` | Title in the header strip. |
-| `xAxis` | `{title, type, format, min, max}`. `type` is `linear`, `logarithmic` or `datetime`. Default `datetime` for an x column of dates, else `linear`. `format` is a number format, or a date format for dates. Default the format of the x column. |
+| `xAxis` | `{title, type, format, min, max}`. `type` is `linear`, `logarithmic` or `datetime`. Default `datetime` for an x column of dates, else `linear`. `format` is a number format, or a date format for dates. Default the format of the x column. `min` and `max` take a number, or an ISO date on a date axis. |
 | `axes` | `{id, side, title, format, min, max, type}`, as for a time series chart. Default one axis, `main`. |
 | `labelField` | The column that names each point, at the head of its tooltip. |
 | `valueLines` | Horizontal lines, as for a time series chart. |
@@ -570,10 +570,10 @@ chart = XyChart(funds.rows, "volatility", [{field: "return", splitBy: "strategy"
   each point's label, and needs `labelField`.
 - **Expanded.** The full chart of the whole artifact, which the user can zoom on both axes.
 - **Checks.** The catalog checks the schema, and what needs no data: a bubble with no
-  `sizeField`, `showLabels` with no `labelField`, and a series split by its own field. A date
-  format on the x axis and a line at a date wait for the data, unless `xAxis.type` is set. The card
-  checks the rest: an unknown column, an x column that is not numbers or dates, and a value or
-  size column that is not numeric.
+  `sizeField`, `showLabels` with no `labelField`, and a series split by its own field. The x
+  axis format, its bounds and its lines wait for the data, as dates fit only a date axis, unless
+  `xAxis.type` is set. The card checks the rest: an unknown column, an x column that is not
+  numbers or dates, and a value or size column that is not numeric.
 
 The legacy `chart` keeps its `scatter` type, which plots series the model writes out, or a chart
 view by reference. Use the XY chart for points from a result, with labels, splits and bubbles.
