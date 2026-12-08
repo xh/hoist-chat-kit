@@ -99,6 +99,10 @@ export function rewritePromptSections(prompt: string, opts: PromptSectionOptions
     );
 
     // Component Signatures.
+    const {types} = opts.library;
+    if (!isEmpty(types)) {
+        stock.line(SIGNATURES_INTRO, [SIGNATURES_INTRO, ...writeNamedTypes(types)].join('\n'));
+    }
     stock.line(
         /Props typed `ActionExpression` accept one @step, or Action\(\[@steps\.\.\.\]\) for several\. See the Action section for available steps \([^)\n]*\)\./,
         writer.actionTypes(),
@@ -643,6 +647,19 @@ class SectionWriter {
         return writeExpressions(this.opts.formatProgram(doc));
     }
 }
+
+// The lines that define the named types of the signatures, such as `NumberFormat = ...`.
+function writeNamedTypes(types: Record<string, string>): string[] {
+    return [
+        'Types named in the signatures:',
+        ...Object.entries(types).map(([name, type]) => `${name} = ${type}`)
+    ];
+}
+
+// lang-core's first line under Component Signatures. The named types follow it.
+const SIGNATURES_INTRO =
+    'Arguments marked with ? are optional. Sub-components can be inline or referenced; prefer ' +
+    'references for better streaming.';
 
 // lang-core's prompt, as the kit changes it. Each change names the stock text that it expects.
 // A text that is expected and not there goes to `missing`, and the prompt stays as it is.

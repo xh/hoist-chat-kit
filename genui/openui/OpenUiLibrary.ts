@@ -19,6 +19,7 @@ import {isChatUiActionSchema} from '../ChatUiAction';
 import type {ChatUiCatalog} from '../ChatUiCatalog';
 import type {ChatUiComponentSpec} from '../ChatUiComponentSpec';
 import {isSentToModel} from '../impl/catalogPrompt';
+import {getFormatSchemaType} from '../impl/formatSupport';
 
 /** Options for {@link toOpenUiLibrary}. */
 export interface OpenUiLibraryOptions {
@@ -83,6 +84,14 @@ export interface OpenUiLibrary {
      * prop description. A slot's type lists only the components sent to the model.
      */
     components: Record<string, {signature: string; description: string}>;
+
+    /**
+     * The named types that the signatures use, with the type each name stands for, such as
+     * `{NumberFormat: '"number" | "thousands" | ... | {name: string; ...}'}`. A prop typed with
+     * `chatUiFormatSchema()` shows `NumberFormat`, `DateFormat`, or `Format` for either type, so
+     * that a long union appears once in the prompt. Empty if no signature uses one.
+     */
+    types: Record<string, string>;
 
     /**
      * The catalog name of a component, by its OpenUI name or an alias, or null for an unknown
@@ -208,7 +217,8 @@ export function toOpenUiLibrary(catalog: ChatUiCatalog, opts: OpenUiLibraryOptio
 
     const $defs: Record<string, PlainObject> = {},
         components: OpenUiLibrary['components'] = {},
-        actionSteps: string[] = [];
+        actionSteps: string[] = [],
+        namedTypes: NamedTypes = new Map();
     let usesActions = false;
     specs.forEach(spec => {
         const name = openUiNames[spec.name],
@@ -219,7 +229,9 @@ export function toOpenUiLibrary(catalog: ChatUiCatalog, opts: OpenUiLibraryOptio
                 getReadable,
                 getShown,
                 bindings,
-                offeredSteps
+                offeredSteps,
+                // A component the model is not told about names no type.
+                hidden.has(name) ? new Map() : namedTypes
             );
         $defs[name] = def;
         aliases[name]?.forEach(alias => ($defs[alias] = def));
@@ -246,6 +258,7 @@ export function toOpenUiLibrary(catalog: ChatUiCatalog, opts: OpenUiLibraryOptio
         } as LibraryJSONSchema,
         root: openUiNames[root],
         components,
+        types: toNamedTypes(namedTypes),
         toCatalogName: openUiName => getOwn(catalogNames, openUiName),
         actionSteps: uniq(actionSteps)
     };
@@ -304,6 +317,12 @@ const RESERVED_NAMES = [
     'Mutation'
 ];
 
+// The schema of each type name that signatures use, by name.
+type NamedTypes = Map<string, PlainObject>;
+
+// The name that a format schema shows in a signature, by its type.
+const FORMAT_TYPE_NAMES = {number: 'NumberFormat', date: 'DateFormat', any: 'Format'};
+
 const NAME_RE = /^[A-Z][A-Za-z0-9_]*$/,
     KEY_RE = /^[A-Za-z_$][\w$]*$/,
     MAX_TYPE_DEPTH = 3,
@@ -350,7 +369,8 @@ function toComponentDef(
     getReadable: (accepted: string[]) => string[],
     getShown: (accepted: string[]) => string[],
     bindings: boolean,
-    offeredSteps: string[]
+    offeredSteps: string[],
+    namedTypes: NamedTypes
 ): {def: PlainObject; fields: FieldInfo[]; steps: string[]} {
     const {properties = {}, required = []} = spec.props,
         props: PlainObject = {},
@@ -425,7 +445,7 @@ function toComponentDef(
                     'holds an action below its top level. Give the action a prop of its own, ' +
                     'or a list prop whose items are actions.'
             );
-            const type = toTypeAnnotation(schema),
+            const type = toTypeAnnotation(schema, namedTypes),
                 isBound = bindings && spec.stateProps?.includes(key);
             add(key, schema, isBound ? `$binding<${type}>` : type);
         }
@@ -511,25 +531,36 @@ function toRef(name: string): PlainObject {
 
 // The type of a prop in a signature, such as `string`, `"a" | "b"` or
 // `{label: string; value?: number}[]`. An object lists its fields, with `?` on those it does not
-// require, down to a few levels of nesting.
-function toTypeAnnotation(schema: PlainObject, depth: number = 0): string {
-    return toTypes(schema, depth).join(' | ');
+// require, down to a few levels of nesting. A format schema shows its type name, which goes in
+// `namedTypes` with its schema. Without `namedTypes`, it shows its full type.
+function toTypeAnnotation(
+    schema: PlainObject,
+    namedTypes: NamedTypes = null,
+    depth: number = 0
+): string {
+    return toTypes(schema, namedTypes, depth).join(' | ');
 }
 
 // The members of a schema's type - one, or several for a union.
-function toTypes(schema: PlainObject, depth: number): string[] {
+function toTypes(schema: PlainObject, namedTypes: NamedTypes, depth: number): string[] {
     if (!isPlainObject(schema)) return ['any'];
+    const formatType = getFormatSchemaType(schema);
+    if (namedTypes && formatType !== undefined) {
+        const name = FORMAT_TYPE_NAMES[formatType ?? 'any'];
+        if (!namedTypes.has(name)) namedTypes.set(name, schema);
+        return [name];
+    }
     const values = schema.enum ?? (Object.hasOwn(schema, 'const') ? [schema.const] : null);
     if (isArray(values)) return uniq(values.map(it => JSON.stringify(it)));
 
     const branches = schema.anyOf ?? schema.oneOf,
         types = isArray(branches)
-            ? branches.flatMap(it => toTypes(it, depth))
-            : castArray(schema.type ?? []).map(it => toType(it, schema, depth));
+            ? branches.flatMap(it => toTypes(it, namedTypes, depth))
+            : castArray(schema.type ?? []).map(it => toType(it, schema, namedTypes, depth));
     return isEmpty(types) || types.includes('any') ? ['any'] : uniq(types);
 }
 
-function toType(type: string, schema: PlainObject, depth: number): string {
+function toType(type: string, schema: PlainObject, namedTypes: NamedTypes, depth: number): string {
     switch (type) {
         case 'string':
         case 'boolean':
@@ -546,17 +577,26 @@ function toType(type: string, schema: PlainObject, depth: number): string {
             const fields = Object.entries<PlainObject>(properties).map(([key, it]) => {
                 const name = KEY_RE.test(key) ? key : JSON.stringify(key),
                     optional = isArray(required) && required.includes(key) ? '' : '?';
-                return `${name}${optional}: ${toTypeAnnotation(it, depth + 1)}`;
+                return `${name}${optional}: ${toTypeAnnotation(it, namedTypes, depth + 1)}`;
             });
             return `{${fields.join('; ')}}`;
         }
         case 'array': {
-            const items = toTypes(schema.items, depth);
+            const items = toTypes(schema.items, namedTypes, depth);
             return items.length > 1 ? `(${items.join(' | ')})[]` : `${items[0]}[]`;
         }
         default:
             return 'any';
     }
+}
+
+// The named types in use, each with its full type, in a fixed order.
+function toNamedTypes(namedTypes: NamedTypes): Record<string, string> {
+    return Object.fromEntries(
+        Object.values(FORMAT_TYPE_NAMES)
+            .filter(it => namedTypes.has(it))
+            .map(it => [it, toTypeAnnotation(namedTypes.get(it))])
+    );
 }
 
 // True for a schema that holds an action schema at any depth.

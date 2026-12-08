@@ -22,6 +22,15 @@ export function isChatUiFormatSchema(schema: unknown): boolean {
 }
 
 /**
+ * The type of a schema that `chatUiFormatSchema()` returned: `number`, `date`, or null for either.
+ * Undefined for any other schema.
+ * @internal
+ */
+export function getFormatSchemaType(schema: unknown): ChatUiFormatType {
+    return isPlainObject(schema) ? FORMAT_SCHEMAS.get(schema as object) : undefined;
+}
+
+/**
  * Hoist's check of a format reference, in place of the JSON Schema, for a schema that
  * `chatUiFormatSchema()` returned - for the `check` option of `validateSchema()`. Null for any
  * other schema.

@@ -81,6 +81,28 @@ describe('OpenUI Lang prompt for the built-in components', () => {
         expect(section(prompt, 'Data Workflow')).toContain('1. Use Query() for data that should');
     });
 
+    it('defines the format types that the signatures name, once, ahead of the signatures', () => {
+        const signatures = section(createPrompt({}), 'Component Signatures'),
+            lines = signatures.split('\n');
+
+        expect(signatures).toContain('Types named in the signatures:\nNumberFormat = "number" | ');
+        expect(lines.filter(it => /^\w+ = /.test(it)).map(it => it.split(' = ')[0])).toEqual([
+            'NumberFormat',
+            'DateFormat',
+            'Format'
+        ]);
+        expect(signatures.indexOf('NumberFormat = ')).toBeLessThan(signatures.indexOf('Stack('));
+        expect(signatures).toContain('format?: NumberFormat');
+        expect(signatures.match(/"thousands"/g)).toHaveLength(2);
+
+        const plain = new ChatUiCatalog({
+            components: [chatUiStackSpec(), chatUiMarkdownSpec()],
+            textFormats: [openUiLangFormat({root: 'stack'})],
+            modes: ['openui']
+        }).instructions;
+        expect(plain).not.toContain('Types named in the signatures');
+    });
+
     it('binds filters and form fields to inputs, never to the state props of a chart', () => {
         const charts = [chatUiTimeSeriesChartSpec(), chatUiCategoryChartSpec()],
             create = (components: ChatUiComponentSpec<any>[]) =>

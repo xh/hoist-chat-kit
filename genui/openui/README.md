@@ -82,9 +82,11 @@ The format works in four steps:
 1. **Catalog to library.** `toOpenUiLibrary()` turns the catalog into an OpenUI library. Each
    component becomes a JSON Schema definition, a signature and a description. Its `default` slot
    comes first, as `children`, then its props in the order of its props schema, then its named
-   slots. A slot is an array of the components it accepts. A prop typed with
-   `chatUiActionSchema()` takes an OpenUI action expression. The description adds a `Props:` line
-   with the first line of each prop description, such as `cards[].value: A number...`.
+   slots. A slot is an array of the components it accepts. A prop typed with `chatUiActionSchema()`
+   takes an OpenUI action expression. A prop typed with `chatUiFormatSchema()` shows a type name:
+   `NumberFormat`, `DateFormat`, or `Format` for either. The prompt defines each name in use once,
+   ahead of the signatures. The description adds a `Props:` line with the first line of each prop
+   description, such as `cards[].value: A number...`.
 2. **Library to parser.** The gate checks the program - see
    [The gate and its limits](#the-gate-and-its-limits). lang-core's parser then reads it against
    the library schema, and returns an element tree with a statement id per element.
@@ -448,6 +450,7 @@ The kit also replaces single lines of lang-core's other sections:
 | Line | The kit writes |
 |------|----------------|
 | Arguments by position, in Syntax Rules | The root with the values of its `example`, right and then wrong, such as `Stack([children], "column", "medium")` |
+| The intro line, in Component Signatures | The same line, then the format types that the signatures name, such as `NumberFormat = "number" \| ...`. No types where no prop takes a format |
 | The types of action props, in Component Signatures | The types that the signatures show, such as `@ToAssistant[]`. No line where no prop takes an action |
 | The `@Each` template, in Built-in Functions | The simplest component that shows a string, such as `Markdown(item.field)` |
 | The result and the refresh button, in Query | A result named `data`, and the catalog's own button |
@@ -716,12 +719,12 @@ its own entry to the export, under `formats.openui`:
 
 ```typescript
 const json = catalog.toExport({modes: ['openui']});
-// json.formats.openui: {root, schema, components, prompt}
+// json.formats.openui: {root, schema, components, types, prompt}
 ```
 
 A server that checks programs with Thesys's own parser loads `schema` and `root`. A server that
-writes its own prompt reads the signatures in `components`. The build script that writes the
-export needs lang-core installed where it runs.
+writes its own prompt reads the signatures in `components`, and the format types they name in
+`types`. The build script that writes the export needs lang-core installed where it runs.
 
 ### Map component names for a client's prompts
 
@@ -904,6 +907,7 @@ What `toOpenUiLibrary()` returns.
 | `schema` | `LibraryJSONSchema` | The library's JSON Schema, for lang-core's parsers and prompt generator. A definition per component and per alias, under `$defs`, including components with `sendToModel: false`. |
 | `root` | `string` | OpenUI name of the root component. |
 | `components` | `Record<string, {signature, description}>` | The prompt signature and description of each component sent to the model, by OpenUI name. The description ends with a `Props:` line of prop guidance, capped at 600 characters. |
+| `types` | `Record<string, string>` | The format types that the signatures name, such as `NumberFormat`, with the full type of each. Only the names in use. Empty if no signature takes a format. |
 | `toCatalogName` | `(openUiName) => string` | The catalog name of a component, by its OpenUI name or an alias. Null for an unknown name. |
 | `actionSteps` | `string[]` | The action steps that some component sent to the model accepts, such as `ToAssistant`. A step that is not here has no prop to go in. |
 
@@ -916,6 +920,7 @@ The format's `toExport()` is the entry under `toExport().formats.openui`.
 | `root` | `string` | OpenUI name of the root component. |
 | `schema` | `LibraryJSONSchema` | The library's JSON Schema. It lists each alias, and each component with `sendToModel: false`, as a component, so a server that writes its own prompt reads the names from `components`. |
 | `components` | `Record<string, {signature, description}>` | The signature and description of each component sent to the model, with no aliases. |
+| `types` | `Record<string, string>` | The format types that the signatures name, with the full type of each. |
 | `prompt` | `string` | The format's prompt section, as `toPrompt()` writes it. |
 
 ### OpenUiLangAdapterOptions

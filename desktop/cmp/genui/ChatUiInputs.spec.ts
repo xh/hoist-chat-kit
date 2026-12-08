@@ -78,7 +78,7 @@ describe('built-in form components', () => {
             expect(signature('DateInput')).toMatch(/value\?: \$binding<string>\)$/);
             expect(signature('Slider')).toBe(
                 'Slider(name: string, min: number, max: number, label?: string, step?: number, ' +
-                    `format?: ${NUMBER_FORMAT}, range?: boolean, ` +
+                    'format?: NumberFormat, range?: boolean, ' +
                     'value?: $binding<number | number[]>)'
             );
             expect(signature('RadioInput')).toBe(
@@ -1249,9 +1249,3 @@ async function hoverTooltip(button: HTMLElement): Promise<string> {
     fireEvent.pointerEnter(button);
     return (await screen.findByRole('tooltip')).textContent;
 }
-
-// A number format, as an OpenUI signature shows it.
-const NUMBER_FORMAT =
-    '"number" | "thousands" | "millions" | "billions" | "quantity" | "price" | "percent" | ' +
-    '{name: string; precision?: "auto" | number; prefix?: string; label?: boolean | string; ' +
-    'withCommas?: boolean; withPlusSign?: boolean; ledger?: boolean; colorSpec?: boolean}';

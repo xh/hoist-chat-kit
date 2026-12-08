@@ -24,3 +24,6 @@
 * Added `fmtChatUiValue()`, which formats a value with a `FormatRef` as the kit's components do.
 * Grid date columns and artifact date columns now take a date format.
 * A chart by reference, and the series of time series and category charts, now take a `format`.
+* The OpenUI prompt names the type of a format prop, such as `NumberFormat`, and defines each name
+  once, ahead of the signatures. The prompt of every built-in component is about 9% shorter.
+  `OpenUiLibrary` and the format's export add `types`, the definition of each name.

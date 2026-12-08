@@ -418,8 +418,8 @@ export function openUiLangFormat(opts: OpenUiLangFormatOptions): ChatUiTextForma
         toPrompt: ({catalog}) => toPrompt(catalog),
 
         toExport: ({catalog}) => {
-            const {root, schema, components} = getLibrary(catalog);
-            return {root, schema, components, prompt: toPrompt(catalog)};
+            const {root, schema, components, types} = getLibrary(catalog);
+            return {root, schema, components, types, prompt: toPrompt(catalog)};
         }
     };
 }
