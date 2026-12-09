@@ -306,6 +306,20 @@ describe('ChatToolCall display modes', () => {
         ).toContain('limit');
     });
 
+    it('draws no caption row under an inline call with nothing to show in it', () => {
+        const tools = [{name: 'chart', display: 'inline' as const}],
+            caption = (input: Record<string, unknown>) => {
+                const {container, unmount} = renderList(
+                    createChat({tools}, [reply(toolCall('chart', {input}))])
+                );
+                onTestFinished(unmount);
+                return container.querySelector('.xh-chat-tool-call__caption');
+            };
+
+        expect(caption({})).toBeNull();
+        expect(caption({kind: 'bar'}).classList).toContain('xh-chat-tool-call__caption--quiet');
+    });
+
     it('shows nothing for a hidden tool, until a call waits for approval', () => {
         const tools = [
                 {name: 'log_event', display: 'hidden' as const},
