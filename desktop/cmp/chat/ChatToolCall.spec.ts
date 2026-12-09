@@ -331,6 +331,33 @@ describe('ChatToolCall display modes', () => {
         expect(caption.querySelector('.app-add').textContent).toBe('Added');
     });
 
+    it('draws no caption row under an inline call with nothing to show in it', () => {
+        const tools = [{name: 'chart', display: 'inline' as const}],
+            caption = (input: Record<string, unknown>) => {
+                const {container, unmount} = renderList(
+                    createChat({tools}, [reply(toolCall('chart', {input}))])
+                );
+                onTestFinished(unmount);
+                return container.querySelector('.xh-chat-tool-call__caption');
+            };
+
+        expect(caption({})).toBeNull();
+        expect(caption({kind: 'bar'}).classList).toContain('xh-chat-tool-call__caption--quiet');
+    });
+
+    it('draws the caption row for caption items alone', () => {
+        const tools = [
+                {
+                    name: 'chart',
+                    display: 'inline' as const,
+                    captionItems: () => [span({key: 'add', className: 'app-add'})]
+                }
+            ],
+            {container} = renderList(createChat({tools}, [reply(toolCall('chart'))]));
+
+        expect(container.querySelector('.xh-chat-tool-call__caption .app-add')).toBeTruthy();
+    });
+
     it('shows nothing for a hidden tool, until a call waits for approval', () => {
         const tools = [
                 {name: 'log_event', display: 'hidden' as const},
