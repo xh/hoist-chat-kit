@@ -3,15 +3,10 @@ import type {ReactNode} from 'react';
 import {span} from '@xh/hoist/cmp/layout';
 import {sparkline} from '@xh/hoist/cmp/sparkline';
 import {statCard, statCardStrip} from '@xh/hoist/cmp/statcard';
-import type {ColorSpec} from '@xh/hoist/format';
-import type {ChatUiComponentSpec} from '../../../genui';
-import {
-    CHAT_UI_DECIMALS_SCHEMA,
-    fmtChatUiNumber,
-    CHAT_UI_NUMBER_FORMAT_SCHEMA
-} from './ChatUiFormat';
+import type {ColorClassSpec, FormatRef} from '@xh/hoist/format';
+import {chatUiFormatSchema, type ChatUiComponentSpec, fmtChatUiValue} from '../../../genui';
 import {chatUiSkeleton} from './ChatUiFrame';
-import type {ChatUiSpecOptions, ChatUiIntent, ChatUiNumberFormat} from './Types';
+import type {ChatUiSpecOptions, ChatUiIntent} from './Types';
 import '../../../styles/vars.scss';
 import './ChatUiStatCardStrip.scss';
 
@@ -22,15 +17,13 @@ export interface ChatUiStatCard {
 
     /**
      * The headline value - a number, formatted with `format`, or text shown as is. A large number
-     * shows in a compact form, such as `$48.5B`, with the full value in a tooltip.
+     * of the `number` format shows in a compact form, such as `$48.5B`, with the full value in a
+     * tooltip.
      */
     value: number | string;
 
-    /** How a numeric value displays. Default `number`. */
-    format?: ChatUiNumberFormat;
-
-    /** Decimal places for a numeric value. Default suits the value and the format. */
-    decimals?: number;
+    /** How a numeric value displays: a Hoist format reference. Default `number`. */
+    format?: FormatRef;
 
     /**
      * Change in the value, shown after it with an arrow, in Hoist's positive color when up and
@@ -38,11 +31,8 @@ export interface ChatUiStatCard {
      */
     delta?: number;
 
-    /**
-     * How the delta displays. Defaults to `format`, in which case the delta also takes the
-     * value's `decimals`.
-     */
-    deltaFormat?: ChatUiNumberFormat;
+    /** How the delta displays: a Hoist format reference. Default `format`. */
+    deltaFormat?: FormatRef;
 
     /** What the delta compares against, such as `vs last month`. Shows under the value. */
     deltaLabel?: string;
@@ -117,20 +107,20 @@ export function chatUiStatCardStripSpec(
                                 type: ['number', 'string'],
                                 description:
                                     'A number, or short text shown as is. Send the full number - ' +
-                                    'a large value is shown in a compact form, such as $48.5B.'
+                                    'with the number format, a large value shows in a compact ' +
+                                    'form, such as $48.5B.'
                             },
-                            format: CHAT_UI_NUMBER_FORMAT_SCHEMA,
-                            decimals: CHAT_UI_DECIMALS_SCHEMA,
+                            format: chatUiFormatSchema({type: 'number'}),
                             delta: {
                                 type: 'number',
                                 description: 'Change in the value, shown with an up or down arrow.'
                             },
-                            deltaFormat: {
-                                ...CHAT_UI_NUMBER_FORMAT_SCHEMA,
+                            deltaFormat: chatUiFormatSchema({
+                                type: 'number',
                                 description:
-                                    'How to display the delta. Default the format of the value. ' +
-                                    '"percent" expects a fraction - 0.012 shows as 1.2%.'
-                            },
+                                    'Format of the delta. Default the format of the value. ' +
+                                    'percent takes a fraction - 0.012 shows as 1.20%.'
+                            }),
                             deltaLabel: {
                                 type: 'string',
                                 maxLength: 40,
@@ -172,8 +162,13 @@ export function chatUiStatCardStripSpec(
         },
         example: {
             cards: [
-                {label: 'Revenue', value: 1250000, format: 'currency', decimals: 0},
-                {label: 'Margin', value: 0.184, format: 'percent', delta: 0.012},
+                {label: 'Revenue', value: 1250000, format: {name: 'number', prefix: '$'}},
+                {
+                    label: 'Margin',
+                    value: 0.184,
+                    format: {name: 'percent', precision: 1},
+                    delta: 0.012
+                },
                 {label: 'Open issues', value: 7, intent: 'warning'}
             ]
         }
@@ -195,22 +190,21 @@ const SKELETON_HEIGHT = 76;
 const MIN_TREND_POINTS = 2;
 
 // For a figure where up is bad: a rise takes Hoist's negative color.
-const INVERTED_COLOR_SPEC: ColorSpec = {
+const INVERTED_COLOR_SPEC: ColorClassSpec = {
     pos: 'xh-neg-val',
     neg: 'xh-pos-val',
     neutral: 'xh-neutral-val'
 };
 
 function toStatCard(card: ChatUiStatCard, idx: number): ReactNode {
-    const {label, value, format, decimals, delta, invert, intent} = card,
-        deltaFormat = card.deltaFormat ?? format,
-        deltaDecimals = deltaFormat === format ? decimals : null;
+    const {label, value, format, delta, invert, intent} = card,
+        deltaFormat = card.deltaFormat ?? format;
 
     return statCard({
         key: idx,
         title: label,
-        value: isFinite(value) ? fmtValue(value as number, format, decimals) : String(value),
-        subValue: isFinite(delta) ? fmtDelta(delta, deltaFormat, deltaDecimals, invert) : null,
+        value: isFinite(value) ? fmtValue(value as number, format) : String(value),
+        subValue: isFinite(delta) ? fmtDelta(delta, deltaFormat, invert) : null,
         detail: toDetail(card),
         intent: intent && intent !== 'none' ? intent : null
     });
@@ -221,12 +215,11 @@ function toStatCard(card: ChatUiStatCard, idx: number): ReactNode {
  * trend has no color of its own, as only the delta has. Its name gives the figure and its first
  * and last values, formatted as the value is.
  */
-function toDetail({label, deltaLabel, trend, format, decimals}: ChatUiStatCard): ReactNode {
+function toDetail({label, deltaLabel, trend, format}: ChatUiStatCard): ReactNode {
     const data = isArray(trend) ? trend.filter(isFinite) : [];
     if (data.length < MIN_TREND_POINTS) return deltaLabel;
 
-    const fmt = (it: number) =>
-            fmtChatUiNumber(it, format, decimals, {compact: true, asHtml: true}) as string,
+    const fmt = (it: number) => fmtChatUiValue(it, format, {compact: true, output: 'text'}),
         name = `${label} trend: ${data.length} values, from ${fmt(first(data))} to ${fmt(last(data))}`;
 
     return span({
@@ -249,29 +242,23 @@ function toDetail({label, deltaLabel, trend, format, decimals}: ChatUiStatCard):
  * "up 1.2%", as the glyph alone does not say which way the value moved. The words are a label, not
  * text, as `StatCard` shows the text of a cut-off delta in its tooltip.
  */
-function fmtDelta(
-    delta: number,
-    format: ChatUiNumberFormat,
-    decimals: number,
-    invert: boolean
-): ReactNode {
-    const shown = fmtChatUiNumber(delta, format, decimals, {
+function fmtDelta(delta: number, format: FormatRef, invert: boolean): ReactNode {
+    const shown = fmtChatUiValue(delta, format, {
             compact: true,
-            withSignGlyph: true,
-            colorSpec: invert ? INVERTED_COLOR_SPEC : true
+            options: {withSignGlyph: true, colorSpec: invert ? INVERTED_COLOR_SPEC : true}
         }),
-        size = fmtChatUiNumber(Math.abs(delta), format, decimals, {compact: true, asHtml: true}),
+        size = fmtChatUiValue(Math.abs(delta), format, {compact: true, output: 'text'}),
         words = delta > 0 ? `up ${size}` : delta < 0 ? `down ${size}` : 'unchanged';
 
     return span({role: 'img', 'aria-label': words, children: shown});
 }
 
 /** A value in its compact form, with the full value in a tooltip where the two differ. */
-function fmtValue(value: number, format: ChatUiNumberFormat, decimals: number): ReactNode {
-    const full = fmtChatUiNumber(value, format, decimals, {asHtml: true}) as string,
-        compact = fmtChatUiNumber(value, format, decimals, {compact: true, asHtml: true}) as string;
-    return fmtChatUiNumber(value, format, decimals, {
-        compact: true,
-        tooltip: compact === full ? null : () => full
-    });
+function fmtValue(value: number, format: FormatRef): ReactNode {
+    const full = fmtChatUiValue(value, format, {output: 'text'}),
+        compact = fmtChatUiValue(value, format, {compact: true, output: 'text'}),
+        shown = fmtChatUiValue(value, format, {compact: true});
+    return compact === full
+        ? shown
+        : span({className: 'xh-title-tip', title: full, children: shown});
 }

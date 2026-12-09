@@ -636,6 +636,16 @@ describe('OpenUI Lang gate', () => {
             }
         });
 
+        it('counts components written by an alias toward the cap', () => {
+            silenceLogs();
+            // Few values, and more components than the cap: 50 elements, by four.
+            const notes = Array(201).fill('Memo("x")').join(', '),
+                {text} = timedRender(fenced([`root = Box([${notes}])`]), {
+                    componentAliases: {Box: 'stack', Memo: 'note'}
+                });
+            expect(text).toContain('writes more than 200 components');
+        });
+
         it('takes the last statement of a name, as lang-core does', () => {
             silenceLogs();
             // The second `a` is the one that doubles.

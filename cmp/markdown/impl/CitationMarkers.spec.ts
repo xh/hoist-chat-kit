@@ -31,9 +31,41 @@ describe('remarkCitations', () => {
         );
     });
 
-    it('leaves a range as written, with either dash', () => {
+    it('turns a range into one citation element for each number in it, with either dash', () => {
         expect(transform(paragraph(text('All [1–3] and [1-2, 3].')), [S1, S2, S3])).toEqual(
-            paragraph(text('All [1–3] and [1-2, 3].'))
+            paragraph(
+                run(text('All '), citation('[1–3]', [1, 2, 3])),
+                text(' '),
+                run(text('and '), citation('[1-2, 3]', [1, 2, 3]), text('.'))
+            )
+        );
+        expect(transform(paragraph(text('See [2 - 3]')), [S1, S2, S3])).toEqual(
+            paragraph(run(text('See '), citation('[2 - 3]', [2, 3])))
+        );
+    });
+
+    it('cites each number of overlapping ranges once', () => {
+        expect(transform(paragraph(text('See [1-3, 2]')), [S1, S2, S3])).toEqual(
+            paragraph(run(text('See '), citation('[1-3, 2]', [1, 2, 3])))
+        );
+    });
+
+    it('leaves a range as written if it runs backward, cites no source or spans too many', () => {
+        const many = Array.from({length: 30}, (_, idx) => source(`m${idx}`));
+        expect(transform(paragraph(text('Both [3-1] and [2-4].')), [S1, S2, S3])).toEqual(
+            paragraph(text('Both [3-1] and [2-4].'))
+        );
+        expect(transform(paragraph(text('All [1-20] or [1-21]')), many)).toEqual(
+            paragraph(
+                run(
+                    text('All '),
+                    citation(
+                        '[1-20]',
+                        Array.from({length: 20}, (_, idx) => idx + 1)
+                    )
+                ),
+                text(' or [1-21]')
+            )
         );
     });
 
@@ -162,6 +194,79 @@ describe('remarkCitations', () => {
             );
         });
     });
+
+    describe('while more sources may arrive', () => {
+        it('converts a marker whose source has not arrived yet', () => {
+            expect(transform(paragraph(text('Rates rose [3].')), [S1, S2], true)).toEqual(
+                paragraph(text('Rates '), run(text('rose '), citation('[3]', [3]), text('.')))
+            );
+        });
+
+        it('converts markers before any source arrives', () => {
+            expect(transform(paragraph(text('Up [1] and down [2][3]')), [], true)).toEqual(
+                paragraph(
+                    run(text('Up '), citation('[1]', [1])),
+                    text(' and '),
+                    run(text('down '), citation('[2]', [2]), citation('[3]', [3]))
+                )
+            );
+        });
+
+        it('converts a marker that cites some sources and not others as one element', () => {
+            expect(transform(paragraph(text('See [1, 3]')), [S1, S2], true)).toEqual(
+                paragraph(run(text('See '), citation('[1, 3]', [1, 3])))
+            );
+        });
+
+        it('converts a range, but leaves one that runs backward or spans too many as written', () => {
+            expect(transform(paragraph(text('All [2-5], not [3-1] or [1-21]')), [], true)).toEqual(
+                paragraph(
+                    run(text('All '), citation('[2-5]', [2, 3, 4, 5]), text(',')),
+                    text(' not [3-1] or [1-21]')
+                )
+            );
+        });
+
+        it('leaves markers in code, links, link references and footnotes as written', () => {
+            const tree = root(
+                paragraph(
+                    node('inlineCode', null, '[1]'),
+                    node('link', text('[2]')),
+                    node('linkReference', text('[3]')),
+                    text(' A note[^1], a claim [4]')
+                ),
+                node('code', null, 'arr[1]')
+            );
+
+            expect(transform(tree, [], true)).toEqual(
+                root(
+                    paragraph(
+                        node('inlineCode', null, '[1]'),
+                        node('link', text('[2]')),
+                        node('linkReference', text('[3]')),
+                        text(' A note[^1], a '),
+                        run(text('claim '), citation('[4]', [4]))
+                    ),
+                    node('code', null, 'arr[1]')
+                )
+            );
+        });
+
+        it('leaves a partial marker at the end as plain text', () => {
+            expect(transform(paragraph(text('Up [1] and down [2')), [], true)).toEqual(
+                paragraph(run(text('Up '), citation('[1]', [1])), text(' and down [2'))
+            );
+        });
+
+        it('converts only markers that cite a source once no more may arrive', () => {
+            expect(transform(paragraph(text('Up [1] and down [3].')), [S1, S2], false)).toEqual(
+                paragraph(run(text('Up '), citation('[1]', [1])), text(' and down [3].'))
+            );
+            expect(transform(paragraph(text('Rates rose [1].')), [], false)).toEqual(
+                paragraph(text('Rates rose [1].'))
+            );
+        });
+    });
 });
 
 describe('findCitedSource', () => {
@@ -203,8 +308,8 @@ function source(id: string, marker?: number): ChatSourcePart {
     return {type: 'source', id, title: `Source ${id}`, url: `https://${id}.example`, marker};
 }
 
-function transform<T extends MdastNode>(tree: T, sources: ChatSourcePart[]): T {
-    remarkCitations({sources})(tree);
+function transform<T extends MdastNode>(tree: T, sources: ChatSourcePart[], pending?: boolean): T {
+    remarkCitations({sources, pending})(tree);
     return tree;
 }
 

@@ -18,6 +18,7 @@ import {
 } from '../../../core';
 import {getSourceFileName, isWebUrl, openSourceUrl} from '../../../impl/SourceUtils';
 import {chatUiCategoryChartView} from '../genui/ChatUiCategoryChartView';
+import {chatUiXYChartView} from '../genui/ChatUiXYChartView';
 import {chatUiChartView} from '../genui/ChatUiChartView';
 import {chatUiTimeSeriesChartView} from '../genui/ChatUiTimeSeriesChartView';
 import {chatUiTableView} from '../genui/ChatUiTableView';
@@ -117,6 +118,19 @@ export const [ChatSidePanel, chatSidePanel] = hoistCmp.withFactory<ChatSidePanel
                         ...panelProps,
                         title: label,
                         icon: Icon.chartBar(),
+                        headerItems: [closeButton(model)]
+                    }
+                });
+                break;
+            case 'xyChart':
+                label = request.title || 'Chart';
+                item = chatUiXYChartView({
+                    key: getRequestKey(request),
+                    request,
+                    panelProps: {
+                        ...panelProps,
+                        title: label,
+                        icon: Icon.chartLine(),
                         headerItems: [closeButton(model)]
                     }
                 });

@@ -113,17 +113,17 @@ describe('ChatMarkdown', () => {
             expect(marker.textContent).toBe('4 sources');
         });
 
-        it('leaves a range as written', () => {
-            const sources: ChatSourcePart[] = [1, 2, 3].map(n => ({
+        it('cites each source of a range, and groups a range of four or more', () => {
+            const sources: ChatSourcePart[] = [1, 2, 3, 4, 5].map(n => ({
                 type: 'source',
                 id: `s${n}`,
                 title: `Doc ${n}`
             }));
-            const content = 'All agree [1–3].',
-                {container} = renderMarkdown({content, citations: {sources}});
+            renderMarkdown({content: 'Some agree [1-2], all agree [2–5].', citations: {sources}});
 
-            expect(container.textContent).toBe(content);
-            expect(screen.queryByRole('button')).toBeNull();
+            expect(screen.getByRole('button', {name: 'Source 1: Doc 1'})).toBeTruthy();
+            expect(screen.getByRole('button', {name: 'Source 2: Doc 2'})).toBeTruthy();
+            expect(screen.getByRole('button', {name: 'Sources 2 to 5'}).textContent).toBe('2–5');
         });
 
         it('lists every source of a group in its tooltip, and opens the first on click', () => {
@@ -194,6 +194,109 @@ describe('ChatMarkdown', () => {
 
             rerender({content, isStreaming: true, citations: {sources: SOURCES}});
             expect(screen.getAllByRole('button')).toHaveLength(1);
+        });
+
+        describe('while more sources may arrive', () => {
+            it('renders a marker whose source has not arrived as a pending chip, not a button', () => {
+                const {container} = renderMarkdown({
+                    content: 'Rates rose [1].',
+                    citations: {sources: [], pending: true}
+                });
+
+                expect(screen.queryAllByRole('button')).toHaveLength(0);
+                const chip = screen.getByRole('img', {name: 'Source 1, loading'});
+                expect(chip.textContent).toBe('1');
+                expect(chip.className).toContain('xh-chat-markdown__citation-marker--pending');
+                expect(chip.closest('.xh-chat-markdown__citation-run').textContent).toBe('rose 1.');
+                expect(container.textContent).toBe('Rates rose 1.');
+            });
+
+            it('turns a pending chip into a button when its source arrives', () => {
+                const content = 'First claim [1].\n\nSecond claim [2]',
+                    {container, rerender} = renderMarkdown({
+                        content,
+                        isStreaming: true,
+                        citations: {sources: [], pending: true}
+                    });
+                expect(
+                    container.querySelectorAll('.xh-chat-markdown__citation-marker--pending')
+                ).toHaveLength(2);
+
+                rerender({
+                    content,
+                    isStreaming: true,
+                    citations: {sources: SOURCES, pending: true}
+                });
+                expect(screen.getAllByRole('button').map(it => it.textContent)).toEqual(['1', '2']);
+                expect(
+                    container.querySelector('.xh-chat-markdown__citation-marker--pending')
+                ).toBeNull();
+            });
+
+            it('renders the numbers of a marker with and without a source side by side', () => {
+                renderMarkdown({
+                    content: 'See [1, 3].',
+                    citations: {sources: SOURCES, pending: true}
+                });
+
+                expect(screen.getByRole('button', {name: 'Source 1: Rate outlook'})).toBeTruthy();
+                expect(screen.getByRole('img', {name: 'Source 3, loading'}).textContent).toBe('3');
+            });
+
+            it('collapses a pending marker of four or more sources to one chip, as the live one', () => {
+                const renderMarker = vi.fn(marker => marker),
+                    renderGroup = vi.fn(marker => marker);
+                renderMarkdown({
+                    content: 'All agree [1, 2, 3, 4] and [1, 2, 4, 5].',
+                    citations: {sources: SOURCES, pending: true, renderMarker, renderGroup}
+                });
+
+                expect(screen.queryAllByRole('button')).toHaveLength(0);
+                expect(screen.getByRole('img', {name: 'Sources 1 to 4, loading'}).textContent).toBe(
+                    '1–4'
+                );
+                expect(
+                    screen.getByRole('img', {name: 'Sources 1, 2, 4, 5, loading'}).textContent
+                ).toBe('4 sources');
+                expect(renderMarker).not.toHaveBeenCalled();
+                expect(renderGroup).not.toHaveBeenCalled();
+            });
+
+            it('reverts a marker that still cites no source to text once no more may arrive', () => {
+                const content = 'Known [1] and unknown [3].',
+                    {container, rerender} = renderMarkdown({
+                        content,
+                        citations: {sources: SOURCES, pending: true}
+                    });
+                expect(screen.getByRole('img', {name: 'Source 3, loading'})).toBeTruthy();
+
+                rerender({content, citations: {sources: SOURCES, pending: false}});
+                expect(screen.queryByRole('img')).toBeNull();
+                expect(screen.getAllByRole('button')).toHaveLength(1);
+                expect(container.textContent).toContain('unknown [3].');
+            });
+
+            it('keeps a live marker mounted when its reply ends', () => {
+                const content = 'Known [1].',
+                    {rerender} = renderMarkdown({
+                        content,
+                        citations: {sources: SOURCES, pending: true}
+                    }),
+                    marker = screen.getByRole('button');
+
+                rerender({content, citations: {sources: SOURCES, pending: false}});
+                expect(screen.getByRole('button')).toBe(marker);
+            });
+
+            it('leaves a number that cannot be a source as written, such as a year or 0', () => {
+                const {container} = renderMarkdown({
+                    content: 'In [2024], index [0], and [1].',
+                    citations: {sources: [], pending: true}
+                });
+
+                expect(screen.getAllByRole('img')).toHaveLength(1);
+                expect(container.textContent).toBe('In [2024], index [0], and 1.');
+            });
         });
     });
 

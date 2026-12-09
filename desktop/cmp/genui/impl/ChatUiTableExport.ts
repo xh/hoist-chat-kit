@@ -1,14 +1,18 @@
 import {omit} from 'lodash';
 import {GridModel} from '@xh/hoist/cmp/grid';
-import {type PlainObject, XH} from '@xh/hoist/core';
+import {XH} from '@xh/hoist/core';
+import {throwIf} from '@xh/hoist/utils/js';
 import {
     applyDataView,
     CHAT_DATA_ROW_ID,
     type ChatArtifactRegistry,
-    type ChatDataView
+    type ChatDataView,
+    type ChatLoadPlan,
+    getDataSourceKind,
+    planLoad
 } from '../../../../genui';
+import {CHAT_UI_GRID_DEFAULTS} from './ChatUiDefaults';
 import {
-    fmtRows,
     getViewColumns,
     toGridColumnSpecs,
     toGridFieldSpecs,
@@ -17,54 +21,37 @@ import {
 } from './ChatUiTableData';
 
 /**
- * True if an export of `rowCount` rows asks the user first - above the `exportConfirmAbove` of
- * `ChatUiGrid.defaults`.
+ * The full grid's plan for a result, with the limits of `ChatUiGrid.defaults`. Null for an
+ * artifact the registry does not hold.
  * @internal
  */
-export function needsExportConfirm(rowCount: number, threshold: number): boolean {
-    return threshold != null && rowCount > threshold;
-}
-
-/**
- * Ask the user to confirm a large export, if it is over the threshold.
- * @returns true to go ahead.
- * @internal
- */
-export async function confirmExportAsync(rowCount: number, threshold: number): Promise<boolean> {
-    if (!needsExportConfirm(rowCount, threshold)) return true;
-    // TODO: run an export over the threshold on the server, with a toast when done. No
-    // backend capability exports an artifact yet, so the browser loads every row.
-    return XH.confirm({
-        title: 'Export all rows?',
-        message: `This export loads all ${fmtRows(rowCount)} into the browser first, which may take a while.`,
-        confirmProps: {text: 'Export', intent: 'primary', outlined: true, autoFocus: true},
-        cancelProps: {text: 'Cancel'}
+export function planFullGrid(
+    registry: ChatArtifactRegistry,
+    artifactId: string,
+    view: ChatDataView
+): ChatLoadPlan {
+    const artifact = registry?.get(artifactId);
+    if (!artifact) return null;
+    const {maxRows, pageSize} = CHAT_UI_GRID_DEFAULTS;
+    return planLoad(view, artifact, {
+        source: getDataSourceKind(registry.dataSource),
+        maxRows,
+        pageSize,
+        consumer: 'fullGrid'
     });
 }
 
 /**
- * Load an artifact's rows from `offset` to the end, a page at a time.
+ * True if the full grid's plan holds the whole result, so that an export of it is whole.
  * @internal
  */
-export async function loadRowsAsync(
-    registry: ChatArtifactRegistry,
-    artifactId: string,
-    offset: number,
-    pageSize: number
-): Promise<PlainObject[]> {
-    const totalRows = registry.get(artifactId)?.totalRows ?? 0,
-        ret: PlainObject[] = [];
-    for (let start = offset; start < totalRows; start += pageSize) {
-        const frame = await registry.loadRangeAsync(artifactId, start, pageSize);
-        ret.push(...frame.rows);
-        if (!frame.rows.length) break;
-    }
-    return ret;
+export function canExportPlan(plan: ChatLoadPlan): boolean {
+    return plan?.type === 'inline' || plan?.type === 'complete' || plan?.type === 'top';
 }
 
 /**
  * Export every row of a result, as its view shows them, with Hoist's grid export - without a grid
- * on the page. Asks first above the threshold.
+ * on the page. Loads the rows the full grid's plan names, and releases them once exported.
  * @internal
  */
 export async function exportResultAsync(spec: {
@@ -72,31 +59,34 @@ export async function exportResultAsync(spec: {
     artifactId: string;
     view: ChatDataView;
     title: string;
-    pageSize: number;
-    exportConfirmAbove: number;
 }): Promise<void> {
-    const {registry, artifactId, view, title, pageSize, exportConfirmAbove} = spec,
-        artifact = registry.get(artifactId);
-    if (!artifact) return;
-    if (!(await confirmExportAsync(artifact.totalRows, exportConfirmAbove))) return;
+    const {registry, artifactId, view, title} = spec,
+        artifact = registry.get(artifactId),
+        plan = planFullGrid(registry, artifactId, view);
+    throwIf(!canExportPlan(plan), 'This result is too large to export whole.');
 
-    const rows = await loadRowsAsync(registry, artifactId, 0, pageSize),
-        applied = applyDataView(
-            {columns: artifact.columns, rows, totalRows: rows.length},
-            omit(view ?? {}, 'columns')
-        ),
-        columns = toTableColumns(getViewColumns(applied.columns, view)),
+    const lease = registry.lease({
+        artifactId,
+        columns: artifact.columns.map(it => it.name),
+        offset: plan.offset,
+        limit: plan.limit,
+        sortBy: plan.sortBy
+    });
+    let gridModel: GridModel = null;
+    try {
+        const frame = await lease.whenReadyAsync(),
+            applied = applyDataView(frame, omit(view ?? {}, 'columns')),
+            columns = toTableColumns(getViewColumns(applied.columns, view));
         gridModel = new GridModel({
             xhImpl: true,
             store: {idSpec: CHAT_DATA_ROW_ID, fields: toGridFieldSpecs(columns)},
             columns: toGridColumnSpecs(columns),
             enableExport: true
         });
-
-    try {
         gridModel.loadData(toTableRecords(applied.rows, columns));
-        await gridModel.exportAsync({filename: title || 'Chat data', type: 'excelTable'});
+        await gridModel.exportAsync({filename: title || 'Chat data'});
     } finally {
+        lease.destroy();
         XH.safeDestroy(gridModel);
     }
 }

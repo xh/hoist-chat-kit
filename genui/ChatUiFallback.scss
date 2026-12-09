@@ -31,3 +31,13 @@
     overflow-wrap: anywhere;
   }
 }
+
+// The size of a line of text, for a small component such as an icon.
+.xh-chat-ui-fallback--compact {
+  align-items: center;
+  align-self: flex-start;
+  border: none;
+  display: inline-flex;
+  font-size: inherit;
+  padding: 0;
+}

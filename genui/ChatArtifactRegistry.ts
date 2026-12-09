@@ -1,8 +1,11 @@
 import {HoistBase, type PlainObject} from '@xh/hoist/core';
+import type {ChatMessage, ChatMessageStatus} from '../core';
 import {action, observableRef} from '@xh/hoist/mobx';
 import {throwIf} from '@xh/hoist/utils/js';
-import {castArray} from 'lodash';
+import {castArray, isEmpty, isEqual, keyBy, pickBy} from 'lodash';
 import {CHAT_DATA_ROW_ID, type ChatDataColumn, type ChatDataFrame} from './ChatData';
+import {ChatDataLease, type ChatDataRequest} from './ChatDataLease';
+import {normalizeSortBy, sortRows} from '../impl/DataSortUtils';
 import {getOwn} from '../impl/LangUtils';
 import {isChatArtifact} from '../impl/ArtifactUtils';
 
@@ -36,84 +39,92 @@ export interface ChatDataLoadSpec {
     /** Id of the artifact. */
     artifactId: string;
 
+    /**
+     * The artifact, as announced or as `resolveAsync()` returned it, with its `metadata`. Read its
+     * id and `metadata`, not its inline `rows`.
+     */
+    artifact: ChatArtifact;
+
+    /** The columns to return, by name. Never empty. */
+    columns: string[];
+
     /** Index of the first row to load. */
     offset: number;
 
     /** Number of rows to load - never past the end of the result. */
     limit: number;
 
-    /** Aborts when the registry is destroyed. */
+    /**
+     * Hoist sorter strings, as `pnl|desc`, first sorter first. Empty for the result's own order.
+     * Sent only to a source that `sorts`.
+     */
+    sortBy: string[];
+
+    /** Aborts when no consumer still wants the rows, or the registry is destroyed. */
     signal: AbortSignal;
 }
 
 /**
- * Loads the rows of artifacts that are not yet in the browser, a page at a time - typically from
- * the app's server, which keeps the result sets its tools produce. Return a column-oriented
- * response through {@link fromColumnar}.
+ * Loads the rows of artifacts that are not yet in the browser - typically from the app's server,
+ * which keeps the result sets its tools produce. Return a column-oriented response through
+ * {@link fromColumnar}, which is much smaller than rows for a whole result.
+ *
+ * A response holds exactly the rows requested: `limit` rows, or fewer only at the end of the
+ * result. A different count fails the load, as the result has changed. Its `columns` list every
+ * requested column, and the registry drops any other. A frame with rows but no columns fails.
+ * Its `totalRows` is ignored, as the artifact's own count stands. The registry asks for a whole
+ * result in one request, which the source may split for its backend.
+ *
+ * A source that `sorts` orders rows by `asc` or `desc` only, puts empty values last in both
+ * directions, and breaks ties by the result's own order, so that pages never repeat or skip a row.
  */
 export interface ChatDataSource {
     loadAsync(spec: ChatDataLoadSpec): Promise<ChatDataFrame>;
-}
 
-/**
- * The state of the data behind a reference prop:
- *
- *  - `waiting` - no artifact has that id yet, and the reply is still streaming, so it may arrive.
- *  - `loading` - the first page of rows is loading from the data source.
- *  - `ready` - the first page of rows is in `frame`.
- *  - `missing` - no artifact has that id, and the reply is over.
- *  - `tooLarge` - the artifact has more rows than the component can show.
- *  - `failed` - the first page failed to load, with the reason in `error`.
- */
-export type ChatDataHandleState =
-    'waiting' | 'loading' | 'ready' | 'missing' | 'tooLarge' | 'failed';
-
-/**
- * The data behind one reference prop of a component - see {@link ChatUiComponentSpec.dataProps}.
- * The catalog resolves each reference prop to a handle, passed to the component in
- * `context.data`, and loads its first page. A component renders by `state`, and pages through
- * the rest with `loadRangeAsync`.
- */
-export interface ChatDataHandle {
-    /** Id of the artifact, as the model wrote it. */
-    artifactId: string;
-
-    /** Where the data is - see {@link ChatDataHandleState}. */
-    state: ChatDataHandleState;
-
-    /** The artifact, once known - its columns and metadata. Else null. */
-    artifact: ChatArtifact;
-
-    /** The first page of rows, once `ready`. Else null. */
-    frame: ChatDataFrame;
+    /** True if `loadAsync` honors `spec.sortBy`. Default false. */
+    sorts?: boolean;
 
     /**
-     * True if `frame` holds every row of the artifact, so that a view - see `applyDataView()` -
-     * can filter, sort and rank the whole result. Raise the data prop's `pageSize` to the most rows
-     * the component shows, to load all of a small artifact in its first page.
+     * Turn a reference the model wrote into an artifact, for an app whose tools announce none.
+     * Return the artifact the reference names in its message - an id, the columns and the row
+     * count - or null if it names nothing.
+     *
+     * The kit asks once for each reference in each message, after the reply that holds it has
+     * ended, as a component that shows it first scrolls into view. It asks again after the
+     * registry is cleared, as when the chat loads another thread. The registry keeps each
+     * message's artifact apart, so the id may repeat across messages, and each message keeps its
+     * own rows. Resolved artifacts never meet announced ones.
      */
-    isComplete: boolean;
-
-    /** Number of rows in the whole result, once the artifact is known. Else null. */
-    totalRows: number;
-
-    /** Why the first page failed to load, if `failed`. Else null. */
-    error: unknown;
-
-    /** Load a range of rows, as {@link ChatArtifactRegistry.loadRangeAsync}. */
-    loadRangeAsync(offset: number, limit: number): Promise<ChatDataFrame>;
+    resolveAsync?(spec: ChatDataResolveSpec): Promise<ChatArtifact>;
 }
 
-/** Options for {@link ChatArtifactRegistry.getHandle}. */
-export interface ChatDataHandleOptions {
-    /** Rows in the first page. Default 100. */
-    pageSize?: number;
+/** A reference to resolve - see {@link ChatDataSource.resolveAsync}. */
+export interface ChatDataResolveSpec {
+    /** The reference, as the model wrote it. */
+    ref: string;
 
-    /** Most rows the component can show. A larger result is `tooLarge`. Default no limit. */
-    maxRows?: number;
+    /**
+     * The message that holds the reference, with the status its reply ended in and its
+     * `metadata`, such as the server's id for the run.
+     */
+    message: ChatMessage;
 
-    /** True while the reply that refers to the artifact streams. Default false. */
-    isStreaming?: boolean;
+    /** Aborts when the registry is cleared or destroyed. */
+    signal: AbortSignal;
+}
+
+/**
+ * Where the resolve of a reference in a message is: `resolving`, `resolved` with the id of the
+ * artifact in the registry, `missing` if it names nothing, or `failed` with the reason.
+ * @internal
+ */
+export interface ChatDataResolution {
+    state: 'resolving' | 'resolved' | 'missing' | 'failed';
+    messageId: string;
+    /** The status of the message when the resolve started. */
+    messageStatus: ChatMessageStatus;
+    artifactId: string;
+    error: unknown;
 }
 
 /** Configuration for a {@link ChatArtifactRegistry}. */
@@ -127,13 +138,13 @@ export interface ChatArtifactRegistryConfig {
 
 /**
  * The artifacts of one chat, by id, and the rows loaded for them. Components that take data by
- * reference read it here, through a {@link ChatDataHandle}, so that large results stay out of the
- * model's context and the user sees numbers straight from the source.
+ * reference read it here, so that large results stay out of the model's context and the user sees
+ * numbers straight from the source.
  *
- * Add artifacts as tools produce them, and as stored messages restore. Rows load through the
- * app's {@link ChatDataSource}. Each range loads once: a second request for a range in flight
- * shares the first, and a loaded range is kept for the life of the registry. An artifact's rows
- * must not change once added.
+ * Add artifacts as tools produce them, and as stored messages restore. A consumer takes rows with
+ * {@link lease}, which loads them through the app's {@link ChatDataSource} and keeps them while the
+ * lease lives. Give each version of a result its own id: a changed artifact added under an id
+ * drops the rows loaded for it.
  *
  * Give a {@link ChatUiCatalog} the registry of each chat with its `artifacts` config.
  */
@@ -148,8 +159,10 @@ export class ChatArtifactRegistry extends HoistBase {
     }
 
     /**
-     * Add artifacts, or replace those with the same ids. Rows already loaded from the data source
-     * for an id are kept. A replaced artifact's inline rows are read afresh.
+     * Add artifacts, or replace those with the same ids. An artifact equal to the one it replaces,
+     * as a stored message restores it, changes nothing. A changed one - new columns, row count,
+     * inline rows or metadata - drops every block of rows leased for its id, aborts their loads,
+     * and turns their leases stale.
      */
     @action
     add(artifacts: ChatArtifact | ChatArtifact[]) {
@@ -157,100 +170,148 @@ export class ChatArtifactRegistry extends HoistBase {
         added.forEach(it =>
             throwIf(!isChatArtifact(it), 'A ChatArtifact requires an id, columns and totalRows.')
         );
+
+        const next = {...this.artifacts},
+            changedIds = new Set<string>();
+        let isNoop = true;
         added.forEach(it => {
-            const prior = getOwn(this.artifacts, it.id);
-            if (prior && prior !== it) this.dropInlineFrames(it.id);
+            const prior = getOwn(next, it.id);
+            if (prior && isSameArtifact(prior, it)) return;
+            if (prior) changedIds.add(it.id);
+            next[it.id] = it;
+            isNoop = false;
         });
-        this.artifacts = {
-            ...this.artifacts,
-            ...Object.fromEntries(added.map(it => [it.id, it]))
-        };
+        if (isNoop) return;
+
+        this.artifacts = next;
+        if (changedIds.size) this.dropLeasedRows(id => changedIds.has(id));
     }
 
-    /** An artifact by id, or null. Observable. */
+    /**
+     * An artifact by id, or null. A resolved artifact is found by the id the registry gave it, as
+     * in `ChatDataLoadModel.artifact`, not by the app's id. Observable.
+     */
     get(id: string): ChatArtifact {
         return getOwn(this.artifacts, id);
     }
 
     /**
-     * Load a range of an artifact's rows. Rows sent inline with the artifact need no load, nor do
-     * any rows without a data source - the range then holds the inline rows it covers. Else the
-     * data source loads the range, once: a request for a range in flight or loaded returns its
-     * result.
-     *
-     * @param id - id of the artifact.
-     * @param offset - index of the first row.
-     * @param limit - number of rows. The range stops at the end of the result.
-     * @returns the rows, each with a synthetic id in {@link CHAT_DATA_ROW_ID}, with the artifact's
-     *      columns and total row count. Rejects for an unknown artifact, or a failed load. A failed
-     *      range loads again on the next request.
+     * Where the resolve of a reference in a message is, or null if none has started. Observable.
+     * @internal
      */
-    async loadRangeAsync(id: string, offset: number, limit: number): Promise<ChatDataFrame> {
-        const artifact = this.get(id);
-        throwIf(!artifact, `Unknown artifact '${id}'.`);
-
-        const range = this.getRange(artifact, offset, limit);
-        if (range.isInline) return this.getInlineFrame(artifact, range);
-
-        let load = this.loads.get(range.key);
-        if (!load) {
-            load = this.fetchRangeAsync(artifact, range);
-            this.loads.set(range.key, load);
-        }
-        return load;
+    getResolution(ref: string, messageId: string): ChatDataResolution {
+        return getOwn(this.resolutions, toResolutionKey(ref, messageId));
     }
 
     /**
-     * The data behind a reference prop - the artifact's state and first page of rows. Reads
-     * observable state only, and loads nothing, so that a component may call it as it renders.
-     * Load the first page of a handle in `loading` state with its `loadRangeAsync(0, pageSize)`.
-     *
-     * @param id - id of the artifact.
-     * @param opts - the first page size and row limit of the component, and whether the reply
-     *      still streams.
+     * Resolve a reference in a message through the data source's `resolveAsync()`, unless it is
+     * resolving or has resolved. A failed resolve runs again. Read the result with
+     * {@link getResolution}.
+     * @internal
      */
-    getHandle(id: string, opts: ChatDataHandleOptions = {}): ChatDataHandle {
-        const {pageSize = DEFAULT_PAGE_SIZE, maxRows = null, isStreaming = false} = opts,
-            artifact = this.get(id),
-            handle: ChatDataHandle = {
-                artifactId: id,
-                state: null,
-                artifact,
-                frame: null,
-                isComplete: false,
-                totalRows: artifact?.totalRows ?? null,
-                error: null,
-                loadRangeAsync: (offset, limit) => this.loadRangeAsync(id, offset, limit)
-            };
+    @action
+    resolve(ref: string, message: ChatMessage) {
+        throwIf(this.isDestroyed, 'This ChatArtifactRegistry is destroyed.');
+        throwIf(!this.dataSource?.resolveAsync, 'The data source cannot resolve references.');
+        const key = toResolutionKey(ref, message.id),
+            prior = getOwn(this.resolutions, key);
+        if (prior && prior.state !== 'failed') return;
 
-        if (!artifact) return {...handle, state: isStreaming ? 'waiting' : 'missing'};
-        if (maxRows != null && artifact.totalRows > maxRows) return {...handle, state: 'tooLarge'};
-
-        const range = this.getRange(artifact, 0, pageSize);
-        if (range.isInline) {
-            return withFrame(handle, this.getInlineFrame(artifact, range));
-        }
-
-        const load = this.loadStates[range.key];
-        if (load?.frame) return withFrame(handle, load.frame);
-        if (load?.error) return {...handle, state: 'failed', error: load.error};
-        return {...handle, state: 'loading'};
+        const abortController = new AbortController();
+        this.resolveControllers.add(abortController);
+        this.setResolution(key, {
+            state: 'resolving',
+            messageId: message.id,
+            messageStatus: message.status,
+            artifactId: null,
+            error: null
+        });
+        void this.resolveRefAsync(key, ref, message, abortController);
     }
 
-    /** Remove all artifacts and loaded rows, and abort loads in flight. */
+    /**
+     * Take rows of an artifact. Plan the request with {@link planLoad}, and destroy the lease once
+     * its consumer no longer shows the rows.
+     *
+     * A request is served only by rows loaded for the same artifact, columns, sort, offset and
+     * limit - a block. A lease of a block in flight shares its load, and a block with no lease is
+     * dropped. Three sources serve a request in the browser, with no load:
+     *
+     *  - the artifact's inline rows, when they hold the whole result, for any request.
+     *  - the inline rows, for a request in the result's own order within them.
+     *  - a loaded block of every column and row, in the result's own order, for any columns and
+     *    sort.
+     *
+     * @returns a lease, ready at once if served in the browser. Its rows load as it is taken.
+     * @throws for an unknown artifact, column or sorter, a sort from a source that cannot sort,
+     *      or rows past the inline ones with no data source.
+     */
+    lease(request: ChatDataRequest): ChatDataLease {
+        throwIf(this.isDestroyed, 'This ChatArtifactRegistry is destroyed.');
+        const artifact = this.get(request.artifactId);
+        throwIf(!artifact, `Unknown artifact '${request.artifactId}'.`);
+
+        const name = this.getAppId(artifact.id),
+            req = normalizeRequest(artifact, name, request),
+            served = this.serveInBrowser(artifact, req);
+        throwIf(
+            !served && !this.dataSource,
+            `Rows of '${name}' past its inline rows need a data source, and there is no ` +
+                'data source.'
+        );
+        throwIf(
+            !served && !isEmpty(req.sortBy) && !this.dataSource.sorts,
+            `The data source cannot sort the rows of '${name}'.`
+        );
+
+        const lease = new ChatDataLease(req, it => this.release(it));
+        if (served) {
+            this.leases.set(lease, null);
+            lease.setFrame(served);
+            return lease;
+        }
+
+        const key = getBlockKey(req),
+            block = this.blocks.get(key) ?? this.startBlock(artifact, req, key);
+        block.leases.add(lease);
+        this.leases.set(lease, block);
+        if (block.frame) lease.setFrame(block.frame);
+        return lease;
+    }
+
+    /**
+     * Remove all artifacts, resolved references and loaded rows, abort loads and resolves in
+     * flight, and turn leases stale.
+     *
+     * @param opts.keepResolvedIn - messages whose resolved references and artifacts stay, with
+     *      their loaded rows, as for a reload of the same thread. One stays only if its message
+     *      has the status it had at the resolve, as a reply that failed may come back complete.
+     *      Default none.
+     */
     @action
-    clear() {
-        this.abortController.abort();
-        this.abortController = new AbortController();
-        this.artifacts = {};
-        this.loadStates = {};
-        this.loads.clear();
-        this.inlineFrames.clear();
+    clear(opts: {keepResolvedIn?: ChatMessage[]} = {}) {
+        const statuses = new Map((opts.keepResolvedIn ?? []).map(it => [it.id, it.status])),
+            isSame = (it: {messageId: string; messageStatus: ChatMessageStatus}) =>
+                it != null && statuses.get(it.messageId) === it.messageStatus,
+            isKept = (id: string) => isSame(this.resolvedSources.get(id));
+        this.abortResolves();
+        this.dropLeasedRows(id => !isKept(id));
+        this.artifacts = pickBy(this.artifacts, (_, id) => isKept(id));
+        // A resolve in flight was aborted, and runs again.
+        this.resolutions = pickBy(
+            this.resolutions,
+            it => isSame(it) && (it.state === 'resolved' || it.state === 'missing')
+        );
+        [...this.resolvedSources.keys()].forEach(id => {
+            if (!isKept(id)) this.resolvedSources.delete(id);
+        });
     }
 
     override destroy() {
-        this.abortController.abort();
         super.destroy();
+        this.abortResolves();
+        // After destroy, so that a consumer that leases again as its lease turns stale is refused.
+        this.dropLeasedRows(() => true);
     }
 
     //------------------
@@ -258,115 +319,322 @@ export class ChatArtifactRegistry extends HoistBase {
     //------------------
     @observableRef private accessor artifacts: Record<string, ChatArtifact> = {};
 
-    // State of each range loaded from the data source, by range key - observable, for handles.
-    @observableRef private accessor loadStates: Record<string, ChatDataLoadState> = {};
+    // Resolves of references, by message and reference.
+    @observableRef private accessor resolutions: Record<string, ChatDataResolution> = {};
 
-    // Loads from the data source, by range key, in flight or done - shared by repeat requests.
-    private readonly loads = new Map<string, Promise<ChatDataFrame>>();
+    // The artifact the data source resolved, as it returned it, and the message it resolved in,
+    // by the id the registry gave it.
+    private readonly resolvedSources = new Map<
+        string,
+        {artifact: ChatArtifact; messageId: string; messageStatus: ChatMessageStatus}
+    >();
 
-    // Frames over inline rows, by range key, so that each render of a handle sees the same frame.
-    private readonly inlineFrames = new Map<string, ChatDataFrame>();
+    // Resolves in flight.
+    private readonly resolveControllers = new Set<AbortController>();
 
-    private abortController = new AbortController();
+    // Rows for leases, by the key of their request - in flight or loaded.
+    private readonly blocks = new Map<string, ChatDataBlock>();
 
-    private getRange(artifact: ChatArtifact, offset: number, limit: number): ChatDataRange {
-        const start = Math.max(0, offset),
-            end = Math.max(start, Math.min(start + limit, artifact.totalRows)),
-            inlineCount = artifact.rows?.length ?? 0;
-        return {
-            key: `${artifact.id}|${start}|${end}`,
-            start,
-            end,
-            isInline: end <= inlineCount || !this.dataSource
-        };
-    }
+    // Live leases, each with its block - or null if served in the browser, or turned stale.
+    private readonly leases = new Map<ChatDataLease, ChatDataBlock>();
 
-    private getInlineFrame(artifact: ChatArtifact, range: ChatDataRange): ChatDataFrame {
-        let ret = this.inlineFrames.get(range.key);
-        if (!ret) {
-            const rows = (artifact.rows ?? []).slice(range.start, range.end);
-            ret = this.createFrame(artifact, artifact.columns, rows, range.start);
-            this.inlineFrames.set(range.key, ret);
-        }
-        return ret;
-    }
-
-    private dropInlineFrames(id: string) {
-        const prefix = `${id}|`;
-        for (const key of [...this.inlineFrames.keys()]) {
-            if (key.startsWith(prefix)) this.inlineFrames.delete(key);
-        }
-    }
-
-    private async fetchRangeAsync(
+    private startBlock(
         artifact: ChatArtifact,
-        range: ChatDataRange
-    ): Promise<ChatDataFrame> {
-        const {key, start, end} = range,
-            {signal} = this.abortController;
+        request: ChatDataRequest,
+        key: string
+    ): ChatDataBlock {
+        const block: ChatDataBlock = {
+            key,
+            artifactId: artifact.id,
+            request,
+            leases: new Set(),
+            frame: null,
+            isSettled: false,
+            abortController: new AbortController()
+        };
+        this.blocks.set(key, block);
+        void this.loadBlockAsync(artifact, block);
+        return block;
+    }
 
-        this.setLoadState(key, {frame: null, error: null});
+    private async loadBlockAsync(artifact: ChatArtifact, block: ChatDataBlock) {
+        const {request} = block,
+            {signal} = block.abortController,
+            source = this.resolvedSources.get(artifact.id)?.artifact ?? artifact;
         try {
             const loaded = await this.dataSource.loadAsync({
-                    artifactId: artifact.id,
-                    offset: start,
-                    limit: end - start,
-                    signal
-                }),
-                frame = this.createFrame(
-                    artifact,
-                    loaded.columns?.length ? loaded.columns : artifact.columns,
-                    loaded.rows ?? [],
-                    start
-                );
-            if (!signal.aborted) this.setLoadState(key, {frame, error: null});
-            return frame;
+                artifactId: source.id,
+                artifact: source,
+                columns: request.columns,
+                offset: request.offset,
+                limit: request.limit,
+                sortBy: request.sortBy,
+                signal
+            });
+            if (signal.aborted) return;
+            const frame = toLoadedFrame(artifact, source.id, request, loaded);
+            block.isSettled = true;
+            block.frame = frame;
+            block.leases.forEach(it => it.setFrame(frame));
         } catch (e) {
-            if (!signal.aborted) {
-                this.loads.delete(key);
-                this.setLoadState(key, {frame: null, error: e});
-            }
-            throw e;
+            if (signal.aborted) return;
+            // A failed block is dropped, so that the next lease of its request loads again.
+            block.isSettled = true;
+            this.dropBlock(block);
+            block.leases.forEach(it => it.setError(e));
         }
     }
 
-    private createFrame(
-        artifact: ChatArtifact,
-        columns: ChatDataColumn[],
-        rows: PlainObject[],
-        offset: number
-    ): ChatDataFrame {
-        return {
-            columns,
-            rows: rows.map((row, idx) => ({...row, [CHAT_DATA_ROW_ID]: offset + idx})),
-            totalRows: artifact.totalRows
-        };
+    private async resolveRefAsync(
+        key: string,
+        ref: string,
+        message: ChatMessage,
+        abortController: AbortController
+    ) {
+        const {signal} = abortController;
+        try {
+            const resolved = await this.dataSource.resolveAsync({ref, message, signal});
+            if (signal.aborted) return;
+            throwIf(
+                resolved != null && !isChatArtifact(resolved),
+                'resolveAsync() must return a ChatArtifact, with an id, columns and totalRows, ' +
+                    'or null.'
+            );
+            this.setResolution(
+                key,
+                resolved
+                    ? {
+                          state: 'resolved',
+                          messageId: message.id,
+                          messageStatus: message.status,
+                          artifactId: this.addResolved(resolved, message),
+                          error: null
+                      }
+                    : {
+                          state: 'missing',
+                          messageId: message.id,
+                          messageStatus: message.status,
+                          artifactId: null,
+                          error: null
+                      }
+            );
+        } catch (e) {
+            if (signal.aborted) return;
+            this.setResolution(key, {
+                state: 'failed',
+                messageId: message.id,
+                messageStatus: message.status,
+                artifactId: null,
+                error: e
+            });
+        } finally {
+            this.resolveControllers.delete(abortController);
+        }
+    }
+
+    /**
+     * Hold an artifact the data source resolved in a message, under an id of its own that no
+     * announced artifact, no other message and no reference the model writes can take. Returns
+     * that id. A changed artifact under the same id drops the rows leased for it, as `add()` does.
+     */
+    @action
+    private addResolved(resolved: ChatArtifact, message: ChatMessage): string {
+        const id = RESOLVED_ID_PREFIX + JSON.stringify([message.id, resolved.id]),
+            artifact = {...resolved, id},
+            prior = getOwn(this.artifacts, id);
+        this.resolvedSources.set(id, {
+            artifact: resolved,
+            messageId: message.id,
+            messageStatus: message.status
+        });
+        if (prior && isSameArtifact(prior, artifact)) return id;
+        this.artifacts = {...this.artifacts, [id]: artifact};
+        if (prior) this.dropLeasedRows(it => it === id);
+        return id;
+    }
+
+    // The id the app knows an artifact by, for messages.
+    private getAppId(id: string): string {
+        return this.resolvedSources.get(id)?.artifact.id ?? id;
     }
 
     @action
-    private setLoadState(key: string, state: ChatDataLoadState) {
-        this.loadStates = {...this.loadStates, [key]: state};
+    private setResolution(key: string, resolution: ChatDataResolution) {
+        this.resolutions = {...this.resolutions, [key]: resolution};
+    }
+
+    private abortResolves() {
+        this.resolveControllers.forEach(it => it.abort());
+        this.resolveControllers.clear();
+    }
+
+    private release(lease: ChatDataLease) {
+        const block = this.leases.get(lease);
+        this.leases.delete(lease);
+        if (!block) return;
+        block.leases.delete(lease);
+        if (!block.leases.size) this.dropBlock(block);
+    }
+
+    private dropBlock(block: ChatDataBlock) {
+        if (this.blocks.get(block.key) === block) this.blocks.delete(block.key);
+        if (!block.isSettled) block.abortController.abort();
+    }
+
+    /**
+     * Drop the blocks of the artifacts a test picks, and turn their leases stale. An action, and
+     * over a copy of the leases, so that a consumer that leases again as its lease turns stale
+     * never gets its new lease turned stale too.
+     */
+    @action
+    private dropLeasedRows(isDropped: (artifactId: string) => boolean) {
+        [...this.blocks.values()].forEach(block => {
+            if (isDropped(block.artifactId)) this.dropBlock(block);
+        });
+        [...this.leases.keys()].forEach(lease => {
+            if (isDropped(lease.request.artifactId)) {
+                this.leases.set(lease, null);
+                lease.markStale();
+            }
+        });
+    }
+
+    private serveInBrowser(artifact: ChatArtifact, request: ChatDataRequest): ChatDataFrame {
+        const {offset, limit, sortBy} = request,
+            {totalRows} = artifact,
+            // Rows past the row count are not part of the result.
+            inline = (artifact.rows ?? []).slice(0, totalRows),
+            end = offset + limit;
+
+        let rows: PlainObject[];
+        if (limit === 0) {
+            rows = [];
+        } else if (inline.length >= totalRows || (isEmpty(sortBy) && end <= inline.length)) {
+            rows = inline;
+        } else {
+            const complete = this.blocks.get(
+                getBlockKey({
+                    artifactId: artifact.id,
+                    columns: artifact.columns.map(it => it.name),
+                    offset: 0,
+                    limit: totalRows,
+                    sortBy: []
+                })
+            );
+            rows = complete?.frame?.rows;
+        }
+        if (!rows) return null;
+
+        const byName = keyBy(artifact.columns, 'name'),
+            sorted = sortRows(rows, sortBy, field => byName[field].type);
+        return toFrame(artifact, request.columns, sorted.slice(offset, end), offset);
     }
 }
 
 //------------------
 // Implementation
 //------------------
-const DEFAULT_PAGE_SIZE = 100;
+// Starts the registry's id of a resolved artifact. A model never writes a NUL character.
+const RESOLVED_ID_PREFIX = '\u0000resolved:';
 
-/** A handle made ready with its first page of rows. */
-function withFrame(handle: ChatDataHandle, frame: ChatDataFrame): ChatDataHandle {
-    return {...handle, state: 'ready', frame, isComplete: frame.rows.length >= frame.totalRows};
+function toResolutionKey(ref: string, messageId: string): string {
+    return JSON.stringify([messageId, ref]);
 }
 
-interface ChatDataRange {
+/** Rows loaded for one request, shared by every lease of it. */
+interface ChatDataBlock {
     key: string;
-    start: number;
-    end: number;
-    isInline: boolean;
+    artifactId: string;
+    request: ChatDataRequest;
+    leases: Set<ChatDataLease>;
+    frame: ChatDataFrame;
+    isSettled: boolean;
+    abortController: AbortController;
 }
 
-interface ChatDataLoadState {
-    frame: ChatDataFrame;
-    error: unknown;
+function isSameArtifact(a: ChatArtifact, b: ChatArtifact): boolean {
+    return (
+        a === b ||
+        (a.totalRows === b.totalRows &&
+            isEqual(a.columns, b.columns) &&
+            isEqual(a.rows ?? null, b.rows ?? null) &&
+            isEqual(a.metadata ?? null, b.metadata ?? null))
+    );
+}
+
+/** A request checked against its artifact, in the one form its block key reads. */
+function normalizeRequest(
+    artifact: ChatArtifact,
+    appId: string,
+    request: ChatDataRequest
+): ChatDataRequest {
+    const names = artifact.columns.map(it => it.name),
+        checkColumn = (name: string) =>
+            throwIf(!names.includes(name), `Artifact '${appId}' has no column '${name}'.`);
+
+    throwIf(isEmpty(request.columns), 'A data request needs at least one column.');
+    request.columns.forEach(checkColumn);
+    (request.sortBy ?? []).forEach(it => {
+        const [field, dir, ...rest] = it.split('|');
+        throwIf(
+            (dir != null && dir !== 'asc' && dir !== 'desc') || !isEmpty(rest),
+            `Invalid sorter '${it}' - use 'field|asc' or 'field|desc'.`
+        );
+        checkColumn(field);
+    });
+
+    const offset = Math.max(0, request.offset),
+        end = Math.max(offset, Math.min(offset + request.limit, artifact.totalRows));
+    return {
+        artifactId: artifact.id,
+        columns: names.filter(it => request.columns.includes(it)),
+        offset,
+        limit: end - offset,
+        sortBy: normalizeSortBy(request.sortBy ?? [])
+    };
+}
+
+function getBlockKey(request: ChatDataRequest): string {
+    const {artifactId, columns, sortBy, offset, limit} = request;
+    return JSON.stringify([artifactId, columns, sortBy, offset, limit]);
+}
+
+/**
+ * A frame of the requested columns, in the artifact's order, with its row count. Each row's id is
+ * its position in the order of the request.
+ */
+function toFrame(
+    artifact: ChatArtifact,
+    columns: string[],
+    rows: PlainObject[],
+    offset: number
+): ChatDataFrame {
+    return {
+        columns: artifact.columns.filter(it => columns.includes(it.name)),
+        rows: rows.map((row, idx) => ({
+            ...Object.fromEntries(columns.map(it => [it, row[it]])),
+            [CHAT_DATA_ROW_ID]: offset + idx
+        })),
+        totalRows: artifact.totalRows
+    };
+}
+
+/** A frame from the data source, checked against its request. `id` names the artifact. */
+function toLoadedFrame(
+    artifact: ChatArtifact,
+    id: string,
+    request: ChatDataRequest,
+    loaded: ChatDataFrame
+): ChatDataFrame {
+    const rows = loaded?.rows ?? [],
+        returned = new Set((loaded?.columns ?? []).map(it => it.name));
+    throwIf(
+        rows.length !== request.limit,
+        `The data source returned ${rows.length} rows of '${id}', not the ` +
+            `${request.limit} requested. The result may have changed.`
+    );
+    request.columns.forEach(it =>
+        throwIf(!returned.has(it), `The data source returned no column '${it}' of '${id}'.`)
+    );
+    return toFrame(artifact, request.columns, rows, request.offset);
 }

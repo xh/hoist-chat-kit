@@ -97,6 +97,15 @@ export interface ChatKitDefaults {
      * announcer already reads a reply's progress. Default null.
      */
     workingCue: (context: ChatWorkingCueContext) => ReactNode;
+
+    /**
+     * True if the app's data source sorts - set it to match `ChatDataSource.sorts`. The table and
+     * chart specs by reference then tell the model that a result over their row limit may take a
+     * sort. The catalog cannot see the source, which each chat holds, so this tells its prompt
+     * which views a large result allows. The catalog writes it into its prompt once, as it is
+     * built, so set it first. A spec's own `sourceSorts` overrides it. Default false.
+     */
+    sourceSorts: boolean;
 }
 
 /** Passed to `ChatKit.defaults.workingCue`. */
@@ -154,7 +163,8 @@ export class ChatKit {
             toggleSidebar: null
         },
         markdownTableMaxRows: 100,
-        workingCue: null
+        workingCue: null,
+        sourceSorts: false
     };
 
     /**

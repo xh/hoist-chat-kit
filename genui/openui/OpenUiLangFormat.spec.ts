@@ -359,6 +359,7 @@ describe('openUiLangFormat', () => {
             root: 'Stack',
             schema: expect.objectContaining({$defs: expect.any(Object)}),
             components: expect.objectContaining({StatCardStrip: expect.any(Object)}),
+            types: {NumberFormat: expect.stringContaining('"thousands"')},
             prompt: expect.stringContaining('## Syntax Rules')
         });
     });
@@ -385,6 +386,112 @@ describe('openUiLangFormat', () => {
                 'items in any list.\n- The rows argument of Points holds at most 5000 items.'
         );
         expect(createCatalog().toPrompt()).not.toContain('argument of');
+    });
+
+    it('renders a program that calls components by their aliases, and keeps each alias out of the prompt', () => {
+        const catalog = createCatalog({
+                componentAliases: {TextContent: 'markdown', Kpis: 'statCardStrip'}
+            }),
+            program = [
+                'root = Stack([lead, rev], "column", "medium")',
+                'lead = TextContent("Q3 at a glance.")',
+                'rev = Kpis([{label: "Revenue", value: 1250000}])'
+            ].join('\n'),
+            [segment] = catalog.parseText(program, {messageId: 'm1', partId: 'p1'});
+
+        expect(segment).toMatchObject({openui: {errors: []}});
+        expectDocument(segment).toMatchObject({
+            elements: {
+                root: {component: 'stack', children: ['lead', 'rev']},
+                lead: {component: 'markdown', props: {text: 'Q3 at a glance.'}},
+                rev: {
+                    component: 'statCardStrip',
+                    props: {cards: [{label: 'Revenue', value: 1250000}]}
+                }
+            }
+        });
+        const part: ChatTextPart = {type: 'text', id: 'p1', text: program, state: 'done'};
+        expect(
+            countTiles(
+                markup(catalog.renderSegment(segment, {chatModel: null, messageId: 'm1', part}))
+            )
+        ).toBe(1);
+
+        const prompt = catalog.toPrompt();
+        expect(prompt).not.toContain('TextContent');
+        expect(prompt).not.toContain('Kpis');
+
+        // A document writes back with the component's own name.
+        const library = toOpenUiLibrary(catalog, {root: 'stack'}),
+            doc = (segment as any).document;
+        expect(formatOpenUiProgram(catalog, library, doc)).toContain('lead = Markdown(');
+    });
+
+    it('renders a component hidden from the model, and keeps it out of the prompt and the export', () => {
+        const catalog = new ChatUiCatalog({
+                components: [
+                    chatUiStackSpec(),
+                    chatUiMarkdownSpec(),
+                    {
+                        ...chatUiStatCardStripSpec(),
+                        sendToModel: false,
+                        rowProps: [{name: 'cards', maxInlineRows: 20}]
+                    }
+                ],
+                textFormats: [
+                    openUiLangFormat({root: 'stack', componentAliases: {Kpis: 'statCardStrip'}})
+                ],
+                modes: ['openui']
+            }),
+            program = `${PROGRAM}\nmore = Kpis([{label: "Cost", value: 4}])`.replace(
+                '[lead, rev, mar]',
+                '[lead, rev, mar, more]'
+            ),
+            [segment] = catalog.parseText(program, {messageId: 'm1', partId: 'p1'});
+
+        // The model sees no trace of it.
+        expect(createCatalog().toPrompt()).toContain('StatCardStrip');
+        const prompt = catalog.toPrompt();
+        expect(prompt).not.toMatch(/StatCardStrip|Kpis|cards/);
+        expect(prompt).toContain('Markdown(');
+        const {schema, ...served} = catalog.toExport().formats.openui;
+        expect(JSON.stringify(served)).not.toMatch(/StatCardStrip|Kpis/);
+        expect(schema.$defs).toHaveProperty('StatCardStrip');
+        expect(schema.$defs).toHaveProperty('Kpis');
+
+        // A stored reply still renders it, by its own name and its alias.
+        expect(segment).toMatchObject({openui: {errors: []}});
+        const part: ChatTextPart = {type: 'text', id: 'p1', text: program, state: 'done'};
+        expect(
+            countTiles(
+                markup(catalog.renderSegment(segment, {chatModel: null, messageId: 'm1', part}))
+            )
+        ).toBe(3);
+
+        // A document writes back with the component's own name.
+        const library = toOpenUiLibrary(catalog, {root: 'stack'});
+        expect(formatOpenUiProgram(catalog, library, (segment as any).document)).toContain(
+            'rev = StatCardStrip('
+        );
+    });
+
+    it('reads a bare program that opens with an alias as a program', () => {
+        const catalog = createCatalog({componentAliases: {TextContent: 'markdown'}}),
+            text = 'lead = TextContent("Hi")\nroot = Stack([lead])',
+            parse = (it: string, isStreaming = false) => catalog.parseText(it, {isStreaming});
+
+        expect(parse(text)).toMatchObject([{type: 'document'}]);
+        expect(parse('lead = TextCon', true)).toEqual([
+            {type: 'placeholder', component: null, source: 'lead = TextCon'}
+        ]);
+    });
+
+    it('changes the catalog version with its aliases', () => {
+        const plain = createCatalog().version,
+            aliased = createCatalog({componentAliases: {TextContent: 'markdown'}}).version;
+
+        expect(aliased).not.toBe(plain);
+        expect(createCatalog({componentAliases: {TextContent: 'markdown'}}).version).toBe(aliased);
     });
 
     it('writes a document as a program that parses back to the same document', () => {
