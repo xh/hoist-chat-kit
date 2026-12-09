@@ -89,8 +89,8 @@
   }
 
   &__title {
-    font-size: var(--xh-font-size-large);
-    font-weight: 600;
+    font-size: var(--xh-title-font-size);
+    font-weight: var(--xh-title-font-weight);
     min-width: 0;
     overflow: hidden;
     text-overflow: ellipsis;

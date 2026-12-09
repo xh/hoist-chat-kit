@@ -7,8 +7,12 @@ import {
     type CategoryChartType,
     type CategorySeriesType,
     type ChartColor,
+    type ChartDashStyle,
+    type ChartLegendSpec,
+    type ChartTooltipSpec,
     type ValueLineSpec
 } from '@xh/hoist/cmp/chart';
+// Hoist preview APIs, used by design - see D141 in DECISIONS.md.
 import type {CategoryChartSpec} from '@xh/hoist/cmp/chart/impl/CategoryChartSpec';
 import {
     CATEGORY_CHART_TYPES,
@@ -18,13 +22,14 @@ import {div} from '@xh/hoist/cmp/layout';
 import {hoistCmp, type PlainObject, useLocalModel, uses} from '@xh/hoist/core';
 import {Icon} from '@xh/hoist/icon';
 import {action} from '@xh/hoist/mobx';
+import type {FormatRef} from '@xh/hoist/format';
 import type {ChatCategoryChartRequest} from '../../../core';
 import {
-    CHAT_DATA_VIEW_PROPERTIES,
+    chatDataViewProperties,
+    chatUiFormatSchema,
     type ChatDataColumn,
     type ChatDataFilter,
     type ChatDataFrame,
-    type ChatDataUnits,
     type ChatUiComponentSpec
 } from '../../../genui';
 import {
@@ -32,6 +37,8 @@ import {
     findCategoryDataProblems,
     findCategoryRowProblems,
     getCategoryChartNoun,
+    getCategoryKitDefaults,
+    getUniformSeriesType,
     getCategoryStoreTypes,
     getCategoryFrameFields,
     toCategoryChartSpec,
@@ -44,23 +51,31 @@ import {
     ChatUiChartCardModel,
     type ChatUiChartCardProps,
     chartCardFrame,
-    getChartAriaLabel
+    getChartAriaLabel,
+    useChartCardLoad
 } from './impl/ChatUiChartCard';
+import {CHAT_UI_CHART_DEFAULTS} from './impl/ChatUiDefaults';
+import {wholeChartRule} from './impl/ChatUiViewRule';
 import {
-    CHART_AXIS_FORMAT_PROPERTIES,
     CHART_COLOR_SCHEMA,
+    CHART_DASH_SCHEMA,
     CHART_FIELD_SCHEMA,
     CHART_ID_SCHEMA,
     CHART_LABEL_SCHEMA,
+    CHART_LEGEND_SCHEMA,
     CHART_SERIES_DESCRIPTION,
-    CHART_UNITS_SCHEMA,
+    CHART_SERIES_DISPLAY_PROPERTIES,
+    CHART_TOOLTIP_SCHEMA,
     CHART_VALUE_LINES_SCHEMA,
     CHART_DATA_SCHEMA,
-    type ChatUiChartAxisFormatProps,
-    type ChatUiChartFrameFields
+    chartAxisProperties,
+    chartSeriesFormatSchema,
+    type ChatUiChartFrameFields,
+    getOfferedSeriesTypes
 } from './impl/ChatUiChartRows';
 import {expandDialog} from './impl/ChatUiExpand';
-import type {ChatUiSpecOptions} from './Types';
+import {resolveChartConfig} from './impl/ChatUiChartConfig';
+import type {ChatUiChartConfig, ChatUiSpecOptions, ChatUiValueColors} from './Types';
 import './ChatUiChart.scss';
 
 /** A series of a {@link ChatUiCategoryChart}, as written by the model. */
@@ -77,19 +92,41 @@ export interface ChatUiCategorySeries {
     color?: ChartColor;
     /** `sign` to color values at or above zero positive, and those below negative, as for P&L. */
     colorBy?: 'sign';
+    /**
+     * How the values display in tooltips: a Hoist number format reference. Default the format of
+     * its axis, else the format of its column.
+     */
+    format?: FormatRef;
     /** A waterfall's boolean column that marks a total row: the sum of every value before it. */
     sumField?: string;
     /** A waterfall's boolean column that marks a subtotal row: the sum since the last one. */
     intermediateSumField?: string;
+    /** Unique id, for another series' `linkedTo`. Default the field, and its `splitBy` if any. */
+    id?: string;
+    /** Line width in pixels, for line, spline and area series. */
+    lineWidth?: number;
+    dashStyle?: ChartDashStyle;
+    /** True to hide the series until the user shows it. */
+    hidden?: boolean;
+    /** Id of a series to show and hide with. This series has no legend item of its own. */
+    linkedTo?: string;
 }
 
 /** A value axis of a {@link ChatUiCategoryChart}, as written by the model. */
-export interface ChatUiCategoryAxis extends ChatUiChartAxisFormatProps {
+export interface ChatUiCategoryAxis {
     id: string;
     side?: 'left' | 'right';
     title?: string;
+
+    /**
+     * How the axis and its series show their values: a Hoist number format reference, such as
+     * `{name: 'millions', label: true}`. Default the format of its first series, else `number`.
+     */
+    format?: FormatRef;
+
     min?: number;
     max?: number;
+    type?: 'linear' | 'logarithmic';
 }
 
 /** Props of a {@link ChatUiCategoryChart}, as written by the model - in this order. */
@@ -122,22 +159,82 @@ export interface ChatUiCategoryChartSpecProps {
     filter?: ChatDataFilter[];
 
     /**
-     * The unit of every value axis that is not `percent`, unless the axis sets its own. Default
-     * `none`.
+     * How a category column of dates displays, on the axis and in tooltips: a Hoist date format
+     * reference, such as `{name: 'date', fmt: 'MMM YYYY'}`. Dates that show the same label share
+     * one category. Default the format of the category column, else the ISO date.
      */
-    units?: ChatDataUnits;
+    categoryFormat?: FormatRef;
+
+    /** Subtitle, shown in the chart under the title. */
+    subtitle?: string;
+
+    /** Title of the category axis. Default none, as the labels name the categories. */
+    categoryTitle?: string;
+
+    /** The legend, as Hoist's. */
+    legend?: ChartLegendSpec;
+
+    /** The tooltip, as Hoist's. */
+    tooltip?: ChartTooltipSpec;
+
+    /** False to hide the chart type switch of the expanded chart. Default true. */
+    showTypeSwitch?: boolean;
+
+    /** False to hide the stacking switch of the expanded chart. Default true. */
+    showStackingSwitch?: boolean;
 }
 
 /** Options for {@link chatUiCategoryChartSpec}. */
 export interface ChatUiCategoryChartSpecOptions extends ChatUiSpecOptions {
     /**
-     * Most rows the chart takes - inline, or from an artifact. A larger artifact shows a notice,
-     * with the table to open instead. Default 5,000.
+     * Most rows the chart takes inline: rows the model writes, or the result of a `Query()`. Rows
+     * written out stop at the catalog's `limits.maxInlineRows` if lower. A chart by reference
+     * loads up to `ChatUiChart.defaults.maxRows` instead. Default 5,000.
      */
     maxRows?: number;
 
     /** Most series the model may declare. A split series counts once. Default 8. */
     maxSeries?: number;
+
+    /**
+     * Series types the model may use, as a series' `type` and as the chart's. The chart's `type`
+     * also takes `bar` and `pie`. Default the types that the page's Highcharts can draw:
+     * `waterfall` only with the `highcharts-more` module. With no Highcharts installed, as in a
+     * build script, every type. Set it where the app installs only some modules, so that the
+     * browser and a catalog export agree. It must list at least one type, else the spec throws.
+     * Without `column`, the chart's default type is the first type listed.
+     */
+    seriesTypes?: CategorySeriesType[];
+
+    /**
+     * Colors of the values of columns, by column and then value, for this spec's charts. Replaces
+     * `ChatUiChart.defaults.valueColors`. Pass `{}` for none.
+     */
+    valueColors?: ChatUiValueColors;
+
+    /**
+     * Most series one split series draws, for this spec's charts. Replaces
+     * `ChatUiChart.defaults.splitLimit`.
+     */
+    splitLimit?: number;
+
+    /**
+     * Config for this spec's Hoist `CategoryChartModel`s, in the card and expanded. Replaces
+     * `ChatUiChart.defaults.categoryChartConfig` - see `timeSeriesChartConfig` there.
+     */
+    chartConfig?: ChatUiChartConfig<CategoryChartConfig>;
+
+    /**
+     * True to show the chart type switch of the expanded chart. The model's `showTypeSwitch`
+     * wins. Default `ChatUiChart.defaults.showTypeSwitch`.
+     */
+    showTypeSwitch?: boolean;
+
+    /**
+     * True to show the stacking switch of the expanded chart. The model's `showStackingSwitch`
+     * wins. Default `ChatUiChart.defaults.showStackingSwitch`.
+     */
+    showStackingSwitch?: boolean;
 
     /**
      * Height of the chart body, in pixels. Default the `--xh-chat-chart-height` CSS variable: 220
@@ -155,30 +252,50 @@ export interface ChatUiCategoryChartSpecOptions extends ChatUiSpecOptions {
  * total and subtotal rows of a waterfall.
  *
  * Categories show in the order of the rows. Expand opens the full chart in the chat's side panel
- * or a dialog, with a switch for the types that fit its series and one for the stacking. `type`
- * and `stacking` are state props: the switches write them back, and an OpenUI `$variable` can
- * drive either.
+ * or a dialog, by default with a switch for the types that fit its series and one for the
+ * stacking. The model can hide either, and the app sets its own defaults with `chartConfig`.
+ * `type` and `stacking` are state props: the switches write them back, and an OpenUI `$variable`
+ * can drive either.
  *
  * A waterfall needs the Highcharts `highcharts-more` module, installed by the app - see Hoist's
- * `cmp/chart` README. Without it, a waterfall shows Hoist's error placeholder.
+ * `cmp/chart` README. Without it, a waterfall shows Hoist's error placeholder, so the spec offers
+ * `waterfall` only where Highcharts has the module, or as `seriesTypes` allows.
  *
- * The model's tool is `show_categoryChart`, unless renamed with `name`.
+ * The model's tool is `show_category_chart`, or `show_<name>` with a `name` of your own.
  */
 export function chatUiCategoryChartSpec(
     opts: ChatUiCategoryChartSpecOptions = {}
 ): ChatUiComponentSpec<ChatUiCategoryChartSpecProps> {
     const {
-        name = 'categoryChart',
-        description = DESCRIPTION,
-        maxRows = 5_000,
-        maxSeries = 8,
-        height = null
-    } = opts;
+            name = 'categoryChart',
+            maxRows = 5_000,
+            maxSeries = 8,
+            height = null,
+            valueColors,
+            splitLimit,
+            chartConfig,
+            showTypeSwitch,
+            showStackingSwitch
+        } = opts,
+        seriesTypes = getOfferedSeriesTypes(
+            CATEGORY_SERIES_TYPES,
+            opts.seriesTypes,
+            'chatUiCategoryChartSpec'
+        ),
+        hasWaterfall = seriesTypes.includes('waterfall'),
+        // Column where allowed, as it comes first, else the first type allowed.
+        defaultType = seriesTypes[0],
+        description = opts.description ?? getDescription(hasWaterfall);
 
     return {
         name,
+        toolName: name === 'categoryChart' ? 'show_category_chart' : null,
         kitComponent: 'categoryChart',
-        description,
+        // Getters, as the grid's are. The load and the checks read the limit live. The catalog
+        // reads the description once, as it is built, so the prompt states the limit set then.
+        get description() {
+            return `${description.trim()} ${wholeChartRule(CHAT_UI_CHART_DEFAULTS.maxRows)}`;
+        },
         props: {
             type: 'object',
             required: ['data', 'categoryField', 'series'],
@@ -195,15 +312,20 @@ export function chatUiCategoryChartSpec(
                     maxItems: maxSeries,
                     description:
                         CHART_SERIES_DESCRIPTION +
-                        ' A type and axis make a combo, such as a line on a right axis. ' +
-                        'sumField, intermediateSumField: boolean columns that mark waterfall ' +
-                        'totals and subtotals.',
-                    items: {anyOf: [CHART_FIELD_SCHEMA, SERIES_SCHEMA]}
+                        ' A type and axis make a combo, such as a line on a right axis.' +
+                        (hasWaterfall
+                            ? ' sumField, intermediateSumField: boolean columns that mark ' +
+                              'waterfall totals and subtotals.'
+                            : ''),
+                    items: {anyOf: [CHART_FIELD_SCHEMA, seriesSchema(seriesTypes)]}
                 },
                 title: {type: 'string', maxLength: 120, description: 'Short title.'},
                 type: {
-                    enum: [...CATEGORY_CHART_TYPES],
-                    description: '"bar" is horizontal. "pie" takes one series. Default "column".'
+                    // Bar and pie are no series type, and need no module.
+                    enum: CATEGORY_CHART_TYPES.filter(
+                        it => !isSeriesType(it) || seriesTypes.includes(it)
+                    ),
+                    description: `"bar" is horizontal. "pie" takes one series. Default "${defaultType}".`
                 },
                 stacking: {
                     enum: ['normal', 'percent'],
@@ -222,30 +344,85 @@ export function chatUiCategoryChartSpec(
                         properties: {
                             id: CHART_ID_SCHEMA,
                             side: {enum: ['left', 'right']},
-                            ...CHART_AXIS_FORMAT_PROPERTIES
+                            ...chartAxisProperties(),
+                            type: {enum: ['linear', 'logarithmic']}
                         }
                     }
                 },
                 valueLines: CHART_VALUE_LINES_SCHEMA,
-                filter: CHAT_DATA_VIEW_PROPERTIES.filter,
-                units: CHART_UNITS_SCHEMA
+                filter: chatDataViewProperties().filter,
+                categoryFormat: chatUiFormatSchema({
+                    type: 'date',
+                    description:
+                        'Date format of a category column of dates. Dates with the same label ' +
+                        'share a category. Default the format of the column.'
+                }),
+                subtitle: {
+                    type: 'string',
+                    maxLength: 160,
+                    description: 'Short subtitle, shown in the chart under the title.'
+                },
+                categoryTitle: {
+                    ...CHART_LABEL_SCHEMA,
+                    description: 'Title of the category axis. Default none.'
+                },
+                legend: CHART_LEGEND_SCHEMA,
+                tooltip: CHART_TOOLTIP_SCHEMA,
+                showTypeSwitch: {
+                    type: 'boolean',
+                    description: 'False to hide the chart type switch when expanded.'
+                },
+                showStackingSwitch: {
+                    type: 'boolean',
+                    description: 'False to hide the stacking switch when expanded.'
+                }
             }
         },
-        dataProps: [{name: 'data', pageSize: maxRows, maxRows}],
+        get dataProps() {
+            return [
+                {name: 'data', consumer: 'chart' as const, maxRows: CHAT_UI_CHART_DEFAULTS.maxRows}
+            ];
+        },
         rowProps: [{name: 'data', maxInlineRows: maxRows}],
         stateProps: ['type', 'stacking'],
         validate: validateCategoryChartProps,
-        render: ({data, ...props}, {isPartial, isLoading, data: handles, artifacts, setProp}) =>
-            chatUiCategoryChart({
+        render: ({data, ...props}, context) => {
+            const {isPartial, isLoading, artifacts, setProp} = context,
+                load = useChartCardLoad(
+                    context,
+                    data,
+                    props.filter,
+                    getCategoryFrameFields(props).fields
+                );
+            return chatUiCategoryChart({
                 ...props,
+                type:
+                    props.type ??
+                    getUniformSeriesType(props.series) ??
+                    toChartType(
+                        resolveChartConfig(
+                            'category',
+                            chartConfig,
+                            'card',
+                            omit(props, STATE_PROPS)
+                        ).spec.type
+                    ) ??
+                    defaultType,
+                showTypeSwitch: props.showTypeSwitch ?? showTypeSwitch,
+                showStackingSwitch: props.showStackingSwitch ?? showStackingSwitch,
                 rows: isArray(data) ? data : null,
-                dataHandle: handles.data ?? null,
+                load,
                 registry: artifacts,
+                maxRows: CHAT_UI_CHART_DEFAULTS.maxRows,
+                valueColors,
+                splitLimit,
+                chartConfig,
                 isPartial,
                 isLoading,
                 height,
                 onPropChange: setProp
-            }),
+            });
+        },
         example: {
             data: 'pnl-1',
             categoryField: 'sector',
@@ -280,6 +457,8 @@ export const [ChatUiCategoryChart, chatUiCategoryChart] =
         render({className, title, height}) {
             const impl = useLocalModel(ChatUiCategoryChartLocalModel);
             return div({
+                // A chart by reference loads once this element first scrolls into view.
+                ref: impl.props.load?.ref,
                 // The chart card's own classes, for its body and plot.
                 className: `${className} xh-chat-ui-chart`,
                 children: [cardFrame(impl, title, height), expandDialog(impl)]
@@ -290,39 +469,69 @@ export const [ChatUiCategoryChart, chatUiCategoryChart] =
 //------------------
 // Implementation
 //------------------
-const DESCRIPTION =
-    'Values across named categories, such as P&L by sector or exposure by fund: columns, ' +
-    'bars, lines, areas, a pie or a waterfall. The right choice for data from a tool or ' +
-    'query result. Values over dates belong in a time series chart. Name the category column ' +
-    'in `categoryField`, and a numeric column per series.';
+// The default description. It names a waterfall only where the page can draw one.
+function getDescription(hasWaterfall: boolean): string {
+    const types = hasWaterfall
+        ? 'columns, bars, lines, areas, a pie or a waterfall'
+        : 'columns, bars, lines, areas or a pie';
+    return (
+        `Values across named categories, such as P&L by sector or exposure by fund: ${types}. ` +
+        'The right choice for data from a tool or query result. Values over dates belong in a ' +
+        'time series chart. Name the category column in `categoryField`, and a numeric column ' +
+        'per series.'
+    );
+}
 
-// The card's own options, to leave the plot room in a short card: long category names cut short
-// when the axis turns them, and a legend close to the plot. Not part of the model's props.
-const CARD_HIGHCHARTS_CONFIG = {
-    xAxis: {labels: {style: {width: '80px', textOverflow: 'ellipsis'}}},
-    legend: {margin: 4, padding: 4}
-};
+// The props the user changes, from the expanded chart.
+const STATE_PROPS = ['type', 'stacking'];
 
-const SERIES_SCHEMA = {
-    type: 'object',
-    required: ['field'],
-    additionalProperties: false,
-    properties: {
-        field: CHART_FIELD_SCHEMA,
-        name: CHART_LABEL_SCHEMA,
-        type: {enum: [...CATEGORY_SERIES_TYPES]},
-        splitBy: CHART_FIELD_SCHEMA,
-        axis: CHART_ID_SCHEMA,
-        color: CHART_COLOR_SCHEMA,
-        colorBy: {enum: ['sign']},
-        sumField: CHART_FIELD_SCHEMA,
-        intermediateSumField: CHART_FIELD_SCHEMA
-    }
-};
+function isSeriesType(type: string): type is CategorySeriesType {
+    return (CATEGORY_SERIES_TYPES as readonly string[]).includes(type);
+}
+
+// A series as an object. Its format takes the format names registered when this runs.
+function seriesSchema(types: CategorySeriesType[]): PlainObject {
+    return {
+        type: 'object',
+        required: ['field'],
+        additionalProperties: false,
+        properties: {
+            field: CHART_FIELD_SCHEMA,
+            name: CHART_LABEL_SCHEMA,
+            type: {enum: types},
+            splitBy: CHART_FIELD_SCHEMA,
+            axis: CHART_ID_SCHEMA,
+            color: CHART_COLOR_SCHEMA,
+            colorBy: {enum: ['sign']},
+            format: chartSeriesFormatSchema(),
+            sumField: CHART_FIELD_SCHEMA,
+            intermediateSumField: CHART_FIELD_SCHEMA,
+            dashStyle: CHART_DASH_SCHEMA,
+            ...CHART_SERIES_DISPLAY_PROPERTIES
+        }
+    };
+}
 
 class ChatUiCategoryChartLocalModel extends ChatUiChartCardModel<CategoryChartModel> {
     override get props(): ChatUiCategoryChartProps {
         return this.componentProps as ChatUiCategoryChartProps;
+    }
+
+    protected override get chartKind() {
+        return 'category' as const;
+    }
+
+    protected override get stateProps(): string[] {
+        return STATE_PROPS;
+    }
+
+    /**
+     * The stacking the card shows. An undefined prop is unset, and takes the app's config. Any
+     * other value is set, by the model or the user, so a stacking set to none stays none.
+     */
+    get stacking(): ChatUiCategoryStacking {
+        const {stacking} = this.props;
+        return toStacking(stacking === undefined ? this.chartConfig.spec.stacking : stacking);
     }
 
     /** Open the full chart in the side panel, or a dialog. */
@@ -333,8 +542,17 @@ class ChatUiCategoryChartLocalModel extends ChatUiChartCardModel<CategoryChartMo
         const request: ChatCategoryChartRequest = {
             type: 'categoryChart',
             ...target,
-            props: omit(props, CHART_CARD_PROPS),
+            // The type and stacking as the card shows them, from the props or the app's config.
+            props: {
+                ...omit(props, CHART_CARD_PROPS),
+                type: chartModel.type,
+                stacking: chartModel.stacking
+            },
             title: props.title,
+            maxRows: props.maxRows,
+            valueColors: this.valueColors,
+            splitLimit: this.splitLimit,
+            chartConfig: props.chartConfig,
             onStateChange: ({type, stacking}) => this.applyState(type, stacking)
         };
         this.expand(request, opener);
@@ -355,12 +573,20 @@ class ChatUiCategoryChartLocalModel extends ChatUiChartCardModel<CategoryChartMo
         return findCategoryRowProblems(this.props, frame);
     }
 
-    protected override toSpec(): CategoryChartSpec {
-        return toCategoryChartSpec(omit(this.props, CHART_CARD_PROPS));
+    protected override toSpec(frame: ChatDataFrame): CategoryChartSpec {
+        return toCategoryChartSpec(omit(this.props, CHART_CARD_PROPS), {
+            frame,
+            valueColors: this.valueColors,
+            splitLimit: this.splitLimit
+        });
+    }
+
+    protected override getKitDefaults(): PlainObject {
+        return getCategoryKitDefaults('card');
     }
 
     protected override withState(spec: CategoryChartSpec): CategoryChartSpec {
-        return {...spec, highchartsConfig: CARD_HIGHCHARTS_CONFIG};
+        return {...spec, stacking: this.stacking};
     }
 
     protected override getStoreTypes(frame: ChatDataFrame): Record<string, string> {
@@ -377,20 +603,26 @@ class ChatUiCategoryChartLocalModel extends ChatUiChartCardModel<CategoryChartMo
     private applyState(type: string, stacking: string) {
         const {chartModel, props} = this,
             {onPropChange} = props;
-        chartModel?.setSpec(
-            this.withState(
-                toCategoryChartSpec({
-                    ...omit(props, CHART_CARD_PROPS),
-                    type,
-                    stacking
-                } as PlainObject)
-            )
-        );
+        // The user's stacking wins over the app's config, also when it is none. It is written
+        // back where it differs from what the card showed, so none stays none over the config.
+        const shown = this.stacking,
+            picked = toStacking(stacking);
+        chartModel?.setSpec({
+            ...this.withConfig(
+                toCategoryChartSpec(
+                    {...omit(props, CHART_CARD_PROPS), type, stacking} as PlainObject,
+                    {
+                        frame: this.chartInput?.frame,
+                        valueColors: this.valueColors,
+                        splitLimit: this.splitLimit
+                    }
+                )
+            ),
+            stacking: picked
+        });
         if (!onPropChange) return;
         if (toChartType(props.type) !== toChartType(type)) onPropChange('type', type);
-        if (toStacking(props.stacking) !== toStacking(stacking)) {
-            onPropChange('stacking', toStacking(stacking));
-        }
+        if (shown !== picked) onPropChange('stacking', picked);
     }
 }
 

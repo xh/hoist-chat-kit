@@ -3,18 +3,34 @@ import {
     find,
     isArray,
     isEmpty,
+    isFinite,
     isNil,
     isPlainObject,
     isString,
     omit,
-    omitBy
+    omitBy,
+    uniq,
+    without
 } from 'lodash';
 import type {PlainObject} from '@xh/hoist/core';
-import type {CategoryChartType, CategorySeriesSpec, ValueAxisSpec} from '@xh/hoist/cmp/chart';
+import type {
+    CategoryChartType,
+    CategorySeriesSpec,
+    CategorySeriesType,
+    ValueAxisSpec
+} from '@xh/hoist/cmp/chart';
+// Hoist preview APIs, used by design - see D141 in DECISIONS.md.
 import {
     type CategoryChartSpec,
     validateCategoryChartSpec
 } from '@xh/hoist/cmp/chart/impl/CategoryChartSpec';
+import {
+    categoryLabeler,
+    resolveCategoryAxes,
+    resolveCategorySeriesLayout
+} from '@xh/hoist/cmp/chart/impl/CategoryOptions';
+import type {FormatRef} from '@xh/hoist/format';
+import {toValidFormat} from '../../../../genui/impl/formatSupport';
 import {CATEGORY_CHART_TYPES} from '@xh/hoist/cmp/chart/impl/CategorySpecSupport';
 import type {ChatDataColumn, ChatDataFrame} from '../../../../genui';
 import type {ChatUiCategoryChartSpecProps, ChatUiCategorySeries} from '../ChatUiCategoryChart';
@@ -24,14 +40,17 @@ import {
     findInlineRowsProblem,
     findRepeatedKeyProblems,
     getChartFrameFields,
+    getColumnFormat,
     getSeriesColumnChecks,
-    isScaled,
+    getValueColors,
     TIME_TYPES,
-    toAxisFormatRef,
     toChartSeriesSpecs,
     toCheckFields,
-    toFormatRef
+    withColumnFormats,
+    toModelLegend,
+    withSplitSettings
 } from './ChatUiChartRows';
+import type {ChatUiValueColors} from '../Types';
 
 /** The stacking of a category chart. */
 export type ChatUiCategoryStacking = 'normal' | 'percent';
@@ -41,6 +60,46 @@ export function toChartType(type: unknown): CategoryChartType {
     return CATEGORY_CHART_TYPES.includes(type as CategoryChartType)
         ? (type as CategoryChartType)
         : null;
+}
+
+/**
+ * The type that every series sets, if they all set the same valid one, else null. Such a type is the
+ * chart's own: a model often repeats the chart's type on each series. The chart takes it, and the
+ * series drop it, so that a change of the chart's type, as from the expanded chart's switch,
+ * changes every series.
+ * @internal
+ */
+export function getUniformSeriesType(series: unknown): CategorySeriesType {
+    const types = (isArray(series) ? series : []).map(it =>
+        isPlainObject(it) ? ((it as PlainObject).type ?? null) : null
+    );
+    // Only a valid chart type, so that a series never drops a type the chart cannot take.
+    const ret = types.length && types.every(it => it === types[0]) ? toChartType(types[0]) : null;
+    return ret as CategorySeriesType;
+}
+
+/**
+ * True if the series set different types, or some set a type and others none: a combo, such as
+ * columns with a line. A change of the chart's type then changes only the series with no type.
+ * @internal
+ */
+export function hasMixedSeriesTypes(series: unknown): boolean {
+    const list = isArray(series) ? series : [];
+    return (
+        !getUniformSeriesType(list) &&
+        list.some(it => isPlainObject(it) && (it as PlainObject).type != null)
+    );
+}
+
+/**
+ * The chart's type: its `type` prop, else the type that every series sets. Null for neither, and
+ * for a bound value that is not a type.
+ * @internal
+ */
+export function getCategoryChartType(
+    props: Partial<ChatUiCategoryChartSpecProps>
+): CategoryChartType {
+    return toChartType(props.type) ?? toChartType(getUniformSeriesType(props.series));
 }
 
 /** The stacking of a prop, or null for none - as a bound prop may hold any value. @internal */
@@ -59,34 +118,107 @@ export function toCategorySeriesSpecs(
     series: ChatUiCategoryChartSpecProps['series'],
     chartType: CategoryChartType = null
 ): CategorySeriesSpec[] {
-    return toChartSeriesSpecs<CategorySeriesSpec>(series, SERIES_KEYS).map(it =>
+    // A type that every series sets is the chart's own - see `getUniformSeriesType()`.
+    const keys = getUniformSeriesType(series) ? without(SERIES_KEYS, 'type') : SERIES_KEYS;
+    return toChartSeriesSpecs<CategorySeriesSpec>(series, keys).map(it =>
         isWaterfall(it, chartType) ? it : (omit(it, SUM_KEYS) as CategorySeriesSpec)
     );
 }
 
 /**
  * The Hoist definition of a category chart from its props. A bound `type` or `stacking` that is
- * not valid is none. The category axis has no title, as its labels name the categories, and a
- * card has little height to spare.
+ * not valid is none. It holds only what the props set - see `getCategoryKitDefaults()`.
+ *
+ * With the rows it draws, a series with no format, on an axis with none, takes its column's
+ * format. A category column of dates takes its column's date format, if that keeps each date a
+ * category of its own: Hoist keys a category on its label.
+ *
+ * A series split by a column of `valueColors` takes its colors. So do the slices of a pie, and the
+ * columns of a chart with one column series, by its category column.
  * @internal
  */
 export function toCategoryChartSpec(
-    props: Partial<ChatUiCategoryChartSpecProps>
+    props: Partial<ChatUiCategoryChartSpecProps>,
+    opts: {frame?: ChatDataFrame; valueColors?: ChatUiValueColors; splitLimit?: number} = {}
 ): CategoryChartSpec {
-    const {categoryField, series, valueLines} = props,
-        type = toChartType(props.type);
+    const ret = toBaseCategoryChartSpec(props, getCategoryChartType(props), opts);
+    return opts.frame ? withCategoryColumnFormats(ret, opts.frame) : ret;
+}
+
+// The spec with the formats of the columns, where it sets none - see `toCategoryChartSpec()`.
+function withCategoryColumnFormats(
+    spec: CategoryChartSpec,
+    frame: ChatDataFrame
+): CategoryChartSpec {
+    const {columns} = frame,
+        axes = resolveCategoryAxes(spec),
+        getAxisFormat = (series: CategorySeriesSpec) => {
+            const {axis} = resolveCategorySeriesLayout(series, spec, axes);
+            return axes.find(it => it.id === axis)?.format;
+        };
     return omitBy(
         {
-            categoryField,
-            categoryTitle: '',
-            type,
-            series: toCategorySeriesSpecs(series, type),
-            axes: toAxisSpecs(props),
-            stacking: toStacking(props.stacking),
-            valueLines
+            ...spec,
+            series: withColumnFormats(spec.series, columns, getAxisFormat),
+            categoryFormat: spec.categoryFormat ?? getKeptColumnFormat(frame, spec.categoryField)
         },
         isNil
     ) as unknown as CategoryChartSpec;
+}
+
+/**
+ * True if Hoist colors this chart's categories: the slices of a pie, or the columns of a chart
+ * with one series of columns or bars, with no split and not colored by sign. With more series or
+ * a split, color tells the series apart. Hoist's own rule, which it does not export.
+ */
+function takesCategoryColors(type: CategoryChartType, series: CategorySeriesSpec[]): boolean {
+    if (type === 'pie') return true;
+    if (series.length !== 1) return false;
+    const [it] = series,
+        // A bar chart draws its series as inverted columns.
+        seriesType = it.type ?? (type === 'bar' ? 'column' : (type ?? 'column'));
+    return isNil(it.splitBy) && it.colorBy !== 'sign' && seriesType === 'column';
+}
+
+function toBaseCategoryChartSpec(
+    props: Partial<ChatUiCategoryChartSpecProps>,
+    type: CategoryChartType,
+    opts: {valueColors?: ChatUiValueColors; splitLimit?: number}
+): CategoryChartSpec {
+    const {categoryField, valueLines} = props,
+        series = toCategorySeriesSpecs(props.series, type);
+    return omitBy(
+        {
+            categoryField,
+            categoryTitle: props.categoryTitle,
+            type,
+            categoryColors: takesCategoryColors(type, series)
+                ? getValueColors(opts.valueColors, categoryField)
+                : null,
+            series: withSplitSettings(series, opts),
+            axes: toAxisSpecs(props),
+            stacking: toStacking(props.stacking),
+            valueLines,
+            categoryFormat: props.categoryFormat,
+            subtitle: props.subtitle,
+            legend: toModelLegend(props.legend),
+            tooltip: props.tooltip
+        },
+        isNil
+    ) as unknown as CategoryChartSpec;
+}
+
+/**
+ * The kit's own choices for a category chart, under the app's config and the props. The category
+ * axis has no title, as its labels name the categories, and a card has little height to spare.
+ * The card also cuts long category names short where the axis turns them, and keeps its legend
+ * close to the plot.
+ * @internal
+ */
+export function getCategoryKitDefaults(tier: 'card' | 'expanded'): PlainObject {
+    return tier === 'card'
+        ? {categoryTitle: '', highchartsConfig: CARD_HIGHCHARTS_CONFIG}
+        : {categoryTitle: ''};
 }
 
 /**
@@ -150,7 +282,48 @@ export function findCategoryRowProblems(
     props: Partial<ChatUiCategoryChartSpecProps>,
     frame: ChatDataFrame
 ): string[] {
-    return findRepeatedKeyProblems(frame, props.categoryField, props.series, 'category');
+    const {categoryField} = props,
+        format =
+            toValidFormat(props.categoryFormat, 'date', null) ??
+            getKeptColumnFormat(frame, categoryField);
+    return findRepeatedKeyProblems(
+        frame,
+        categoryField,
+        props.series,
+        'category',
+        getCategoryLabeler(frame.columns, categoryField, format)
+    );
+}
+
+// The date format of the category column, if it shows each date of the rows as a label of its
+// own, else null.
+function getKeptColumnFormat(frame: ChatDataFrame, categoryField: string): FormatRef {
+    const format = getColumnFormat(frame.columns, categoryField, 'date'),
+        labeler = format ? getCategoryLabeler(frame.columns, categoryField, format) : null;
+    if (!labeler) return format;
+    const keys = new Map<string, unknown>();
+    for (const row of frame.rows) {
+        const key = row[categoryField];
+        if (key == null || key === '') continue;
+        const label = labeler(key);
+        if (keys.has(label) && keys.get(label) !== key) return null;
+        keys.set(label, key);
+    }
+    return format;
+}
+
+// The label that Hoist shows for each value of a category column of dates, which also keys its
+// category. Null for another column, whose values are their own labels.
+function getCategoryLabeler(
+    columns: ChatDataColumn[],
+    categoryField: string,
+    format: FormatRef
+): (key: unknown) => string {
+    const type = find(columns, {name: categoryField})?.type;
+    if (!TIME_TYPES.includes(type)) return null;
+    // The store reads the epoch ms of the rows as dates.
+    const label = categoryLabeler(format ?? undefined);
+    return key => (isFinite(key) ? label(new Date(key as number)) : String(key));
 }
 
 /**
@@ -182,11 +355,14 @@ export function validateCategoryChartProps(props: ChatUiCategoryChartSpecProps):
 export function getCategoryTypeOptions(
     props: Partial<ChatUiCategoryChartSpecProps>
 ): CategoryChartType[] {
-    const own = toChartType(props.type) ?? 'column',
+    const own = getCategoryChartType(props) ?? 'column',
         series = (isArray(props.series) ? props.series : []).map(it =>
             isString(it) ? {field: it} : it
-        ),
-        canPie = series.length === 1 && !series[0]?.splitBy && !series[0]?.type,
+        );
+    // In a combo, a line or an area would change only the series with no type of their own.
+    if (hasMixedSeriesTypes(series)) return uniq(['column', 'bar', own]);
+
+    const canPie = series.length === 1 && !series[0]?.splitBy,
         hasSums = series.some(it => isPlainObject(it) && SUM_KEYS.some(key => it[key])),
         ret: CategoryChartType[] = [
             'column',
@@ -218,11 +394,18 @@ const NO_HIGHCHARTS = {allowHighchartsConfig: false},
         'axis',
         'color',
         'colorBy',
+        'format',
         'sumField',
-        'intermediateSumField'
+        'intermediateSumField',
+        'lineWidth',
+        'dashStyle',
+        'hidden',
+        'linkedTo'
     ],
-    // The id Hoist gives the one value axis of a chart that declares none.
-    DEFAULT_AXIS_ID = 'main',
+    CARD_HIGHCHARTS_CONFIG = {
+        xAxis: {labels: {style: {width: '80px', textOverflow: 'ellipsis'}}},
+        legend: {margin: 4, padding: 4}
+    },
     TYPE_NOUNS: Record<CategoryChartType, string> = {
         column: 'column',
         bar: 'bar',
@@ -241,23 +424,11 @@ function isWaterfall(
     return chartType !== 'pie' && (series.type ?? chartType) === 'waterfall';
 }
 
-// The value axes with their formats - see `toAxisFormatRef()`. Units scale every axis that is
-// not `percent`: the axis' own units, else the chart's. A chart with units and no axes declares
-// the one axis Hoist would add, to give it the format.
+// The value axes as the model wrote them, each with its format as is - Hoist takes the same
+// format references. Null for none, so that Hoist adds its own.
 function toAxisSpecs(props: Partial<ChatUiCategoryChartSpecProps>): ValueAxisSpec[] {
-    const {axes, units} = props,
-        declared = (isArray(axes) ? axes : []).filter(isPlainObject).map(
-            ({format, decimals, units: axisUnits, ...rest}) =>
-                omitBy(
-                    {
-                        ...rest,
-                        format: toAxisFormatRef({format, decimals, units: axisUnits}, units)
-                    },
-                    isNil
-                ) as ValueAxisSpec
-        );
-    if (!isEmpty(declared)) return declared;
-    return isScaled(units)
-        ? [{id: DEFAULT_AXIS_ID, format: toFormatRef('number', null, units)}]
-        : null;
+    const declared = (isArray(props.axes) ? props.axes : [])
+        .filter(isPlainObject)
+        .map(it => omitBy(it, isNil) as ValueAxisSpec);
+    return isEmpty(declared) ? null : declared;
 }

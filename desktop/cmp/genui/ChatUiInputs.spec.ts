@@ -1,4 +1,4 @@
-import {act, fireEvent, render, screen, waitFor} from '@testing-library/react';
+import {act, cleanup, fireEvent, render, screen, waitFor} from '@testing-library/react';
 import {fragment} from '@xh/hoist/cmp/layout';
 import {HoistBase, hoistCmp, type HoistProps, type PlainObject, uses} from '@xh/hoist/core';
 import {action, observable} from '@xh/hoist/mobx';
@@ -19,7 +19,9 @@ import {ScriptedChatTransport, textEvents} from '../../../transport';
 import {chatMessageList} from '../chat/ChatMessageList';
 import {chatUiInputSpecs} from './ChatUiInput';
 import {chatUiStackSpec} from './ChatUiStack';
+import {chatUiCardSpec} from './ChatUiCard';
 import {chatUiMarkdownSpec} from './ChatUiMarkdown';
+import {chatUiTabContainerSpec} from './ChatUiTabContainer';
 
 /**
  * The built-in form components put Hoist's inputs, `FormField` and `Button` to work in generative
@@ -64,8 +66,8 @@ describe('built-in form components', () => {
 
             expect(signature('TextInput')).toBe(
                 'TextInput(name: string, label?: string, placeholder?: string, ' +
-                    'rules?: {required?: boolean; email?: boolean; minLength?: number; ' +
-                    'maxLength?: number}, value?: $binding<string>)'
+                    'rules?: {required?: boolean; email?: boolean; minLength?: number(0..100); ' +
+                    'maxLength?: number(1..100)}, value?: $binding<string>)'
             );
             expect(signature('Select')).toMatch(
                 /^Select\(name: string, options: .*, value\?: \$binding<string \| number \| \(string \| number\)\[\]>\)$/
@@ -75,8 +77,8 @@ describe('built-in form components', () => {
             );
             expect(signature('DateInput')).toMatch(/value\?: \$binding<string>\)$/);
             expect(signature('Slider')).toBe(
-                'Slider(name: string, min: number, max: number, label?: string, step?: number, ' +
-                    'format?: "number" | "percent" | "currency" | "none", range?: boolean, ' +
+                'Slider(name: string, min: number(-1e12..1e12), max: number(-1e12..1e12), label?: string, step?: number, ' +
+                    'format?: NumberFormat, range?: boolean, ' +
                     'value?: $binding<number | number[]>)'
             );
             expect(signature('RadioInput')).toBe(
@@ -325,7 +327,13 @@ describe('built-in form components', () => {
                 {
                     top: {
                         component: 'slider',
-                        props: {name: 'share', min: 0, max: 1, step: 0.05, format: 'percent'}
+                        props: {
+                            name: 'share',
+                            min: 0,
+                            max: 1,
+                            step: 0.05,
+                            format: {name: 'percent', precision: 0}
+                        }
                     }
                 },
                 {top: 0.25}
@@ -342,7 +350,12 @@ describe('built-in form components', () => {
                 {
                     top: {
                         component: 'slider',
-                        props: {name: 'size', min: 0, max: 150000000, format: 'currency'}
+                        props: {
+                            name: 'size',
+                            min: 0,
+                            max: 150000000,
+                            format: {name: 'number', prefix: '$'}
+                        }
                     }
                 },
                 {top: 25000000}
@@ -384,6 +397,20 @@ describe('built-in form components', () => {
 
             rerender(view({name: 'level', min: 20, max: 40, value: 30}, false));
             expect(range()).toEqual(['20', '40', '30']);
+        });
+
+        it('shows its values in the default format while its format name still streams', () => {
+            const warn = vi.spyOn(console, 'warn');
+            onTestFinished(() => warn.mockRestore());
+            const {container} = render(
+                streamed('slider')({name: 'size', min: 0, max: 150000000, format: 'pe'}, true)
+            );
+            const labels = [...container.querySelectorAll('.xh-slider__label')].map(
+                it => it.textContent
+            );
+
+            expect(labels.slice(0, 2)).toEqual(['0', '150M']);
+            expect(warn.mock.calls.flat().join(' ')).not.toContain('not found');
         });
 
         describe('a default that streams in before the props that check it', () => {
@@ -625,6 +652,54 @@ describe('built-in form components', () => {
                 },
                 go: {component: 'button', props: button}
             }
+        });
+
+        it('checks and sends the fields in a tab not shown and in a collapsed card', async () => {
+            const field = (name: string, rules = {}) => ({
+                    component: 'textInput',
+                    props: {name, label: name, rules}
+                }),
+                doc = (cValue: string) => ({
+                    root: 'form',
+                    elements: {
+                        form: {
+                            component: 'form',
+                            props: {title: 'Order'},
+                            children: ['tabs', 'more', 'go']
+                        },
+                        tabs: {
+                            component: 'tabContainer',
+                            props: {titles: ['A', 'B']},
+                            children: ['a', 'b']
+                        },
+                        a: field('a'),
+                        b: {...field('b'), props: {...field('b').props, value: 'y'}},
+                        more: {
+                            component: 'card',
+                            props: {title: 'More', collapsed: true},
+                            children: ['c']
+                        },
+                        c: {
+                            ...field('c', {required: true}),
+                            props: {...field('c', {required: true}).props, value: cValue}
+                        },
+                        go: {
+                            component: 'button',
+                            props: {label: 'Submit', action: {type: 'send', text: 'Go.'}}
+                        }
+                    }
+                });
+
+            const blocked = createChatModel();
+            renderDocument(doc(''), blocked);
+            await clickAsync(screen.getByRole('button', {name: 'Submit'}));
+            expect(blocked.messages).toHaveLength(0);
+            cleanup();
+
+            const sent = createChatModel();
+            renderDocument(doc('z'), sent);
+            await clickAsync(screen.getByRole('button', {name: 'Submit'}));
+            expect(sent.messages[0].metadata.context).toMatchObject({b: 'y', c: 'z'});
         });
 
         it('checks every field on a click, and sends nothing while one is not valid', async () => {
@@ -1038,7 +1113,13 @@ const chatHost = hoistCmp.factory<HoistProps<ChatModel>>({
 
 function createCatalog(): ChatUiCatalog {
     return new ChatUiCatalog({
-        components: [chatUiStackSpec(), chatUiMarkdownSpec(), ...chatUiInputSpecs()],
+        components: [
+            chatUiStackSpec(),
+            chatUiMarkdownSpec(),
+            chatUiTabContainerSpec(),
+            chatUiCardSpec(),
+            ...chatUiInputSpecs()
+        ],
         modes: ['document']
     });
 }

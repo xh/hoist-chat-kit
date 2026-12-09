@@ -1,0 +1,12 @@
+// An icon keeps its own size. A column stretches each child to its own width, so the icon aligns
+// to the start of the column.
+.xh-chat-ui-icon {
+  align-self: flex-start;
+}
+
+// In a row of a stack, the icon takes no share of the width, and centers on the row.
+.xh-chat-ui-stack.xh-hbox > .xh-chat-ui-icon {
+  align-self: center;
+  flex: none;
+  min-width: 0;
+}

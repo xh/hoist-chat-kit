@@ -97,8 +97,7 @@ pnpm test:watch                  # Re-run affected tests as files change
 
 Linting and type-checking are separate checks. ESLint never reports compiler errors, so a genuine
 type error passes `pnpm lint`. Run both. A `pre-commit` hook (`.husky/pre-commit`) runs
-`lint-staged` on staged files, and runs `pnpm typecheck:local` when code or package files change.
-It goes back to `pnpm typecheck` once a published `@xh/hoist` holds the chart models.
+`lint-staged` on staged files, and runs `pnpm typecheck` when code or package files change.
 
 `pnpm install` needs a Font Awesome Pro token in `~/.npmrc`, because `@xh/hoist` depends on the
 private Font Awesome registry. `.npmrc` here points the `@fortawesome` scope at that registry.
@@ -150,8 +149,12 @@ Code here follows the conventions of the Hoist version it targets. Read them wit
   `experimentalDecorators`.
 - Mark child `HoistBase` instances `@managed`. Use `addReaction()` and `addAutorun()`, not raw
   MobX `reaction()` or `autorun()`.
-- Import from Hoist package barrels (`@xh/hoist/core`, `@xh/hoist/cmp/grid`), never from internal
-  files or `impl` folders.
+- Import from Hoist package barrels (`@xh/hoist/core`, `@xh/hoist/cmp/grid`) by default. As a
+  companion Hoist library, the kit may also use hoist-react `impl` modules and `@internal` members
+  as preview APIs, such as the chart spec types and `setSpec()` from `@xh/hoist/cmp/chart/impl/`.
+  Use one only when no public API does the job, and expect it to change in any Hoist release.
+  D141 records this, and asks to revisit it by Hoist v94 at the latest.
+  Apps never import from the kit's own `impl` folders.
 - Use Hoist input components (`textInput`, `textArea`, `select`, and others) rather than raw HTML
   inputs.
 - Style with Hoist CSS variables (`var(--xh-spacing)`), scoped under the component's `className`.

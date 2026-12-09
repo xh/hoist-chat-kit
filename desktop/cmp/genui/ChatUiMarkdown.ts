@@ -1,6 +1,8 @@
 import {hoistCmp, type HoistProps} from '@xh/hoist/core';
+import type {ChatSourcePart} from '../../../core';
 import type {ChatUiComponentSpec} from '../../../genui';
 import {chatMarkdown} from '../../../cmp/markdown';
+import {useReplyMarkdown} from '../chat/impl/ReplyMarkdown';
 import type {ChatUiSpecOptions} from './Types';
 
 /** Props of a {@link ChatUiMarkdown}, as written by the model. */
@@ -35,7 +37,7 @@ export function chatUiMarkdownSpec(
             properties: {text: {type: 'string', maxLength}}
         },
         standalone: false,
-        render: ({text}, {isPartial}) => chatUiMarkdown({text, isPartial}),
+        render: ({text}, {isPartial, sources}) => chatUiMarkdown({text, isPartial, sources}),
         result: ({text}) => text,
         example: {text: 'Revenue **grew** in every region.'}
     };
@@ -45,6 +47,12 @@ export function chatUiMarkdownSpec(
 export interface ChatUiMarkdownProps extends HoistProps, Partial<ChatUiMarkdownSpecProps> {
     /** True while the props stream - the text renders as it arrives. */
     isPartial?: boolean;
+
+    /**
+     * Sources that the text's citation markers cite, such as those that its document lists. They
+     * apply with the reply's `citationMarkers` on, in a reply with no source parts.
+     */
+    sources?: ChatSourcePart[];
 }
 
 /** Markdown text - the component that {@link chatUiMarkdownSpec} renders. */
@@ -53,8 +61,13 @@ export const [ChatUiMarkdown, chatUiMarkdown] = hoistCmp.withFactory<ChatUiMarkd
     model: false,
     className: 'xh-chat-ui-markdown',
 
-    render({className, text, isPartial}) {
-        return chatMarkdown({className, content: text ?? '', isStreaming: !!isPartial});
+    render({className, text, isPartial, sources}) {
+        return chatMarkdown({
+            className,
+            content: text ?? '',
+            isStreaming: !!isPartial,
+            ...useReplyMarkdown(sources)
+        });
     }
 });
 

@@ -1258,7 +1258,7 @@ See `ChatModel.ts`, `ChatMessage.ts`, `ChatPart.ts`, `ChatToolSpec.ts`, `ChatCom
 | `tools` | `ChatToolSpec[]` | Tools the model can call, and display config for backend tools. Names must be unique. Default none. |
 | `getToolSpec` | `(name) => ChatToolSpec` | How calls to a tool that `tools` does not list display, or null. Only the display members count, and the chat never runs or answers a call through it. Called once per name. For a backend whose tools the app does not know ahead of time. Default none. |
 | `catalog` | `ChatUiCatalog` | Generative UI components the model can show. The chat adds the catalog's tools for its history mode, renders its tags and documents, and sends its version. See [`/genui/`](../genui/README.md#configuration-pattern). Default none. |
-| `dataSource` | `ChatDataSource` | Loads the rows of artifacts not yet in the browser, for the `artifacts` registry. Default none. |
+| `dataSource` | `ChatDataSource` | Loads the rows of artifacts not yet in the browser, for the `artifacts` registry. Can also resolve references the app turns into artifacts - see [Resolve references the app turns into artifacts](../genui/README.md#resolve-references-the-app-turns-into-artifacts). Default none. |
 | `contextProviders` | `ChatContextProvider[]` | Live context to send with every step. See [Send live context with every step](#send-live-context-with-every-step). Default none. |
 | `maxSteps` | `number` | Most model calls in one turn. Each round of client tool calls takes one more. Default 10. |
 | `initialMessages` | `ChatMessageSpec[]` | Messages to start with, such as a greeting or restored history. Closed as by `loadMessages()`. |
@@ -1320,7 +1320,7 @@ message. An error thrown by the callback is logged and does not affect the chat.
 | `pendingApprovals` | `ChatToolCallPart[]` | The calls in `waitingToolCalls` that wait for approval. |
 | `allowedTools` | `string[]` | Names of the tools the user allowed for the rest of the conversation. Their calls run with no approval. Empties when the chat clears or loads another thread. Observable. |
 | `composerModel` | `ChatComposerModel` | Draft of the next message. |
-| `artifacts` | `ChatArtifactRegistry` | Result sets that generative UI components show by reference. Fed by each reply and by loaded history. `clear()` and `loadMessages()` empty it. |
+| `artifacts` | `ChatArtifactRegistry` | Result sets that generative UI components show by reference. Fed by each reply and by loaded history. `clear()` and `loadMessages()` empty it. A reload of the same thread keeps the references its messages resolved. |
 | `transport`, `tools`, `catalog`, `maxSteps`, `historyMode`, `feedback`, `stallAfterMs`, `dataRenderers`, `textRenderer`, `getCopyText`, `activities` | - | The config values, read-only. `tools` includes the catalog's tools, and `feedback` has its defaults applied. |
 
 ### ChatModel methods
@@ -1609,8 +1609,9 @@ What a component needs to open content in the side panel. `ChatSidePanelModel` i
 A document request is `{type: 'document', source, page?, passage?, citation?, messageId?}`. A
 table request is `{type: 'table', artifactId, view?, registry?, title?}`, a chart request is
 `{type: 'chart', artifactId, view, registry?, title?}`, a time series chart request is
-`{type: 'timeSeriesChart', artifactId, props, registry?, title?, onStateChange?}`, and a category
-chart request is `{type: 'categoryChart', artifactId, props, registry?, title?, onStateChange?}`.
+`{type: 'timeSeriesChart', artifactId, props, registry?, title?, onStateChange?}`, a category
+chart request is `{type: 'categoryChart', artifactId, props, registry?, title?, onStateChange?}`,
+and an XY chart request is `{type: 'xyChart', artifactId, props, registry?, title?}`.
 A content request is `{type: 'content', title?, render}`, and always renders. The `registry`
 holds the artifact. Without it, the panel cannot render a table or a chart.
 `ChatSidePanelModel` adds `documentRenderer`, `documentStatus` and `setDocumentStatus()`.
@@ -1631,6 +1632,7 @@ Fields of `ChatKit.defaults`. See `ChatKit.ts`.
 | `shortcuts` | `ChatShortcuts` | Key combos in the format of Hoist's `useHotkeys`, by action: `newChat`, `focusComposer`, `cycleRegions` and `toggleSidebar`. Null drops a shortcut. See [Keyboard](../desktop/cmp/chat/README.md#keyboard). |
 | `markdownTableMaxRows` | `number` | Most body rows a markdown table shows in full, in a reply, its reasoning or a tool's output. A longer table shows that many in a card, with Show All. Default 100. |
 | `workingCue` | `({message, chatModel}) => ReactNode` | The cue a reply shows while it waits for its first content, in a list with `showMessageHeader: false`. May call hooks. Null for the kit's own, the reply's live status. Default null. |
+| `sourceSorts` | `boolean` | True if the app's data source sorts. Set it to match `ChatDataSource.sorts`, before you build the catalog. The table and chart specs by reference then tell the model that a large result may take a sort. A spec's own `sourceSorts` overrides it. Default false. See [Show data by reference](../genui/README.md#show-data-by-reference). |
 
 The kit reads `drafts` and `shortcuts` from the components that use them. Set `shortcuts` before
 the chat components render.

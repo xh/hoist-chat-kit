@@ -13,6 +13,7 @@ import {rewritePromptSections} from '../../../genui/openui/impl/promptSections';
 import {
     chatUiBadgeSpec,
     chatUiCalloutSpec,
+    chatUiCategoryChartSpec,
     chatUiRecordCardSpec,
     chatUiChartSpec,
     chatUiSeparatorSpec,
@@ -25,6 +26,7 @@ import {
     chatUiStackSpec,
     chatUiTabContainerSpec,
     chatUiMarkdownSpec,
+    chatUiTimeSeriesChartSpec,
     chatUiTreeMapSpec
 } from './index';
 
@@ -77,6 +79,48 @@ describe('OpenUI Lang prompt for the built-in components', () => {
         expect(section(prompt, 'Forms')).toMatch(/form = Form\(\[field, submit\]/);
         expect(section(prompt, 'Forms')).toContain('submit = Button("Submit", @ToAssistant(');
         expect(section(prompt, 'Data Workflow')).toContain('1. Use Query() for data that should');
+    });
+
+    it('defines the format types that the signatures name, once, ahead of the signatures', () => {
+        const signatures = section(createPrompt({}), 'Component Signatures'),
+            lines = signatures.split('\n');
+
+        expect(signatures).toContain('Types named in the signatures:\nNumberFormat = "number" | ');
+        expect(lines.filter(it => /^\w+ = /.test(it)).map(it => it.split(' = ')[0])).toEqual([
+            'NumberFormat',
+            'DateFormat',
+            'Format'
+        ]);
+        expect(signatures.indexOf('NumberFormat = ')).toBeLessThan(signatures.indexOf('Stack('));
+        expect(signatures).toContain('format?: NumberFormat');
+        expect(signatures.match(/"thousands"/g)).toHaveLength(2);
+
+        const plain = new ChatUiCatalog({
+            components: [chatUiStackSpec(), chatUiMarkdownSpec()],
+            textFormats: [openUiLangFormat({root: 'stack'})],
+            modes: ['openui']
+        }).instructions;
+        expect(plain).not.toContain('Types named in the signatures');
+    });
+
+    it('binds filters and form fields to inputs, never to the state props of a chart', () => {
+        const charts = [chatUiTimeSeriesChartSpec(), chatUiCategoryChartSpec()],
+            create = (components: ChatUiComponentSpec<any>[]) =>
+                new ChatUiCatalog({
+                    components: [chatUiStackSpec(), chatUiMarkdownSpec(), ...components],
+                    textFormats: [openUiLangFormat({root: 'stack', ...FORMATS.tool})],
+                    modes: ['openui']
+                }).instructions,
+            withInputs = create([...charts, ...chatUiInputSpecs()]),
+            chartsOnly = create(charts);
+
+        expect(section(withInputs, 'Interactive Filters')).toContain('`$region = "emea"`');
+        expect(section(withInputs, 'Interactive Filters')).not.toContain('Chart(');
+        expect(section(withInputs, 'Forms')).not.toContain('Chart(');
+        expect(examplePrograms(withInputs).join('\n')).not.toMatch(/Chart\(.*\$/);
+        expect(section(chartsOnly, 'Interactive Filters')).toBeNull();
+        expect(section(chartsOnly, 'Forms')).toBeNull();
+        expect(chartsOnly).toContain('This library has no inputs and no forms.');
     });
 
     it('leaves out the section of a part that the catalog lacks', () => {
@@ -164,6 +208,28 @@ describe('OpenUI Lang prompt for the built-in components', () => {
             ]);
             expect(prompt).toContain('use sample data');
             expect(prompt).toContain('AnyComp([children], "row")');
+        });
+
+        it('defines the format types under the heading, or at the top, if the intro line changed', () => {
+            const intro = 'Arguments marked with ? are optional.',
+                reworded = rewriteStock(FORMATS.plain, stock =>
+                    stock.replace(intro, 'Optional arguments end with ?.')
+                );
+            expect(reworded.missing).toEqual([expect.stringContaining(intro)]);
+            expect(reworded.prompt).toContain(
+                '## Component Signatures\nA number type with a range, such as `number(0.1..10)` or ' +
+                    '`number(>=1)`, takes only a value in that range.\nTypes named in the ' +
+                    'signatures:\nNumberFormat = '
+            );
+
+            const noHeading = rewriteStock(FORMATS.plain, stock =>
+                stock
+                    .replace(intro, 'Optional arguments end with ?.')
+                    .replace('## Component Signatures', '## Calls')
+            );
+            expect(noHeading.prompt).toMatch(
+                /^A number type with a range[^\n]*\nTypes named in the signatures:\nNumberFormat = /
+            );
         });
     });
 

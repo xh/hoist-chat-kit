@@ -1,11 +1,11 @@
-import {fireEvent, render, screen, waitFor} from '@testing-library/react';
+import {act, fireEvent, render, screen, waitFor} from '@testing-library/react';
 import type {ReactElement} from 'react';
 import type {TimeSeriesChartModel} from '@xh/hoist/cmp/chart';
 import {div, fragment} from '@xh/hoist/cmp/layout';
 import {hoistCmp, type HoistProps, type PlainObject, type HoistModel, uses} from '@xh/hoist/core';
 import {reaction} from '@xh/hoist/mobx';
 import {initTestAppAsync} from '@xh/hoist/test-support';
-import {Formats} from '@xh/hoist/format';
+import type {FormatRef} from '@xh/hoist/format';
 import {LocalDate} from '@xh/hoist/utils/datetime';
 import {
     afterAll,
@@ -23,7 +23,9 @@ import {
     CHAT_DATA_ROW_ID,
     ChatArtifactRegistry,
     type ChatArtifact,
-    type ChatDataUnits,
+    type ChatDataColumn,
+    type ChatDataFrame,
+    ChatDataLoadModel,
     ChatUiCatalog,
     type ChatUiDocumentContext,
     type ChatUiDocumentSegment
@@ -35,20 +37,23 @@ import {
     findDateValueProblems,
     inferChartFrame,
     toChartStoreConfig,
-    toEpochFrame,
-    toFormatRef
+    toEpochFrame
 } from './impl/ChatUiChartRows';
 import {
     fromHoistRange,
     getRangePresets,
+    getTimeSeriesKitDefaults,
     getTimeSeriesFrameFields,
     toHoistRange,
     toRebase,
     toSeriesSpecs,
-    toTimeSeriesSpec
+    toTimeSeriesSpec,
+    validateTimeSeriesChartProps
 } from './impl/ChatUiTimeSeriesData';
-import {fmtChatUiNumber} from './ChatUiFormat';
+import {validateTimeSeriesChartSpec} from '@xh/hoist/cmp/chart/impl/TimeSeriesChartSpec';
 import {ChatUiChartCardModel} from './impl/ChatUiChartCard';
+import {CHAT_UI_CHART_DEFAULTS} from './impl/ChatUiDefaults';
+import type {ChatUiChartConfigContext} from './Types';
 import type {ChatUiChartViewModel} from './impl/ChatUiExpandedChart';
 import {chatUiStackSpec} from './ChatUiStack';
 import {chatUiTimeSeriesChartView} from './ChatUiTimeSeriesChartView';
@@ -87,10 +92,24 @@ describe('chatUiTimeSeriesChartSpec', () => {
                 'timeBands',
                 'timeMarkers',
                 'filter',
-                'units'
+                'timeFormat',
+                'timeAxisFormat',
+                'subtitle',
+                'showNavigator',
+                'rangePresets',
+                'rebaseFrom',
+                'collapseGaps',
+                'legend',
+                'tooltip',
+                'crosshair',
+                'showRebaseSwitch'
             ]);
+            expect(spec.props.properties.subtitle).toMatchObject({type: 'string', maxLength: 160});
             expect(spec.props.required).toEqual(['data', 'timeField', 'series']);
-            expect(spec.dataProps).toEqual([{name: 'data', pageSize: 5000, maxRows: 5000}]);
+            expect(spec.dataProps).toEqual([{name: 'data', consumer: 'chart', maxRows: 5000}]);
+            expect(spec.description).toContain(
+                'A result by reference of more than 5,000 rows cannot be charted.'
+            );
             expect(spec.rowProps).toEqual([{name: 'data', maxInlineRows: 5000}]);
             expect(spec.stateProps).toEqual(['range', 'rebase']);
             expect(JSON.stringify(spec.props)).not.toContain('highchartsConfig');
@@ -100,8 +119,6 @@ describe('chatUiTimeSeriesChartSpec', () => {
                 'side',
                 'title',
                 'format',
-                'decimals',
-                'units',
                 'min',
                 'max',
                 'type'
@@ -192,6 +209,10 @@ describe('chatUiTimeSeriesChartSpec', () => {
                 "series[1].pane: unknown pane 'lower'"
             ]);
             expect(catalog.validate('timeSeriesChart', {...base, series: ['nav']})).toEqual([]);
+            // The schema refuses a range the model writes that is not one.
+            expect(
+                catalog.validate('timeSeriesChart', {...base, series: ['nav'], range: 'max'})
+            ).not.toEqual([]);
         });
     });
 
@@ -212,8 +233,7 @@ describe('chatUiTimeSeriesChartSpec', () => {
                     id: 'px-symbol',
                     field: 'px',
                     splitBy: 'symbol',
-                    color: 'series3',
-                    splitLimit: 20
+                    color: 'series3'
                 },
                 {id: 'volume', field: 'volume', type: 'column', excludeFromRebase: true},
                 {id: 'pnl', field: 'pnl', type: 'column', colorBy: 'sign'}
@@ -243,25 +263,79 @@ describe('chatUiTimeSeriesChartSpec', () => {
 
         it('reads a range or rebase that is not one as none, as a bound prop may hold any value', () => {
             expect(toHoistRange('bogus')).toBeNull();
+            expect(toHoistRange('toString')).toBeNull();
             expect(toHoistRange(42 as any)).toBeNull();
             expect(toHoistRange({start: 'soon', end: 'later'})).toBeNull();
             expect(toRebase('xyz')).toBeNull();
             expect(toRebase('index100')).toBe('index100');
         });
 
-        it('gives the card no navigator or range buttons, and the expanded chart both', () => {
+        it('maps only what the props set, with the kit choosing the navigator per tier', () => {
             const props = {timeField: 'date', series: ['nav'], range: '1y'};
 
             expect(toTimeSeriesSpec(props)).toEqual({
                 timeField: 'date',
                 series: [{id: 'nav', field: 'nav'}],
-                range: {kind: 'relative', count: 1, unit: 'years'},
-                showNavigator: false
+                range: {kind: 'relative', count: 1, unit: 'years'}
             });
-            expect(toTimeSeriesSpec(props, {isExpanded: true})).toMatchObject({
+            expect(getTimeSeriesKitDefaults('card', null, 'date')).toEqual({});
+            expect(getTimeSeriesKitDefaults('expanded', null, 'date')).toEqual({
                 showNavigator: true,
                 rangePresets: getRangePresets(null, 'date').map(it => toHoistRange(it))
             });
+        });
+
+        it('takes pane sizes as relative heights, so percentages work as well', () => {
+            const props = (sizes: number[]) => ({
+                data: 'nav-1',
+                timeField: 'date',
+                series: ['nav', {field: 'vol', pane: 'vol'}],
+                panes: [
+                    {id: 'main', size: sizes[0]},
+                    {id: 'vol', size: sizes[1]}
+                ]
+            });
+            const catalog = createCatalog();
+            expect(catalog.validate('timeSeriesChart', props([55, 45]))).toEqual([]);
+            expect(catalog.validate('timeSeriesChart', props([3, 1]))).toEqual([]);
+            expect(catalog.validate('timeSeriesChart', props([150, 1]))).toEqual([
+                'panes[0].size: expected at most 100, got 150'
+            ]);
+        });
+
+        it("passes the model's settings for Hoist's chart through, as Hoist names them", () => {
+            const props = {
+                timeField: 'date',
+                series: [
+                    {field: 'close', id: 'px', lineWidth: 3},
+                    {field: 'volume', linkedTo: 'px', hidden: true, pane: 'vol'}
+                ],
+                panes: [{id: 'main'}, {id: 'vol'}],
+                showNavigator: true,
+                rangePresets: ['ytd', '1y', 'all'],
+                rebaseFrom: '2024-01-02',
+                collapseGaps: false,
+                legend: {enabled: false},
+                tooltip: {mode: 'single' as const},
+                crosshair: {enabled: false}
+            };
+
+            expect(toTimeSeriesSpec(props)).toMatchObject({
+                series: [
+                    {id: 'px', field: 'close', lineWidth: 3},
+                    {id: 'volume', field: 'volume', linkedTo: 'px', hidden: true, pane: 'vol'}
+                ],
+                showNavigator: true,
+                rangePresets: ['ytd', {kind: 'relative', count: 1, unit: 'years'}, 'all'],
+                rebaseFrom: '2024-01-02',
+                collapseGaps: false,
+                legend: {enabled: false},
+                tooltip: {mode: 'single'},
+                crosshair: {enabled: false}
+            });
+            expect(validateTimeSeriesChartProps({data: 'nav-1', ...props})).toEqual([]);
+            expect(toTimeSeriesSpec({...props, rangePresets: []}).rangePresets).toEqual([]);
+            expect(toTimeSeriesSpec({...props, showNavigator: false}).showNavigator).toBe(false);
         });
 
         it('offers only the range buttons that the span of the data fills', () => {
@@ -281,129 +355,111 @@ describe('chatUiTimeSeriesChartSpec', () => {
                 'all'
             ]);
             expect(getRangePresets(null, 'date')).toHaveLength(8);
+            expect(
+                getRangePresets(
+                    {columns: [{name: 'date', type: 'date'}], rows: [{date: 1e12}], totalRows: 1},
+                    'date'
+                )
+            ).toEqual(['ytd', 'all']);
         });
 
-        it('formats axes in the kit vocabulary, with units on all but percent axes', () => {
-            const base = {timeField: 'd', series: ['v']};
-
-            expect(toTimeSeriesSpec({...base, units: 'millions'}).axes).toEqual([
-                {
-                    id: 'main',
-                    format: {name: 'millions', precision: 'auto', labelCls: null, label: true}
-                }
-            ]);
-            expect(
-                toTimeSeriesSpec({
-                    ...base,
-                    units: 'millions',
+        it('passes the format of each axis and series to Hoist as is', () => {
+            const thousands: FormatRef = {name: 'thousands', precision: 1, label: true},
+                spec = toTimeSeriesSpec({
+                    timeField: 'd',
+                    series: ['px', {field: 'vol', pane: 'volume', format: 'quantity'}],
+                    panes: [{id: 'price'}, {id: 'volume'}],
                     axes: [
-                        {id: 'a'},
-                        {id: 'b', format: 'percent', decimals: 1},
-                        {id: 'c', format: 'currency'}
+                        {id: 'px', pane: 'price', format: {name: 'price', prefix: '$'}},
+                        {id: 'vol', pane: 'volume', format: thousands}
                     ]
-                }).axes
-            ).toEqual([
-                {
-                    id: 'a',
-                    format: {name: 'millions', precision: 'auto', labelCls: null, label: true}
-                },
-                {id: 'b', format: {name: 'percent', precision: 1, labelCls: null}},
-                {
-                    id: 'c',
-                    format: {
-                        name: 'millions',
-                        prefix: '$',
-                        precision: 2,
-                        labelCls: null,
-                        label: true
-                    }
-                }
+                });
+
+            expect(spec.axes).toEqual([
+                {id: 'px', pane: 'price', format: {name: 'price', prefix: '$'}},
+                {id: 'vol', pane: 'volume', format: thousands}
             ]);
+            expect(spec.series[1]).toMatchObject({field: 'vol', format: 'quantity'});
+            expect(toTimeSeriesSpec({timeField: 'd', series: ['v']}).axes).toBeUndefined();
         });
 
-        it('gives units to a pane with no declared axis, and a number format to bare decimals', () => {
-            expect(
-                toTimeSeriesSpec({
-                    timeField: 'd',
-                    series: ['px', {field: 'vol', pane: 'volume'}],
-                    panes: [{id: 'price'}, {id: 'volume'}],
-                    axes: [{id: 'px', pane: 'price', format: 'currency'}],
-                    units: 'thousands'
-                }).axes
-            ).toEqual([
-                {
-                    id: 'px',
-                    pane: 'price',
-                    format: {
-                        name: 'thousands',
-                        prefix: '$',
-                        precision: 2,
-                        labelCls: null,
-                        label: true
-                    }
-                },
-                {
-                    id: 'volume',
-                    pane: 'volume',
-                    format: {name: 'thousands', precision: 'auto', labelCls: null, label: true}
-                }
-            ]);
-            expect(
-                toTimeSeriesSpec({timeField: 'd', series: ['v'], axes: [{id: 'a', decimals: 0}]})
-                    .axes
-            ).toEqual([{id: 'a', format: {name: 'number', precision: 0, labelCls: null}}]);
+        it('passes the date formats of the tooltip and the time axis to Hoist as is', () => {
+            const base = {timeField: 'd', series: ['v']},
+                spec = toTimeSeriesSpec({
+                    ...base,
+                    timeFormat: {name: 'date', fmt: 'D MMM YYYY'},
+                    timeAxisFormat: 'compactDate'
+                });
+
+            expect(spec.timeFormat).toEqual({name: 'date', fmt: 'D MMM YYYY'});
+            expect(spec.timeAxisFormat).toBe('compactDate');
+            expect(toTimeSeriesSpec(base)).not.toHaveProperty('timeFormat');
+            expect(toTimeSeriesSpec(base)).not.toHaveProperty('timeAxisFormat');
         });
 
-        it('lets an axis set units of its own, over the units of the chart', () => {
-            expect(
-                toTimeSeriesSpec({
-                    timeField: 'd',
-                    series: ['px', {field: 'vol', pane: 'volume'}],
-                    panes: [{id: 'price'}, {id: 'volume'}],
-                    axes: [
-                        {id: 'px', pane: 'price', format: 'currency', units: 'none'},
-                        {id: 'vol', pane: 'volume', units: 'thousands'}
-                    ],
-                    units: 'millions'
-                }).axes
-            ).toEqual([
-                {
-                    id: 'px',
-                    pane: 'price',
-                    format: {name: 'number', prefix: '$', precision: 2, labelCls: null}
-                },
-                {
-                    id: 'vol',
-                    pane: 'volume',
-                    format: {name: 'thousands', precision: 'auto', labelCls: null, label: true}
-                }
+        it('takes the formats of the series and the time from their columns, if valid', () => {
+            const columns: ChatDataColumn[] = [
+                    {name: 'date', type: 'date', format: {name: 'date', fmt: 'MMM D'}},
+                    {name: 'nav', type: 'number', format: {name: 'number', prefix: '$'}},
+                    {name: 'vol', type: 'number', format: 'date'},
+                    {name: 'px', type: 'number', format: 'price'}
+                ],
+                spec = toTimeSeriesSpec(
+                    {timeField: 'date', series: ['nav', 'vol', {field: 'px', format: 'quantity'}]},
+                    {columns}
+                );
+
+            // A column format that is not valid for numbers is ignored.
+            expect(spec.series.map(it => it.format)).toEqual([
+                {name: 'number', prefix: '$'},
+                undefined,
+                'quantity'
             ]);
-            expect(
-                toTimeSeriesSpec({
-                    timeField: 'd',
-                    series: ['v'],
-                    axes: [{id: 'a', format: 'percent', units: 'millions'}]
-                }).axes
-            ).toEqual([{id: 'a', format: {name: 'percent', precision: 1, labelCls: null}}]);
-        });
+            expect(spec.timeFormat).toEqual({name: 'date', fmt: 'MMM D'});
+            // The time axis keeps Hoist's labels, which change with the zoom level.
+            expect(spec).not.toHaveProperty('timeAxisFormat');
 
-        it('formats currency as the kit formats it elsewhere', () => {
-            const ref = toFormatRef('currency', null, 'none');
-
-            expect(String(Formats.format(-1234.5, ref))).toBe(
-                String(fmtChatUiNumber(-1234.5, 'currency'))
+            // The model's formats win: a series with none takes its axis' format, not its column's.
+            const own = toTimeSeriesSpec(
+                {
+                    timeField: 'date',
+                    series: ['nav', {field: 'px', pane: 'lower'}],
+                    panes: [{id: 'main'}, {id: 'lower'}],
+                    axes: [{id: 'main', format: 'millions'}],
+                    timeFormat: 'dateTime'
+                },
+                {columns}
             );
+            expect(own.timeFormat).toBe('dateTime');
+            expect(own.series.map(it => it.format)).toEqual([undefined, 'price']);
+            expect(
+                toTimeSeriesSpec({timeField: 'date', series: ['nav']}).series[0].format
+            ).toBeUndefined();
         });
 
-        // Hoist's chart draws a format ref as Formats' HTML output.
-        it('shows the unit label on an axis scaled by units, as plain text', () => {
-            const fmt = (v: number, units: ChatDataUnits) =>
-                Formats.format(v, toFormatRef('number', 1, units), {output: 'html'});
+        it("reports a time format that is not a valid date format, with Hoist's check", () => {
+            const errors = validateTimeSeriesChartProps({
+                data: [{d: '2024-01-02', v: 1}],
+                timeField: 'd',
+                series: ['v'],
+                timeFormat: 'percent',
+                timeAxisFormat: {name: 'date', fmt: 5 as any}
+            });
+            expect(errors.join('\n')).toContain("timeFormat: 'percent' is not a date format");
+            expect(errors.join('\n')).toContain('timeAxisFormat.fmt');
+        });
 
-            expect(fmt(2_500_000, 'millions')).toBe('2.5m');
-            expect(fmt(2_500, 'thousands')).toBe('2.5k');
-            expect(fmt(2_500, 'none')).toBe('2,500.0');
-            expect(fmt(-2_500_000, 'millions')).toBe('-2.5m');
+        it("reports a format that is not a valid number format, with Hoist's check", () => {
+            const errors = validateTimeSeriesChartProps({
+                data: [{d: '2024-01-02', v: 1}],
+                timeField: 'd',
+                series: [{field: 'v', format: {name: 'number', precision: 13 as any}}],
+                axes: [{id: 'main', format: 'dateTime'}]
+            });
+            expect(errors.join('\n')).toContain(
+                "axes[0].format: 'dateTime' is not a number format"
+            );
+            expect(errors.join('\n')).toContain('series[0].format.precision');
         });
     });
 
@@ -455,9 +511,7 @@ describe('chatUiTimeSeriesChartSpec', () => {
 
         it('draws the same store from an artifact and from the same rows inline', async () => {
             const registry = navRegistry(),
-                handle = registry.getHandle('nav-1', {pageSize: 100});
-            await handle.loadRangeAsync(0, 100);
-            const fromArtifact = registry.getHandle('nav-1', {pageSize: 100}).frame,
+                fromArtifact = wholeFrame(registry, 'nav-1'),
                 fromRows = inferChartFrame(
                     NAV_ROWS.map(it => ({...it, date: LocalDate.from(it.date).isoString})),
                     {epochField: 'date'}
@@ -468,6 +522,31 @@ describe('chatUiTimeSeriesChartSpec', () => {
     });
 
     describe('card', () => {
+        it("shows a subtitle in Hoist's chart, in the card and when expanded", async () => {
+            const models = trackChartModels();
+            renderInHost(chatUiTimeSeriesChart({...inlineProps(), subtitle: 'Net of fees'}));
+            expect(models()[0].subtitle).toBe('Net of fees');
+            expect(
+                toTimeSeriesSpec({timeField: 'date', series: ['nav'], subtitle: 'Net'}).subtitle
+            ).toBe('Net');
+
+            const {modelRef, built} = trackViewChartModels();
+            render(
+                chatUiTimeSeriesChartView({
+                    modelRef,
+                    request: {
+                        type: 'timeSeriesChart',
+                        artifactId: 'nav-1',
+                        registry: navRegistry(),
+                        title: 'NAV',
+                        props: {timeField: 'date', series: ['nav'], subtitle: 'Net of fees'}
+                    }
+                })
+            );
+            await waitFor(() => expect(built.length).toBeGreaterThan(0));
+            expect(built[0].subtitle).toBe('Net of fees');
+        });
+
         it('renders a time series chart, named for screen readers', () => {
             renderInHost(chatUiTimeSeriesChart(inlineProps()));
 
@@ -565,12 +644,16 @@ describe('chatUiTimeSeriesChartSpec', () => {
                     title: 'NAV',
                     timeField: 'date',
                     series: ['nav'],
-                    dataHandle: registry.getHandle('nav-1', {maxRows: 2}),
+                    load: loadFor(registry, 'nav-1', {maxRows: 2}),
                     registry
                 })
             );
 
-            expect(screen.getByText('Too many rows to chart here')).toBeTruthy();
+            expect(
+                screen.getByText(
+                    `This result has ${NAV_ROWS.length} rows, and charts plot up to 2.`
+                )
+            ).toBeTruthy();
             expect(screen.getByRole('button', {name: 'Show as Table'})).toBeTruthy();
         });
 
@@ -742,6 +825,23 @@ describe('chatUiTimeSeriesChartSpec', () => {
             expect(card.rebase).toBeNull();
         });
 
+        it('writes no state when the full chart opens on all the data', () => {
+            const sidePanel = new ChatSidePanelModel(),
+                onPropChange = vi.fn(),
+                models = trackChartModels();
+            onTestFinished(() => sidePanel.destroy());
+            renderInHost(chatUiTimeSeriesChart({...inlineProps(), onPropChange}), {sidePanel});
+            const card = models()[0];
+
+            fireEvent.click(screen.getByRole('button', {name: 'Expand NAV'}));
+            (sidePanel.request as ChatTimeSeriesChartRequest).onStateChange({
+                range: 'all',
+                rebase: null
+            });
+            expect(card.range ?? null).toBeNull();
+            expect(onPropChange).not.toHaveBeenCalled();
+        });
+
         it('opens the full chart in a dialog where the chat has no side panel', async () => {
             renderInHost(chatUiTimeSeriesChart(inlineProps()));
             fireEvent.click(screen.getByRole('button', {name: 'Expand NAV'}));
@@ -756,6 +856,64 @@ describe('chatUiTimeSeriesChartSpec', () => {
     });
 
     describe('expanded view', () => {
+        it("shows the formats of the artifact's columns", async () => {
+            const registry = navRegistry({
+                    date: {name: 'date', fmt: 'MMM D'},
+                    nav: {name: 'number', prefix: '$'}
+                }),
+                {modelRef, built} = trackViewChartModels();
+            render(
+                chatUiTimeSeriesChartView({
+                    modelRef,
+                    request: {
+                        type: 'timeSeriesChart',
+                        artifactId: 'nav-1',
+                        registry,
+                        props: {timeField: 'date', series: ['nav']}
+                    }
+                })
+            );
+            await waitFor(() => expect(built.length).toBeGreaterThan(0));
+            expect(built[0].series[0].format).toEqual({name: 'number', prefix: '$'});
+            expect(built[0].timeFormat).toEqual({name: 'date', fmt: 'MMM D'});
+
+            const models = trackChartModels();
+            renderInHost(
+                chatUiTimeSeriesChart({
+                    timeField: 'date',
+                    series: ['nav'],
+                    load: loadFor(registry, 'nav-1'),
+                    registry
+                })
+            );
+            expect(models()[0].series[0].format).toEqual({name: 'number', prefix: '$'});
+            expect(models()[0].timeFormat).toEqual({name: 'date', fmt: 'MMM D'});
+        });
+
+        it('bounds a request with no maxRows by the default chart limit', async () => {
+            const loadAsync = vi.fn(),
+                registry = new ChatArtifactRegistry({
+                    dataSource: {loadAsync},
+                    artifacts: [{...navRegistry().get('nav-1'), rows: undefined, totalRows: 6000}]
+                });
+            onTestFinished(() => registry.destroy());
+            renderInHost(
+                chatUiTimeSeriesChartView({
+                    request: {
+                        type: 'timeSeriesChart',
+                        artifactId: 'nav-1',
+                        registry,
+                        props: {timeField: 'date', series: ['nav']}
+                    }
+                })
+            );
+
+            expect(
+                await screen.findByText('This result has 6,000 rows, and charts plot up to 5,000.')
+            ).toBeTruthy();
+            expect(loadAsync).not.toHaveBeenCalled();
+        });
+
         it('loads the artifact, and destroys its chart when it unmounts', async () => {
             const registry = navRegistry(),
                 {modelRef, built} = trackViewChartModels();
@@ -821,6 +979,161 @@ describe('chatUiTimeSeriesChartSpec', () => {
             await waitFor(() =>
                 expect(screen.getByText('fund has 22 values - showing the first 20')).toBeTruthy()
             );
+        });
+    });
+
+    describe("the app's config and the model's settings", () => {
+        it("applies the app's config under the props, in the card", () => {
+            const onPointClick = vi.fn(),
+                tiers: string[] = [];
+            setDefault('timeSeriesChartConfig', ({tier}) => {
+                tiers.push(tier);
+                return {
+                    legend: {enabled: true, position: 'top'},
+                    collapseGaps: false,
+                    onPointClick,
+                    highchartsConfig: {chart: {spacingTop: 2}}
+                };
+            });
+            const models = trackChartModels();
+            renderInHost(chatUiTimeSeriesChart({...inlineProps(), collapseGaps: true}));
+
+            const [model] = models();
+            expect(tiers).toContain('card');
+            expect(model.legend).toEqual({enabled: true, position: 'top'});
+            expect(model.collapseGaps).toBe(true);
+            expect(model.highchartsConfig).toEqual({chart: {spacingTop: 2}});
+            expect(model.onPointClick).toBe(onPointClick);
+        });
+
+        it("shows the app's default range where the props set none", () => {
+            setDefault('timeSeriesChartConfig', {range: 'all', rebase: 'percent'});
+            const models = trackChartModels(),
+                onPropChange = vi.fn();
+            renderInHost(chatUiTimeSeriesChart({...inlineProps(), onPropChange}));
+
+            expect(models()[0].rebase).toBe('percent');
+            expect(onPropChange).not.toHaveBeenCalled();
+        });
+
+        it("shows the model's legend where it gives a position, but not the app's", () => {
+            const base = {timeField: 'date', series: ['nav']};
+            expect(toTimeSeriesSpec({...base, legend: {position: 'top'}}).legend).toEqual({
+                position: 'top',
+                enabled: true
+            });
+            expect(
+                toTimeSeriesSpec({...base, legend: {position: 'top', enabled: false}}).legend
+            ).toEqual({position: 'top', enabled: false});
+
+            // An app-wide position applies only where Hoist shows a legend.
+            setDefault('timeSeriesChartConfig', {legend: {position: 'top'}});
+            const models = trackChartModels();
+            renderInHost(chatUiTimeSeriesChart(inlineProps()));
+            expect(models()[0].legend).toEqual({position: 'top'});
+        });
+
+        it("reads a bound rebase of none as none, over the app's default", () => {
+            setDefault('timeSeriesChartConfig', {rebase: 'percent'});
+            const models = trackChartModels(),
+                onPropChange = vi.fn();
+            renderInHost(
+                chatUiTimeSeriesChart({...inlineProps(), rebase: 'none' as any, onPropChange})
+            );
+
+            const [model] = models();
+            expect(model.rebase).toBeNull();
+            act(() => model.setRange('ytd'));
+            expect(onPropChange).toHaveBeenCalledWith('range', 'ytd');
+            expect(onPropChange.mock.calls.map(it => it[0])).not.toContain('rebase');
+        });
+
+        it('runs a config function again only when the props it sees change', () => {
+            const config = vi.fn((_: ChatUiChartConfigContext) => ({
+                highchartsConfig: {tooltip: {formatter: () => 'x'}}
+            }));
+            setDefault('timeSeriesChartConfig', config);
+            const models = trackChartModels(),
+                {rerender} = renderInHost(chatUiTimeSeriesChart(inlineProps())),
+                [model] = models(),
+                setSpec = vi.spyOn(model, 'setSpec'),
+                calls = config.mock.calls.length;
+
+            // A zoom, as the chat writes it back to the props.
+            rerender(inHost(chatUiTimeSeriesChart({...inlineProps(), range: 'ytd'})));
+            expect(config.mock.calls.length).toBe(calls);
+            expect(setSpec).not.toHaveBeenCalled();
+            expect(config.mock.calls[0][0]).toMatchObject({tier: 'card'});
+            expect(config.mock.calls[0][0].props).not.toHaveProperty('range');
+
+            rerender(inHost(chatUiTimeSeriesChart({...inlineProps(), title: 'NAV 2'})));
+            expect(config.mock.calls.length).toBe(calls + 1);
+        });
+
+        it("takes Hoist's ranges, not the model's tokens, in the app's config", () => {
+            const base = {timeField: 'date', series: [{id: 'nav', field: 'nav'}]};
+            // The README's example.
+            expect(
+                validateTimeSeriesChartSpec(
+                    {
+                        ...base,
+                        showNavigator: false,
+                        rangePresets: ['ytd', {kind: 'relative', count: 1, unit: 'years'}, 'all']
+                    },
+                    {}
+                )
+            ).toEqual([]);
+            expect(validateTimeSeriesChartSpec({...base, rangePresets: ['1y']}, {})).toEqual([
+                'rangePresets[0]: invalid range preset "1y"'
+            ]);
+        });
+
+        it("lets a card's own config replace the default, as a spec option sets it", () => {
+            setDefault('timeSeriesChartConfig', {legend: {position: 'top'}});
+            const models = trackChartModels();
+            renderInHost(
+                chatUiTimeSeriesChart({...inlineProps(), chartConfig: {legend: {position: 'left'}}})
+            );
+            expect(models()[0].legend).toEqual({position: 'left'});
+        });
+
+        it("drops the expanded chart's navigator, range buttons and rebase switch as told", async () => {
+            setDefault('timeSeriesChartConfig', ({tier}) =>
+                tier === 'expanded' ? {showNavigator: false, rangePresets: ['ytd', 'all']} : {}
+            );
+            setDefault('showRebaseSwitch', false);
+            const {modelRef, built} = trackViewChartModels();
+            renderInHost(chatUiTimeSeriesChartView({modelRef, request: navRequest()}));
+            await waitFor(() => expect(built.length).toBeGreaterThan(0));
+            expect(built[0].showNavigator).toBe(false);
+            expect(built[0].rangePresets).toEqual(['ytd', 'all']);
+            expect(screen.queryByRole('radio', {name: '% Change'})).toBeNull();
+        });
+
+        it("lets the model's props win over the app's config and switch default", async () => {
+            setDefault('timeSeriesChartConfig', {showNavigator: false});
+            setDefault('showRebaseSwitch', false);
+            const {modelRef, built} = trackViewChartModels();
+            renderInHost(
+                chatUiTimeSeriesChartView({
+                    modelRef,
+                    request: navRequest({showNavigator: true, showRebaseSwitch: true})
+                })
+            );
+            await waitFor(() => expect(built.length).toBeGreaterThan(0));
+            expect(built[0].showNavigator).toBe(true);
+            expect(screen.getByRole('radio', {name: '% Change'})).toBeTruthy();
+        });
+
+        it('shows the navigator and fitted range buttons by default when expanded', async () => {
+            const {modelRef, built} = trackViewChartModels();
+            renderInHost(
+                chatUiTimeSeriesChartView({modelRef, request: navRequest({rangePresets: []})})
+            );
+            await waitFor(() => expect(built.length).toBeGreaterThan(0));
+            expect(built[0].showNavigator).toBe(true);
+            expect(built[0].rangePresets).toEqual([]);
+            expect(screen.getByRole('radio', {name: '% Change'})).toBeTruthy();
         });
     });
 
@@ -947,6 +1260,39 @@ describe('chatUiTimeSeriesChartSpec', () => {
             expect(document.body.textContent).not.toContain('could not be displayed');
         });
 
+        it('draws with no range for a bound range that is not one, as an input may set', () => {
+            const catalog = new ChatUiCatalog({
+                    components: [chatUiStackSpec(), chatUiTimeSeriesChartSpec()],
+                    textFormats: [openUiLangFormat({root: 'stack', bindings: true})],
+                    modes: ['openui']
+                }),
+                program =
+                    'root = Stack([chart])\n' +
+                    '$r = "max"\n' +
+                    'chart = TimeSeriesChart([{date: "2024-01-02", nav: 100}, ' +
+                    '{date: "2024-01-03", nav: 101}], "date", ["nav"], "NAV", $r)',
+                [segment] = catalog.parseText(program, {messageId: 'm1', partId: 'p1'}),
+                chatModel = new ChatModel({
+                    initialMessages: [{id: 'm1', role: 'assistant', parts: []}],
+                    transport: new ScriptedChatTransport()
+                });
+            onTestFinished(() => chatModel.destroy());
+            render(
+                div({
+                    children: catalog.renderSegment(segment, {
+                        chatModel,
+                        messageId: 'm1',
+                        part: {type: 'text', id: 'p1', text: program, state: 'done'}
+                    })
+                })
+            );
+
+            expect(
+                screen.getByRole('img', {name: 'NAV: time series chart of 1 series'})
+            ).toBeTruthy();
+            expect(document.body.textContent).not.toContain('could not be displayed');
+        });
+
         it('says how many rows a Query gave past the row cap, in the card', async () => {
             const getPrices = {
                     name: 'get_prices',
@@ -1004,6 +1350,28 @@ function toIsoRow(row: PlainObject): PlainObject {
     return {...row, date: LocalDate.from(row.date).isoString};
 }
 
+// Set an app-wide chart default for one test.
+function setDefault<K extends keyof typeof CHAT_UI_CHART_DEFAULTS>(
+    key: K,
+    value: (typeof CHAT_UI_CHART_DEFAULTS)[K]
+) {
+    const was = CHAT_UI_CHART_DEFAULTS[key];
+    CHAT_UI_CHART_DEFAULTS[key] = value;
+    onTestFinished(() => {
+        CHAT_UI_CHART_DEFAULTS[key] = was;
+    });
+}
+
+function navRequest(props: PlainObject = {}): ChatTimeSeriesChartRequest {
+    return {
+        type: 'timeSeriesChart',
+        artifactId: 'nav-1',
+        registry: navRegistry(),
+        title: 'NAV',
+        props: {timeField: 'date', series: ['nav'], ...props}
+    };
+}
+
 function inlineProps(): ChatUiTimeSeriesChartProps {
     return {title: 'NAV', timeField: 'date', series: ['nav'], rows: NAV_ROWS.map(toIsoRow)};
 }
@@ -1016,12 +1384,12 @@ function createCatalog(opts: {maxRows?: number} = {}): ChatUiCatalog {
     return new ChatUiCatalog({components: [chatUiTimeSeriesChartSpec(opts)]});
 }
 
-function navRegistry(): ChatArtifactRegistry {
+function navRegistry(formats: Record<string, FormatRef> = {}): ChatArtifactRegistry {
     const artifact: ChatArtifact = {
             id: 'nav-1',
             columns: [
-                {name: 'date', type: 'date'},
-                {name: 'nav', type: 'number'}
+                {name: 'date', type: 'date', format: formats.date},
+                {name: 'nav', type: 'number', format: formats.nav}
             ],
             rows: NAV_ROWS,
             totalRows: NAV_ROWS.length
@@ -1099,4 +1467,38 @@ function trackViewChartModels(): {
             onTestFinished(dispose);
         }
     };
+}
+
+/** A chart's load of an artifact, as the spec's render takes it with `useChatDataLoad()`. */
+function loadFor(
+    registry: ChatArtifactRegistry,
+    artifactId: string,
+    opts: {maxRows?: number; view?: PlainObject} = {}
+): ChatDataLoadModel {
+    const ret = new ChatDataLoadModel();
+    onTestFinished(() => ret.destroy());
+    ret.configure({
+        registry,
+        artifactId,
+        consumer: 'chart',
+        maxRows: opts.maxRows ?? 5000,
+        view: opts.view ?? {},
+        isComplete: true,
+        isStreaming: false
+    });
+    ret.noteMounted();
+    return ret;
+}
+
+/** Every row of an artifact, as a frame. */
+function wholeFrame(registry: ChatArtifactRegistry, artifactId: string): ChatDataFrame {
+    const {columns, totalRows} = registry.get(artifactId),
+        lease = registry.lease({
+            artifactId,
+            columns: columns.map(it => it.name),
+            offset: 0,
+            limit: totalRows
+        });
+    onTestFinished(() => lease.destroy());
+    return lease.frame;
 }

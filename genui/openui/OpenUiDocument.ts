@@ -547,7 +547,7 @@ function isChildListProp(library: OpenUiLibrary, typeName: string, key: string):
         const ref = it?.$ref;
         return (
             ref?.startsWith?.(REF_PREFIX) &&
-            !!getOwn(library.components, ref.slice(REF_PREFIX.length))
+            library.toCatalogName(ref.slice(REF_PREFIX.length)) != null
         );
     });
 }

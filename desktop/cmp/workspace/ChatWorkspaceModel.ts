@@ -158,7 +158,6 @@ export class ChatWorkspaceModel extends HoistModel {
             maxSize: SIDEBAR_MAX_WIDTH,
             collapsible: true,
             resizable: true,
-            showHeaderCollapseButton: false,
             persistWith: persistWith ? {...persistWith, path: `${path}.sidebar`} : null,
             xhName: 'sidebarModel'
         });

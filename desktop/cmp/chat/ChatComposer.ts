@@ -207,6 +207,7 @@ export const [ChatComposer, chatComposer] = hoistCmp.withFactory<ChatComposerPro
                 div({
                     ref: boxRef,
                     className: 'xh-chat-composer__box',
+                    onMouseDown: impl.onBoxMouseDown,
                     children: [
                         attachments.length
                             ? div({

@@ -30,13 +30,15 @@ describe('OpenUI Lang streaming', () => {
     const PROGRAM =
         'root = Stack([lead, kpis, acme, trend], "column")\n' +
         'lead = Markdown("Q3 at a glance.")\n' +
-        'kpis = StatCardStrip([{label: "P&L", value: -12656923, format: "currency"}, ' +
+        'kpis = StatCardStrip([{label: "P&L", value: -12656923, format: {name: "number", ' +
+        'prefix: "$", ledger: true}}, ' +
         '{label: "Margin", value: 0.184, format: "percent", delta: -0.012}])\n' +
         'acme = RecordCard("Acme Corp", "Tier 1", [{label: "Exposure", value: 4200000, ' +
-        'format: "currency", decimals: 0}, {label: "Rating", value: "A+"}], ' +
+        'format: {name: "millions", precision: 1, label: true}}, {label: "Rating", value: "A+"}], ' +
         '[@ToAssistant("Show my open trades with Acme Corp.")])\n' +
         'trend = Chart("Monthly revenue", "column", {categories: ["Jan", "Feb", "Mar"]}, ' +
-        '{title: "USD", format: "currency"}, [{name: "Revenue", data: [182000, -205000, 231000]}])';
+        '{title: "USD", format: {name: "number", prefix: "$", precision: 0}}, ' +
+        '[{name: "Revenue", data: [182000, -205000, 231000]}])';
 
     it.each<[string, Partial<OpenUiLangFormatOptions>]>([
         ['with no state', {}],

@@ -9,8 +9,8 @@
 | [Overview](#overview) | What the built-in components are, and the key features |
 | [Architecture](#architecture) | Factories, components, and how a call becomes a rendered component |
 | [Configuration Pattern](#configuration-pattern) | Adding the components to a `ChatUiCatalog` and a `ChatModel` |
-| [Common Usage Patterns](#common-usage-patterns) | Grids, charts, time series charts, category charts, stat card strips, record cards, nested answers, tab containers, cards, callouts, labeled values, progress bars, forms and inputs, and direct use |
-| [Properties/API Reference](#propertiesapi-reference) | Factory options and the props each component takes |
+| [Common Usage Patterns](#common-usage-patterns) | Grids, charts, time series charts, category charts, XY charts, Hoist chart config, stat card strips, record cards, nested answers, tab containers, cards, callouts, labeled values, progress bars, forms and inputs, and direct use |
+| [Properties/API Reference](#propertiesapi-reference) | Formats, factory options and the props each component takes |
 | [Extension Points](#extension-points) | Renaming, describing, limiting, and writing your own |
 | [Common Pitfalls](#common-pitfalls) | Mistakes that compile but misbehave |
 | [Related Packages](#related-packages) | The catalog, the chat components, and Hoist packages |
@@ -20,10 +20,10 @@
 The `/desktop/cmp/genui/` package holds ready-made components for generative UI. A model shows
 them inline in its reply: a result table, a Hoist chart, a stat card strip, and a record card. A
 stack and a markdown component lay these out in a nested answer. A tab container, a card, a
-callout, a badge, a separator and a treemap add structure and emphasis. A property table shows
-labeled values, and a progress bar shows a value against a maximum. Each is a spec over a Hoist
-component, and takes its name. Add them to a `ChatUiCatalog` next to your own components. The
-model can then answer with real Hoist UI in place of long tables of text.
+callout, a badge, an icon, a separator and a treemap add structure and emphasis. A property table
+shows labeled values, and a progress bar shows a value against a maximum. Each is a spec over a
+Hoist component, and takes its name. Add them to a `ChatUiCatalog` next to your own components.
+The model can then answer with real Hoist UI in place of long tables of text.
 
 Import from `@xh/hoist-chat-kit/desktop/cmp/genui`.
 
@@ -36,27 +36,34 @@ Key features:
 - **Nested answers** - a stack lays out components in a column or a row, and a markdown component
   holds the prose between them.
 - **Hoist components for structure** - `chatUiTabContainerSpec()`, `chatUiCardSpec()`,
-  `chatUiCalloutSpec()`, `chatUiBadgeSpec()`, `chatUiSeparatorSpec()` and `chatUiTreeMapSpec()` map
-  plain props to Hoist's `TabContainer`, `Card`, `Callout`, `Badge`, `Separator` and `TreeMap`.
+  `chatUiCalloutSpec()`, `chatUiBadgeSpec()`, `chatUiIconSpec()`, `chatUiSeparatorSpec()` and
+  `chatUiTreeMapSpec()` map plain props to Hoist's `TabContainer`, `Card`, `Callout`, `Badge`,
+  `Icon`, `Separator` and `TreeMap`.
 - **Hoist components for one thing** - `chatUiPropertyTableSpec()` and `chatUiProgressBarSpec()`
   map plain props to Hoist's `PropertyTable` and `ProgressBar`.
 - **Result tables in two tiers** - inline, a table is a light preview of its first rows and
   columns, with a footer that says what it leaves out. Expand opens one Hoist `Grid` over the
   whole result, in the chat's side panel or in a dialog.
 - **Data inline or by reference** - the model writes the rows or points, or names an artifact
-  that a tool produced. A table by reference pages through the chat's `ChatDataSource`.
+  that a tool produced. A component by reference loads only what it shows, through the chat's
+  `ChatDataSource`, and shows an exact result or says why it cannot.
 - **Hoist components inside** - the chart is a Hoist `Chart` with its own `ChartModel`, created
   with the card and destroyed with it. Expand opens it with switchers for its type and axes.
 - **Time series** - `chatUiTimeSeriesChartSpec()` draws a Hoist `TimeSeriesChartModel` over an
   artifact, or over rows such as an OpenUI `Query()` result. Expand opens it with a navigator,
-  range buttons and a rebase switch.
+  range buttons and a rebase switch, by default.
 - **Categories** - `chatUiCategoryChartSpec()` draws a Hoist `CategoryChartModel`: columns, bars,
   lines, areas, a pie or a waterfall, with combos, stacking and split series. Expand opens it with
-  switches for the type and the stacking.
+  switches for the type and the stacking, by default.
+- **XY** - `chatUiXYChartSpec()` draws a Hoist `XYChartModel`: one point per row, as a scatter, a
+  bubble or a line, with split series and point labels. Expand opens it with zoom on both axes.
+- **Hoist's chart config** - the model sets the legend, the tooltip, series widths, dashes and
+  links, and the navigator and range buttons, with Hoist's names. The app sets any key of Hoist's
+  chart config for every chart of a kind, and the model's props win over it.
 - **Streaming** - table rows and chart points fill in as the model writes them. A chart fills
   the same model. Nothing is rebuilt per update.
-- **Typed, formatted values** - the model declares a type and a number format, such as
-  `currency` or `percent`. Hoist's formatters render each value.
+- **Typed, formatted values** - the model declares a type and a Hoist named format, such as
+  `millions` or `{name: 'percent', precision: 1}`. Hoist's formatters render each value.
 - **Themes** - the components use Hoist and chat CSS variables, and the chart uses Hoist's chart
   themes, so they follow the light and dark themes.
 - **Numbers that never cut short** - a stat card shows a large value in a compact form, such as
@@ -87,6 +94,7 @@ chatUiTabContainerSpec(opts)  → ChatUiComponentSpec<ChatUiTabContainerSpecProp
 chatUiCardSpec(opts)          → ChatUiComponentSpec<ChatUiCardSpecProps> → Card (Hoist)
 chatUiCalloutSpec(opts)       → ChatUiComponentSpec<ChatUiCalloutSpecProps> → Callout (Hoist)
 chatUiBadgeSpec(opts)         → ChatUiComponentSpec<ChatUiBadgeSpecProps> → Badge (Hoist)
+chatUiIconSpec(opts)          → ChatUiComponentSpec<ChatUiIconSpecProps> → Icon (Hoist)
 chatUiSeparatorSpec(opts)     → ChatUiComponentSpec<ChatUiSeparatorSpecProps> → Separator (Hoist)
 chatUiTreeMapSpec(opts)       → ChatUiComponentSpec<ChatUiTreeMapSpecProps> → ChatUiTreeMap → TreeMap (Hoist)
 chatUiPropertyTableSpec(opts) → ChatUiComponentSpec<ChatUiPropertyTableSpecProps> → PropertyTable (Hoist)
@@ -95,9 +103,9 @@ chatUiProgressBarSpec(opts)   → ChatUiComponentSpec<ChatUiProgressBarSpecProps
 
 Each factory returns a spec for a `ChatUiCatalog`. The catalog turns the spec into a tool named
 `show_<name>`, or the spec's own `toolName`. The default tools are `show_grid`, `show_chart`,
-`show_stat_card_strip`, `show_record_card`, `show_callout` and `show_tree_map`. The stat card strip,
-record card and tree map specs set a `toolName` in snake case for their default name only. With a
-`name` of your own, the tool is `show_<name>`.
+`show_stat_card_strip`, `show_record_card`, `show_callout`, `show_tree_map`,
+`show_time_series_chart` and `show_category_chart`. Specs with a camel case name set a `toolName`
+in snake case for their default name only. With a `name` of your own, the tool is `show_<name>`.
 
 When the model calls the tool, the catalog checks the props against the spec's schema and its
 `validate` function. It then calls the spec's `render`, which returns the matching component.
@@ -144,10 +152,11 @@ A component that can show more than fits inline has two tiers:
 
 | Card | Inline tier | Full tier |
 |------|-------------|-----------|
-| Table | A plain HTML table: at most 8 rows and 6 columns, on Hoist's compact grid tokens | `ChatUiTableView`: one Hoist `Grid` that pages through the result, with find, a column chooser and export |
+| Table | A plain HTML table: at most 8 rows and 6 columns, on Hoist's compact grid tokens | `ChatUiTableView`: one Hoist `Grid` over the whole result, with find, a column chooser and export, or one that pages through a result too large to load whole |
 | Chart | A Hoist `Chart` at a fixed height: at most 5 series, each sampled down to 500 points | `ChatUiChartView`: every series in full, with switchers for the type and the axes |
-| Time series chart | A Hoist time series chart at a fixed height, with no navigator or range buttons | `ChatUiTimeSeriesChartView`: the same chart with its navigator, the range buttons that fit its data, and a rebase switch |
-| Category chart | A Hoist category chart at a fixed height | `ChatUiCategoryChartView`: the same chart of the whole artifact, with switches for the types that fit its series and for the stacking |
+| Time series chart | A Hoist time series chart at a fixed height, with no navigator or range buttons by default | `ChatUiTimeSeriesChartView`: the same chart, by default with its navigator, the range buttons that fit its data, and a rebase switch |
+| Category chart | A Hoist category chart at a fixed height | `ChatUiCategoryChartView`: the same chart of the whole artifact, by default with switches for the types that fit its series and for the stacking |
+| XY chart | A Hoist XY chart at a fixed height | `ChatUiXYChartView`: the same chart of the whole artifact, with zoom on both axes |
 
 The preview is not an ag-Grid instance, so a long thread with many tables stays light. Its cells
 use the same formatter as the full grid. A table whose result fits the preview has no full tier,
@@ -211,11 +220,13 @@ The model declares typed columns, then sends rows keyed by column field:
     "title": "Top positions",
     "columns": [
         {"field": "symbol", "headerName": "Symbol"},
-        {"field": "pnl", "headerName": "P&L", "type": "number", "format": "currency", "decimals": 0},
-        {"field": "weight", "type": "number", "format": "percent"},
-        {"field": "tradeDate", "type": "date"}
+        {"field": "pnl", "headerName": "P&L ($M)", "type": "number",
+            "format": {"name": "millions", "precision": 2, "prefix": "$", "ledger": true}},
+        {"field": "price", "type": "number", "format": "price"},
+        {"field": "weight", "type": "number", "format": {"name": "percent", "precision": 1}},
+        {"field": "tradeDate", "type": "date", "format": {"name": "date", "fmt": "MMM D"}}
     ],
-    "rows": [{"symbol": "AAPL", "pnl": 125000, "weight": 0.082, "tradeDate": "2026-10-01"}],
+    "rows": [{"symbol": "AAPL", "pnl": 1250000, "price": 227.52, "weight": 0.082, "tradeDate": "2026-10-01"}],
     "sortBy": "pnl|desc"
 }
 ```
@@ -225,22 +236,25 @@ Column types decide how the preview and the full grid show each cell:
 | Type | Values | Shown as |
 |------|--------|----------|
 | `string` | Any value | Text |
-| `number`, `integer` | Numbers | The column's `format` and `decimals`, right-aligned, negatives in parentheses |
-| `date`, `datetime` | `YYYY-MM-DD` strings, or ISO date-times | A formatted date, or date and time |
+| `number`, `integer` | Numbers | The column's number `format`, right-aligned. Default `number`, and whole numbers for an `integer` |
+| `date`, `datetime` | `YYYY-MM-DD` strings, or ISO date-times | The column's date `format`. Default `YYYY-MM-DD`, or `YYYY-MM-DD HH:mm` for a `datetime` |
 | `boolean` | `true` or `false` | A check mark for `true`, blank otherwise |
 
-A value that does not fit its column's type fails the call, so the model can correct it.
+A value that does not fit its column's type fails the call, so the model can correct it. So
+does a format of the wrong type, such as a date format on a number column. See
+[Formats](#formats).
 
 The preview shows the first rows after `sortBy`. Its columns follow the model's order, and the
 first one always shows. It shows as many columns as fit at 110 px each, up to the preview limit,
 and 3 at compact density. The footer always states what the preview leaves out, as "Showing 8 of
-30 rows · 6 of 8 columns". Numbers align right, with negatives in parentheses. Dates show as
-`YYYY-MM-DD`, and a long text cell shows its full value in a tooltip.
+30 rows · 6 of 8 columns". Numbers align right, and a long text cell shows its full value in a
+tooltip.
 
-The download in the footer exports every row of the result, not just the preview, with Hoist's
-grid export. The full grid's Export does the same for the rows its view shows, and waits for Load
-Next to finish. Above `exportConfirmAbove` rows, either one asks the user first, as it loads every
-row into the browser.
+The download in the footer exports every row of the result, not just the preview, with Hoist's grid
+export. The full grid's Export does the same for the rows its view shows. An export keeps each
+number as a value, and each date in the full default form of its type, such as `YYYY-MM-DD`,
+whatever format the column shows. A table by reference exports only a result it can load whole,
+up to `ChatUiGrid.defaults.maxRows` rows.
 
 ### Show a table by reference
 
@@ -252,22 +266,69 @@ and never copies the rows:
 {
     "title": "Largest positions",
     "data": "positions-1",
-    "columns": ["symbol", "desk", "gross", "pnl"],
-    "sortBy": "gross|desc",
-    "units": "millions"
+    "columns": [
+        "symbol",
+        "desk",
+        {"name": "gross", "label": "Gross ($M)", "format": {"name": "millions", "precision": 1}},
+        {"name": "pnl", "format": {"name": "number", "prefix": "$", "precision": 0, "ledger": true}}
+    ],
+    "sortBy": "gross|desc"
 }
 ```
 
-The catalog resolves `data` through the chat's artifact registry, and loads its first page of
-`pageSize` rows. The preview applies the view to that page. The full grid starts from the same
-page, and Load Next loads the next one from the chat's `ChatDataSource`. It never loads more on
-scroll. Its sort and Find cover the rows loaded so far, and the status bar says so. Its count
-says how many loaded rows the view's filter and `top` keep, as "Loaded 1,000 of 2,500 rows · 40
-shown". The view's columns show in its order, and the rest start hidden in the column chooser.
+The card loads only what it shows: the first `previewRows` rows, in the view's sort, and the first
+`previewColumns` columns of the view. It loads after its props complete, and once it first scrolls
+into view. Rows the artifact holds inline load nothing. A view the card cannot preview cheaply, such
+as a filter, loads the whole result, then keeps only the preview rows. The footer states exact
+counts and what the view did, as "Showing 8 of 1,240 rows", "Showing 8 of 37 matching rows",
+"Top 20 by P&L" or "Sorted by P&L".
+
+Expand opens the full grid, which loads every column of the result. The view's columns show in its
+order, and the rest start hidden in the column chooser. What it loads depends on the size of the
+result, against `ChatUiGrid.defaults.maxRows`:
+
+- **Within the limit.** The grid loads the whole result in one request. Sort, Find, the column
+  chooser and export cover every row. The view's filter and top show as a chip the user can
+  clear. The status bar says what a top keeps, as "Top 20 by P&L of 85,000 rows".
+- **A top within the limit.** The grid loads just the top rows: in the view's sort from a source
+  that sorts, or in the result's own order. Those rows are the whole answer, so the grid works as
+  above, at any result size.
+- **Over the limit, from a source that sorts.** The grid pages through the result. A header sort
+  loads again from the first row, in the new order. Load Next loads the next page of
+  `pageSize` rows, up to `maxRows`, then says "Loaded the first 50,000 of 85,000. Narrow the result
+  to see more." A paged grid has no Find, filter, top or export, as each would cover only the rows
+  loaded. Absolute value sort is off.
+- **Anything else.** The view needs the whole result and the result is too large, so the plan is
+  refused. The card says why, and has no Expand.
+
+The full grid's column widths fit the rows on screen. A longer value further down shows cut off,
+with its full value in a tooltip, and the column menu's autosize widens the column.
+
+To change the full grid, set `ChatUiGrid.defaults.fullGridConfig` to a partial Hoist
+`GridConfig`, or to a function of the request, the artifact and the plan that returns one. The kit
+merges it over its own config:
+
+```typescript
+ChatUiGrid.defaults.fullGridConfig = ({request}) => ({
+    contextMenu: ['copyCell', openTradeAction, '-', 'colChooser', 'autosizeColumns'],
+    exportOptions: {filename: `${request.title ?? 'Positions'} export`}
+});
+```
+
+The app can set any key, such as `contextMenu`, `colChooserModel`, `autosizeOptions`, `emptyText`,
+`selModel` or `exportOptions`. Its `exportOptions` merge over the kit's, which keep the table's
+title as the filename. The kit keeps the keys the load rule owns: `store`, `columns`, `sortBy` and
+`externalSort`. A grid that pages never exports, whatever the config says. Set `enableExport:
+false` to hide Export on every full grid.
+
+The model's view must fit the result. Over the limit, it takes a sort from a source that sorts, a
+top within the limit, or both, and never a filter. See
+[Tell the model what a result allows](../../../genui/README.md#tell-the-model-what-a-result-allows).
 
 A preview that cannot show keeps its height and says why, with only the actions that can work:
-Retry for rows that failed to load, nothing for an artifact that is gone or a view that names a
-column the result does not have.
+Retry for rows that failed to load, and nothing for an artifact that is gone, a view that names a
+column the result does not have, or a view the result is too large for. The reason names the row
+count and the limit, as "This result has 85,000 rows, and tables load up to 50,000."
 
 ### Show a chart
 
@@ -276,14 +337,18 @@ column the result does not have.
     "title": "Monthly revenue",
     "type": "column",
     "xAxis": {"categories": ["Jan", "Feb", "Mar"]},
-    "yAxis": {"title": "USD", "format": "currency", "decimals": 0},
+    "yAxis": {"title": "USD", "format": {"name": "number", "prefix": "$", "precision": 0}},
     "series": [{"name": "Revenue", "data": [182000, 205000, 231000]}]
 }
 ```
 
 For a time series, set `xAxis.type` to `datetime` and send `[date, value]` pairs. A date is a
-`YYYY-MM-DD` string, read at local midnight, or epoch milliseconds. Axis labels show large values
-in a compact form, such as `$1.25M`, and tooltips show them in full.
+`YYYY-MM-DD` string, read at local midnight, or epoch milliseconds. `xAxis.format` takes a Hoist
+date format for the axis labels and the tooltip header. Without one, the labels change with the zoom
+level. With the `number` format, axis labels show large values in a compact form, such as `$1.25M`,
+and tooltips show them in full. A chart by reference takes a `format` in its view, which applies
+over the format of its first `y` column. A `subtitle` shows in the chart under the title, in the
+card and in the expanded chart.
 
 A pie takes one series of `[name, value]` pairs, one per slice. The schema, the description and
 the checks all tell the model so:
@@ -303,7 +368,19 @@ the accessible fallback for the chart's data.
 
 With `byReference: true`, the model names an artifact and a `ChatChartView` over it: the type,
 the `x` column and the numeric `y` columns, one series each, or one per value of `groupBy`. A date
-`x` column makes a time axis. A view with no numeric column says so, and offers the table.
+`x` column makes a time axis, which shows the column's date format, if it has one. A view with no
+numeric column says so, and offers the table.
+
+A chart by reference plots up to `ChatUiChart.defaults.maxRows` rows, 5,000 by default, for all
+three chart specs. The card loads only the columns it plots, draws its series and releases the
+rows. A result within the limit loads whole, and the view runs in the browser. A larger one takes
+a top within the limit, in a sort the source applies or in the result's own order, so a chart can
+plot "the top 10 by sales" of any result. Else the card says why it cannot chart the result, and
+offers the table where the full grid can show it.
+
+The expanded chart loads every column, so that a switch of x or y draws from rows already in the
+browser. It holds them while it is open. A chart request with no `maxRows` takes the default
+limit.
 
 The expanded chart switches between line, column, bar and area, and picks its x and y columns
 from the artifact. A change of type updates the series in place, so a zoom survives it.
@@ -317,23 +394,34 @@ Stock. Its props, in the order a model writes them in OpenUI Lang:
 |------|-------|
 | `data` | The id of an artifact, or rows: the result of a `Query()`, or a short series. Required. |
 | `timeField` | The column of dates or times. Required. |
-| `series` | A numeric column name per series, or `{field, name, type, splitBy, pane, axis, color, colorBy, dashStyle, excludeFromRebase}`. Required. |
+| `series` | A numeric column name per series, or `{field, name, type, splitBy, pane, axis, color, colorBy, dashStyle, format, excludeFromRebase, id, lineWidth, hidden, linkedTo}`. Required. |
 | `title` | Title in the header strip. |
 | `range` | A token - `1m`, `3m`, `6m`, `mtd`, `qtd`, `ytd`, `1y`, `2y`, `3y`, `5y`, `10y`, `all` - or `{start, end}`. A state prop. |
 | `rebase` | `percent` or `index100`. A state prop. |
-| `panes`, `axes`, `valueLines`, `timeBands`, `timeMarkers` | As in Hoist's `TimeSeriesChartConfig`. An axis takes a `format` - `number`, `percent` or `currency` - `decimals`, and `units` of its own. A value line takes a value color. Bands and markers take the neutral color. |
+| `panes`, `axes`, `valueLines`, `timeBands`, `timeMarkers` | As in Hoist's `TimeSeriesChartConfig`. An axis takes a number `format`. A value line takes a value color. Bands and markers take the neutral color. |
 | `filter` | Conditions a row must meet, as in a `ChatDataView`. |
-| `units` | `none`, `thousands`, `millions` or `billions`, for every value axis that is not `percent` and sets no `units` of its own. |
+| `timeFormat` | A Hoist date format for the time at the head of the tooltip. Default the format of the time column, else a long date, with the time of day when any point has one. |
+| `timeAxisFormat` | A Hoist date format for the time axis labels, at every zoom level. Default labels that change with the zoom level. |
+| `subtitle` | Subtitle, shown in the chart under the title, as Hoist's `subtitle`. The expanded chart shows it too. |
+| `showNavigator` | True to show the navigator. Default none on the card, and shown in the expanded chart. |
+| `rangePresets` | Range buttons, as range tokens. `[]` for none. Default none on the card, and the buttons that fit the span of the data in the expanded chart. |
+| `rebaseFrom` | The base of a rebase: `visibleStart` (default) or a `YYYY-MM-DD` date. |
+| `collapseGaps` | False for a true time scale, where gaps such as weekends show. Default true. |
+| `legend`, `tooltip`, `crosshair` | As in Hoist's `TimeSeriesChartConfig`. A legend the model gives a `position` shows, unless it sets `enabled: false`. The app's config takes no such rule. |
+| `showRebaseSwitch` | False to hide the rebase switch of the expanded chart. Default `ChatUiChart.defaults.showRebaseSwitch`. |
 
 ```
 prices = Query("get_prices", {symbol: "AAPL"}, {rows: []})
 chart = TimeSeriesChart(prices.rows, "date", ["close"], "AAPL", "1y")
 ```
 
-- **Data.** A string is an artifact id. The card loads up to `maxRows` rows, 5,000 by default,
-  and shows a notice with the table for a larger artifact. A list is the rows themselves. Rows
-  from a `Query()` are capped at the same `maxRows`. Rows the model writes out, in a tool call or
-  a document, are capped at the catalog's `limits.maxInlineRows`, 500 by default, if that is
+- **Data.** A string is an artifact id. The card loads up to `ChatUiChart.defaults.maxRows`
+  rows, 5,000 by default, and shows a notice with the table for a larger artifact. It loads only
+  the columns the chart plots, and passes only its `filter` to the load. A sort or a limit the
+  chart applies runs in the browser over the whole result, so a result over the limit is refused,
+  never cut to a top. A list is the rows themselves. Rows from a `Query()` are capped at the
+  spec's `maxRows` option, 5,000 by default. Rows the model writes out, in a tool call or a
+  document, are capped at the catalog's `limits.maxInlineRows`, 500 by default, if that is
   lower. Past the cap, the card says how many rows it got and how many it takes. Rows inline may
   hold at most 50 distinct fields, and the card reads only the fields the chart uses.
 - **Inline values.** The card reads numeric strings as numbers only in a series' `field`, and
@@ -345,22 +433,31 @@ chart = TimeSeriesChart(prices.rows, "date", ["close"], "AAPL", "1y")
 - **Loading.** While a `Query()` that feeds `data` has no result yet, the card shows that its
   rows are loading, not an empty result. See `context.isLoading`.
 - **Series.** A name is a series of that column. `splitBy` draws one series per value of a column,
-  up to 20. Past 20, the card draws the first 20 and says so in its footer. Each series gets an id
-  from its field, made unique. `excludeFromRebase` keeps a series' own
+  up to `ChatUiChart.defaults.splitLimit`, 20 by default. Past the limit, the card draws the
+  first ones and says so in its footer. Each series takes its own `id`, else an id from its
+  field, made unique. `linkedTo` names the id of a series to show and hide with, as a volume pane
+  follows its prices. `hidden` starts a series hidden. `excludeFromRebase` keeps a series' own
   values while the chart rebases, as for a volume pane under prices. `colorBy: 'sign'` colors
   values at or above zero positive and those below negative, as for daily P&L bars.
 - **State.** `range` and `rebase` are state props. A zoom writes `range` back, and the rebase
   switch of the expanded chart writes `rebase` back to the card. An OpenUI `$variable` can drive
   either. A relative token, such as `1y`, counts back from the last date in the data. A bound
   value that is not a range or a rebase reads as none.
-- **Expanded.** The expanded chart always shows the navigator, and the range buttons that the
-  span of its data fills: `1m`, `3m`, `6m`, `ytd`, `1y`, `3y` and `5y` where the data runs
-  longer, then `all`.
+- **Expanded.** By default, the expanded chart shows the navigator, a rebase switch, and the
+  range buttons that the span of its data fills: `1m`, `3m`, `6m`, `ytd`, `1y`, `3y` and `5y`
+  where the data runs longer, then `all`. The model's `showNavigator`, `rangePresets` and
+  `showRebaseSwitch` change each, as does the app's config. See
+  [Set Hoist chart config for the app](#set-hoist-chart-config-for-the-app).
 - **Formats.** While rebased, the chart formats values itself: a percent, or an index. Otherwise
-  each axis formats as the kit's other components do. `percent` takes fractions. `currency` shows
-  a `$` and two decimals. `units` scales every other axis, including one that Hoist adds for a
-  pane with no declared axis. An axis with `units` of its own uses them instead, so a volume pane
-  can show thousands beside prices in currency. `decimals` or `units` alone gives a `number` axis.
+  each axis and series takes a Hoist number format, as the kit's other components do, and Hoist
+  applies it. A series with no format, on an axis with none, takes the format of its column, so a
+  chart shows the formats that a table of the same result shows. An axis with no format takes the
+  format of its first series. A series with no format takes its axis' format in tooltips. So a
+  volume pane can show `{name: 'thousands', label: true}` beside prices as `price`. `timeFormat` and
+  `timeAxisFormat` take a Hoist date format, which Hoist applies to the tooltip and the time axis.
+  `timeFormat` defaults to the format of the time column. `timeAxisFormat` does not, as one format
+  cannot fit every zoom level. A column format that is not valid for its use is ignored. See
+  [Formats](#formats).
 - **Filter.** A filter value for a date column reads as the rows do, so `2024-01-02` is that
   day in any time zone.
 - **Checks.** The catalog checks the schema, and what needs no data: a series split by its own
@@ -387,18 +484,22 @@ such as P&L by sector. Its props, in the order a model writes them in OpenUI Lan
 |------|-------|
 | `data` | The id of an artifact, or rows: the result of a `Query()`, or a short list. Required. |
 | `categoryField` | The column that names each category. Required. |
-| `series` | A numeric column name per series, or `{field, name, type, splitBy, axis, color, colorBy, sumField, intermediateSumField}`. Required. |
+| `series` | A numeric column name per series, or `{field, name, type, splitBy, axis, color, colorBy, format, sumField, intermediateSumField, dashStyle, id, lineWidth, hidden, linkedTo}`. Required. |
 | `title` | Title in the header strip. |
-| `type` | `column` (default), `bar`, `line`, `spline`, `area`, `areaspline`, `pie` or `waterfall`. A state prop. |
+| `type` | `column` (default), `bar`, `line`, `spline`, `area`, `areaspline`, `pie` or `waterfall`. A state prop. With a `seriesTypes` option that leaves out `column`, the default is the first type allowed. |
 | `stacking` | `normal` or `percent`. A state prop. |
-| `axes` | `{id, side, title, format, decimals, units, min, max}`, as for a time series chart. Default one axis, `main`. |
+| `axes` | `{id, side, title, format, min, max, type}`, as for a time series chart. `type` is `linear` or `logarithmic`. Default one axis, `main`. |
 | `valueLines` | Horizontal lines, as for a time series chart. |
 | `filter` | Conditions a row must meet, as in a `ChatDataView`. |
-| `units` | As for a time series chart. |
+| `categoryFormat` | A Hoist date format for a category column of dates, on the axis and in tooltips. Hoist keys a category on its label, so dates with the same label share a category. Default the format of the category column, if it keeps each date apart, else the ISO date. |
+| `subtitle` | Subtitle, as for a time series chart. |
+| `categoryTitle` | Title of the category axis. Default none, as the labels name the categories. |
+| `legend`, `tooltip` | As in Hoist's `CategoryChartConfig`. A legend with a `position` shows, as for a time series chart. |
+| `showTypeSwitch`, `showStackingSwitch` | False to hide the type or stacking switch of the expanded chart. Default `ChatUiChart.defaults.showTypeSwitch` and `showStackingSwitch`. |
 
 ```
 pnl = Query("get_sector_pnl", {fund: $fund}, {rows: []})
-chart = CategoryChart(pnl.rows, "sector", ["pnl", {field: "return", type: "line", axis: "ret"}], "P&L by sector", "column", null, [{id: "main", format: "currency", units: "millions"}, {id: "ret", side: "right", format: "percent"}])
+chart = CategoryChart(pnl.rows, "sector", ["pnl", {field: "return", type: "line", axis: "ret"}], "P&L by sector", "column", null, [{id: "main", format: {name: "millions", prefix: "$", label: true}}, {id: "ret", side: "right", format: {name: "percent", precision: 1}}])
 ```
 
 - **When.** Values over a date or time column belong in a time series chart. The descriptions of
@@ -407,44 +508,177 @@ chart = CategoryChart(pnl.rows, "sector", ["pnl", {field: "return", type: "line"
   result, over the legacy `chart`, which takes series the model writes out.
 - **Data.** As for a time series chart: an artifact id or rows, the same caps, and at most 50
   distinct fields in rows inline. Numeric strings read as numbers only in a series' `field`. A
-  category or `splitBy` column keeps its values as written, so an account code such as `00123`
-  keeps its zeros in the chart, the CSV and the table. A category column of ISO dates labels each
-  category with its date.
+  category or `splitBy` column keeps its values as written, so an account code such as `00123` keeps
+  its zeros in the chart, the CSV and the table. A category column of ISO dates labels each category
+  with its date. A series takes the format of its column as on a time series chart.
 - **Categories.** They show in row order. The model sorts or limits the rows in its query or its
   tool call. Rows with no category are skipped.
 - **Series.** A name is a series of that column. `splitBy` draws one series per value of a column,
-  up to 20, as for a time series chart. Each series gets an id from its field, made unique. A
-  series `type` draws a combo, such as a
-  line over columns. Give it an `axis` on the `right` for values of another scale. `colorBy: 'sign'`
-  colors values below zero negative. `dashStyle` is left out to keep the prompt short.
+  up to `ChatUiChart.defaults.splitLimit`, as for a time series chart. Each series gets an id from
+  its field, made unique. A series `type` draws a combo, such as a line over columns. A type that
+  every series sets is the chart's type, where the chart sets none, and the chart's own `type`
+  wins over it. So a change of the chart's type changes every series. Give it an `axis` on the `right` for values of another scale. `colorBy: 'sign'`
+  colors values below zero negative. `linkedTo` names the `id` of a series to show and hide with.
 - **Stacking.** `normal` stacks the series of the chart's `type`, and `percent` stacks each
   category's shares. A series of another type, such as the line of a combo, does not stack.
 - **Pie.** A pie takes one series that is not split and sets no type.
 - **Waterfall.** `sumField` names a boolean column that marks a total row, and
   `intermediateSumField` one that marks a subtotal row. Hoist computes the sums, so the value of a
-  sum row is ignored. A waterfall needs the Highcharts `highcharts-more` module.
+  sum row is ignored. A waterfall needs the Highcharts `highcharts-more` module, and the spec
+  offers it only where the page has the module. See [the pitfall](#expecting-a-waterfall-or-a-bubble-without-highcharts-more).
 - **State.** `type` and `stacking` are state props. The switches of the expanded chart write them
   back to the card, and an OpenUI `$variable` can drive either, such as from a segmented control.
   A bound value that is not a type or a stacking reads as none. A chart switched away from a
   waterfall drops the sum fields, and draws the other rows.
 - **Expanded.** The type switch offers column, bar, line and area, a pie where the series fit one,
-  and the props' own type. The stacking switch shows for a type that stacks, with more than one
-  series.
+  and the props' own type. Each choice changes every series. In a combo, where the series set
+  different types, it offers column and bar only, as a line or an area would leave the typed series
+  as they are. The stacking switch shows for a type that stacks, with more than one
+  series. The model's `showTypeSwitch` and `showStackingSwitch` hide either, as do the app's
+  defaults.
 - **Checks.** The catalog checks the schema, and what needs no data: a series split by its own
-  field, and Hoist's own check, such as a pie with two series. A sum field on a series that is not
-  a waterfall is no problem, so that a bound `type` can move off a waterfall and back. Checks that
+  field, and Hoist's own check, such as a pie with two series. A sum field on a series that is not a
+  waterfall is no problem, so that a bound `type` can move off a waterfall and back. Checks that
   need the data run in the card: an unknown column, a series that is not numeric, a sum field that
   is not boolean, and a category that two rows of one series repeat, per split value. Hoist keeps
   one point per category, so rows per sector and fund, charted by sector, would label one fund's
-  value as the sector's. The card asks to aggregate the rows or set `splitBy`. The card then says
-  there is nothing to chart, lists each problem, and offers the table.
+  value as the sector's. The card asks to aggregate the rows or set `splitBy`. A `categoryFormat`
+  that shows two dates of one series as one label, such as a month with no year, is a problem too.
+  Different series and split values share the categories, so `splitBy: 'year'` with a month format
+  overlays the years, as a year-over-year chart wants. The card then says there is nothing to chart, lists each problem, and offers the table.
+
+### Show an XY chart
+
+`chatUiXYChartSpec()` draws Hoist's `XYChartModel`: one point per row, one numeric column against
+another, such as return against volatility. Its props, in the order a model writes them in OpenUI
+Lang:
+
+| Prop | Takes |
+|------|-------|
+| `data` | The id of an artifact, or rows: the result of a `Query()`, or a short list. Required. |
+| `xField` | The x column, of numbers or dates. Required. |
+| `series` | A numeric column name per series, or `{field, name, type, splitBy, sizeField, axis, color, format, showLabels, marker, dashStyle, sizeFormat, id, lineWidth, hidden, linkedTo}`. Required. |
+| `title` | Title in the header strip. |
+| `xAxis` | `{title, type, format, min, max}`. `type` is `linear`, `logarithmic` or `datetime`. Default `datetime` for an x column of dates, else `linear`. `format` is a number format, or a date format for dates. Default the format of the x column. `min` and `max` take a number, or an ISO date on a date axis. |
+| `axes` | `{id, side, title, format, min, max, type}`, as for a time series chart. Default one axis, `main`. |
+| `labelField` | The column that names each point, at the head of its tooltip. |
+| `valueLines` | Horizontal lines, as for a time series chart. |
+| `xLines` | Vertical lines at x values: `{value, label, color, dashStyle}`. A value is a number, or an ISO date on a date axis. |
+| `filter` | Conditions a row must meet, as in a `ChatDataView`. |
+| `subtitle` | Subtitle, as for a time series chart. |
+| `legend`, `tooltip` | As in Hoist's `XYChartConfig`. A legend with a `position` shows, as for a time series chart. The tooltip shows one point, so it takes `enabled` only. |
+
+```
+funds = Query("get_fund_stats", {}, {rows: []})
+chart = XYChart(funds.rows, "volatility", [{field: "return", splitBy: "strategy"}], "Return vs. volatility", {format: {name: "percent", precision: 1}}, null, "fund")
+```
+
+- **When.** The description tells the model to use it to show how two measures relate, to compare
+  items on two measures, or to find outliers. It says that values over time belong in a time
+  series chart, and one value per category in a category chart, by purpose, with no component
+  names.
+- **Rows.** Each row is one point, and rows never merge. Two rows with the same x are two points,
+  so the card has no check for repeated keys.
+- **Data.** As for a time series chart: an artifact id or rows, the same caps, and at most 50
+  distinct fields in rows inline. Numeric strings read as numbers in the x, value and size
+  columns. An x column of ISO dates reads as dates, and draws a date axis. Label and `splitBy`
+  columns keep their values as written. A series takes the format of its column, and the x axis
+  the format of the x column.
+- **Series.** `scatter` is the default. `bubble` sizes each point by `sizeField`, which a bubble
+  requires. A bubble needs the Highcharts `highcharts-more` module, and the spec offers it only
+  where the page has the module. See [the pitfall](#expecting-a-waterfall-or-a-bubble-without-highcharts-more). `line` and `spline` join the points in
+  order of x. `splitBy` draws one series per value of a column, up to `ChatUiChart.defaults.splitLimit`. `showLabels` draws
+  each point's label, and needs `labelField`.
+- **Expanded.** The full chart of the whole artifact, which the user can zoom on both axes.
+- **Checks.** The catalog checks the schema, and what needs no data: a bubble with no
+  `sizeField`, `showLabels` with no `labelField`, and a series split by its own field. The x
+  axis format, its bounds and its lines wait for the data, as dates fit only a date axis, unless
+  `xAxis.type` is set. The card checks the rest: an unknown column, an x column that is not
+  numbers or dates, and a value or size column that is not numeric.
+
+The legacy `chart` keeps its `scatter` type, which plots series the model writes out, or a chart
+view by reference. Use the XY chart for points from a result, with labels, splits and bubbles.
+
+The XY chart plots a whole result, as the time series and category charts do. A result by
+reference over `ChatUiChart.defaults.maxRows` cannot be charted, and its description says so. The
+legacy `scatter` can plot a top of such a result. The kit accepts this gap for now.
+
+### Color values the same in every chart
+
+An app can give the values of a column fixed colors, so that a sector or a strategy shows in one
+color in every chart. Set `ChatUiChart.defaults.valueColors`, keyed by column name and then
+value. A color is a Hoist chart color: a CSS color, `series1` to `series10`, `positive`,
+`negative` or `neutral`.
+
+```typescript
+ChatUiChart.defaults.valueColors = {
+    sector: {Technology: '#1f77b4', Energy: 'series4'},
+    strategy: {Macro: 'series2', Equity: 'series5'}
+};
+```
+
+- **Split series.** A time series, category or XY series split by a listed column colors each
+  split by its value. A series colored by sign keeps its sign colors.
+- **Categories.** A pie colors each slice by the value of its category column. So does a chart
+  with one series of columns or bars, for each column. A column not listed keeps the series'
+  color, so one entry highlights one column. A chart with more series, a split or a line does not
+  color its categories, as color then tells the series apart.
+- **Text values.** The map is for text values, such as sectors and strategies. Key a value as it
+  shows in a category label. A split by a date column is not supported.
+- **Other values.** A value not listed takes a palette color.
+- **The legacy chart.** The legacy `chart` takes no colors by value, for its `groupBy` series or
+  its slices.
+- **Per spec.** A spec's `valueColors` option replaces the default for its charts. Pass `{}` for
+  none.
+- **The model.** The model never writes colors. The charts read the setting as they draw, and the
+  expanded chart takes the card's.
+
+### Set Hoist chart config for the app
+
+The time series, category and XY charts each build a Hoist chart model. Give that model any key
+of its Hoist config, for every chart of a kind, with `ChatUiChart.defaults.timeSeriesChartConfig`,
+`categoryChartConfig` or `xyChartConfig`. Each takes a partial config, or a function of the tier
+and the props that returns one:
+
+```typescript
+ChatUiChart.defaults.timeSeriesChartConfig = ({tier}) => ({
+    legend: {position: 'top'},
+    contextMenu: ['copyToClipboard', 'downloadPNG', '-', 'resetZoom'],
+    // A short list of range buttons, and no navigator, in the expanded chart.
+    ...(tier === 'expanded'
+        ? {showNavigator: false, rangePresets: ['ytd', {kind: 'relative', count: 1, unit: 'years'}, 'all']}
+        : {})
+});
+ChatUiChart.defaults.showRebaseSwitch = false;
+```
+
+- **Order.** The model's props win, then the app's config, then the kit's own choices: the
+  navigator and fitted range buttons of an expanded time series chart, and no category axis
+  title. A user's range, rebase or stacking wins over the config.
+- **Hoist's form.** The config goes to Hoist as it is. `range` and `rangePresets` take Hoist's
+  ranges, such as `'ytd'` or `{kind: 'relative', count: 1, unit: 'years'}`, not the model's
+  tokens, such as `1y`.
+- **State keys.** `range` and `rebase`, and a category chart's `type` and `stacking`, apply from
+  the card's tier only. The expanded chart starts from what the card shows. A config function sees
+  the props without these keys, so a zoom never runs it again.
+- **Any key but `store`.** The kit owns the store. Keys a Hoist model reads only as it is built,
+  such as `contextMenu`, `onPointClick`, `seriesDefaults` and `persistWith`, apply when the kit
+  builds it. `highchartsConfig` merges deep over the card's own.
+- **Per spec.** A spec's `chartConfig` option replaces the default for its charts. The expanded
+  chart takes the card's.
+- **Switches.** `ChatUiChart.defaults.showRebaseSwitch`, `showTypeSwitch` and
+  `showStackingSwitch` hide the switches of an expanded chart. A spec option of the same name wins
+  over the default, and the model's prop wins over both.
+- **The model.** The app's config never reaches the model and costs no tokens. The props the
+  model can set are in each chart's table above.
 
 ### Show a stat card strip and a record card
 
 ```json
 {"cards": [
-    {"label": "Revenue", "value": 1250000, "format": "currency", "decimals": 0},
-    {"label": "Margin", "value": 0.184, "format": "percent", "delta": 0.012, "deltaLabel": "vs Q2",
+    {"label": "Revenue", "value": 1250000, "format": {"name": "number", "prefix": "$"}},
+    {"label": "Margin", "value": 0.184, "format": {"name": "percent", "precision": 1},
+        "delta": 0.012, "deltaLabel": "vs Q2",
         "trend": [0.162, 0.171, 0.168, 0.184]},
     {"label": "Open issues", "value": 7, "intent": "warning"}
 ]}
@@ -452,23 +686,23 @@ chart = CategoryChart(pnl.rows, "sector", ["pnl", {field: "return", type: "line"
 
 The stat card strip spec renders Hoist's `StatCardStrip`, with a `StatCard` per figure. Cards are
 outlined, at least 150 px wide, and wrap to an even grid before a value is cut short. Style them
-through Hoist's `--xh-stat-card-*` variables, under `.xh-chat-ui-stat-card-strip`.
-A delta shows after the value with an arrow, in Hoist's positive color when up and its negative color when down.
-A screen reader hears the delta in words, such as "up 1.2%", as the arrow alone does not say which
-way the value moved.
-With `invert`, for a figure where up is bad, a rise shows in the negative color. It takes the
-format and decimals of its value, unless the model sets `deltaFormat`. Its `deltaLabel` shows
-under the value. A `trend`, the past values of that same figure with the oldest first, shows on
-the same line as a Hoist `Sparkline`. The model takes it from tool data, and leaves it out when no
-tool gives that history. The trend has no color of its own, and needs at least two numbers. Its
-accessible name gives the figure and its first and last values. An `intent` colors the card's
-outline. A large `number` or `currency` value, from 100,000 up, shows to three significant digits
-with a `K`, `M`, `B` or `T` suffix. Its tooltip shows the full value. The model sends the full
-number.
+through Hoist's `--xh-stat-card-*` variables, under `.xh-chat-ui-stat-card-strip`. A delta shows
+after the value with an arrow, in Hoist's positive color when up and its negative color when down. A
+screen reader hears the delta in words, such as "up 1.2%", as the arrow alone does not say which way
+the value moved. With `invert`, for a figure where up is bad, a rise shows in the negative color. It
+takes the format of its value, unless the model sets `deltaFormat`. Its `deltaLabel` shows under the
+value. A `trend`, the past values of that same figure with the oldest first, shows on the same line
+as a Hoist `Sparkline`. The model takes it from tool data, and leaves it out when no tool gives that
+history. The trend has no color of its own, and needs at least two numbers. Its accessible name
+gives the figure and its first and last values. An `intent` colors the card's outline. A large value
+of the `number` format, from 100,000 up, shows to three significant digits with a `K`, `M`, `B` or
+`T` suffix, after any `prefix`. Its tooltip shows the full value. The model sends the full number. A
+value with a scaled format, such as `millions`, a `label`, or `withCommas: false`, shows as its
+format says.
 
 A record card shows one record. It renders Hoist's `Card`, with the title and a muted subtitle in its
-header, and its fields in a Hoist `PropertyTable`. A numeric field takes a `format` and `decimals`,
-and a blank value shows as `-`. The card does not collapse. Each action is a typed `ChatUiAction`
+header, and its fields in a Hoist `PropertyTable`. A numeric field takes a number `format`, and a
+blank value shows as `-`. The card does not collapse. Each action is a typed `ChatUiAction`
 with a `label`, shown as an outlined chip in a row at the foot of the card. Hoist's `Card` has no
 footer, so the row sits under the fields, after a thin rule. A click runs the action through the
 catalog's `runActionAsync()`. A long chip is cut to one line. By default the card takes `send`
@@ -486,7 +720,8 @@ Style the record card through Hoist's `--xh-card-*` and `--xh-property-table-*` 
 {
     "title": "Acme Corp",
     "subtitle": "Counterparty - Tier 1",
-    "fields": [{"label": "Exposure", "value": 4200000, "format": "currency", "decimals": 0}],
+    "fields": [{"label": "Exposure", "value": 4200000,
+        "format": {"name": "millions", "prefix": "$", "label": true}}],
     "actions": [
         {"type": "send", "label": "Show trades", "text": "Show my open trades with Acme Corp.", "context": {"counterpartyId": 4417}}
     ]
@@ -507,7 +742,7 @@ format that writes documents:
     "root": "answer",
     "elements": {
         "answer": {"component": "stack", "props": {"title": "Q3 revenue"}, "children": ["kpis", "trend", "note"]},
-        "kpis": {"component": "statCardStrip", "props": {"cards": [{"label": "Revenue", "value": 1250000, "format": "currency"}]}},
+        "kpis": {"component": "statCardStrip", "props": {"cards": [{"label": "Revenue", "value": 1250000, "format": {"name": "number", "prefix": "$"}}]}},
         "trend": {"component": "chart", "props": {"type": "line", "xAxis": {"categories": ["Jul", "Aug"]}, "series": [{"name": "Revenue", "data": [182000, 205000]}]}},
         "note": {"component": "markdown", "props": {"text": "Revenue **grew** in every region."}}
     }
@@ -529,6 +764,15 @@ stack adds no line.
 The markdown component renders its `text` prop as markdown, with no frame. Its `result()` returns the
 text, so Copy and screen readers read it as words. `maxLength` caps the text, 2,000 characters by
 default.
+
+In a reply, the markdown component and the callout's text render with the reply's own markdown
+settings: the chat's `markdownComponents` and `markdownPlugins`, its `allowImages` policy, and,
+with `citationMarkers` on, markers for the reply's sources. In a reply with no source parts, a
+document that lists its own sources, through a spec's `sources`, cites those. See
+[List the sources a document cites](../../../genui/README.md#list-the-sources-a-document-cites).
+The kit's code block and table apply too. The caret and the citation chips stay at the end of the
+reply's text. Outside a reply, such as a document an app renders with `catalog.renderDocument()`,
+they use `ChatMarkdown`'s defaults.
 
 Add both to the catalog with the components they lay out:
 
@@ -562,10 +806,12 @@ document:
 - **A tab container** renders Hoist's `TabContainer`. `titles` names the children by position:
   the first title is the tab of the first child. A title with no child shows no tab. A child with
   no title is named `Tab 2` once the props are complete. A tab builds its child when first shown,
-  and keeps it after that. Tabs that do not fit the width scroll, and show in a menu.
+  and keeps it after that. Inside a form, every tab builds its child at once, so that the form
+  checks and sends each field. Tabs that do not fit the width scroll, and show in a menu.
 - **A card** renders Hoist's `Card`: a bordered group under a `title`, with an optional
   `intent` for the color of its border and title. With `collapsible`, a click on the title
-  collapses it. With `collapsed`, it starts collapsed and builds its children on first expand.
+  collapses it. With `collapsed`, it starts collapsed and builds its children on first expand,
+  or at once inside a form.
   Several collapsible cards in a column read as an accordion. A card with no title never
   collapses.
 - **A callout** renders Hoist's `Callout`, tinted and with the icon of its `intent`: `primary` for
@@ -575,6 +821,13 @@ document:
 - **A badge** renders a Hoist `Badge`: a short `label` in the color of its `intent`. It keeps
   the width of its label. The model puts several in a row stack with a small gap, which wraps
   them to fit.
+- **An icon** renders a Hoist icon by `name`, in the color of its `intent`, with an optional
+  `size` and `title`. Its description offers the model the icons in `names`, a short default
+  list in `CHAT_UI_ICON_NAMES`. It accepts any icon that Hoist's `Icon.get()` renders, by its
+  Hoist name or its Font Awesome name. Any other name fails its checks, and renders as a compact
+  fallback: a mark the size of an icon, with the caption on hover. The icon shows once its props are complete, so it never changes as its name streams. To
+  keep an old icon name renderable, such as one in stored replies, register it with Hoist:
+  `Icon.register({name: 'oldName', faName: 'chart-line'})`. The model never sees it.
 - **A separator** renders Hoist's `Separator`: a rule, with an optional `label` within it. In a row
   stack it stands as a vertical rule of its own width, with no label.
 
@@ -591,10 +844,9 @@ Style them through Hoist's own variables, such as `--xh-card-*` under `.xh-chat-
         {"label": "Credit", "value": 2600000, "heat": -0.008},
         {"label": "FX", "value": 1100000}
     ],
-    "format": "currency",
-    "decimals": 0,
+    "format": {"name": "millions", "prefix": "$", "precision": 1, "label": true},
     "heatLabel": "Day change",
-    "heatFormat": "percent"
+    "heatFormat": {"name": "percent", "precision": 1}
 }
 ```
 
@@ -619,7 +871,7 @@ A property table shows the fields of one record. It nests in a document:
         "answer": {"component": "stack", "props": {}, "children": ["facts"]},
         "facts": {"component": "propertyTable", "props": {"columns": 2, "entries": [
             {"label": "Counterparty", "value": "Acme Corp"},
-            {"label": "Exposure", "value": 4200000, "format": "currency", "decimals": 0},
+            {"label": "Exposure", "value": 4200000, "format": {"name": "number", "prefix": "$"}},
             {"label": "Status", "value": "Under review", "intent": "warning"}
         ]}}
     }
@@ -627,8 +879,8 @@ A property table shows the fields of one record. It nests in a document:
 ```
 
 The spec renders Hoist's `PropertyTable`: a label beside each value, in as many columns as fit.
-`columns` sets the most columns, and a narrow chat shows fewer. A number takes a `format` and
-`decimals`. Text shows as is, and a boolean as `Yes` or `No`. A missing or blank value shows as
+`columns` sets the most columns, and a narrow chat shows fewer. A number takes a number `format`.
+Text shows as is, and a boolean as `Yes` or `No`. A missing or blank value shows as
 `-`. An `intent` colors a value to flag a status. Use the record card spec for a record with a
 frame, a title and actions.
 
@@ -648,18 +900,18 @@ task. It nests in a document. The model puts several in a stack, which lays them
     "elements": {
         "answer": {"component": "stack", "props": {}, "children": ["storage", "budget"]},
         "storage": {"component": "progressBar", "props": {"label": "Storage", "value": 72}},
-        "budget": {"component": "progressBar", "props": {"label": "Budget", "value": 7200, "max": 10000, "format": "currency", "intent": "warning", "target": 9000}}
+        "budget": {"component": "progressBar", "props": {"label": "Budget", "value": 7200, "max": 10000, "format": {"name": "number", "prefix": "$"}, "intent": "warning", "target": 9000}}
     }
 }
 ```
 
 The spec renders a Hoist `ProgressBar`. Its `value` runs from 0 to `max`, 100 by default. With no
 `format`, the figure over the bar is the value as a whole percent of `max`. With a `format`, it is
-the value and `max` in that format, such as `$7,200 of $10,000`. The `percent` format shows one
-figure, the share of `max`, which is 1 by default. So a fraction alone and a raw value with its
-`max` both read right. A `target` marks a goal on the bar, and an `intent` colors the fill. A value
-outside the range shows an empty or a full bar. A bar with no number shows nothing, as Hoist would
-draw it empty.
+the value and `max` in that format, such as `$7,200 of $10,000`. The `percent` format, or an app
+preset of it, shows one figure, the share of `max`, which is 1 by default. So a fraction alone and a
+raw value with its `max` both read right. A `target` marks a goal on the bar, and an `intent` colors
+the fill. A value outside the range shows an empty or a full bar. A bar with no number shows
+nothing, as Hoist would draw it empty.
 
 Style a bar through Hoist's `--xh-progress-bar-*` variables, under `.xh-chat-ui-progress-bar`.
 Hoist's `ProgressBar` has no compact size, so a bar looks the same in a compact chat.
@@ -727,9 +979,9 @@ range shows at the nearest end, and a form sends the value that the slider shows
 backwards draws the right way round. `min` and `max` are from -1e12 to 1e12. Hoist's `Slider`
 adjusts any other scale it cannot draw, and renders a range of no width disabled. With `range` it
 has two handles, and its value is a list of the low and the high value. `format` sets how the
-slider shows its values, as a [number format](#number-formats). A large value shows in a compact
-form, such as `$150M`, so that the label at each end fits. Hoist's `Slider` has no compact size,
-so a slider looks the same in a compact chat.
+slider shows its values, as a [number format](#formats). A large value of the `number` format
+shows in a compact form, such as `$150M`, so that the label at each end fits. Hoist's `Slider` has
+no compact size, so a slider looks the same in a compact chat.
 
 **Rules** are an object, such as `{required: true, email: true}`. They run as Hoist rules, and
 their messages show under the input:
@@ -786,13 +1038,16 @@ does not fall back to sending its label.
 ### Render a component directly
 
 The components also work outside a catalog, for example in a data renderer or a custom tool
-renderer. Pass the props the model would write. A table by reference takes a `ChatDataHandle`,
-which the catalog loads for its own components. For a stat card strip, render Hoist's `statCardStrip()`
-and `statCard()` from `@xh/hoist/cmp/statcard`:
+renderer. Pass the props the model would write. A table or chart by reference takes a
+`ChatDataLoadModel` as `load`: from `useChatDataLoad()` in a catalog component, or one the host
+configures itself. See
+[Load the rows of a reference prop](../../../genui/README.md#load-the-rows-of-a-reference-prop).
+For a stat card strip, render Hoist's `statCardStrip()` and `statCard()` from
+`@xh/hoist/cmp/statcard`:
 
 ```typescript
 chatUiGrid({columns, rows});
-chatUiGrid({dataHandle: registry.getHandle(artifactId), registry, view});
+chatUiGrid({load: useChatDataLoad(context, 'data', {view}), registry: context.artifacts, view});
 chatUiRecordCard({
     title,
     fields,
@@ -801,23 +1056,47 @@ chatUiRecordCard({
     runActionAsync: action => catalog.runActionAsync(action, {chatModel, messageId})
 });
 chatUiTabContainer({titles: ['Chart', 'Data'], children: [chart, grid]});
-chatUiTreeMap({nodes, format: 'currency'});
+chatUiTreeMap({nodes, format: {name: 'millions', prefix: '$', label: true}});
 ```
 
 For a card, a callout or a badge, render Hoist's `card()`, `callout()` and `badge()`.
 
 ## Properties/API Reference
 
-### Number formats
+### Formats
 
-Every numeric value takes a `format` and optional `decimals`:
+Every number and date a component shows takes a `format`: a Hoist format reference
+(`FormatRef`). It is a name, or an object with a `name` and the options of that format. Hoist's
+formatters render it, as for a grid column. See Named Formats in Hoist's `format/README.md` for
+every name and option.
 
-| Format | Shows | Default decimals |
-|--------|-------|------------------|
-| `number` | `1,234,567` | Suits the value |
-| `percent` | A fraction as a percentage, `0.125` as `12.5%` | 1 |
-| `currency` | `$1,250,000.00` | 2 |
-| `none` | The number as is, `2026` | All |
+```json
+"millions"
+{"name": "millions", "precision": 1, "prefix": "$", "label": true}
+{"name": "number", "withCommas": false}
+{"name": "date", "fmt": "MMM D, YYYY"}
+```
+
+| Type | Names |
+|------|-------|
+| Number | `number`, `thousands`, `millions`, `billions`, `quantity`, `price`, `percent`, and the app's number presets |
+| Date | `date`, `dateTime`, `dateTimeSec`, `time`, `compactDate`, and the app's date presets |
+
+`percent` takes a fraction: `0.125` shows as `12.50%`. `thousands`, `millions` and `billions`
+scale the value, and `label: true` adds their unit, such as `m`. A grid column with no format takes
+`number`, whole numbers for an `integer` column, `date`, or `dateTime` as `YYYY-MM-DD HH:mm`.
+Any other value with no format takes `number`.
+
+The schema the model reads, `chatUiFormatSchema()`, offers a short list of options: `precision`,
+`prefix`, `label`, `withCommas`, `withPlusSign`, `ledger` and `colorSpec` for numbers, and `fmt`
+for dates. The catalog accepts any valid Hoist reference, with Hoist's own check. See
+[Format numbers and dates](../../../genui/README.md#format-numbers-and-dates) in the genui
+README, which covers presets.
+
+An empty value shows as nothing, whatever the format. A stat card, a progress bar, a slider and
+an inline chart's axis show a large value of the `number` format in a compact form, such as
+`$48.5B`. A `number` format with a `label`, or with `withCommas: false` for an id or a year, shows
+in full, as does a preset.
 
 ### Factory options
 
@@ -829,17 +1108,34 @@ and `description`, the text that tells the model when to use the component.
 | `chatUiGridSpec` | `maxRows` | `number` | Most rows the model may send inline. Default 100. |
 | | `maxColumns` | `number` | Most columns inline. Default 12. |
 | | `byReference` | `boolean` | Take an artifact and a view, not rows. Default false. |
+| | `sourceSorts` | `boolean` | By reference, tell the model that a large result takes a sort. Overrides `ChatKit.defaults.sourceSorts` for this spec. Default that setting. |
 | `chatUiChartSpec` | `maxSeries` | `number` | Most series inline. Default 8. |
 | | `maxPoints` | `number` | Most points per series inline. Default 500. |
-| | `maxRows` | `number` | Most rows of an artifact to chart, by reference. Default 5,000. |
 | | `height` | `number` | Chart body height, in pixels. Default the `--xh-chat-chart-height` variable. |
 | | `byReference` | `boolean` | Take an artifact and a chart view, not series. Default false. |
-| `chatUiTimeSeriesChartSpec` | `maxRows` | `number` | Most rows from an artifact or a `Query()`. Rows written out stop at `limits.maxInlineRows` if lower. Default 5,000. |
+| | `sourceSorts` | `boolean` | By reference, tell the model that a large result may take a sort with its top. Overrides `ChatKit.defaults.sourceSorts` for this spec. Default that setting. |
+| `chatUiTimeSeriesChartSpec` | `maxRows` | `number` | Most rows inline, as from a `Query()`. Rows written out stop at `limits.maxInlineRows` if lower. A chart by reference loads up to `ChatUiChart.defaults.maxRows` instead. Default 5,000. |
 | | `maxSeries` | `number` | Most series the model may declare. Default 8. |
 | | `height` | `number` | Chart body height, in pixels. Default the `--xh-chat-chart-height` variable. |
-| `chatUiCategoryChartSpec` | `maxRows` | `number` | Most rows from an artifact or a `Query()`. Rows written out stop at `limits.maxInlineRows` if lower. Default 5,000. |
+| | `valueColors` | `ChatUiValueColors` | Colors by value for this spec's charts. Replaces `ChatUiChart.defaults.valueColors`. `{}` for none. |
+| | `splitLimit` | `number` | Most series one `splitBy` draws, for this spec's charts. Replaces `ChatUiChart.defaults.splitLimit`. |
+| | `chartConfig` | `ChatUiChartConfig` | Hoist config for this spec's charts. Replaces `ChatUiChart.defaults.timeSeriesChartConfig`. |
+| | `showRebaseSwitch` | `boolean` | Show the rebase switch of the expanded chart. The model's prop wins. Default `ChatUiChart.defaults.showRebaseSwitch`. |
+| `chatUiCategoryChartSpec` | `maxRows` | `number` | Most rows inline, as from a `Query()`. Rows written out stop at `limits.maxInlineRows` if lower. A chart by reference loads up to `ChatUiChart.defaults.maxRows` instead. Default 5,000. |
 | | `maxSeries` | `number` | Most series the model may declare. Default 8. |
+| | `seriesTypes` | `CategorySeriesType[]` | Series types the model may use, for a series and the chart. The chart's `type` also takes `bar` and `pie`. Without `column`, the default type is the first listed. Default the types the page's Highcharts can draw, or every type with no Highcharts. Lists at least one type, else the spec throws. See [Expecting a waterfall or a bubble without `highcharts-more`](#expecting-a-waterfall-or-a-bubble-without-highcharts-more). |
 | | `height` | `number` | Chart body height, in pixels. Default the `--xh-chat-chart-height` variable. |
+| | `valueColors` | `ChatUiValueColors` | Colors by value for this spec's charts. Replaces `ChatUiChart.defaults.valueColors`. `{}` for none. |
+| | `splitLimit` | `number` | Most series one `splitBy` draws, for this spec's charts. Replaces `ChatUiChart.defaults.splitLimit`. |
+| | `chartConfig` | `ChatUiChartConfig` | Hoist config for this spec's charts. Replaces `ChatUiChart.defaults.categoryChartConfig`. |
+| | `showTypeSwitch`, `showStackingSwitch` | `boolean` | Show the type or stacking switch of the expanded chart. The model's prop wins. Default the setting of the same name in `ChatUiChart.defaults`. |
+| `chatUiXYChartSpec` | `maxRows` | `number` | Most rows inline, as from a `Query()`. Rows written out stop at `limits.maxInlineRows` if lower. A chart by reference loads up to `ChatUiChart.defaults.maxRows` instead. Default 5,000. |
+| | `maxSeries` | `number` | Most series the model may declare. Default 8. |
+| | `seriesTypes` | `XYSeriesType[]` | Series types the model may use. Default the types the page's Highcharts can draw, or every type with no Highcharts. Lists at least one type, else the spec throws. See [Expecting a waterfall or a bubble without `highcharts-more`](#expecting-a-waterfall-or-a-bubble-without-highcharts-more). |
+| | `height` | `number` | Chart body height, in pixels. Default the `--xh-chat-chart-height` variable. |
+| | `valueColors` | `ChatUiValueColors` | Colors by value for this spec's charts. Replaces `ChatUiChart.defaults.valueColors`. `{}` for none. |
+| | `splitLimit` | `number` | Most series one `splitBy` draws, for this spec's charts. Replaces `ChatUiChart.defaults.splitLimit`. |
+| | `chartConfig` | `ChatUiChartConfig` | Hoist config for this spec's charts. Replaces `ChatUiChart.defaults.xyChartConfig`. |
 | `chatUiStatCardStripSpec` | `maxItems` | `number` | Most figures. Default 4. |
 | | `maxTrendPoints` | `number` | Most values in the trend of a figure. Default 60. |
 | `chatUiRecordCardSpec` | `maxFields` | `number` | Most fields. Default 16. |
@@ -856,6 +1152,7 @@ and `description`, the text that tells the model when to use the component.
 | `chatUiCardSpec` | - | - | No options beyond `name` and `description`. |
 | `chatUiCalloutSpec` | `maxLength` | `number` | Most characters of text. Default 500. |
 | `chatUiBadgeSpec` | - | - | No options beyond `name` and `description`. |
+| `chatUiIconSpec` | `names` | `string[]` | Icons the description offers the model, by name in Hoist's icon set. Any icon Hoist knows still renders. Default `CHAT_UI_ICON_NAMES`. |
 | `chatUiSeparatorSpec` | - | - | No options beyond `name` and `description`. |
 | `chatUiPropertyTableSpec` | `maxItems` | `number` | Most labeled values shown. Default 24. |
 | `chatUiProgressBarSpec` | - | - | No options beyond `name` and `description`. |
@@ -865,27 +1162,44 @@ and `description`, the text that tells the model when to use the component.
 ### App-wide defaults
 
 Set these once at startup, in the app's `AppModel` or `Bootstrap.ts`, as for Hoist's own
-component defaults:
+component defaults. Set `ChatUiGrid.defaults.maxRows` and `ChatUiChart.defaults.maxRows` before
+you build the specs and the catalog. Each limit is written once into the prompt and the tool
+descriptions, and into the largest `top` a spec's schema allows, as each is built. The load and the checks at `execute` read the limits live, so a later change
+would leave the prompt stating the old one.
 
 ```typescript
-ChatUiGrid.defaults.exportConfirmAbove = 50_000;
+ChatUiGrid.defaults.maxRows = 20_000;
+ChatUiChart.defaults.maxRows = 2_000;
+// With a data source that sets `sorts: true`.
+ChatKit.defaults.sourceSorts = true;
+const catalog = new ChatUiCatalog({components});
 ```
 
 | Default | Value | Description |
 |---------|-------|-------------|
-| `ChatUiGrid.defaults.previewRows` | 8 | Most rows the preview shows |
-| `ChatUiGrid.defaults.previewColumns` | 6 | Most columns the preview shows |
-| `ChatUiGrid.defaults.pageSize` | 1,000 | Rows per page of the full grid, and the first page of a table by reference. Read as each table renders. |
-| `ChatUiGrid.defaults.exportConfirmAbove` | 10,000 | Rows above which an export asks first |
+| `ChatUiGrid.defaults.maxRows` | 50,000 | Most rows a table by reference loads, for its card and its full grid. A larger result previews, and pages from a source that sorts. Lower it for wide results. A grid's `top` can reach it. Set it before you build the specs and the catalog, which state it in the prompt and the schema. |
+| `ChatUiGrid.defaults.previewRows` | 8 | Most rows the preview shows, and all a card by reference loads |
+| `ChatUiGrid.defaults.previewColumns` | 6 | Most columns the preview shows. A card by reference loads the first this many of the view. |
+| `ChatUiGrid.defaults.pageSize` | 1,000 | Rows per page of a full grid that pages a result over `maxRows` |
+| `ChatUiGrid.defaults.fullGridConfig` | null | A partial Hoist `GridConfig` for the full grid, or a function of the request, the artifact and the plan that returns one, merged over the kit's own. See [Show a table by reference](#show-a-table-by-reference). |
+| `ChatUiChart.defaults.maxRows` | 5,000 | Most rows a chart by reference loads, for the chart and the time series, category and XY charts, in the card and expanded. Set it before you build the catalog, which states it in its prompt. |
 | `ChatUiChart.defaults.maxInlineSeries` | 5 | Most series an inline chart draws |
 | `ChatUiChart.defaults.maxInlinePoints` | 500 | Most points per series an inline chart draws, sampled evenly |
+| `ChatUiChart.defaults.splitLimit` | 20 | Most series one `splitBy` draws, for the time series, category and XY charts. The footer notes values past it. A spec's `splitLimit` option replaces it. |
+| `ChatUiChart.defaults.valueColors` | null | Colors of the values of columns, by column and then value, for the time series, category and XY charts. See [Color values the same in every chart](#color-values-the-same-in-every-chart). |
+| `ChatUiChart.defaults.timeSeriesChartConfig` | null | Hoist `TimeSeriesChartConfig` for every time series chart, or a function of the tier and the props that returns one. See [Set Hoist chart config for the app](#set-hoist-chart-config-for-the-app). |
+| `ChatUiChart.defaults.categoryChartConfig` | null | Hoist `CategoryChartConfig` for every category chart, as above. |
+| `ChatUiChart.defaults.xyChartConfig` | null | Hoist `XYChartConfig` for every XY chart, as above. |
+| `ChatUiChart.defaults.showRebaseSwitch` | true | Show the rebase switch of an expanded time series chart |
+| `ChatUiChart.defaults.showTypeSwitch` | true | Show the type switch of an expanded category chart |
+| `ChatUiChart.defaults.showStackingSwitch` | true | Show the stacking switch of an expanded category chart, where its series stack |
 
 ### Component props
 
 | Component | Props from the model | Other props |
 |-----------|----------------------|-------------|
 | `ChatUiGrid` | `title`, `columns`, `rows`, `sortBy` | `isPartial`, `dataHandle`, `registry`, `view` |
-| `ChatUiChart` | `title`, `type`, `xAxis`, `yAxis`, `series` | `isPartial`, `height`, `dataHandle`, `registry`, `view` |
+| `ChatUiChart` | `title`, `type`, `xAxis`, `yAxis`, `series`, `subtitle` | `isPartial`, `height`, `dataHandle`, `registry`, `view` |
 | `ChatUiTableView` | - | `request`, `tbarItems`, `panelProps` |
 | `ChatUiChartView` | - | `request`, `tbarItems`, `panelProps` |
 | `ChatUiTimeSeriesChart` | `timeField`, `series`, `title`, `range`, `rebase` and the rest above | `rows`, `dataHandle`, `registry`, `isPartial`, `isLoading`, `height`, `onPropChange` |
@@ -896,7 +1210,7 @@ ChatUiGrid.defaults.exportConfirmAbove = 50_000;
 | `ChatUiStack` | `direction`, `gap`, `title` | `children` |
 | `ChatUiMarkdown` | `text` | `isPartial` |
 | `ChatUiTabContainer` | `titles` | `children`, `isPartial` |
-| `ChatUiTreeMap` | `title`, `nodes`, `format`, `decimals`, `heatLabel`, `heatFormat` | `height`, `isPartial` |
+| `ChatUiTreeMap` | `title`, `nodes`, `format`, `heatLabel`, `heatFormat` | `height`, `isPartial` |
 
 The card, callout, badge, separator, property table and progress bar specs render Hoist
 components, and have no component of their own. Their props from the model:
@@ -906,8 +1220,9 @@ components, and have no component of their own. Their props from the model:
 | `chatUiCardSpec` | `title`, `intent`, `collapsible`, `collapsed` |
 | `chatUiCalloutSpec` | `intent`, `title`, `text` |
 | `chatUiBadgeSpec` | `label`, then an optional `intent` |
+| `chatUiIconSpec` | `name`, then an optional `intent`, `size` and `title` |
 | `chatUiSeparatorSpec` | `label` |
-| `chatUiPropertyTableSpec` | `entries`, each a `label` and an optional `value`, `format`, `decimals` and `intent`, then `columns` |
+| `chatUiPropertyTableSpec` | `entries`, each a `label` and an optional `value`, `format` and `intent`, then `columns` |
 | `chatUiProgressBarSpec` | `label` and `value`, then an optional `max`, `format`, `intent` and `target` |
 
 See the TSDoc in each source file for the full shape of the props.
@@ -949,9 +1264,10 @@ shared types.
   and open a `ChatContentRequest` that renders a larger view in the side panel. See
   [Side panel](../../../core/README.md#side-panel).
 - **Match the look** - `chatUiFrame` draws the bordered surface, header strip and footer of the
-  built-in components, and `chatUiSkeleton` their placeholder. `fmtChatUiNumber` formats a number with a
-  `ChatUiNumberFormat`, optionally `compact`. `CHAT_UI_NUMBER_FORMAT_SCHEMA` and
-  `CHAT_UI_DECIMALS_SCHEMA` declare the same number props in your own schemas.
+  built-in components, and `chatUiSkeleton` their placeholder. `fmtChatUiValue()` formats a value
+  with a format reference as they do, optionally `compact`. `chatUiFormatSchema()` declares the same
+  format props in your own schemas. Both are in
+  [`/genui/`](../../../genui/README.md#format-numbers-and-dates).
 
 - **Write an input of your own** - list the prop that the user changes in `stateProps`, and
   write it with `context.setProp()`. See
@@ -986,10 +1302,19 @@ Highcharts. Install it in `Bootstrap.ts` with `installHighcharts()`.
 the app loaded base Highcharts only, the chart shows Hoist's error placeholder. See Hoist's
 `cmp/chart` README for how to load Stock.
 
-### Expecting a waterfall without `highcharts-more`
+### Expecting a waterfall or a bubble without `highcharts-more`
 
-`ChatUiCategoryChart` draws a waterfall with the Highcharts `highcharts-more` module. If the app
-has not imported it, a waterfall shows Hoist's error placeholder. Other category charts draw.
+`ChatUiCategoryChart` draws a waterfall, and `ChatUiXYChart` a bubble, with the Highcharts
+`highcharts-more` module. Without it, a waterfall or a bubble shows Hoist's error placeholder.
+
+So each spec offers the model only the series types the page can draw. It reads Highcharts'
+`seriesTypes` as the spec is built, and drops `waterfall` or `bubble` from the schema and the
+description where the module is missing. Build the catalog after `installHighcharts()`.
+
+With no Highcharts installed at all, as in a build script or a test, a spec offers every type,
+so that a catalog export matches a browser with every module. An app that installs only some
+modules should set the spec's `seriesTypes` option. It wins over the check, so the browser and
+the export agree.
 
 ### Expecting a treemap without its Highcharts modules
 
@@ -1018,13 +1343,19 @@ Every later step of a turn resends a component's props with the history. A grid 
 costs those tokens on each step after it. Lower `maxRows` and `maxPoints` to what a reader can
 take in. For larger results, use a table by reference.
 
-### Expecting a sort over a page
+### Writing a filter over a large result
 
-A view applies only to the rows at hand. For a table by reference, those are the first
-`pageSize` rows. Over a larger artifact, its sort and filter work on that page, and the footer
-does not claim a total it cannot know. A sort adds "sorted within the first 1,000" to the
-footer, and the full grid stays on offer. Have the tool sort and filter on the server, or raise
-`ChatUiGrid.defaults.pageSize`.
+A table or chart by reference never runs a view over part of a result. A view that needs the whole
+result, such as a filter, works only up to the component's `maxRows`. Over it, the component says
+why it cannot show the view. Have the tool filter on the server and return a smaller result. Set
+`sorts` on a source that can sort, with `ChatKit.defaults.sourceSorts` to match, so a large
+result can take a sort and a top.
+
+### Expecting the source and the browser to sort text alike
+
+A source can order text by another collation or case rule than the browser. A sorted preview from
+the source can then differ from the same view sorted in the full grid, on a text column. The kit
+does not fix this known limit.
 
 ## Related Packages
 

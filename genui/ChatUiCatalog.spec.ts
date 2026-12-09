@@ -15,6 +15,8 @@ import {
     type ChatToolSpec
 } from '../core';
 import {ScriptedChatTransport, dataEvents, textEvents, toolCallEvents} from '../transport';
+import {ChatArtifactRegistry} from './ChatArtifactRegistry';
+import {chatDataViewProperties} from './ChatDataView';
 import type {ChatUiAdapter} from './ChatUiAdapter';
 import {ChatUiCatalog, type ChatUiCatalogConfig} from './ChatUiCatalog';
 import type {
@@ -90,6 +92,94 @@ describe('ChatUiCatalog', () => {
                     )
                 )
             ).toBe('(hi)');
+        });
+
+        describe('with a component that is not sent to the model', () => {
+            const NESTED = {
+                    root: 's',
+                    elements: {
+                        s: {component: 'stack', props: {}, children: ['n']},
+                        n: {component: 'note', props: {text: 'hi'}}
+                    }
+                },
+                MODES = ['tools', 'tags', 'document'];
+            const oldNote = (): ChatUiComponentSpec => ({...NOTE, sendToModel: false}),
+                createHiding = (note: ChatUiComponentSpec = oldNote()) =>
+                    createCatalog({components: [METRICS, note, STACK], modes: MODES});
+
+            it('names it in no prompt, tool schema or document tool', () => {
+                const shown = createHiding(NOTE),
+                    hidden = createHiding(),
+                    elementsOf = (it: ChatUiCatalog) =>
+                        it.documentTool.parameters.properties.elements.additionalProperties.anyOf;
+
+                expect(shown.instructions).toContain('#### add_note');
+                expect(shown.instructions).toContain('#### ui-note');
+                expect(hidden.instructions).not.toContain('add_note');
+                expect(hidden.instructions).not.toContain('ui-note');
+
+                expect(shown.documentTool.description).toContain('- note: A short note.');
+                expect(hidden.documentTool.description).not.toContain('note:');
+                expect(elementsOf(shown)).toHaveLength(3);
+                expect(elementsOf(hidden).map(it => it.properties.component.const)).toEqual([
+                    'metrics',
+                    'stack'
+                ]);
+
+                expect(hidden.toToolSchemas().map(it => it.name)).toEqual([
+                    'show_metrics',
+                    'show_stack',
+                    'show_ui'
+                ]);
+                expect(JSON.stringify(hidden.toExport())).not.toMatch(/note/i);
+            });
+
+            it('keeps its tool, which the chat does not send, to render its stored calls', () => {
+                const catalog = createHiding(),
+                    tool = catalog.tools.find(it => it.name === 'add_note'),
+                    part = {...callPart('output-available', {text: 'hi'}), toolName: 'add_note'};
+
+                expect(catalog.tools.map(it => it.name)).toEqual([
+                    'show_metrics',
+                    'add_note',
+                    'show_stack'
+                ]);
+                expect(tool.sendToModel).toBe(false);
+                expect(catalog.tools.find(it => it.name === 'show_metrics').sendToModel).toBe(
+                    undefined
+                );
+                expect(markup(tool.renderer(part, renderContext()))).toBe('(hi)');
+                expect(catalog.displayTools.find(it => it.name === 'add_note').renderer).toBeTypeOf(
+                    'function'
+                );
+            });
+
+            it('still checks, parses and renders it', async () => {
+                const catalog = createHiding(),
+                    tag = '<ui-note text="hi"/>';
+
+                expect(catalog.validate('note', {text: 'hi'})).toEqual([]);
+                expect(catalog.validateDocument(NESTED)).toEqual([]);
+                await expect(execute(catalog.documentTool, NESTED)).resolves.toContain('note');
+                expect(catalog.parseText(tag)).toMatchObject([
+                    {type: 'component', element: {component: 'note', props: {text: 'hi'}}}
+                ]);
+                expect(
+                    markup(
+                        catalog.documentTool.renderer(
+                            {...callPart('output-available', NESTED), toolName: 'show_ui'},
+                            renderContext()
+                        )
+                    )
+                ).toBe('[(hi)]');
+            });
+
+            it('throws when no component is sent to the model', () => {
+                expect(
+                    () =>
+                        new ChatUiCatalog({components: [oldNote(), {...STACK, sendToModel: false}]})
+                ).toThrow('at least one component that it sends to the model');
+            });
         });
 
         it('requires unique component and tool names', () => {
@@ -223,6 +313,107 @@ describe('ChatUiCatalog', () => {
         });
     });
 
+    describe('execute with data by reference', () => {
+        const RESULTS: ChatUiComponentSpec<PlainObject> = {
+            name: 'results',
+            description: 'A table over a result, by reference.',
+            props: {
+                type: 'object',
+                required: ['data'],
+                properties: {data: {type: 'string'}, ...chatDataViewProperties()}
+            },
+            dataProps: [{name: 'data', consumer: 'fullGrid', maxRows: 100}],
+            render: () => null
+        };
+
+        function createRefCatalog(totalRows = 500) {
+            const registry = new ChatArtifactRegistry({
+                dataSource: {loadAsync: async () => null},
+                artifacts: [{id: 'a', columns: [{name: 'n', type: 'integer'}], totalRows}]
+            });
+            onTestFinished(() => registry.destroy());
+            return new ChatUiCatalog({components: [RESULTS], artifacts: () => registry});
+        }
+
+        it('refuses a view that names a column the result does not have', async () => {
+            const tool = createRefCatalog().tools[0];
+            await expect(execute(tool, {data: 'a', columns: ['nope']})).rejects.toThrow(
+                "- data: Unknown column 'nope'."
+            );
+        });
+
+        it('refuses a view that the plan for its consumer refuses, with the reason', async () => {
+            const tool = createRefCatalog().tools[0];
+            await expect(
+                execute(tool, {data: 'a', filter: [{field: 'n', op: 'gt', value: 1}]})
+            ).rejects.toThrow(
+                '- data: This result has 500 rows. A filter needs the whole result, and tables ' +
+                    'load up to 100.'
+            );
+            await expect(execute(tool, {data: 'a', top: 10})).resolves.toBe(
+                'Rendered results for the user.'
+            );
+        });
+
+        it('checks a result within the limit, and skips an artifact not in the registry', async () => {
+            const tool = createRefCatalog(50).tools[0];
+            await expect(
+                execute(tool, {data: 'a', filter: [{field: 'n', op: 'gt', value: 1}]})
+            ).resolves.toBe('Rendered results for the user.');
+            await expect(execute(tool, {data: 'later', columns: ['nope']})).resolves.toBe(
+                'Rendered results for the user.'
+            );
+        });
+
+        it("reads no view from props that are the component's own, and checks only the size", async () => {
+            const OWN: ChatUiComponentSpec<PlainObject> = {
+                    name: 'summary',
+                    description: 'A summary of a result, by reference.',
+                    props: {
+                        type: 'object',
+                        required: ['data'],
+                        properties: {
+                            data: {type: 'string'},
+                            columns: {type: 'integer', description: 'Columns of the layout.'},
+                            sortBy: {type: 'string', description: 'Order of the summary lines.'}
+                        }
+                    },
+                    dataProps: [{name: 'data', consumer: 'fullGrid', maxRows: 100}],
+                    render: () => null
+                },
+                small = new ChatArtifactRegistry({
+                    dataSource: {loadAsync: async () => null},
+                    artifacts: [{id: 'a', columns: [{name: 'n', type: 'integer'}], totalRows: 5}]
+                }),
+                large = new ChatArtifactRegistry({
+                    dataSource: {loadAsync: async () => null},
+                    artifacts: [{id: 'a', columns: [{name: 'n', type: 'integer'}], totalRows: 500}]
+                });
+            onTestFinished(() => [small, large].forEach(it => it.destroy()));
+
+            const tool = new ChatUiCatalog({components: [OWN], artifacts: () => small}).tools[0];
+            await expect(execute(tool, {data: 'a', columns: 3, sortBy: 'newest'})).resolves.toBe(
+                'Rendered summary for the user.'
+            );
+
+            const tooLarge = new ChatUiCatalog({components: [OWN], artifacts: () => large})
+                .tools[0];
+            await expect(execute(tooLarge, {data: 'a', columns: 3})).rejects.toThrow(
+                '- data: This result has 500 rows, and tables load up to 100.'
+            );
+        });
+
+        it('checks each element of a document', async () => {
+            const catalog = createRefCatalog();
+            await expect(
+                execute(catalog.documentTool, {
+                    root: 't',
+                    elements: {t: {component: 'results', props: {data: 'a', sortBy: 'nope'}}}
+                })
+            ).rejects.toThrow("- elements.t.props.data: Unknown column 'nope'.");
+        });
+    });
+
     describe('validate', () => {
         it('checks the schema, then the validate function, of the named component', () => {
             const catalog = createCatalog();
@@ -317,6 +508,19 @@ describe('ChatUiCatalog', () => {
                 'elements.p.props.rows: expected at most 500 items inline, got 5001 - pass ' +
                     'large data by reference'
             );
+        });
+
+        it('checks the rows of one element with the caps it renders with', () => {
+            const catalog = new ChatUiCatalog({
+                    components: [{...POINTS, rowProps: [{name: 'rows', maxInlineRows: 5000}]}]
+                }),
+                element = (count: number) => ({component: 'points', props: {rows: rows(count)}});
+
+            expect(catalog.elementProblems('p', element(2000))).toEqual([]);
+            expect(catalog.elementProblems('p', element(5001))).toEqual([
+                'elements.p.props.rows: expected at most 5000 items inline, got 5001 - pass ' +
+                    'large data by reference'
+            ]);
         });
 
         it('sends the cap on written rows back to the model in the error of a tool call', async () => {
@@ -421,8 +625,7 @@ describe('ChatUiCatalog', () => {
                     isPartial,
                     element: {id: 'root', component: 'metrics', props: part.input},
                     children: [],
-                    slots: {},
-                    data: {}
+                    slots: {}
                 })
             );
         });

@@ -548,6 +548,18 @@ describe('OpenUI Lang gate', () => {
             }
         );
 
+        it('reads no circle in a statement cut short in the middle of a name as it streams', () => {
+            const catalog = createCatalog({}),
+                program = '```openui-lang\nroot = Stack([box])\nbox = Stack([box',
+                segments = catalog.parseText(program, {
+                    messageId: 'm1',
+                    partId: 'p1',
+                    isStreaming: true
+                });
+
+            expect(segments[0].type).not.toBe('fallback');
+        });
+
         it.each([12, 22])('refuses such a circle with bindings off, %i pairs deep', depth => {
             silenceLogs();
             const program = pairs(depth, ['root = Stack([list])', 'list = Items(x0)']),
@@ -622,6 +634,16 @@ describe('OpenUI Lang gate', () => {
                 expect(text).toMatch(/too large to evaluate|writes more than \d+ components/);
                 unmount();
             }
+        });
+
+        it('counts components written by an alias toward the cap', () => {
+            silenceLogs();
+            // Few values, and more components than the cap: 50 elements, by four.
+            const notes = Array(201).fill('Memo("x")').join(', '),
+                {text} = timedRender(fenced([`root = Box([${notes}])`]), {
+                    componentAliases: {Box: 'stack', Memo: 'note'}
+                });
+            expect(text).toContain('writes more than 200 components');
         });
 
         it('takes the last statement of a name, as lang-core does', () => {

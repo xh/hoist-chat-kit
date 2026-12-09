@@ -5,7 +5,7 @@ import {toInlineFrame, toInlineView, validateGridProps} from './ChatUiGridData';
 const COLUMNS: ChatUiGridColumn[] = [
     {field: 'id', headerName: 'Trade'},
     {field: 'trade_date', type: 'date'},
-    {field: 'pnl', type: 'number', format: 'currency', decimals: 0},
+    {field: 'pnl', type: 'number', format: {name: 'number', prefix: '$', precision: 0}},
     {field: 'settled', type: 'boolean'}
 ];
 
@@ -26,22 +26,15 @@ describe('toInlineFrame', () => {
 
     it('describes each column with its header, type and format', () => {
         expect(toInlineFrame(COLUMNS, rows, false).columns).toEqual([
-            {name: 'id', type: 'string', label: 'Trade', format: undefined, decimals: undefined},
+            {name: 'id', type: 'string', label: 'Trade', format: undefined},
+            {name: 'trade_date', type: 'date', label: 'Trade Date', format: undefined},
             {
-                name: 'trade_date',
-                type: 'date',
-                label: 'Trade Date',
-                format: undefined,
-                decimals: undefined
+                name: 'pnl',
+                type: 'number',
+                label: 'Pnl',
+                format: {name: 'number', prefix: '$', precision: 0}
             },
-            {name: 'pnl', type: 'number', label: 'Pnl', format: 'currency', decimals: 0},
-            {
-                name: 'settled',
-                type: 'boolean',
-                label: 'Settled',
-                format: undefined,
-                decimals: undefined
-            }
+            {name: 'settled', type: 'boolean', label: 'Settled', format: undefined}
         ]);
     });
 
@@ -82,6 +75,19 @@ describe('validateGridProps', () => {
             'rows[0].trade_date: expected a date string, YYYY-MM-DD',
             'rows[0].pnl: expected a number'
         ]);
+    });
+
+    it('reports a format that does not suit the type of its column', () => {
+        const columns: ChatUiGridColumn[] = [
+            {field: 'pnl', type: 'number', format: 'date'},
+            {field: 'day', type: 'date', format: {name: 'date', fmt: 'MMM D'}},
+            {field: 'desk', format: 'millions'},
+            {field: 'qty', type: 'number', format: {name: 'number', zeroPad: false}}
+        ];
+        const errors = validateGridProps({columns, rows: []});
+        expect(errors).toHaveLength(2);
+        expect(errors[0]).toMatch(/^columns\[0\]\.format: 'date' is not a number format/);
+        expect(errors[1]).toBe('columns[2].format: only number and date columns take a format');
     });
 
     it('caps the errors reported for the rows', () => {

@@ -3,17 +3,19 @@ import {describe, expect, it} from 'vitest';
 import {CHAT_DATA_ROW_ID, type ChatDataFrame} from './ChatData';
 import {
     applyDataView,
-    CHAT_CHART_VIEW_PROPERTIES,
-    CHAT_DATA_VIEW_PROPERTIES,
+    chatChartViewProperties,
+    chatDataViewProperties,
     type ChatChartView,
     type ChatDataView,
+    describeDataViewProblems,
     findDataViewProblems
 } from './ChatDataView';
+import {checkFormatSchema} from './impl/formatSupport';
 import {findSchemaProblems, validateSchema} from '../impl/SchemaUtils';
 
 /**
  * A view is how the model asks for a slice of an artifact - which rows, in what order, which
- * columns, in what unit - without writing the data. Apps rely on it to apply exactly the closed
+ * columns, in what format - without writing the data. Apps rely on it to apply exactly the closed
  * grammar the model was given, never to evaluate anything else, and to report a view that names
  * a column the data does not have.
  */
@@ -21,10 +23,10 @@ describe('applyDataView', () => {
     const FRAME: ChatDataFrame = {
         columns: [
             {name: 'region', type: 'string'},
-            {name: 'sales', type: 'number', format: 'currency'},
+            {name: 'sales', type: 'number', format: {name: 'number', prefix: '$'}},
             {name: 'units', type: 'integer'},
             {name: 'margin', type: 'number', format: 'percent'},
-            {name: 'year', type: 'integer', format: 'none'},
+            {name: 'year', type: 'integer', format: {name: 'number', withCommas: false}},
             {name: 'day', type: 'date'},
             {name: 'active', type: 'boolean'}
         ],
@@ -119,71 +121,37 @@ describe('applyDataView', () => {
 
         it('leaves the frame as it was', () => {
             const before = structuredClone(FRAME);
-            applyDataView(FRAME, {sortBy: 'sales|desc', units: 'millions', columns: ['sales']});
+            applyDataView(FRAME, {sortBy: 'sales|desc', columns: ['sales']});
             expect(FRAME).toEqual(before);
         });
     });
 
-    describe('units', () => {
-        it('scales the number columns of a table, but not percents, plain numbers or integers', () => {
-            const result = applyDataView(FRAME, {units: 'millions', top: 1});
-
-            expect(result.rows[0]).toMatchObject({
-                sales: 3,
-                units: 30,
-                margin: 0.2,
-                year: 2023
-            });
-            expect(result.columns.find(it => it.name === 'sales')).toMatchObject({
-                type: 'number',
-                units: 'millions'
-            });
-            expect(result.columns.find(it => it.name === 'units').units).toBeUndefined();
-            expect(result.columns.find(it => it.name === 'year').units).toBeUndefined();
+    it('leaves the values as they are, for their format to show', () => {
+        const result = applyDataView(FRAME, {
+            columns: [{name: 'sales', format: 'millions'}, 'units'],
+            top: 1
         });
-
-        it('scales only the y columns of a chart', () => {
-            const view: ChatChartView = {
-                    type: 'bar',
-                    x: 'year',
-                    y: ['units'],
-                    units: 'thousands',
-                    top: 1
-                },
-                result = applyDataView(FRAME, view);
-            expect(result.rows[0]).toMatchObject({units: 0.03, sales: 3_000_000, year: 2023});
-        });
-
-        it.each<[ChatDataView['units'], number]>([
-            ['none', 3_000_000],
-            ['thousands', 3000],
-            ['millions', 3],
-            ['billions', 0.003]
-        ])('scales to %s', (units, sales) => {
-            expect(applyDataView(FRAME, {units, top: 1}).rows[0].sales).toBe(sales);
-        });
-
-        it('keeps empty values empty', () => {
-            expect(
-                applyDataView(FRAME, {units: 'thousands', sortBy: 'units|desc'}).rows[3].units
-            ).toBeNull();
-        });
+        expect(result.rows[0]).toMatchObject({sales: 3_000_000, units: 30});
+        expect(result.columns[0].format).toBe('millions');
     });
 
     describe('columns', () => {
         it('selects columns in order, with labels and formats, and keeps the row id', () => {
             const result = applyDataView(FRAME, {
-                columns: ['sales', {name: 'region', label: 'Region', format: 'upper'}],
+                columns: [
+                    {name: 'sales', format: 'millions'},
+                    {name: 'day', label: 'Day'}
+                ],
                 top: 1
             });
 
             expect(result.columns).toEqual([
-                {name: 'sales', type: 'number', format: 'currency'},
-                {name: 'region', type: 'string', label: 'Region', format: 'upper'}
+                {name: 'sales', type: 'number', format: 'millions'},
+                {name: 'day', type: 'date', label: 'Day'}
             ]);
             expect(result.rows[0]).toEqual({
                 sales: 3_000_000,
-                region: 'EMEA',
+                day: Date.parse('2024-03-01'),
                 [CHAT_DATA_ROW_ID]: 0
             });
         });
@@ -234,12 +202,12 @@ describe('applyDataView', () => {
             [
                 'in without a list',
                 {filter: [{field: 'region', op: 'in', value: 'EMEA'}]},
-                ["filter[0].value: expected a list of values for 'in'"]
+                ["filter[0].value: filter on column 'region' needs a list of values for 'in'"]
             ],
             [
                 'a range without a value',
                 {filter: [{field: 'sales', op: 'gt'}]},
-                ["filter[0].value: required for 'gt'"]
+                ["filter[0].value: filter on column 'sales' needs a value for 'gt'"]
             ],
             [
                 'a chart over unknown and text columns',
@@ -254,6 +222,26 @@ describe('applyDataView', () => {
             expect(findDataViewProblems(view as ChatDataView, FRAME.columns)).toEqual(problems);
         });
 
+        it('describes problems for the user and the model, with no paths', () => {
+            const problems = findDataViewProblems(
+                {
+                    type: 'bar',
+                    x: 'month',
+                    y: ['sales', 'region'],
+                    filter: [
+                        {field: 'month', op: 'eq', value: 'Jan'},
+                        {field: 'sales', op: 'gt'}
+                    ]
+                },
+                FRAME.columns
+            );
+
+            expect(describeDataViewProblems(problems)).toBe(
+                "Unknown column 'month'. Filter on column 'sales' needs a value for 'gt'. " +
+                    "Column 'region' is not numeric."
+            );
+        });
+
         it('makes applyDataView throw, naming each problem', () => {
             expect(() => applyDataView(FRAME, {sortBy: 'nope', columns: ['zip']})).toThrow(
                 "Invalid data view: columns[0]: unknown column 'zip'; sortBy: unknown column 'nope'"
@@ -265,14 +253,16 @@ describe('applyDataView', () => {
         const TABLE_SCHEMA = {
                 type: 'object',
                 additionalProperties: false,
-                properties: CHAT_DATA_VIEW_PROPERTIES
+                properties: chatDataViewProperties()
             },
             CHART_SCHEMA = {
                 type: 'object',
                 required: ['type', 'x', 'y'],
                 additionalProperties: false,
-                properties: CHAT_CHART_VIEW_PROPERTIES
-            };
+                properties: chatChartViewProperties()
+            },
+            check = (view: PlainObject, schema: PlainObject) =>
+                validateSchema(view, schema, {check: checkFormatSchema});
 
         it('use only keywords the catalog checks', () => {
             expect(findSchemaProblems(TABLE_SCHEMA)).toEqual([]);
@@ -281,19 +271,31 @@ describe('applyDataView', () => {
 
         it('accept the views the grammar allows, and reject the rest', () => {
             const view = {
-                columns: ['region', {name: 'sales', label: 'Sales'}],
+                columns: [
+                    'region',
+                    {name: 'sales', label: 'Sales', format: {name: 'millions', precision: 1}},
+                    {name: 'day', format: {name: 'date', fmt: 'MMM D'}}
+                ],
                 sortBy: 'sales|desc',
                 filter: [
                     {field: 'region', op: 'in', value: ['EMEA', 'APAC']},
                     {field: 'units', op: 'notNull'}
                 ],
-                top: 10,
-                units: 'millions'
+                top: 10
             };
-            expect(validateSchema(view, TABLE_SCHEMA)).toEqual([]);
+            expect(check(view, TABLE_SCHEMA)).toEqual([]);
             expect(
-                validateSchema({...view, type: 'bar', x: 'region', y: ['sales']}, CHART_SCHEMA)
+                check(
+                    {...view, type: 'bar', x: 'region', y: ['sales'], format: 'millions'},
+                    CHART_SCHEMA
+                )
             ).toEqual([]);
+
+            expect(check({columns: [{name: 'a', format: 'bad'}]}, TABLE_SCHEMA)).not.toEqual([]);
+            expect(check({units: 'millions'}, TABLE_SCHEMA)).not.toEqual([]);
+            expect(
+                check({type: 'bar', x: 'a', y: ['b'], format: 'date'}, CHART_SCHEMA)
+            ).not.toEqual([]);
 
             expect(validateSchema({sortBy: 'sales|down'}, TABLE_SCHEMA)).not.toEqual([]);
             expect(

@@ -1,11 +1,9 @@
 import type {PlainObject} from '@xh/hoist/core';
+import type {FormatRef} from '@xh/hoist/format';
 import {max} from 'lodash';
 
 /** The type of the values in a {@link ChatDataColumn}. Dates and datetimes are epoch millis. */
 export type ChatDataColumnType = 'string' | 'number' | 'integer' | 'date' | 'datetime' | 'boolean';
-
-/** The display unit a {@link ChatDataView} scales numbers to. */
-export type ChatDataUnits = 'none' | 'thousands' | 'millions' | 'billions';
 
 /** One column of a {@link ChatDataFrame}. */
 export interface ChatDataColumn {
@@ -19,19 +17,12 @@ export interface ChatDataColumn {
     label?: string;
 
     /**
-     * How the values display, for the component that renders them - such as `currency`, `percent`
-     * or `none` for numbers. The kit's own components take the formats of `fmtChatUiNumber`.
+     * How the values display: a Hoist format reference of the column's type, such as `millions`
+     * or `{name: 'number', prefix: '$', precision: 2}` for numbers, or `{name: 'date', fmt: 'MMM
+     * D'}` for dates. The kit's components fall back to their default for a format that is not
+     * valid for the type. Default the component's.
      */
-    format?: string;
-
-    /** Decimal places for numbers, for the component that renders them. Default suits the value. */
-    decimals?: number;
-
-    /**
-     * The unit the values were scaled to by {@link applyDataView}, so that a component can label
-     * them - for example `millions`. Absent for unscaled values.
-     */
-    units?: ChatDataUnits;
+    format?: FormatRef;
 }
 
 /**
@@ -66,9 +57,11 @@ export interface ChatColumnarFrame {
 
 /**
  * The field that holds each row's synthetic id, in frames from a {@link ChatArtifactRegistry}. The
- * id is the row's index in the whole result, so it is unique even when the data has an `id`
- * column of its own with duplicates. Use it as the `idSpec` of a Hoist `Store`. The name is
- * reserved - a column of the same name is overwritten.
+ * id is the row's position in the order its rows were requested in: the result's own order, or a
+ * sort. Under a sort, it is unique within that sort only, so the same row gets another id in
+ * another sort. It is unique even when the data has an `id` column of its own with duplicates.
+ * Use it as the `idSpec` of a Hoist `Store`. The name is reserved - a column of the same name is
+ * overwritten.
  */
 export const CHAT_DATA_ROW_ID = 'xhChatRowId';
 

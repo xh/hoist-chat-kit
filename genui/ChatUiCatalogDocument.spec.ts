@@ -1,22 +1,28 @@
-import {act, render, screen, waitFor} from '@testing-library/react';
+import {render, screen, waitFor} from '@testing-library/react';
 import {fragment} from '@xh/hoist/cmp/layout';
 import type {PlainObject} from '@xh/hoist/core';
 import {initTestAppAsync} from '@xh/hoist/test-support';
-import {isEmpty} from 'lodash';
+import {isEmpty, isString} from 'lodash';
 import type {ReactNode} from 'react';
 import {renderToStaticMarkup} from 'react-dom/server';
-import {beforeAll, describe, expect, it, onTestFinished, vi} from 'vitest';
+import {afterEach, beforeAll, beforeEach, describe, expect, it, onTestFinished, vi} from 'vitest';
 import {
     ChatModel,
     type ChatDataPart,
     type ChatMessage,
     type ChatPartRenderContext,
+    type ChatSourcePart,
     type ChatToolCallPart
 } from '../core';
 import {ScriptedChatTransport, dataEvents, toolCallEvents, textEvents} from '../transport';
-import {ChatArtifactRegistry, type ChatDataHandle} from './ChatArtifactRegistry';
+import {ChatArtifactRegistry} from './ChatArtifactRegistry';
+import {type ChatDataLoadModel, useChatDataLoad} from './ChatDataLoadModel';
 import {type ChatUiAnswerRenderer, ChatUiCatalog, type ChatUiCatalogConfig} from './ChatUiCatalog';
-import type {ChatUiComponentSpec, ChatUiDocumentContext} from './ChatUiComponentSpec';
+import type {
+    ChatUiComponentSpec,
+    ChatUiDocumentContext,
+    ChatUiFallbackSpec
+} from './ChatUiComponentSpec';
 import {type ChatUiDocument, toChatUiDocument} from './ChatUiDocument';
 import {validateSchema} from '../impl/SchemaUtils';
 
@@ -519,6 +525,188 @@ describe('ChatUiCatalog documents', () => {
             ).toBe('…null');
         });
 
+        describe('sources that elements list', () => {
+            const SOURCES: ChatUiComponentSpec<{items: string[]}> = {
+                    name: 'sources',
+                    description: 'A list of sources.',
+                    props: {
+                        type: 'object',
+                        required: ['items'],
+                        properties: {items: {type: 'array', items: {type: 'string'}}}
+                    },
+                    validate: ({items}) => (items.includes('bad') ? ['items: bad'] : []),
+                    render: () => null,
+                    sources: ({items}) => items.map(it => ({type: 'source', id: it, title: it}))
+                },
+                PROBE: ChatUiComponentSpec = {
+                    name: 'probe',
+                    description: 'Shows the sources it can cite.',
+                    props: {type: 'object', properties: {}},
+                    render: (_, {sources}) => `<${sources?.map(it => it.id).join(',') ?? 'none'}>`
+                },
+                sourcesEl = (items: string[], isPartial?: boolean) => ({
+                    component: 'sources',
+                    props: {items},
+                    ...(isPartial != null ? {isPartial} : {})
+                }),
+                render = (elements: Record<string, PlainObject>, isPartial = false) =>
+                    markup(
+                        createCatalog({components: [STACK, SOURCES, PROBE]}).renderDocument(
+                            doc(elements),
+                            documentContext({isPartial})
+                        )
+                    );
+
+            it('gives each element the sources of its whole document, from a list after it too', () => {
+                // The inner stack renders its own brackets, around lists that show nothing.
+                expect(
+                    render({
+                        top: stack(['p', 'inner', 'a']),
+                        p: {component: 'probe', props: {}},
+                        inner: {...stack(['b']), slots: {header: ['h']}},
+                        h: sourcesEl(['h1']),
+                        b: sourcesEl(['b1', 'b2']),
+                        a: sourcesEl(['a1'])
+                    })
+                ).toBe('[<h1,b1,b2,a1>[]]');
+            });
+
+            it('lists none for a document with no list, or a catalog with no list component', () => {
+                expect(render({top: stack(['p']), p: {component: 'probe', props: {}}})).toBe(
+                    '[<none>]'
+                );
+                expect(
+                    markup(
+                        createCatalog({components: [STACK, PROBE]}).renderDocument(
+                            doc({top: stack(['p']), p: {component: 'probe', props: {}}}),
+                            documentContext()
+                        )
+                    )
+                ).toBe('[<none>]');
+            });
+
+            it('reads a list only once it is complete and valid', () => {
+                silenceWarnings();
+                const probe = {component: 'probe', props: {}, isPartial: false};
+                expect(render({top: stack(['p', 's']), p: probe, s: sourcesEl(['x'])}, true)).toBe(
+                    '[<none>]'
+                );
+                expect(
+                    render({top: stack(['p', 's']), p: probe, s: sourcesEl(['x'], false)}, true)
+                ).toBe('[<x>]');
+                expect(render({top: stack(['p', 's']), p: probe, s: sourcesEl(['bad'])})).toContain(
+                    '<none>'
+                );
+            });
+
+            it('skips a list whose sources throw, and logs it', () => {
+                const warn = silenceWarnings(),
+                    catalog = createCatalog({
+                        components: [
+                            STACK,
+                            PROBE,
+                            {
+                                ...SOURCES,
+                                sources: () => {
+                                    throw new Error('Boom');
+                                }
+                            }
+                        ]
+                    });
+                expect(
+                    markup(
+                        catalog.renderDocument(
+                            doc({
+                                top: stack(['p', 's']),
+                                p: {component: 'probe', props: {}},
+                                s: sourcesEl(['x'])
+                            }),
+                            documentContext()
+                        )
+                    )
+                ).toBe('[<none>]');
+                expect(warn).toHaveBeenCalled();
+            });
+
+            it('keeps only the objects a list returns', () => {
+                const catalog = createCatalog({
+                    components: [
+                        STACK,
+                        PROBE,
+                        {
+                            ...SOURCES,
+                            sources: () => [null, false, {type: 'source', id: 'ok'}] as any
+                        }
+                    ]
+                });
+                expect(
+                    markup(
+                        catalog.renderDocument(
+                            doc({
+                                top: stack(['p', 's']),
+                                p: {component: 'probe', props: {}},
+                                s: sourcesEl(['x'])
+                            }),
+                            documentContext()
+                        )
+                    )
+                ).toBe('[<ok>]');
+            });
+
+            it('gives a nested document only its own lists', () => {
+                const outer = [{type: 'source', id: 'outer'}] as ChatSourcePart[],
+                    catalog = createCatalog({components: [STACK, SOURCES, PROBE]});
+                expect(
+                    markup(
+                        catalog.renderDocument(
+                            doc({top: stack(['p']), p: {component: 'probe', props: {}}}),
+                            {...documentContext(), sources: outer}
+                        )
+                    )
+                ).toBe('[<none>]');
+            });
+
+            it('reads a list with the context of its document', () => {
+                const read = vi.fn(() => []),
+                    catalog = createCatalog({components: [STACK, {...SOURCES, sources: read}]});
+                markup(
+                    catalog.renderDocument(
+                        doc({top: stack(['s']), s: sourcesEl(['x'])}),
+                        documentContext()
+                    )
+                );
+                expect(read).toHaveBeenCalledWith(
+                    {items: ['x']},
+                    expect.objectContaining({messageId: 'm1', isPartial: false})
+                );
+            });
+        });
+
+        it('tells the fallback to draw compact for a component that asks for it', () => {
+            silenceWarnings();
+            const fallback = (spec: ChatUiFallbackSpec) => `compact:${spec.compact}`,
+                broken = doc({top: {component: 'note', props: {text: 1}}}),
+                compactCatalog = createCatalog({
+                    components: [STACK, {...NOTE, compactFallback: true}],
+                    fallback
+                });
+
+            expect(markup(compactCatalog.renderDocument(broken, documentContext()))).toBe(
+                'compact:true'
+            );
+            expect(
+                markup(createCatalog({fallback}).renderDocument(broken, documentContext()))
+            ).toBe('compact:false');
+            expect(
+                markup(
+                    compactCatalog.renderFallback(
+                        {component: 'note', caption: 'x', errors: [], input: null, compact: false},
+                        documentContext()
+                    )
+                )
+            ).toBe('compact:false');
+        });
+
         it('passes the element and its rendered children to the component', () => {
             const renderStack = vi.fn(() => 'stack'),
                 catalog = createCatalog({components: [{...STACK, render: renderStack}, NOTE]});
@@ -578,6 +766,38 @@ describe('ChatUiCatalog documents', () => {
                                     doc({top: {component: 'needy', props: {}, isPartial: true}})
                                 ),
                                 ...textEvents('Done.')
+                            ]
+                        ]
+                    }),
+                    dataRenderers: catalog.createDataRenderers()
+                });
+            onTestFinished(() => chatModel.destroy());
+
+            await chatModel.sendAsync('Show.');
+
+            const message = chatModel.lastMessage,
+                part = message.parts.find(it => it.type === 'data') as ChatDataPart,
+                html = markup(
+                    chatModel.dataRenderers['xh.chat.ui'](part, {
+                        chatModel,
+                        messageId: message.id
+                    })
+                );
+            expect(html).toContain('This needy could not be displayed.');
+        });
+
+        it('renders an xh.chat.ui data part complete once its reply ends, though the document says isPartial', async () => {
+            silenceWarnings();
+            const catalog = createCatalog({components: [NEEDY]}),
+                chatModel = new ChatModel({
+                    transport: new ScriptedChatTransport({
+                        responses: [
+                            [
+                                ...dataEvents('xh.chat.ui', {
+                                    ...doc({top: {component: 'needy', props: {}}}),
+                                    isPartial: true
+                                }),
+                                ...textEvents('Stopped.')
                             ]
                         ]
                     }),
@@ -730,15 +950,19 @@ describe('ChatUiCatalog documents', () => {
     });
 
     describe('reference props', () => {
+        // With no IntersectionObserver, a component loads as it mounts.
+        beforeEach(() => vi.stubGlobal('IntersectionObserver', undefined));
+        afterEach(() => vi.unstubAllGlobals());
+
         const TABLE: ChatUiComponentSpec<{data: string}> = {
             name: 'table',
             description: 'A table over an artifact.',
             props: {type: 'object', required: ['data'], properties: {data: {type: 'string'}}},
-            dataProps: [{name: 'data', pageSize: 2}],
-            render: (_, {data}) => describeHandle(data.data)
+            dataProps: [{name: 'data', consumer: 'fullGrid', maxRows: 100}],
+            render: (_, context) => describeLoad(useChatDataLoad(context, 'data'))
         };
 
-        it('resolves a reference prop to a handle with the first page of inline rows', () => {
+        it("loads a reference prop's rows from the catalog's registry", async () => {
             const registry = new ChatArtifactRegistry({
                     artifacts: [
                         {
@@ -750,13 +974,14 @@ describe('ChatUiCatalog documents', () => {
                     ]
                 }),
                 catalog = createCatalog({components: [TABLE], artifacts: () => registry});
+            onTestFinished(() => registry.destroy());
 
-            expect(markup(catalog.renderDocument(tableDoc('sales'), documentContext()))).toBe(
-                'ready:A,B of 3'
-            );
+            render(fragment(catalog.renderDocument(tableDoc('sales'), documentContext())));
+
+            await waitFor(() => expect(screen.getByText('ready:A,B,C of 3')).toBeTruthy());
         });
 
-        it("reads the chat's own registry when the catalog has no artifacts config", () => {
+        it("reads the chat's own registry when the catalog has no artifacts config", async () => {
             const catalog = createCatalog({components: [TABLE]}),
                 chatModel = new ChatModel({
                     transport: new ScriptedChatTransport(),
@@ -774,30 +999,35 @@ describe('ChatUiCatalog documents', () => {
                 });
             onTestFinished(() => chatModel.destroy());
 
-            expect(
-                markup(catalog.renderDocument(tableDoc('sales'), {...documentContext(), chatModel}))
-            ).toBe('ready:A of 1');
+            render(
+                fragment(
+                    catalog.renderDocument(tableDoc('sales'), {...documentContext(), chatModel})
+                )
+            );
+
+            await waitFor(() => expect(screen.getByText('ready:A of 1')).toBeTruthy());
         });
 
-        it('resolves a reference to a missing artifact as missing, or waiting while streaming', () => {
+        it('shows a reference to a missing artifact as missing, or waiting while streaming', async () => {
             const catalog = createCatalog({components: [TABLE]}),
                 chatModel = {streamingMessageId: 'm1', getMessage: () => null} as any;
 
-            expect(markup(catalog.renderDocument(tableDoc('sales'), documentContext()))).toBe(
-                'missing'
-            );
-            expect(
-                markup(
+            render(fragment(catalog.renderDocument(tableDoc('sales'), documentContext())));
+            await waitFor(() => expect(screen.getByText('missing')).toBeTruthy());
+
+            render(
+                fragment(
                     catalog.renderDocument(tableDoc('sales'), {
                         ...documentContext(),
                         chatModel,
                         messageId: 'm1'
                     })
                 )
-            ).toBe('waiting');
+            );
+            await waitFor(() => expect(screen.getByText('waiting')).toBeTruthy());
         });
 
-        it('takes a data prop that is an id or the rows themselves, and resolves only an id', () => {
+        it('takes a data prop that is an id or the rows themselves', async () => {
             const DUAL: ChatUiComponentSpec<{data: string | PlainObject[]}> = {
                     ...TABLE,
                     props: {
@@ -809,21 +1039,25 @@ describe('ChatUiCatalog documents', () => {
                             }
                         }
                     },
-                    render: ({data}, {data: handles}) =>
-                        handles.data
-                            ? describeHandle(handles.data)
-                            : `rows:${(data as PlainObject[]).map(it => it.r).join(',')}`
+                    render: ({data}, context) => {
+                        const load = useChatDataLoad(context, 'data');
+                        return isString(data)
+                            ? describeLoad(load)
+                            : `rows:${data.map(it => it.r).join(',')}`;
+                    }
                 },
                 registry = new ChatArtifactRegistry({
                     artifacts: [{id: 'sales', columns: COLUMNS, rows: [{r: 'A'}], totalRows: 1}]
                 }),
                 catalog = createCatalog({components: [DUAL], artifacts: () => registry}),
                 rowsDoc = doc({t: {component: 'table', props: {data: [{r: 'X'}, {r: 'Y'}]}}}, 't');
+            onTestFinished(() => registry.destroy());
 
-            expect(markup(catalog.renderDocument(tableDoc('sales'), documentContext()))).toBe(
-                'ready:A of 1'
-            );
-            expect(markup(catalog.renderDocument(rowsDoc, documentContext()))).toBe('rows:X,Y');
+            render(fragment(catalog.renderDocument(tableDoc('sales'), documentContext())));
+            render(fragment(catalog.renderDocument(rowsDoc, documentContext())));
+
+            await waitFor(() => expect(screen.getByText('ready:A of 1')).toBeTruthy());
+            expect(screen.getByText('rows:X,Y')).toBeTruthy();
         });
 
         it('refuses a data prop that its schema does not type as a string, alone or in a branch', () => {
@@ -834,6 +1068,8 @@ describe('ChatUiCatalog documents', () => {
 
             expect(withData({type: 'string'})).not.toThrow();
             expect(withData({oneOf: [{type: 'string'}, {type: 'array'}]})).not.toThrow();
+            // A branch with no type takes the type of the schema.
+            expect(withData({type: 'string', oneOf: [{pattern: '^a'}]})).not.toThrow();
             [
                 {type: 'array'},
                 {type: ['string', 'null']},
@@ -841,33 +1077,6 @@ describe('ChatUiCatalog documents', () => {
             ].forEach(it =>
                 expect(withData(it)).toThrow("declares data prop 'data', which its props schema")
             );
-        });
-
-        it('loads the first page from the data source, and renders again once it arrives', async () => {
-            let resolveLoad: (rows: PlainObject[]) => void;
-            const loadAsync = vi.fn(
-                    () =>
-                        new Promise<any>(
-                            resolve =>
-                                (resolveLoad = rows =>
-                                    resolve({columns: COLUMNS, rows, totalRows: 9}))
-                        )
-                ),
-                registry = new ChatArtifactRegistry({
-                    dataSource: {loadAsync},
-                    artifacts: [{id: 'sales', columns: COLUMNS, totalRows: 9}]
-                }),
-                catalog = createCatalog({components: [TABLE], artifacts: () => registry});
-
-            render(fragment(catalog.renderDocument(tableDoc('sales'), documentContext())));
-            expect(screen.getByText('loading')).toBeTruthy();
-            expect(loadAsync).toHaveBeenCalledExactlyOnceWith(
-                expect.objectContaining({artifactId: 'sales', offset: 0, limit: 2})
-            );
-
-            await act(async () => resolveLoad([{r: 'X'}, {r: 'Y'}]));
-            await waitFor(() => expect(screen.getByText('ready:X,Y of 9')).toBeTruthy());
-            expect(loadAsync).toHaveBeenCalledTimes(1);
         });
     });
 });
@@ -915,6 +1124,25 @@ describe('ChatUiCatalog answer renderer', () => {
             catalog,
             expect.objectContaining({name: 'show_ui', display: 'inline'})
         );
+    });
+
+    it('changes the version when it changes the document tool, so that a server export can match', () => {
+        const base = createCatalog().version,
+            passThrough = createCatalog({
+                answers: {documentTool: (_, tool) => tool, renderDocument: () => null}
+            }),
+            own = createCatalog({
+                answers: {
+                    documentTool: (_, tool) => ({
+                        ...tool,
+                        parameters: {type: 'object', properties: {layout: {type: 'string'}}}
+                    }),
+                    renderDocument: () => null
+                }
+            });
+
+        expect(passThrough.version).toBe(base);
+        expect(own.version).not.toBe(base);
     });
 
     it('renders each document that passes the structure checks, repaired, in place of the catalog', () => {
@@ -1090,10 +1318,10 @@ function renameNotes(d: ChatUiDocument, from: string, to: string) {
     };
 }
 
-function describeHandle(handle: ChatDataHandle): string {
-    const {state, frame, totalRows} = handle;
+function describeLoad(load: ChatDataLoadModel): string {
+    const {state, frame} = load;
     return state === 'ready'
-        ? `ready:${frame.rows.map(it => it.r).join(',')} of ${totalRows}`
+        ? `ready:${frame.rows.map(it => it.r).join(',')} of ${frame.totalRows}`
         : state;
 }
 

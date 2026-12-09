@@ -23,19 +23,28 @@ import {
     keyBy,
     mapValues,
     omit,
+    pick,
     uniq,
     values,
     without
 } from 'lodash';
-import {type ReactNode, useEffect, useState} from 'react';
+import {type ReactNode, useState} from 'react';
 import type {
     ChatDataRenderer,
     ChatMessage,
     ChatModel,
     ChatPartRenderContext,
+    ChatSourcePart,
     ChatToolSpec
 } from '../core';
-import {ChatArtifactRegistry, type ChatDataHandle} from './ChatArtifactRegistry';
+import {ChatArtifactRegistry} from './ChatArtifactRegistry';
+import {
+    type ChatChartView,
+    type ChatDataView,
+    describeDataViewProblems,
+    findDataViewProblems
+} from './ChatDataView';
+import {getDataSourceKind, planLoad} from './ChatLoadPlan';
 import {
     CHAT_UI_ACTION_TYPES,
     CHAT_UI_MAX_CONTEXT_ENTRIES,
@@ -48,7 +57,6 @@ import {
 import type {ChatUiAdapter} from './ChatUiAdapter';
 import type {
     ChatUiComponentSpec,
-    ChatUiDataPropSpec,
     ChatUiDocumentContext,
     ChatUiFallbackSpec,
     ChatUiPlaceholderSpec,
@@ -75,6 +83,7 @@ import {
     createDocumentToolDescription,
     createPrompt,
     formatTag,
+    isSentToModel,
     isStandalone
 } from './impl/catalogPrompt';
 import {chatUiFallback, chatUiPlaceholder} from './ChatUiFallback';
@@ -94,6 +103,9 @@ import type {ChatUiCallBudget} from './ChatUiCallBudget';
 import {getCallBudget} from './impl/callBudget';
 import {isAllowedUrl, parseWebUrl} from '../impl/UrlUtils';
 import {hashJson} from './impl/hash';
+import {getDataProps, isMessageStreaming} from './impl/renderSupport';
+import {isViewSchema} from './impl/viewSchemaSupport';
+import {checkFormatSchema} from './impl/formatSupport';
 import {
     findSchemaProblems,
     formatError,
@@ -131,7 +143,10 @@ export interface ChatUiToolSchema {
 
 /** Configuration for a {@link ChatUiCatalog}. */
 export interface ChatUiCatalogConfig {
-    /** Components the model can show. Names and tool names must be unique. */
+    /**
+     * Components the model can show. Names and tool names must be unique. At least one must be
+     * sent to the model - see {@link ChatUiComponentSpec.sendToModel}.
+     */
     components: ChatUiComponentSpec<any>[];
 
     /**
@@ -276,20 +291,26 @@ export class ChatUiCatalog {
     //-----------------------
     // Immutable Properties
     //-----------------------
-    /** Components the model can show. */
+    /**
+     * Components the catalog parses, checks and renders, including those it does not send to the
+     * model - see {@link ChatUiComponentSpec.sendToModel}.
+     */
     readonly components: ChatUiComponentSpec[];
 
     /**
-     * One client tool per `standalone` component, which a client-mode chat with the catalog sends
+     * One client tool per `standalone` component, which a client-mode chat with the catalog adds
      * for the `tools` mode. Each tool checks the props it is called with and confirms the render
-     * to the model, and displays its calls as the rendered component.
+     * to the model, and displays its calls as the rendered component. The tool of a component
+     * that is not sent to the model has `sendToModel: false`, so that the chat only renders its
+     * stored calls.
      */
     readonly tools: ChatToolSpec[];
 
     /**
      * The document tool, `show_ui`, whose input is a {@link ChatUiDocument} over the catalog's
-     * components - for nested answers. A client tool, as those in `tools`, which a client-mode
-     * chat with the catalog sends for the `document` mode.
+     * components - for nested answers. Its schema and description offer only the components sent
+     * to the model, and it accepts a document of any component. A client tool, as those in
+     * `tools`, which a client-mode chat with the catalog sends for the `document` mode.
      */
     readonly documentTool: ChatToolSpec;
 
@@ -316,8 +337,8 @@ export class ChatUiCatalog {
 
     /**
      * A stable hash of the catalog's content - the names, descriptions, schemas, examples and
-     * limits of its components, its instructions, and its text formats unless they are the
-     * default. A server that loads an export of the catalog compares it with the version the
+     * limits of its components, and which of them it sends to the model, its instructions, and its
+     * text formats unless they are the default. A server that loads an export of the catalog compares it with the version the
      * browser sends, to detect drift.
      */
     readonly version: string;
@@ -353,6 +374,10 @@ export class ChatUiCatalog {
         } = config;
 
         throwIf(isEmpty(components), 'ChatUiCatalog requires at least one component.');
+        throwIf(
+            !components.some(isSentToModel),
+            'ChatUiCatalog requires at least one component that it sends to the model.'
+        );
         components.forEach(it => checkComponent(it));
         throwIf(
             uniq(components.map(it => it.name)).length !== components.length ||
@@ -402,6 +427,7 @@ export class ChatUiCatalog {
         const formats = textFormats.map(({name, version}) =>
             version != null ? {name, version} : name
         );
+        const customDocumentTool = this.answers ? this.getCustomDocumentTool() : null;
         this.version = hashJson({
             components: components.map(it => ({
                 name: it.name,
@@ -413,14 +439,18 @@ export class ChatUiCatalog {
                 dataProps: it.dataProps,
                 rowProps: it.rowProps,
                 stateProps: it.stateProps,
-                standalone: it.standalone
+                standalone: it.standalone,
+                // Left out unless false, so that a catalog that hides nothing keeps its version.
+                ...(isSentToModel(it) ? {} : {sendToModel: false})
             })),
             modes: this.modes,
             ...(isEqual(formats, DEFAULT_FORMAT_NAMES) ? {} : {formats}),
             instructions,
             tagPrefix,
             documentToolName,
-            limits: this.limits
+            limits: this.limits,
+            // An answer renderer's own document tool changes what a server sends the model.
+            ...(customDocumentTool ? {documentTool: customDocumentTool} : {})
         });
     }
 
@@ -436,7 +466,8 @@ export class ChatUiCatalog {
      * Check props for a component against its `props` schema and the inline row cap and, if they
      * pass, its `validate` function. The schema check covers a subset of JSON Schema, listed in
      * the genui README. The constructor refuses a schema that uses a keyword outside it which
-     * affects validity.
+     * affects validity. A complete format prop, typed with `chatUiFormatSchema()`, is checked
+     * with Hoist's `Formats.validate()` in place of its schema.
      *
      * The row cap is for rows the model writes out: a prop's own `rowProps` cap, but never more
      * than `limits.maxInlineRows`. Set `queryRows` for props whose rows may come from a data query
@@ -588,8 +619,57 @@ export class ChatUiCatalog {
             );
         }
         if (repaired.root == null || repaired.elements == null) return this.renderPlaceholder(null);
-        if (this.answers) return this.answers.renderDocument(this, repaired, context);
-        return this.renderElement(repaired, repaired.root, context);
+        // A nested document cites its own lists, never those of the document around it.
+        const sources = this.collectSources(repaired, context),
+            docContext = (context.sources ?? null) === sources ? context : {...context, sources};
+        if (this.answers) return this.answers.renderDocument(this, repaired, docContext);
+        return this.renderElement(repaired, repaired.root, docContext);
+    }
+
+    /**
+     * The sources that the elements of a document list, root first and then depth first, as
+     * `describeDocument()` reads them. Only a complete element that renders lists any, so a list
+     * still streaming, or one that renders as a fallback, cites nothing. Null for none.
+     */
+    private collectSources(doc: ChatUiDocument, context: ChatUiDocumentContext): ChatSourcePart[] {
+        if (!this.components.some(it => it.sources)) return null;
+
+        const {elements} = doc,
+            visited = new Set<string>(),
+            ret: ChatSourcePart[] = [];
+        const visit = (id: string) => {
+            const element = getOwn(elements, id);
+            if (!isPlainObject(element) || visited.has(id)) return;
+            visited.add(id);
+
+            const component = this.getComponent(element.component),
+                isPartial = context.isPartial && (element.isPartial ?? true);
+            if (component?.sources && !isPartial) {
+                const errors = [
+                    ...this.findElementProblems(id, element, false, true),
+                    ...(getOwn(context.elementErrors, id) ?? [])
+                ];
+                if (isEmpty(errors)) {
+                    try {
+                        const listed = castArray(
+                            component.sources(element.props ?? {}, {...context, sources: null}) ??
+                                []
+                        );
+                        ret.push(...listed.filter(isPlainObject));
+                    } catch (e) {
+                        this.warnOnce(`sources|${context.messageId}|${context.part?.id}|${id}`, [
+                            `Could not read the sources of element '${id}'`,
+                            e
+                        ]);
+                    }
+                }
+            }
+            [...values(element.slots ?? {}), element.children].forEach(ids =>
+                castArray(ids ?? []).forEach(visit)
+            );
+        };
+        visit(doc.root);
+        return isEmpty(ret) ? null : ret;
     }
 
     /**
@@ -735,7 +815,8 @@ export class ChatUiCatalog {
      * Data renderers that draw generative UI from data parts, for
      * {@link ChatModelConfig.dataRenderers}: one for documents sent as-is, with the `dataType`
      * `xh.chat.ui`, and one per adapter, which translates a protocol's payload into a document.
-     * Each renders its document as partial only while the document's `isPartial` is true.
+     * Each renders its document as partial only while its reply streams and the document's
+     * `isPartial` is true.
      */
     createDataRenderers(adapters: ChatUiAdapter[] = []): Record<string, ChatDataRenderer> {
         return {
@@ -743,7 +824,9 @@ export class ChatUiCatalog {
                 this.renderDocument(withoutLoadingFlags(part.data), {
                     ...context,
                     part,
-                    isPartial: part.data?.isPartial === true
+                    // A reply that ends with the document still partial, as when it is stopped,
+                    // renders it complete, so that each element runs its full checks.
+                    isPartial: part.data?.isPartial === true && isMessageStreaming(context)
                 }),
             ...mapValues(
                 keyBy(adapters, 'dataType'),
@@ -880,16 +963,19 @@ export class ChatUiCatalog {
             spec.caption,
             spec.errors.join('; ')
         ]);
-        return fragment({key, children: this.fallbackRenderer(spec)});
+        const compact = spec.compact ?? !!this.getComponent(spec.component)?.compactFallback;
+        return fragment({key, children: this.fallbackRenderer({...spec, compact})});
     }
 
     /**
      * The problems of one element of a document, as `validateDocument()` words them: its shape,
      * its component and its props. While `isPartial`, a component name that could still grow into
-     * one, and props still arriving, are not problems.
+     * one, and props still arriving, are not problems. Checks rows as {@link renderDocument} does,
+     * with each prop's own cap in full, as they may come from a query - see `queryRows` in
+     * {@link validate}.
      */
     elementProblems(id: string, element: ChatUiElement, isPartial = false): string[] {
-        return this.findElementProblems(id, element, isPartial, false);
+        return this.findElementProblems(id, element, isPartial, true);
     }
 
     /** The artifact registry of a chat, as the catalog's components resolve data references in. */
@@ -1074,15 +1160,15 @@ export class ChatUiCatalog {
      * The catalog's tools as plain JSON - name, description and input schema - for a server that
      * runs the tool loop to register as display tools.
      *
-     * @param opts - `modes` selects the tools: `tools` for one per `standalone` component,
-     *      `document` for the document tool. Default the catalog's `modes`.
+     * @param opts - `modes` selects the tools: `tools` for one per `standalone` component that
+     *      is sent to the model, `document` for the document tool. Default the catalog's `modes`.
      * @throws for a mode that is not `tools`, `document` or the name of a text format.
      */
     toToolSchemas(opts: Pick<ChatUiPromptOptions, 'modes'> = {}): ChatUiToolSchema[] {
         const {modes = this.modes} = opts;
         this.checkModes(modes);
         return [
-            ...(modes.includes('tools') ? this.tools : []),
+            ...(modes.includes('tools') ? this.tools.filter(it => it.sendToModel !== false) : []),
             ...(modes.includes('document') ? [this.documentTool] : [])
         ].map(({name, description, parameters}) => ({name, description, parameters}));
     }
@@ -1092,7 +1178,7 @@ export class ChatUiCatalog {
      * UI in each mode given, then the config's `instructions`. A mode that names a text format
      * adds the format's own section - for `tags`, each `standalone` component with its description
      * and props, and the tag grammar the parser reads, so the prompt and the parser come from one
-     * source.
+     * source. No part of it names a component that is not sent to the model.
      *
      * @param opts - the delivery `modes` to explain, default the catalog's `modes`, and app
      *      `rules` to add.
@@ -1150,9 +1236,10 @@ export class ChatUiCatalog {
     // Component segments by format and source, most recent last - see `cacheSegment()`.
     private readonly segmentCache = new Map<string, ChatUiComponentSegment>();
 
+    // What the prompt and the document tool offer the model: only the components sent to it.
     private get promptSource() {
         return {
-            components: this.components,
+            components: this.components.filter(isSentToModel),
             instructions: this.configInstructions,
             tagPrefix: this.tagPrefix,
             documentToolName: this.documentToolName,
@@ -1254,7 +1341,9 @@ export class ChatUiCatalog {
             schema = hasBound ? withoutProps(component.props, bound) : component.props,
             errors = validateSchema(hasBound ? omit(props, bound) : props, schema, {
                 isPartial,
-                path
+                path,
+                // A format prop takes any valid Hoist reference, not only what its schema shows.
+                check: checkFormatSchema
             });
 
         findRowCapOverflows(component, props, this.limits, queryRows).forEach(
@@ -1465,14 +1554,22 @@ export class ChatUiCatalog {
     private createComponentTool(component: ChatUiComponentSpec): ChatToolSpec {
         const {name, description, result} = component;
         return {
+            // A component the model is not told about keeps its tool, to render stored calls.
+            ...(isSentToModel(component) ? {} : {sendToModel: false}),
             name: getToolName(component),
             displayName: genDisplayName(name),
             description: `${description.trim()}\n\n${TOOL_NOTE}`,
             parameters: component.props,
             display: 'inline',
-            execute: input => {
+            execute: (input, context) => {
                 const errors = this.validate(name, input);
                 if (!isEmpty(errors)) throw invalidInputError('props', errors);
+                const dataErrors = findDataProblems(
+                    component,
+                    input,
+                    this.artifactsOf(context?.chatModel)
+                );
+                if (!isEmpty(dataErrors)) throw invalidInputError('props', dataErrors);
                 return result ? result(input) : `Rendered ${name} for the user.`;
             },
             renderer: (part, context) => {
@@ -1506,6 +1603,13 @@ export class ChatUiCatalog {
         return this.answers ? this.answers.documentTool(this, ret) : ret;
     }
 
+    // The parts of an answer renderer's document tool that differ from the catalog's own, or null.
+    private getCustomDocumentTool(): PlainObject {
+        const keys = ['name', 'description', 'parameters'],
+            own = pick(this.documentTool, keys);
+        return isEqual(own, pick(this.createDefaultDocumentTool(), keys)) ? null : own;
+    }
+
     private createDefaultDocumentTool(): ChatToolSpec {
         return {
             name: this.documentToolName,
@@ -1513,10 +1617,20 @@ export class ChatUiCatalog {
             description: `${createDocumentToolDescription(this.promptSource)}\n\n${TOOL_NOTE}`,
             parameters: createDocumentSchema(this.promptSource),
             display: 'inline',
-            execute: input => {
+            execute: (input, context) => {
                 const doc = this.repairDocument(input as ChatUiDocument),
                     errors = this.validateDocument(doc);
                 if (!isEmpty(errors)) throw invalidInputError('document', errors);
+                const registry = this.artifactsOf(context?.chatModel),
+                    dataErrors = Object.entries(doc.elements).flatMap(([id, it]) =>
+                        findDataProblems(
+                            this.getComponent(it.component),
+                            it.props ?? {},
+                            registry,
+                            propPath(elementPath(id), 'props')
+                        )
+                    );
+                if (!isEmpty(dataErrors)) throw invalidInputError('document', dataErrors);
                 const names = uniq(values(doc.elements).map(it => it.component));
                 return `Rendered ${pluralizeElements(doc)} for the user: ${names.join(', ')}.`;
             },
@@ -1571,26 +1685,7 @@ const chatUiComponent = hoistCmp.factory<ChatUiComponentProps>({
             bindings = isChatUiBindings(node.bindings) ? node.bindings : {},
             props = localProps
                 ? {...node.props, ...omit(localProps, Object.keys(bindings))}
-                : node.props,
-            dataProps = getDataProps(spec).filter(it => isString(props[it.name]) && props[it.name]),
-            handles: Record<string, ChatDataHandle> = {};
-
-        dataProps.forEach(({name, pageSize = DEFAULT_PAGE_SIZE, maxRows}) => {
-            const id = props[name],
-                isStreaming = !registry.get(id) && isMessageStreaming(context);
-            handles[name] = registry.getHandle(id, {pageSize, maxRows, isStreaming});
-        });
-
-        // Load the first page of each reference whose artifact has arrived. Loads are shared
-        // and cached by the registry, so this is cheap on every render. A failed load is
-        // recorded on the handle.
-        useEffect(() => {
-            dataProps.forEach(({name, pageSize = DEFAULT_PAGE_SIZE}) => {
-                const handle = handles[name];
-                if (handle.state !== 'loading') return;
-                handle.loadRangeAsync(0, pageSize).catch(() => null);
-            });
-        });
+                : node.props;
 
         const renderContext: ChatUiRenderContext = {
             ...context,
@@ -1598,7 +1693,6 @@ const chatUiComponent = hoistCmp.factory<ChatUiComponentProps>({
             element: node,
             children: childNodes,
             slots,
-            data: handles,
             isLoading: node.isLoading === true,
             artifacts: registry,
             runActionAsync: action => catalog.runActionAsync(action, context),
@@ -1628,7 +1722,6 @@ const DEFAULT_LIMITS: Required<ChatUiLimits> = {
     DEFAULT_FORMAT_NAMES = ['tags'],
     BUILT_IN_MODES: ChatUiDeliveryMode[] = ['tools', 'document'],
     TAG_FORMAT = chatUiTagFormat(),
-    DEFAULT_PAGE_SIZE = 100,
     MAX_MIGRATIONS = 20,
     MAX_CACHED_SEGMENTS = 200,
     MAX_LOGGED_FALLBACKS = 1000,
@@ -1641,12 +1734,42 @@ const DEFAULT_LIMITS: Required<ChatUiLimits> = {
 // missing.
 const NO_ARTIFACTS = new ChatArtifactRegistry();
 
-function getToolName(component: ChatUiComponentSpec): string {
-    return component.toolName ?? `show_${component.name}`;
+// The props of a component that make up its view of the data it shows by reference.
+const VIEW_PROPS = ['columns', 'sortBy', 'filter', 'top', 'type', 'x', 'y', 'groupBy'];
+
+/**
+ * Why a component's view of each artifact it names cannot show, as the model reads it at
+ * `execute`: a column the result does not have, or a plan refused for the prop's consumer. A
+ * reference to an artifact not in the registry, as in server mode, is not checked.
+ */
+function findDataProblems(
+    component: ChatUiComponentSpec,
+    props: PlainObject,
+    registry: ChatArtifactRegistry,
+    path: string = null
+): string[] {
+    if (!component) return [];
+    // Only props whose schema came from the view grammar are a view. A component's own prop of the
+    // same name is not, so its view is empty and only the size is checked.
+    const schemas = component.props?.properties ?? {},
+        viewProps = VIEW_PROPS.filter(it => isViewSchema(schemas[it])),
+        view = pick(props, viewProps) as ChatDataView | ChatChartView,
+        source = getDataSourceKind(registry.dataSource);
+    return getDataProps(component).flatMap(({name, consumer, maxRows}) => {
+        const id = props[name],
+            artifact = isString(id) && id ? registry.get(id) : null;
+        if (!artifact || !consumer || maxRows == null) return [];
+
+        const at = path ? propPath(path, name) : name,
+            problems = findDataViewProblems(view, artifact.columns);
+        if (!isEmpty(problems)) return [formatError(at, describeDataViewProblems(problems))];
+        const plan = planLoad(view, artifact, {source, maxRows, consumer});
+        return plan.type === 'refused' ? [formatError(at, plan.reason)] : [];
+    });
 }
 
-function getDataProps(component: ChatUiComponentSpec): ChatUiDataPropSpec[] {
-    return (component.dataProps ?? []).map(it => (isString(it) ? {name: it} : it));
+function getToolName(component: ChatUiComponentSpec): string {
+    return component.toolName ?? `show_${component.name}`;
 }
 
 /**
@@ -1786,13 +1909,6 @@ function withMessageVersion(doc: ChatUiDocument, context: ChatPartRenderContext)
         () => context.chatModel?.getMessage(context.messageId)?.metadata?.catalogVersion
     );
     return catalogVersion != null ? {...doc, catalogVersion} : doc;
-}
-
-// Observes only which message streams, so that an observer re-renders as a turn starts or ends,
-// not on each change to the reply.
-function isMessageStreaming(context: ChatPartRenderContext): boolean {
-    const {chatModel, messageId} = context;
-    return chatModel != null && chatModel.streamingMessageId === messageId;
 }
 
 /** The confirmation a `callTool` action needs - the tool's approval, or the action's own. */

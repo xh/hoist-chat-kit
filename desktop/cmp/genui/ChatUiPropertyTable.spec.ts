@@ -31,8 +31,9 @@ describe('chatUiPropertyTableSpec', () => {
         const {container} = renderPropertyTable({
             entries: [
                 {label: 'Counterparty', value: 'Acme Corp'},
-                {label: 'Exposure', value: 4200000, format: 'currency', decimals: 0},
-                {label: 'Weight', value: 0.125, format: 'percent'},
+                {label: 'Exposure', value: 4200000, format: {name: 'number', prefix: '$'}},
+                {label: 'Notional', value: 4200000, format: {name: 'millions', label: true}},
+                {label: 'Weight', value: 0.125, format: {name: 'percent', precision: 1}},
                 {label: 'Status', value: 'Under review', intent: 'warning'}
             ]
         });
@@ -40,16 +41,37 @@ describe('chatUiPropertyTableSpec', () => {
         expect(
             container.querySelector('dl.xh-property-table.xh-chat-ui-property-table')
         ).toBeTruthy();
-        expect(texts(container, 'label')).toEqual(['Counterparty', 'Exposure', 'Weight', 'Status']);
+        expect(texts(container, 'label')).toEqual([
+            'Counterparty',
+            'Exposure',
+            'Notional',
+            'Weight',
+            'Status'
+        ]);
         expect(texts(container, 'value')).toEqual([
             'Acme Corp',
             '$4,200,000',
+            '4.2m',
             '12.5%',
             'Under review'
         ]);
         expect(
             container.querySelectorAll('.xh-property-table__entry--intent-warning')
         ).toHaveLength(1);
+    });
+
+    it('shows a number as a plain number while its format is not yet valid', () => {
+        const warn = vi.spyOn(console, 'warn');
+        onTestFinished(() => warn.mockRestore());
+        const {container} = renderPropertyTable({
+            entries: [
+                {label: 'Exposure', value: 4200000, format: 'mil'},
+                {label: 'Id', value: 1234, format: 'dateTime'}
+            ]
+        });
+
+        expect(texts(container, 'value')).toEqual(['4,200,000', '1,234']);
+        expect(warn.mock.calls.flat().join(' ')).not.toMatch(/not found|ignoring/);
     });
 
     it('shows a dash for a value that is missing, blank or a list, and a boolean as Yes or No', () => {
@@ -146,6 +168,17 @@ describe('chatUiPropertyTableSpec', () => {
         expect(spec.props.properties.entries.description).toBe('At most 2.');
         expect(catalog.validate('propertyTable', {entries: [item], columns: 9})).not.toEqual([]);
         expect(catalog.validate('propertyTable', {entries: [{value: 1}]})).not.toEqual([]);
+        expect(
+            catalog.validate('propertyTable', {
+                entries: [{label: 'A', value: 1, format: {name: 'millions', zeroPad: false}}]
+            })
+        ).toEqual([]);
+        expect(
+            catalog.validate('propertyTable', {entries: [{label: 'A', value: 1, format: 'date'}]})
+        ).toEqual([
+            "entries[0].format: 'date' is not a number format - expected one of " +
+                'number, thousands, millions, billions, quantity, price, percent'
+        ]);
         expect(spec.result({entries: [item, {label: 'B'}]})).toBe('A, B');
     });
 });

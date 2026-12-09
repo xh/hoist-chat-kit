@@ -1,6 +1,6 @@
 {
   "name": "@xh/hoist-chat-kit",
-  "version": "4.0.0-SNAPSHOT",
+  "version": "5.0.0-SNAPSHOT",
   "description": "Chat with LLMs and agents in Hoist React apps: models, streaming transports, desktop components and generative UI.",
   "repository": {
     "type": "git",
@@ -62,8 +62,8 @@
     ]
   },
   "peerDependencies": {
-    "@openuidev/lang-core": "1.1.0",
-    "@xh/hoist": ">=92.0.0-SNAPSHOT",
+    "@openuidev/lang-core": "1.2.1",
+    "@xh/hoist": "^92.0.0",
     "react": "^19.3.0",
     "react-dom": "^19.3.0"
   },
@@ -73,7 +73,7 @@
     }
   },
   "devDependencies": {
-    "@openuidev/lang-core": "1.1.0",
+    "@openuidev/lang-core": "1.2.1",
     "@testing-library/dom": "^10.4.2",
     "@testing-library/react": "^16.3.3",
     "@types/lodash": "^4.17.28",
@@ -82,8 +82,8 @@
     "@types/react-dom": "^19.3.0",
     "@vitest/ui": "^5.1.2",
     "@xh/eslint-config": "^8.2.0",
-    "@xh/hoist": "next",
-    "@xh/hoist-dev-utils": "next",
+    "@xh/hoist": "^92.0.0",
+    "@xh/hoist-dev-utils": "^17.0.0",
     "@xh/hoist-docs-builder": "^1.1.0",
     "ag-grid-community": "~36.3.0",
     "ag-grid-react": "~36.3.0",
@@ -92,9 +92,9 @@
     "globals": "^17.15.0",
     "husky": "^9.1.7",
     "jsdom": "^31.0.1",
-    "lint-staged": "^17.6.3",
-    "msw": "^3.0.8",
-    "prettier": "^3.10.1",
+    "lint-staged": "^17.7.0",
+    "msw": "^3.0.9",
+    "prettier": "^3.10.2",
     "react": "^19.3.1",
     "react-dom": "^19.3.1",
     "stylelint": "^18.2.0",
@@ -103,7 +103,7 @@
     "typescript": "^7.0.2",
     "vitest": "^5.1.2"
   },
-  "packageManager": "pnpm@12.23.0",
+  "packageManager": "pnpm@12.26.0",
   "dependencies": {
     "@ag-ui/client": "1.0.5",
     "@ag-ui/core": "1.0.5",

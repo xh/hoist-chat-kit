@@ -4,6 +4,7 @@ import {camelCase, compact, findKey, isEmpty, isString, take} from 'lodash';
 import {getOwn} from '../../../impl/LangUtils';
 import type {ChatUiComponentSpec} from '../../ChatUiComponentSpec';
 import type {ChatUiElement} from '../../ChatUiDocument';
+import {isSentToModel} from '../../impl/catalogPrompt';
 import {
     asExpression,
     findBoundInput,
@@ -11,6 +12,7 @@ import {
     getActionProp,
     getDataPropNames,
     getVariableName,
+    isInputSpec,
     writeExpressions,
     type PromptSectionOptions
 } from './promptSections';
@@ -34,7 +36,8 @@ export interface PromptExampleOptions extends PromptSectionOptions {
  *   tool, and a component shows the rows of the result. Otherwise a text shows the value. With
  *   no component for either, the input stands alone.
  *
- * An example whose components the catalog lacks is left out.
+ * An example whose components the catalog lacks is left out. Only components sent to the model
+ * go in an example.
  * @internal
  */
 export function createPromptExamples(opts: PromptExampleOptions): string[] {
@@ -43,6 +46,7 @@ export function createPromptExamples(opts: PromptExampleOptions): string[] {
         // The components that an example can put in the root.
         specs = catalog.components.filter(
             it =>
+                isSentToModel(it) &&
                 it.name !== root &&
                 !isEmpty(it.example) &&
                 isEmpty(it.slots) &&
@@ -78,7 +82,7 @@ interface ViewExample {
 
 // True for a component that only shows data: no input, and no button.
 function isDisplay(spec: ChatUiComponentSpec): boolean {
-    return isEmpty(spec.stateProps) && getActionProp(spec) == null;
+    return !isInputSpec(spec) && getActionProp(spec) == null;
 }
 
 function toElement(spec: ChatUiComponentSpec): ChatUiElement {

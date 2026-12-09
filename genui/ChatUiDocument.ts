@@ -87,7 +87,8 @@ export interface ChatUiElement {
      * True while data that the props read is still loading, so that they hold placeholders, as
      * an OpenUI `Query()` holds its defaults until its first result. Set by a format that runs
      * queries. Reaches the component as `context.isLoading`. The catalog drops it from a document
-     * that the model writes. Default false.
+     * that the model writes through the document tool or an `xh.chat.ui` data part. A text format
+     * or adapter that parses a document the model writes must drop it too. Default false.
      */
     isLoading?: boolean;
 

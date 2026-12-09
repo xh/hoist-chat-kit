@@ -1,6 +1,6 @@
 import type {ReactNode} from 'react';
 import {hoistCmp, HoistModel, type HoistProps, XH} from '@xh/hoist/core';
-import {dialog} from '@xh/hoist/desktop/cmp/dialog';
+import {dialog} from '@xh/hoist/cmp/dialog';
 import {Icon} from '@xh/hoist/icon';
 import {action, observableRef, untracked} from '@xh/hoist/mobx';
 import {
@@ -9,6 +9,7 @@ import {
     type ChatSidePanelHost,
     type ChatTableRequest,
     type ChatTimeSeriesChartRequest,
+    type ChatXYChartRequest,
     isChatSidePanelHost
 } from '../../../../core';
 import type {ChatArtifactRegistry} from '../../../../genui';
@@ -16,11 +17,16 @@ import {chatUiCategoryChartView} from '../ChatUiCategoryChartView';
 import {chatUiChartView} from '../ChatUiChartView';
 import {chatUiTableView} from '../ChatUiTableView';
 import {chatUiTimeSeriesChartView} from '../ChatUiTimeSeriesChartView';
+import {chatUiXYChartView} from '../ChatUiXYChartView';
 import './ChatUiExpand.scss';
 
 /** A request a result card opens in the side panel, or in a dialog. @internal */
 export type ChatUiExpandRequest =
-    ChatTableRequest | ChatChartRequest | ChatTimeSeriesChartRequest | ChatCategoryChartRequest;
+    | ChatTableRequest
+    | ChatChartRequest
+    | ChatTimeSeriesChartRequest
+    | ChatCategoryChartRequest
+    | ChatXYChartRequest;
 
 /**
  * The local model of a card that opens its full tier: in the side panel of the chat when one is
@@ -137,6 +143,8 @@ function renderView(request: ChatUiExpandRequest): ReactNode {
             return chatUiTimeSeriesChartView({request});
         case 'categoryChart':
             return chatUiCategoryChartView({request});
+        case 'xyChart':
+            return chatUiXYChartView({request});
     }
 }
 

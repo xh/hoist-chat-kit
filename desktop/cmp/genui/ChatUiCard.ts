@@ -1,6 +1,8 @@
-import {card} from '@xh/hoist/cmp/card';
+import {card, type CardProps} from '@xh/hoist/cmp/card';
+import {hoistCmp, useContextModel} from '@xh/hoist/core';
 import type {ChatUiComponentSpec} from '../../../genui';
 import {chatUiSkeleton} from './ChatUiFrame';
+import {ChatUiFormModel} from './impl/ChatUiFormModel';
 import {CHAT_UI_INTENTS, toHoistIntent} from './impl/ChatUiIntents';
 import {inColumn} from './impl/ChatUiStackDirection';
 import type {ChatUiIntent, ChatUiSpecOptions} from './Types';
@@ -28,7 +30,8 @@ export interface ChatUiCardSpecProps {
  * collapsed state. Several collapsible cards in a column read as an accordion.
  *
  * A card that starts collapsed renders its children on first expand, and keeps them after
- * that, so a chart inside is built once. While a format still writes the card's own props, it
+ * that, so a chart inside is built once. Inside a form, it renders them at once, so that the
+ * form checks and sends their fields. While a format still writes the card's own props, it
  * shows its title over a placeholder, and mounts its children once they are complete. A card
  * that starts collapsed therefore never shows open first.
  *
@@ -80,17 +83,14 @@ export function chatUiCardSpec(
             const canCollapse = (collapsible === true || collapsed === true) && !!title,
                 startCollapsed = canCollapse && collapsed === true;
             return inColumn(
-                card({
+                chatUiCardFrame({
                     // A Card reads its model config once. In a document with no state per element,
                     // these props may still arrive after the title, so a change remounts the card
                     // with a new model. Such a document writes props before children.
                     key: `${canCollapse}|${startCollapsed}`,
                     ...frame,
-                    modelConfig: {
-                        collapsible: canCollapse,
-                        defaultCollapsed: startCollapsed,
-                        renderMode: 'lazy'
-                    },
+                    collapsible: canCollapse,
+                    defaultCollapsed: startCollapsed,
                     children
                 })
             );
@@ -104,6 +104,26 @@ export function chatUiCardSpec(
 // Implementation
 //------------------
 const SKELETON_HEIGHT = 48;
+
+// A field joins its form only once it mounts, so a card in a form mounts its children while
+// collapsed. Elsewhere, a collapsed card mounts them on first expand.
+interface ChatUiCardFrameProps extends CardProps {
+    collapsible: boolean;
+    defaultCollapsed: boolean;
+}
+
+const chatUiCardFrame = hoistCmp.factory<ChatUiCardFrameProps>({
+    displayName: 'ChatUiCardFrame',
+    model: false,
+
+    render({collapsible, defaultCollapsed, ...rest}) {
+        const inForm = useContextModel(ChatUiFormModel) != null;
+        return card({
+            ...rest,
+            modelConfig: {collapsible, defaultCollapsed, renderMode: inForm ? 'always' : 'lazy'}
+        });
+    }
+});
 
 const DESCRIPTION =
     'A bordered group of components under a title, which the user can collapse. Use it to set ' +

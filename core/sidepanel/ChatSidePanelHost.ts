@@ -1,4 +1,5 @@
 import type {ReactNode} from 'react';
+import type {ChartColor} from '@xh/hoist/cmp/chart';
 import type {PlainObject} from '@xh/hoist/core';
 import type {ChatArtifactRegistry} from '../../genui/ChatArtifactRegistry';
 import type {ChatChartView, ChatDataView} from '../../genui/ChatDataView';
@@ -37,7 +38,10 @@ export interface ChatTableRequest {
     /** Id of the result set, in `registry`. */
     artifactId: string;
 
-    /** How to show it: the columns, sort, filter and units of the card. Default all, unsorted. */
+    /**
+     * How to show it: the columns of the card, with their labels and formats, and its sort and
+     * filter. Default all, unsorted.
+     */
     view?: ChatDataView;
 
     /**
@@ -68,7 +72,21 @@ export interface ChatChartRequest {
 
     /** Title for the panel - the card's title. */
     title?: string;
+
+    /** Subtitle of the chart - the card's subtitle. */
+    subtitle?: string;
+
+    /** Most rows the chart loads - the card's limit. Default `ChatUiChart.defaults.maxRows`. */
+    maxRows?: number;
 }
+
+/**
+ * Config for the Hoist model of an expanded chart, as a chart request carries it: a partial
+ * config, or a function of the tier and the props that returns one. See
+ * `ChatUiChartDefaults.timeSeriesChartConfig`.
+ */
+export type ChatChartConfigSource =
+    PlainObject | ((context: {tier: 'card' | 'expanded'; props: PlainObject}) => PlainObject);
 
 /**
  * A request to show a time series chart in the side panel, with its navigator and range buttons.
@@ -85,6 +103,27 @@ export interface ChatTimeSeriesChartRequest {
 
     /** The registry that holds the artifact - see {@link ChatTableRequest.registry}. */
     registry?: ChatArtifactRegistry;
+
+    /** Most rows the chart loads - the card's limit. Default `ChatUiChart.defaults.maxRows`. */
+    maxRows?: number;
+
+    /**
+     * Colors of the values of columns, by column and then value - the card's. Default
+     * `ChatUiChart.defaults.valueColors`.
+     */
+    valueColors?: Record<string, Record<string, ChartColor>>;
+
+    /**
+     * Most series one split series draws - the card's. Default `ChatUiChart.defaults.splitLimit`.
+     */
+    splitLimit?: number;
+
+    /**
+     * Config for the chart's Hoist model - the card's, if its spec sets one. Default the app-wide
+     * config, `ChatUiChart.defaults.timeSeriesChartConfig`. A partial config, or a function of the tier and the props
+     * that returns one.
+     */
+    chartConfig?: ChatChartConfigSource;
 
     /** Title for the panel - the card's title. */
     title?: string;
@@ -112,6 +151,27 @@ export interface ChatCategoryChartRequest {
     /** The registry that holds the artifact - see {@link ChatTableRequest.registry}. */
     registry?: ChatArtifactRegistry;
 
+    /** Most rows the chart loads - the card's limit. Default `ChatUiChart.defaults.maxRows`. */
+    maxRows?: number;
+
+    /**
+     * Colors of the values of columns, by column and then value - the card's. Default
+     * `ChatUiChart.defaults.valueColors`.
+     */
+    valueColors?: Record<string, Record<string, ChartColor>>;
+
+    /**
+     * Most series one split series draws - the card's. Default `ChatUiChart.defaults.splitLimit`.
+     */
+    splitLimit?: number;
+
+    /**
+     * Config for the chart's Hoist model - the card's, if its spec sets one. Default the app-wide
+     * config, `ChatUiChart.defaults.categoryChartConfig`. A partial config, or a function of the tier and the props
+     * that returns one.
+     */
+    chartConfig?: ChatChartConfigSource;
+
     /** Title for the panel - the card's title. */
     title?: string;
 
@@ -120,6 +180,47 @@ export interface ChatCategoryChartRequest {
      * that opened it shows the same.
      */
     onStateChange?: (state: {type: string; stacking: string}) => void;
+}
+
+/**
+ * A request to show an XY chart in the side panel, with zoom on both axes. The kit renders it -
+ * see `ChatUiXYChartView`.
+ */
+export interface ChatXYChartRequest {
+    type: 'xyChart';
+
+    /** Id of the result set, in `registry`. */
+    artifactId: string;
+
+    /** The chart's props as the model wrote them. */
+    props: PlainObject;
+
+    /** The registry that holds the artifact - see {@link ChatTableRequest.registry}. */
+    registry?: ChatArtifactRegistry;
+
+    /** Most rows the chart loads - the card's limit. Default `ChatUiChart.defaults.maxRows`. */
+    maxRows?: number;
+
+    /**
+     * Colors of the values of columns, by column and then value - the card's. Default
+     * `ChatUiChart.defaults.valueColors`.
+     */
+    valueColors?: Record<string, Record<string, ChartColor>>;
+
+    /**
+     * Most series one split series draws - the card's. Default `ChatUiChart.defaults.splitLimit`.
+     */
+    splitLimit?: number;
+
+    /**
+     * Config for the chart's Hoist model - the card's, if its spec sets one. Default the app-wide
+     * config, `ChatUiChart.defaults.xyChartConfig`. A partial config, or a function of the tier and the props
+     * that returns one.
+     */
+    chartConfig?: ChatChartConfigSource;
+
+    /** Title for the panel - the card's title. */
+    title?: string;
 }
 
 /**
@@ -147,6 +248,7 @@ export type ChatSidePanelRequest =
     | ChatChartRequest
     | ChatTimeSeriesChartRequest
     | ChatCategoryChartRequest
+    | ChatXYChartRequest
     | ChatContentRequest;
 
 /**
