@@ -296,6 +296,9 @@ export interface ChatModelConfig {
      * Not called when a turn pauses for the user, but called when a paused turn is later closed.
      * Also called for a turn that `clear`, `loadMessages`, `retryAsync`, `regenerateAsync` or
      * `editMessageAsync` stops or closes, just before its message is discarded.
+     *
+     * Runs before any reaction sees the chat go idle, so that a thread layer closes an idle chat
+     * only after this returns. Read the chat's state before the first `await` of an async save.
      */
     onTurnComplete?: (message: ChatMessage) => void;
 
@@ -1921,6 +1924,9 @@ export class ChatModel extends HoistModel implements ChatComposerHost, ChatTrans
         );
     }
 
+    // One action with onTurnComplete, so that a reaction to the chat going idle, such as a thread
+    // layer closing it, runs only after the app has saved the turn.
+    @action
     private endTurn(
         turn: ChatTurn,
         status: 'complete' | 'error' | 'aborted',

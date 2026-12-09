@@ -1285,7 +1285,9 @@ See `ChatModel.ts`, `ChatMessage.ts`, `ChatPart.ts`, `ChatToolSpec.ts`, `ChatCom
 
 `onTurnComplete` also runs for a turn that `clear()`, `loadMessages()`, `retryAsync()`,
 `regenerateAsync()` or `editMessageAsync()` stops or closes, just before the chat discards its
-message. An error thrown by the callback is logged and does not affect the chat.
+message. An error thrown by the callback is logged and does not affect the chat. It runs before
+any reaction sees the chat go idle, so `ChatThreadsModel` closes a background thread's chat only
+after it returns. Read the chat's state before the first `await` of an async save.
 
 ### ChatModel state
 
