@@ -43,7 +43,7 @@ still in force, with their amendments. Do not read the whole file.
 | [D19](#d19-two-conversation-shapes-both-first-class) | Two conversation shapes, both first-class | Amended by D85 |
 | [D20](#d20-a-thread-layer-in-the-kit) | A thread layer in the kit | Accepted |
 | [D21](#d21-a-workspace-shell) | A workspace shell | Accepted |
-| [D22](#d22-generative-ui-binds-data-by-reference-through-four-delivery-modes) | Generative UI binds data by reference, through four delivery modes | Amended by D121 |
+| [D22](#d22-generative-ui-binds-data-by-reference-through-four-delivery-modes) | Generative UI binds data by reference, through four delivery modes | Amended by D121 and D148 |
 | [D23](#d23-an-activity-timeline-and-one-tool-display-setting) | An activity timeline, and one tool display setting | Amended by D92 |
 | [D24](#d24-bring-your-own-llm) | Bring your own LLM | Accepted |
 | [D25](#d25-the-hoist-core-streaming-companion-belongs-to-hoist-core) | The hoist-core streaming companion belongs to hoist-core | Accepted |
@@ -68,7 +68,7 @@ still in force, with their amendments. Do not read the whole file.
 | [D44](#d44-a-run-that-finishes-with-nothing-fails-coded-empty-response) | A run that finishes with nothing fails, coded `empty-response` | Amended by D64 |
 | [D45](#d45-the-thread-list-is-a-computed-overlay) | The thread list is a computed overlay | Accepted |
 | [D46](#d46-small-additions-to-the-thread-layer-spec) | Small additions to the thread layer spec | Accepted |
-| [D47](#d47-choices-in-the-generative-ui-core) | Choices in the generative UI core | Amended by D121, D137 |
+| [D47](#d47-choices-in-the-generative-ui-core) | Choices in the generative UI core | Amended by D121, D137, D147 |
 | [D48](#d48-only-the-latest-reply-with-changes-can-be-undone) | Only the latest reply with changes can be undone | Superseded by D92 |
 | [D49](#d49-choices-in-the-helper-agent-core-seams-and-chatcompletionscodec) | Choices in the helper agent core seams and `ChatCompletionsCodec` | Superseded in part by D52 |
 | [D50](#d50-chatservice-reads-chatconfig-and-its-prompt-is-static-text) | `ChatService` reads `chatConfig`, and its prompt is static text | Withdrawn by D81 |
@@ -77,7 +77,7 @@ still in force, with their amendments. Do not read the whole file.
 | [D53](#d53-preview-replaces-approvalpreview) | `preview` replaces `approvalPreview` | Superseded |
 | [D54](#d54-choices-in-the-generative-ui-wiring-of-chatmodel) | Choices in the generative UI wiring of `ChatModel` | Accepted |
 | [D55](#d55-fixes-from-review-5-of-server-mode) | Fixes from review 5 of server mode | Accepted |
-| [D56](#d56-fixes-from-review-5-of-generative-ui) | Fixes from review 5 of generative UI | Accepted |
+| [D56](#d56-fixes-from-review-5-of-generative-ui) | Fixes from review 5 of generative UI | Amended by D147 and D148 |
 | [D57](#d57-the-kit-is-usable-in-layers) | The kit is usable in layers | Accepted |
 | [D58](#d58-design-tokens-replace-the-kits-theme-variables) | Design tokens replace the kit's theme variables | Amended by D136 |
 | [D59](#d59-kit-wide-settings-live-in-chatkitdefaults) | Kit-wide settings live in `ChatKit.defaults` | Accepted |
@@ -89,7 +89,7 @@ still in force, with their amendments. Do not read the whole file.
 | [D65](#d65-one-announcer-for-the-chat) | One announcer for the chat | Amended |
 | [D66](#d66-the-keyboard-map-configurable) | The keyboard map, configurable | Accepted |
 | [D67](#d67-drafts-persist-in-local-storage) | Drafts persist in local storage | Accepted |
-| [D68](#d68-the-side-panel-is-a-request-seam-with-no-viewer-in-the-kit) | The side panel is a request seam, with no viewer in the kit | Amended by D95 and D143 |
+| [D68](#d68-the-side-panel-is-a-request-seam-with-no-viewer-in-the-kit) | The side panel is a request seam, with no viewer in the kit | Amended by D95 and D154 |
 | [D69](#d69-a-result-table-renders-a-preview-inline-and-the-grid-in-the-side-panel) | A result table renders a preview inline and the Grid in the side panel | Accepted |
 | [D70](#d70-feedback-reasons-and-the-inline-form) | Feedback reasons and the inline form | Accepted |
 | [D71](#d71-suggestions-fill-the-composer) | Suggestions fill the composer | Accepted |
@@ -111,7 +111,7 @@ still in force, with their amendments. Do not read the whole file.
 | [D87](#d87-choices-in-the-ag-ui-protocol-layer) | Choices in the AG-UI protocol layer | Accepted |
 | [D88](#d88-choices-in-ag-ui-interrupts) | Choices in AG-UI interrupts | Accepted |
 | [D89](#d89-the-kit-is-built-from-swappable-subsystems) | The kit is built from swappable subsystems | Accepted |
-| [D90](#d90-the-chat-ui-layer-is-cut-back-to-its-consumers) | The chat UI layer is cut back to its consumers | Accepted |
+| [D90](#d90-the-chat-ui-layer-is-cut-back-to-its-consumers) | The chat UI layer is cut back to its consumers | Amended by D144 |
 | [D91](#d91-choices-made-in-building-d90) | Choices made in building D90 | Accepted |
 | [D92](#d92-the-showcase-features-what-stays) | The showcase features: what stays | Accepted |
 | [D93](#d93-lessons-from-the-first-real-server-mode-integration) | Lessons from the first real server-mode integration | Accepted |
@@ -143,7 +143,7 @@ still in force, with their amendments. Do not read the whole file.
 | [D119](#d119-the-thread-layer-asks-the-app-to-title-a-new-thread) | The thread layer asks the app to title a new thread | Accepted |
 | [D120](#d120-a-replayed-failure-reads-as-the-same-failure-live) | A replayed failure reads as the same failure live | Accepted |
 | [D121](#d121-reply-text-reaches-the-catalog-through-ui-formats) | Reply text reaches the catalog through UI formats | Accepted |
-| [D122](#d122-openui-lang-runs-on-thesyss-headless-core-with-the-kits-catalog) | OpenUI Lang runs on Thesys's headless core, with the kit's catalog | Amended by D127 |
+| [D122](#d122-openui-lang-runs-on-thesyss-headless-core-with-the-kits-catalog) | OpenUI Lang runs on Thesys's headless core, with the kit's catalog | Amended by D127, D142 |
 | [D123](#d123-adapters-render-partial-documents) | Adapters render partial documents | Amended by D126 |
 | [D124](#d124-built-in-generative-ui-components-render-hoist-components) | Built-in generative UI components render Hoist components | Amended by D132 |
 | [D125](#d125-the-chat-holds-the-agents-shared-state-and-the-backend-owns-it) | The chat holds the agent's shared state, and the backend owns it | Accepted |
@@ -158,12 +158,23 @@ still in force, with their amendments. Do not read the whole file.
 | [D136](#d136-chat-colors-read-hoists-theme-roles) | Chat colors read Hoist's theme roles | Accepted |
 | [D137](#d137-an-allow-list-entry-matches-by-origin-and-path-prefix) | An allow list entry matches by origin and path prefix | Accepted |
 | [D138](#d138-a-tool-can-refuse-calls-from-ui-actions) | A tool can refuse calls from UI actions | Accepted |
-| [D139](#d139-an-answer-renderer-lays-out-a-catalogs-documents) | An answer renderer lays out a catalog's documents | Amended by D153 |
+| [D139](#d139-an-answer-renderer-lays-out-a-catalogs-documents) | An answer renderer lays out a catalog's documents | Amended by D155 |
 | [D140](#d140-every-built-in-spec-has-the-name-of-its-hoist-component) | Every built-in spec has the name of its Hoist component | Accepted |
 | [D141](#d141-the-kit-may-use-hoist-react-preview-apis) | The kit may use hoist-react preview APIs | Accepted. Revisit by Hoist v94 |
-| [D142](#d142-the-kits-numbers-render-through-hoists-named-formats) | The kit's numbers render through Hoist's named formats | Accepted |
-| [D143](#d143-the-side-panel-shows-the-apps-own-content) | The side panel shows the app's own content | Accepted |
-| [D153](#d153-an-answers-caption-row-takes-the-apps-items) | An answer's caption row takes the app's items | Accepted. Amends D139 |
+| [D142](#d142-an-openui-alias-renames-a-call-and-nothing-more) | An OpenUI alias renames a call, and nothing more | Accepted |
+| [D143](#d143-a-component-can-list-the-sources-its-document-cites) | A component can list the sources its document cites | Accepted |
+| [D144](#d144-citation-markers-read-ranges) | Citation markers read ranges | Accepted |
+| [D145](#d145-a-marker-waits-as-a-placeholder-while-its-reply-streams) | A marker waits as a placeholder while its reply streams | Accepted |
+| [D146](#d146-a-component-can-be-kept-from-the-model) | A component can be kept from the model | Accepted |
+| [D147](#d147-generative-ui-formats-values-with-hoists-named-formats) | Generative UI formats values with Hoist's named formats | Accepted |
+| [D148](#d148-one-rule-plans-every-load-by-reference) | One rule plans every load by reference | Accepted |
+| [D149](#d149-an-xy-chart-spec-beside-the-time-series-and-category-charts) | An XY chart spec beside the time series and category charts | Accepted |
+| [D150](#d150-the-app-colors-values-by-column-not-the-model) | The app colors values by column, not the model | Accepted |
+| [D151](#d151-the-app-sets-the-split-limit) | The app sets the split limit | Accepted |
+| [D152](#d152-the-app-resolves-references-once-the-reply-ends) | The app resolves references once the reply ends | Accepted |
+| [D153](#d153-charts-pass-hoists-chart-config-through) | Charts pass Hoist's chart config through | Accepted |
+| [D154](#d154-the-side-panel-shows-the-apps-own-content) | The side panel shows the app's own content | Accepted |
+| [D155](#d155-an-answers-caption-row-takes-the-apps-items) | An answer's caption row takes the app's items | Accepted. Amends D139 |
 
 ## D1. A standalone package that follows Hoist's own conventions
 
@@ -494,7 +505,8 @@ observers and a rebuilt composer. Another built the same layout on Hoist `Panel`
 ## D22. Generative UI binds data by reference, through four delivery modes
 
 **Status.** Amended by [D121](#d121-reply-text-reaches-the-catalog-through-ui-formats): component
-tags in markdown are one text format of several, and a delivery mode can name any format.
+tags in markdown are one text format of several, and a delivery mode can name any format. Amended
+by [D148](#d148-one-rule-plans-every-load-by-reference): a component loads the rows it shows by one rule, not by page.
 
 **Decision.** One catalog, delivered four ways: display tools that the server answers, client
 tools (built), component tags in markdown, and a UI document in the text stream. A `ref` prop
@@ -545,12 +557,10 @@ the report specifies what hoist-core should add.
 **Status.** Superseded. The kit went from snapshots straight to the 1.0.0 release, with no beta.
 `docs/build-and-publish.md` covers releases.
 
-**Decision.** The kit keeps publishing `-SNAPSHOT` builds under `next`. An app that needs stability
-pins an exact snapshot version, such as `1.0.0-SNAPSHOT.1791997893569`. The first tagged pre-release
-(`1.0.0-beta.1`) follows when the server-mode API settles.
+**Decision.** The kit keeps publishing `-SNAPSHOT` builds under `next`. The first tagged
+pre-release (`1.0.0-beta.1`) follows when the server-mode API settles.
 
-**Why.** Exact snapshot versions are immutable on npm, so apps can pin today with no release
-process. A tag earlier than that would promise a stability that the server-mode work is about to
+**Why.** A tag earlier than that would promise a stability that the server-mode work is about to
 break.
 
 ## D27. The Hoist floor is 89.0.0
@@ -841,7 +851,9 @@ by one list covers that case, and a newer rename survives an older one that fail
 **Status.** Amended by [D121](#d121-reply-text-reaches-the-catalog-through-ui-formats): the choices
 for tag attributes apply to the tag format, one of the catalog's text formats. Amended by
 [D137](#d137-an-allow-list-entry-matches-by-origin-and-path-prefix): an allow list entry matches
-by origin and path prefix.
+by origin and path prefix. Amended by
+[D147](#d147-generative-ui-formats-values-with-hoists-named-formats): a view has no `units`, and
+`applyDataView()` scales no column.
 
 **Decision.** WP 7 step 1 builds the generative UI core, with these choices where the spec is open
 or differs from the kit's conventions:
@@ -1055,7 +1067,9 @@ system message after the first.
 
 ## D56. Fixes from review 5 of generative UI
 
-**Status.** Accepted.
+**Status.** Amended by [D147](#d147-generative-ui-formats-values-with-hoists-named-formats): a
+view has no `units`, so it scales no column. Amended by [D148](#d148-one-rule-plans-every-load-by-reference): a view runs only over a
+whole result, and `ChatDataHandle` is gone.
 
 **Decision.** Review 5 of generative UI led to these changes:
 
@@ -1299,7 +1313,7 @@ that no backend offers.
 ## D68. The side panel is a request seam, with no viewer in the kit
 
 **Status.** Amended by [D95](#d95-the-side-panel-has-no-back) and
-[D143](#d143-the-side-panel-shows-the-apps-own-content).
+[D154](#d154-the-side-panel-shows-the-apps-own-content).
 
 **Decision.** `ChatSidePanelModel` holds one open request at a time. A request is a discriminated
 union: `{type: 'document', source, page?, passage?, citation?}`, `{type: 'table', artifactId, view}`
@@ -1719,7 +1733,7 @@ recency groups for each use.
 
 ## D90. The chat UI layer is cut back to its consumers
 
-**Status.** Accepted.
+**Status.** Amended by [D144](#d144-citation-markers-read-ranges): citation ranges are back.
 
 **Decision.** Anselm walked review 7 and made a call on each feature of the chat UI layer:
 
@@ -2563,7 +2577,8 @@ adapter folds its protocol's operations into one document on each call instead.
 
 ## D122. OpenUI Lang runs on Thesys's headless core, with the kit's catalog
 
-**Status.** Amended by
+**Status.** Amended by [D142](#d142-an-openui-alias-renames-a-call-and-nothing-more): an
+alias reads as its component. Amended by
 [D127](#d127-openui-lang-state-and-queries-run-on-lang-cores-runtime-and-a-program-cannot-change-data): an app can turn on
 `$state`, `@Set`, `@Reset`, `@Run` and `Query()`, which run on lang-core's store, evaluator and
 query manager. lang-core writes only the grammar of the prompt, and the kit writes each section
@@ -2875,7 +2890,7 @@ that the kit prepared starts with a mark that data cannot copy, and a plan witho
 as such an action would come from data. Throwing is the safer of the two fixes: the rule is
 checked once, at configuration, and no data path stays open.
 
-lang-core is pinned to exactly `1.1.0`, as a peer and as a devDependency. This amends the pin by
+lang-core is pinned to exactly `1.2.1`, as a peer and as a devDependency. This amends the pin by
 major of D122. The gate is a model of how that version reads and evaluates a program, so a patch
 release can reopen the budget with no change to its types. An upgrade means reading what changed
 in its parser and evaluator, and running `OpenUiGate.spec.ts`, `OpenUiSafety.spec.ts` and
@@ -3134,7 +3149,7 @@ run a tool whose approval is routine.
 
 ## D139. An answer renderer lays out a catalog's documents
 
-**Status.** Accepted. Amended by D153.
+**Status.** Accepted. Amended by D155.
 
 **Decision.** `ChatUiCatalogConfig.answers` takes a `ChatUiAnswerRenderer`. Its `documentTool()`
 returns the catalog's document tool, given the catalog's own. Its `renderDocument()` renders each
@@ -3221,34 +3236,404 @@ takes it.
 **Revisit.** By Hoist v94 at the latest. By then, hoist-react should make each preview API the
 kit uses public, or the kit should stop using it.
 
-## D142. The kit's numbers render through Hoist's named formats
+## D142. An OpenUI alias renames a call, and nothing more
+
+**Status.** Accepted. Amends D122.
+
+**Decision.** `componentAliases` on the OpenUI library options maps more OpenUI names to catalog
+components. The parser reads an alias as its component, with the same arguments in the same
+order, in any slot that accepts the component. The prompt and the signatures show only the
+component's own name. The gate counts a component written by an alias, and the state and actions
+treat it as the component.
+
+**Why.** An app that moves to the kit has stored replies written with other names: its own older
+names, or those of another OpenUI library. Old threads must keep rendering. An alias that the
+model never sees adds nothing to the prompt, which is why D132 rejected alias names for catalog
+specs.
+
+**Alternatives.** An alias with its own argument order. D122 keeps the kit's order, and an
+order per alias would let two programs read one call two ways. Calls that a parent reads as data,
+such as `Col` in another library's `Table`, or `TabItem` in its `Tabs`. A container sees its
+children rendered, not their props - see the tab container in D128. Both wait for an app to
+show stored content that needs them. A one-time conversion of the stored programs, outside the
+kit, may serve better.
+
+## D143. A component can list the sources its document cites
 
 **Status.** Accepted.
 
-**Decision.** `fmtChatUiNumber()` renders through Hoist's `Formats`, with the reference that the
-public `toFormatRef(format, decimals, units)` gives. Every component that shows a number calls it,
-so they all render through named formats. The model's vocabulary stays the kit's own: `format`
-(`number`, `percent`, `currency` or `none`), `decimals` and `units`. `compact` stays the kit's
-own: it scales the value, then formats it through a reference with the unit as its label. Table
-dates render through `date` and `dateTime` references. The options of `fmtChatUiNumber()` narrow to
-those a reference can carry, plus `compact`, `asHtml` and `asText`. The format helpers and
-`ChatUiNumberFormat` live in the platform-neutral `genui/`, as they use nothing from desktop.
+**Decision.** `ChatUiComponentSpec.sources` reads the sources an element lists from its props. As
+it renders a document, the catalog collects them from each complete, valid element, root first
+and then depth first, and passes them to every component as `context.sources`. With
+`citationMarkers` on, markers in the markdown and callout components cite them, in a reply with
+no source parts. A reply with source parts cites those, as before. The function also gets the document's context, so an app can add data the
+props do not hold, such as an excerpt from an earlier tool result.
 
-**Why.** Hoist's named formats are the standard way to name a format as data. Through them, an app
-preset that replaces a built-in name applies to the chat's numbers too, and a package that
-translates the kit's formats uses `toFormatRef()` rather than a copy of its mapping.
+**Why.** Some apps have the model write its sources as a component of the answer, with markers in
+the text above it. Their replies carry no source parts, so the markers cited nothing. Reading the
+sources from props, before any element renders, lets a list after the text count, with no
+second render.
+
+A reply has one set of citation numbers. Its markers share hover state and the side panel's
+active mark by number, so lists and source parts cannot both number markers in one reply.
+
+**Alternatives.** A list that registers its sources as it renders. The text renders first, so it
+would need a second render to cite them. A per-reply form of `markdownPlugins`, so that an app's
+own citation plugin gets each reply's sources. It gives every plugin a second shape for one case,
+and the kit's own markers, cards and source links would not apply. Feeding the listed sources into
+the reply's sources list. Nobody asked for it, and the app's list already shows them.
+
+## D144. Citation markers read ranges
+
+**Status.** Accepted. Amends D90.
+
+**Decision.** A citation marker reads a range, such as `[2-3]` or `[2–5]` with an en dash, as
+each number in it. A marker can mix ranges and numbers, as in `[1-2, 4]`. It converts only if
+every number cites a source, as any marker does. A range that runs backward, or spans more than
+20 numbers, stays as written.
+
+**Why.** D90 cut ranges when no app needed them. An app now has stored replies whose markers use
+ranges, and it lists its sources in the answer itself (D143). Without ranges, those markers would
+show as plain text. The group marker already labels consecutive numbers as "2–5".
+
+**Alternatives.** Leaving ranges to an app's own remark plugin. Its markers would not get the
+kit's buttons, cards or source links, and the kit's plugin would leave the same text alone.
+
+## D145. A marker waits as a placeholder while its reply streams
+
+**Status.** Accepted.
+
+**Decision.** While a reply streams, a citation marker whose number cites no source yet renders
+as a pending chip. It has the size and text of the live marker, but it is muted and is not a
+button. When the source arrives, the live marker replaces it. Once the reply ends, a marker that
+still cites no source shows as written, as before. `ChatMarkdownCitations.pending` turns this on,
+and the desktop chat sets it while the reply streams. The marker rules do not change: code, links
+and footnotes stay as written, and a pending marker of four or more numbers shows one chip.
+
+**Why.** Sources often arrive after the text. They come as source parts at the end of a reply,
+or as a list at the end of a document (D143). Markers showed as raw brackets until then, and all
+of them turned into chips at the end. Each line reflowed as its brackets shrank to chips. A chip of the
+same size holds the layout, and shows the reader that a source is on its way.
+
+**Alternatives.** Leaving raw brackets while the reply streams. It is what the kit did, and it is
+the reflow this entry removes. Hiding unresolved markers while the reply streams. The text would
+still reflow when they appear, and a marker that never resolves would show up only at the end.
+
+## D146. A component can be kept from the model
+
+**Status.** Accepted.
+
+**Decision.** `ChatUiComponentSpec.sendToModel: false` keeps a component from the model. No
+prompt, tool schema, document tool schema or description, example, or OpenUI signature names it,
+and so neither does the export, apart from the OpenUI `schema` that the parser needs. The catalog
+still parses, checks and renders it everywhere. Its tool stays, with `sendToModel: false`, so
+that a chat renders stored calls and never sends the tool. In OpenUI, the component is read as an
+alias is (D142): the `schema` defines it and slots accept it. The flag counts in the catalog's
+version only when false. The OpenUI root cannot be hidden, and a catalog needs at least one
+component that reaches the model. Both throw.
+
+**Why.** An app that moves to the kit has stored replies that use old components. Those replies
+must keep rendering, and new replies must use only the current components. Each part of the
+prompt that names an old component invites the model to use it.
+
+**Alternatives.** The names `offered`, `includeInCatalog` and `hideFromCatalog`. The component
+stays in the catalog, which parses and renders it, so the last two say the wrong thing. And
+`ChatToolSpec.sendToModel` already means "send this spec to the model". Hiding single props,
+for a component whose old props still render. That is deferred until an app needs it. A prop's
+schema both instructs the model and checks its input, so a hidden prop needs two schemas. OpenUI
+arguments are positional, so a hidden prop must also come after every visible one.
+
+## D147. Generative UI formats values with Hoist's named formats
+
+**Status.** Accepted.
+
+**Decision.** Every generative UI component takes Hoist's format reference, `FormatRef`, as its
+`format`, for numbers and dates. That covers the grid's columns, a view's columns, an artifact's
+columns, chart axes and series, stat cards, property tables, record cards, treemaps, progress bars
+and sliders. The kit's own concepts go: the `ChatUiNumberFormat` names `currency` and `none`,
+`decimals`, and `units`. A scaled format, such as `millions`, takes the place of `units`, and
+`precision` takes the place of `decimals`. No old name stays as an alias.
+
+- One schema, `chatUiFormatSchema()`, types every format prop. The model reads a short version of
+  Hoist's schema: the names of the type, and these options. For a number, `precision`, `prefix`,
+  `label`, `withCommas`, `withPlusSign`, `ledger` and `colorSpec`, typed as a boolean. For a date,
+  `fmt`. Each option has a one-line description. `nullDisplay` and the other options are left out.
+- Validation stays Hoist's. The catalog knows the schema by the object `chatUiFormatSchema()`
+  returned, as it knows an action schema. For a complete prop, it checks the value with
+  `Formats.validate()` and the schema's type, in place of the JSON Schema. So any valid Hoist
+  reference passes, including options the schema leaves out. While a prop streams, any name or
+  object passes, so the check is never stricter than Hoist's and shows no fallback in between. The
+  object branch of the schema does not set `additionalProperties: false`, so a server that checks
+  the schema accepts the same options.
+- The schema lists the presets of its type registered when it is built. The kit's spec factories
+  build their schemas as they run, so an app registers presets before it builds its catalog. The
+  catalog's `version` hashes the props schemas, so it changes with the list.
+- An empty value shows as an empty string, whatever the format. The kit sets no `nullDisplay`.
+- A stat card, a progress bar, a slider and the inline chart's axis keep the kit's compact form,
+  as `$48.5B`, for the `number` format alone. Hoist's `quantity` shows `m` and `b` only, from a
+  million up, so it does not cover it.
+- Hoist's chart APIs take a `FormatRef` for value axes and series, and a date `FormatRef` for a
+  time axis, its tooltip and a category axis of dates. The kit passes the model's reference
+  through. The inline chart, which builds its own Highcharts config, takes a date format on its
+  datetime axis and formats it as the kit's other components do.
+
+**Why.** One format concept, Hoist's, for grids, charts and chat alike. A developer who knows
+Hoist's named formats knows the kit's, an app's presets reach the model, and the kit keeps no
+format code of its own. A short schema keeps the prompt small, since about a dozen props repeat
+it. Hoist's own check keeps a hand-written or stored reference valid wherever Hoist would render
+it.
+
+**Alternatives.** Keep `units` beside the format. It would be a second way to scale, and it
+scaled some columns of a view and not others by type and format, rules the model could not see.
+Add combined names, such as `currencyMillions`. Each mix of prefix and scale would need a name,
+and Hoist has a preset for that: an app registers the names it needs. Offer Hoist's full schema to
+the model. About 16 options in each format prop would bloat the prompt. Check the format props in
+each component's `validate`. Every component, and every app component, would repeat the same
+walk over its props, and the JSON Schema would refuse a valid reference before `validate` ran.
+
+## D148. One rule plans every load by reference
+
+**Status.** Accepted.
+
+**Decision.** A component that shows an artifact shows an exact result, or says plainly that it
+cannot. It never runs a view over part of a result.
+
+- **One rule.** `planLoad()`, a pure function, decides every load from the view, the artifact,
+  the source and the consumer: `inline`, `preview`, `complete`, `top`, `paged` or `refused`. A
+  result within the consumer's `maxRows` loads whole, and the view runs in the browser. A larger
+  one takes a sort that the source applies, a top within the limit, or both, and never a filter.
+  The load hook, the `execute` check and the prompt all call it.
+- **Consumers.** A `dataProps` entry names its consumer, `previewGrid`, `fullGrid` or `chart`,
+  and its `maxRows`. A grid card plans with the grid's limit, as it expands into the full grid.
+  Charts keep their own limit, apart from the grid's. Each is one app-wide default,
+  `ChatUiGrid.defaults.maxRows` (50,000) and `ChatUiChart.defaults.maxRows` (5,000), which the
+  specs read as they are used, so the load, the checks and the prompt agree.
+- **One hook.** `useChatDataLoad()` and `ChatDataLoadModel` own the rules for every consumer,
+  built-in or the app's: wait for complete props and for the element to scroll into view, plan,
+  lease, apply the view, and release.
+- **Leases.** A consumer takes rows with `registry.lease()`. The registry keeps a block while any
+  lease on it lives, shares a block in flight, aborts a load when its last lease goes, and drops a
+  block with no lease. Cards keep only what they show and release at once, as the message list
+  keeps every reply mounted.
+- **Exact keys.** A block is the rows of one artifact, column set, sort, offset and limit. Only a
+  block with the same key serves a request. Three sources serve one in the browser: inline rows
+  that hold the whole result, inline rows in their own order for a request within them, and a
+  loaded complete block of every column.
+- **Paged browse.** A full grid over a result past its limit pages from a source that `sorts`. A
+  header sort loads again from the first row. It stops at `maxRows` loaded rows, and has no Find,
+  filter, top or export.
+- **The prompt's view of the source.** The catalog builds one prompt for every chat, so it cannot
+  see the source each chat holds. `ChatKit.defaults.sourceSorts`, set to match `sorts`, tells the
+  reference specs whether a large result can sort. It spans the grid and the charts, so it is a
+  kit-wide setting, and a spec's own `sourceSorts` overrides it.
+- **Strict responses.** A source returns exactly the rows and every column a request names, or
+  the load fails. A changed artifact under the same id drops its blocks.
+
+**Why.** A card loaded 1,000 rows to show 8, and ran the model's sort, filter and top over that
+first page, so a large result's view was silently wrong. Loaded rows were never released. Grids and
+charts followed different rules, and an app's own component had to rebuild them. One rule in one
+hook fixes all three, and lets the model learn in advance which views a result allows.
 
 **Alternatives.**
-- Let the model write a format reference. It would get every Hoist formatter and app presets, but
-  with bigger prompts, more invalid output, and a breaking change to every spec's props. A small
-  enum serves generated UI better.
-- Set `Column.format` on the number columns of the full grid. Column formats would read as data on
-  the `GridModel`, but no app reads them, and the table would need a second path. Add it when an
-  app needs it.
-- Use Hoist's `quantity` format for `compact`. It scales to millions and billions only, with
-  ledger negatives by default. `compact` also scales to `K` and `T`, to three significant digits.
 
-## D143. The side panel shows the app's own content
+- An LRU cache of released blocks. It keeps rows nobody shows, and needs a size nobody can pick.
+  Release on the last lease is simpler, and a reopened grid loads again.
+- An app-wide row bound. `maxRows` per consumer and release already bound what the browser holds,
+  to the open views times their limits.
+- Covering a request with a loaded superset or range. It mixes column sets and sorts, and makes
+  every key check a search. Exact keys, with the three browser sources, cover the cases that
+  matter.
+- A server-side filter. It needs a filter grammar in the source contract, and a server that runs
+  it. A tool filters on the server before it returns the result.
+- Paged export. A file of the pages loaded so far is a partial result without its caveat.
+- References the app resolves, for apps whose backend announces no artifact. Parked until an app
+  needs it. Announced artifacts cover the apps today.
+
+## D149. An XY chart spec beside the time series and category charts
+
+**Status.** Accepted.
+
+**Decision.** `chatUiXYChartSpec()` is the third declarative chart. It draws Hoist's
+`XYChartModel`, with one point per row, as a scatter, a bubble or a line.
+
+- **Name.** `xyChart`, with tool `show_xy_chart` and Lang name `XYChart`. The time series and
+  category specs take their names from the Hoist models they draw, and so does this one. It
+  covers scatter, bubble and line, so `scatterChart` would be too narrow. The default Lang name,
+  `upperFirst()` of the catalog name, would give `XyChart`. The kit's default `componentName`
+  maps `xyChart` to `XYChart`, to match Hoist's `XYChartModel` and the kit's own type names. An
+  app that passes its own `componentName` picks every name.
+- **Same seams.** It takes data by reference or inline, and loads through `useChartCardLoad()`
+  up to `ChatUiChart.defaults.maxRows`. It expands to `ChatUiXYChartView` by a new `xyChart` side
+  panel request. Its props follow the siblings: `xField` and `xAxis` in place of a category or
+  date field, and series with `sizeField` and `showLabels`.
+- **No key check.** Rows never merge, so two rows with the same x are two points. The card has no
+  check for repeated keys.
+- **Checks that wait for the data.** A date format on the x axis, and a line at a date, are valid
+  only for an x column of dates. `validate` skips those checks unless `xAxis.type` is set, and the
+  card runs Hoist's full check once it knows the column types.
+- **The legacy `scatter` stays.** The legacy `chart` keeps its `scatter` type. Its description
+  does not point to the XY chart.
+- **The whole result.** The XY chart states the whole-chart rule, as its siblings do. It cannot
+  chart a top of a result by reference over `ChatUiChart.defaults.maxRows`, while the legacy
+  `scatter` can. Accepted for now. Revisit if an app asks for a top.
+
+**Why.** Points from a result, with labels, splits and bubble sizes, did not fit the category or
+time series chart. Hoist now draws them from a store, so the kit only maps props, as for the
+other two. The legacy `scatter` stays because a stored reply that uses it must still render, an
+app may not register the XY spec, and the generic description cannot name a spec that may be
+absent. The XY description carries the guidance on when to use it.
+
+**Alternatives.**
+
+- A `scatter` type on the category chart. Its rows merge by category, and its x is a category,
+  not a number.
+- Removing the legacy `scatter`. It breaks stored replies and apps without the XY spec.
+- `XyChart`, from the default rule. It is the only place either library spells the name that
+  way.
+- An alias so that `XyChart` also reads as the XY chart. No stored reply uses it yet.
+
+## D150. The app colors values by column, not the model
+
+**Status.** Accepted.
+
+**Decision.** `ChatUiChart.defaults.valueColors` maps a column name, then a value, to a Hoist chart
+color. The time series, category and XY charts apply it, and a spec's `valueColors` option
+replaces it.
+
+- **Name.** `valueColors`. Hoist names its maps by what keys them: `splitColors` by split value,
+  `categoryColors` by category. The kit's map serves both, keyed by a column's values.
+- **Where it applies.** A series split by a listed column takes the column's colors as its
+  `splitColors`, unless it colors by sign. A pie, and a chart with one series of columns or bars
+  with no split and no sign colors, take the category column's colors as `categoryColors`. That is
+  Hoist's own rule, which it does not export, so the kit keeps a copy. Other category charts set
+  none, as Hoist would log the key.
+- **Override.** The spec option replaces the default whole, as a spec's `maxRows` does. `{}` turns
+  it off. Charts read the default as they draw, and the expanded chart takes the card's colors in
+  its request.
+- **No model colors.** The model writes no `splitColors` or `categoryColors`. A series `color`
+  stays, as before.
+
+**Why.** An app wants a sector or a strategy in one color across every chart and every reply. The
+model cannot keep colors stable across replies, and should not spend tokens on them. Keyed by
+column, one setting covers a split in any chart, a pie's slices and one series' columns.
+
+**Alternatives.**
+
+- Colors in the props, written by the model. It cannot keep them the same from reply to reply.
+- A spec option that merges with the default by column. It saves restating a column, but needs a
+  way to drop one. Replace is simpler, and no app has asked for a merge.
+
+## D151. The app sets the split limit
+
+**Status.** Accepted.
+
+**Decision.** `ChatUiChart.defaults.splitLimit`, default 20, sets the most series one `splitBy`
+draws in the time series, category and XY charts. A spec's `splitLimit` option replaces it, as
+`valueColors` does. The kit writes it into each split series' Hoist `splitLimit`. The footer note
+reads the chart model's `splitCounts`, so it names exactly what Hoist drew. The expanded chart
+takes the card's limit in its request. The model cannot set it.
+
+**Why.** Hoist already takes a `splitLimit` per series. The kit wrote a fixed 20 into every split
+series, so no app could change it. 20 is Hoist's own default.
+
+**Alternatives.**
+
+- A count of the values in the kit, for the note. It must match how Hoist keys a split and which
+  rows it counts, and can drift from what Hoist drew.
+
+## D152. The app resolves references once the reply ends
+
+**Status.** Accepted.
+
+**Decision.** `ChatDataSource.resolveAsync({ref, message, signal})` turns a reference the model
+wrote into an artifact, or null. The kit asks once for each reference in each message, after the
+reply has ended and as a component that shows it first scrolls into view. The registry holds
+resolved artifacts under ids of its own, apart from announced ones. A resolved artifact then loads
+by the rules of D148.
+
+- **Ended.** A reply has ended when its message is `complete`, `error` or `aborted`, and not
+  `metadata.detached`. A paused reply resumes into the same message, and a detached one still runs
+  on the server, so neither has ended. A stopped or failed reply resolves, and the app may answer
+  null.
+- **Per message.** The same reference in two messages resolves twice, as a backend can fix a new
+  version of a result in each reply. Components of one message share one resolve. The kit asks
+  again only after the registry is cleared for another thread.
+- **Own ids, per message.** The registry keeps a resolved artifact under an id of its own, from a
+  prefix a model never writes, the message id and the app's id. Two replies that resolve to one
+  app id keep their own artifacts and rows, so a later version never changes an earlier reply.
+  Every lease, block and side panel request uses the registry's id. Each load request carries the
+  `artifact`, so the source reads its own id and `metadata`.
+- **Reload.** A reload of the same thread keeps what its remaining messages resolved, with their
+  rows, so a side panel that shows one stays. A message keeps its answer only if it has the
+  status it had at the resolve, as a failed reply can come back complete. It needs a store that
+  saves the kit's message ids, or nothing is kept. Another thread clears them.
+- **Announced first.** A reference that names an announced artifact loads it. Apps that announce
+  their artifacts see no change.
+- **When seen.** The resolve waits for the element to scroll into view, as a load does. An answer
+  nobody scrolls to costs no request, and a reopened thread does not resolve every reference at
+  once.
+- **No correction.** At a tool's `execute`, the reply still streams, so no artifact exists and the
+  view checks skip. A view that does not fit reaches the user with the reason.
+
+**Why.** A backend that fixes a result's version only when the reply ends cannot announce an
+artifact in a tool result. Without a resolve step, such an app must wrap every reference component
+in registry code of its own.
+
+**Alternatives.**
+
+- Resolve as soon as the reply ends, in view or not. It costs a request for answers nobody looks
+  at, and a burst of them when a thread reopens.
+- First rows in the resolve. The kit can use inline rows only for a request in the result's own
+  order, so they would save a request only for an unsorted, unfiltered card.
+- Resolved artifacts in the announced id space. A reference equal to an earlier resolved id would
+  then skip its own resolve and show the earlier reply's rows.
+- One artifact per app id, shared across messages. It shares loaded rows, but a later reply that
+  resolves the same id to a new version silently changes what the earlier reply shows.
+
+## D153. Charts pass Hoist's chart config through
+
+**Status.** Accepted.
+
+**Decision.** The time series, category and XY charts open Hoist's chart config to the model and
+to the app. The kit's own choices become defaults that either can change.
+
+- **The model.** The props take Hoist's keys, with Hoist's names and shapes: `legend` and
+  `tooltip`, and series `id`, `lineWidth`, `dashStyle`, `hidden` and `linkedTo`. A time series
+  chart adds `showNavigator`, `rangePresets`, `rebaseFrom`, `collapseGaps` and `crosshair`, a
+  category chart `categoryTitle`, and an XY series `marker` and `sizeFormat`. Hoist checks them as
+  it checks any config. A series takes its own `id`, so that `linkedTo` can name it.
+- **The app.** `ChatUiChart.defaults.timeSeriesChartConfig`, `categoryChartConfig` and
+  `xyChartConfig` take a partial Hoist config, or a function of the tier and the props that
+  returns one. A spec's `chartConfig` option replaces the default, as `valueColors` does. The app
+  can set any key but `store`, such as `contextMenu`, `onPointClick`, `seriesDefaults` and
+  `highchartsConfig`. The keys a Hoist model reads only as it is built go in when the kit builds
+  it.
+- **Order.** The model's props win, then the app's config, then the kit's choices. The kit chooses
+  the navigator and the range buttons that fit the data for an expanded time series chart, and no
+  category axis title. Highcharts options merge deep, the app's over the kit's. A user's state,
+  such as a range, a rebase or a stacking the user picked, wins over the app's config, so a choice
+  of none stays none.
+- **The switches.** `showRebaseSwitch`, `showTypeSwitch` and `showStackingSwitch` hide the
+  toolbar switches of an expanded chart. Each is a model prop, a spec option and an app-wide
+  default, in that order.
+- **No Highcharts from the model.** The model still writes no `highchartsConfig`, as Highcharts
+  reads labels as markup. Only the app's config sets it.
+
+**Why.** Hoist's chart config exists so that a chart can show what its user needs. The kit fixed
+part of it: an expanded time series chart always showed a navigator, range buttons and a rebase
+switch, and dropped `legend`, `tooltip` and several series keys. Neither an app nor a model could
+change that, so an app had no way to meet a user's ask.
+
+**Alternatives.**
+
+- App config over the model's props. It lets an app forbid a setting, but the model then cannot
+  meet a user's ask for one chart. An app that must forbid a setting can ask for an option to
+  drop that prop from the schema.
+- A kit setting per Hoist key. It would repeat Hoist's config, and lag behind it.
+- Fewer model props, to keep the prompt short. The three chart schemas grow by about a fifth. The
+  app trims a component's description, and a later spec option can drop props an app never wants.
+
+## D154. The side panel shows the app's own content
 
 **Status.** Accepted. Amends D68.
 
@@ -3288,7 +3673,8 @@ open.
   already sees the request.
 - Actions carried on the request. Only the code that opens a request could add them, and the kit
   opens its tables and charts itself.
-## D153. An answer's caption row takes the app's items
+
+## D155. An answer's caption row takes the app's items
 
 **Status.** Accepted. Amends D139.
 
@@ -3312,4 +3698,3 @@ all, so a spec option alone reaches one of the three.
 - The spec option and the answer renderer's hook, with no row under text answers. Text answers
   would need a second placement, and they are common in a chat that writes OpenUI Lang.
 - Caption items on card and timeline display. Add them when an app needs them.
-

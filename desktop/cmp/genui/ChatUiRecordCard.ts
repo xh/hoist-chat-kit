@@ -3,6 +3,7 @@ import {card} from '@xh/hoist/cmp/card';
 import {div, span} from '@xh/hoist/cmp/layout';
 import {propertyTable} from '@xh/hoist/cmp/propertytable';
 import {hoistCmp, type HoistProps} from '@xh/hoist/core';
+import type {FormatRef} from '@xh/hoist/format';
 import {dropRight, isEmpty, isPlainObject, isString} from 'lodash';
 import type {ReactNode} from 'react';
 import type {ChatModel} from '../../../core';
@@ -11,11 +12,9 @@ import {
     type ChatUiActionType,
     chatUiActionSchema,
     type ChatUiComponentSpec,
+    chatUiFormatSchema,
     describeChatUiAction,
-    isChatUiMessagingAction,
-    CHAT_UI_DECIMALS_SCHEMA,
-    CHAT_UI_NUMBER_FORMAT_SCHEMA,
-    type ChatUiNumberFormat
+    isChatUiMessagingAction
 } from '../../../genui';
 import {chatUiSkeleton} from './ChatUiFrame';
 import {toPropertyTableEntry} from './impl/ChatUiPropertyEntries';
@@ -31,11 +30,8 @@ export interface ChatUiRecordCardField {
     /** The value - a number, formatted with `format`, or text shown as is. */
     value: number | string;
 
-    /** How a numeric value displays. Default `number`. */
-    format?: ChatUiNumberFormat;
-
-    /** Decimal places for a numeric value. Default suits the value and the format. */
-    decimals?: number;
+    /** How a numeric value displays: a Hoist format reference. Default `number`. */
+    format?: FormatRef;
 }
 
 /** Props of a {@link ChatUiRecordCard}, as written by the model. */
@@ -118,8 +114,7 @@ export function chatUiRecordCardSpec(
                                 type: ['number', 'string'],
                                 description: 'A number, or short text shown as is.'
                             },
-                            format: CHAT_UI_NUMBER_FORMAT_SCHEMA,
-                            decimals: CHAT_UI_DECIMALS_SCHEMA
+                            format: chatUiFormatSchema({type: 'number'})
                         }
                     }
                 },
@@ -137,7 +132,11 @@ export function chatUiRecordCardSpec(
             title: 'Acme Corp',
             subtitle: 'Counterparty - Tier 1',
             fields: [
-                {label: 'Exposure', value: 4200000, format: 'currency', decimals: 0},
+                {
+                    label: 'Exposure',
+                    value: 4200000,
+                    format: {name: 'millions', prefix: '$', label: true}
+                },
                 {label: 'Rating', value: 'A+'}
             ],
             actions: [

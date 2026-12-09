@@ -1,4 +1,4 @@
-import {capitalize, isEmpty, pick} from 'lodash';
+import {capitalize, isEmpty, isString, omit, pick} from 'lodash';
 import type {ReactElement, ReactNode} from 'react';
 import {chart, ChartModel} from '@xh/hoist/cmp/chart';
 import {errorMessage} from '@xh/hoist/cmp/error';
@@ -7,20 +7,22 @@ import {hoistCmp, type HoistProps, managed, useLocalModel, uses, XH} from '@xh/h
 import {button} from '@xh/hoist/cmp/button';
 import {Icon} from '@xh/hoist/icon';
 import {action, computed, observableRef} from '@xh/hoist/mobx';
+import type {FormatRef} from '@xh/hoist/format';
+import {ChatKit} from '../../../core';
 import {
-    CHAT_CHART_VIEW_PROPERTIES,
+    chatChartViewProperties,
     ChatArtifactRegistry,
     type ChatChartType,
     type ChatChartView,
-    type ChatDataColumn,
-    type ChatDataHandle,
+    type ChatDataLoadModel,
+    type ChatDataLoadState,
     type ChatUiComponentSpec,
-    findDataViewProblems,
-    CHAT_UI_DECIMALS_SCHEMA,
-    CHAT_UI_NUMBER_FORMAT_SCHEMA,
-    type ChatUiNumberFormat
+    chatUiFormatSchema,
+    useChatDataLoad
 } from '../../../genui';
 import {CHAT_UI_CHART_DEFAULTS} from './impl/ChatUiDefaults';
+import {chartViewRule} from './impl/ChatUiViewRule';
+import {planFullGrid} from './impl/ChatUiTableExport';
 import {chartMenuButton} from './impl/ChatUiChartMenu';
 import {
     type ChatUiChartLayoutProps,
@@ -29,12 +31,14 @@ import {
     toChartProps,
     toHighchartsConfig,
     toSeries,
+    toTableView,
     validateChartProps
 } from './impl/ChatUiChartData';
 import {ChatUiExpandModel, type ChatUiExpandRequest, expandDialog} from './impl/ChatUiExpand';
 import {chatUiExpandButton, chatUiFrame, chatUiSkeleton} from './ChatUiFrame';
 import type {ChatUiChartDefaults, ChatUiSpecOptions} from './Types';
 import './ChatUiChart.scss';
+import {getMissingDataText} from './impl/ChatUiDataText';
 
 /** Type of a {@link ChatUiChart}. */
 export type ChatUiChartType = 'line' | 'column' | 'bar' | 'area' | 'pie';
@@ -61,6 +65,9 @@ export interface ChatUiChartSpecProps {
     /** Title shown above the chart. */
     title?: string;
 
+    /** Subtitle, shown in the chart under the title. */
+    subtitle?: string;
+
     /** Type of chart. A `bar` chart is horizontal, a `column` chart vertical. */
     type: ChatUiChartType;
 
@@ -74,6 +81,13 @@ export interface ChatUiChartSpecProps {
 
         /** Axis title. */
         title?: string;
+
+        /**
+         * How a `datetime` axis shows its dates, on the axis and at the head of the tooltip: a
+         * Hoist date format reference, such as `{name: 'date', fmt: 'MMM D'}`. Default labels that
+         * change with the zoom level.
+         */
+        format?: FormatRef;
     };
 
     /** The y-axis. */
@@ -81,11 +95,12 @@ export interface ChatUiChartSpecProps {
         /** Axis title. */
         title?: string;
 
-        /** How values display, on the axis and in tooltips. Default `number`. */
-        format?: ChatUiNumberFormat;
-
-        /** Decimal places for values. Default suits the value and the format. */
-        decimals?: number;
+        /**
+         * How values display, on the axis and in tooltips: a Hoist number format reference. On
+         * the axis, a large value of the `number` format shows in a compact form, such as `$1.2M`.
+         * Default `number`.
+         */
+        format?: FormatRef;
     };
 
     /** The data series. A pie chart takes exactly one. */
@@ -100,6 +115,9 @@ export interface ChatUiChartRefSpecProps extends ChatChartView {
     /** Title shown above the chart. */
     title?: string;
 
+    /** Subtitle, shown in the chart under the title. */
+    subtitle?: string;
+
     /** Id of the artifact to chart. */
     data: string;
 }
@@ -111,12 +129,6 @@ export interface ChatUiChartSpecOptions extends ChatUiSpecOptions {
 
     /** Most points per series the model may send inline. Default 500. */
     maxPoints?: number;
-
-    /**
-     * Most rows of an artifact the chart loads, by reference. A larger artifact shows a notice,
-     * with the table to open instead. Default 5,000.
-     */
-    maxRows?: number;
 
     /**
      * Height of the chart body, in pixels. Default the `--xh-chat-chart-height` CSS variable: 220
@@ -131,6 +143,13 @@ export interface ChatUiChartSpecOptions extends ChatUiSpecOptions {
      * false - the model writes the series.
      */
     byReference?: boolean;
+
+    /**
+     * True if the chat's data source sorts - its `sorts` is true. A chart by reference then tells
+     * the model that a result over `ChatUiChart.defaults.maxRows` may take a sort with its top.
+     * Overrides `ChatKit.defaults.sourceSorts` for this spec. Default that setting.
+     */
+    sourceSorts?: boolean;
 }
 
 /**
@@ -201,7 +220,11 @@ function createInlineSpec(opts: ChatUiChartSpecOptions): ChatUiComponentSpec<Cha
                             description:
                                 'Names of the points, in order, for a category axis or a pie.'
                         },
-                        title: {type: 'string', maxLength: 60}
+                        title: {type: 'string', maxLength: 60},
+                        format: chatUiFormatSchema({
+                            type: 'date',
+                            description: 'Date format of a datetime axis and its tooltips.'
+                        })
                     }
                 },
                 yAxis: {
@@ -209,8 +232,7 @@ function createInlineSpec(opts: ChatUiChartSpecOptions): ChatUiComponentSpec<Cha
                     additionalProperties: false,
                     properties: {
                         title: {type: 'string', maxLength: 60},
-                        format: CHAT_UI_NUMBER_FORMAT_SCHEMA,
-                        decimals: CHAT_UI_DECIMALS_SCHEMA
+                        format: chatUiFormatSchema({type: 'number'})
                     }
                 },
                 series: {
@@ -244,6 +266,11 @@ function createInlineSpec(opts: ChatUiChartSpecOptions): ChatUiComponentSpec<Cha
                             }
                         }
                     }
+                },
+                subtitle: {
+                    type: 'string',
+                    maxLength: 160,
+                    description: 'Short subtitle, shown in the chart under the title.'
                 }
             }
         },
@@ -253,18 +280,24 @@ function createInlineSpec(opts: ChatUiChartSpecOptions): ChatUiComponentSpec<Cha
             title: 'Monthly revenue',
             type: 'column',
             xAxis: {categories: ['Jan', 'Feb', 'Mar']},
-            yAxis: {title: 'USD', format: 'currency', decimals: 0},
+            yAxis: {title: 'USD', format: {name: 'number', prefix: '$', precision: 0}},
             series: [{name: 'Revenue', data: [182000, 205000, 231000]}]
         }
     };
 }
 
 function createRefSpec(opts: ChatUiChartSpecOptions): ChatUiComponentSpec<ChatUiChartRefSpecProps> {
-    const {name = 'chart', description = REF_DESCRIPTION, maxRows = 5_000, height = null} = opts;
+    const {name = 'chart', description = REF_DESCRIPTION, height = null} = opts;
 
     return {
         name,
-        description,
+        // Getters, as the grid's are. The load and the checks read the limit live. The catalog
+        // reads the description once, as it is built, so the prompt states the limit set then.
+        get description() {
+            const {maxRows} = CHAT_UI_CHART_DEFAULTS,
+                sourceSorts = opts.sourceSorts ?? ChatKit.defaults.sourceSorts;
+            return `${description.trim()} ${chartViewRule(maxRows, sourceSorts)}`;
+        },
         props: {
             type: 'object',
             required: ['data', 'type', 'x', 'y'],
@@ -277,29 +310,44 @@ function createRefSpec(opts: ChatUiChartSpecOptions): ChatUiComponentSpec<ChatUi
                     maxLength: 200,
                     description: 'Id of the artifact to chart - a result set a tool produced.'
                 },
-                ...CHAT_CHART_VIEW_PROPERTIES
+                // A top can reach the chart's row limit, as set when this spec is built.
+                ...chatChartViewProperties({maxTop: CHAT_UI_CHART_DEFAULTS.maxRows}),
+                subtitle: {
+                    type: 'string',
+                    maxLength: 160,
+                    description: 'Short subtitle, shown in the chart under the title.'
+                }
             }
         },
-        dataProps: [{name: 'data', pageSize: maxRows, maxRows}],
-        render: (props, {isPartial, data, artifacts}) =>
-            chatUiChart({
-                title: props.title,
-                dataHandle: data.data ?? null,
-                registry: artifacts,
-                view:
+        get dataProps() {
+            return [
+                {name: 'data', consumer: 'chart' as const, maxRows: CHAT_UI_CHART_DEFAULTS.maxRows}
+            ];
+        },
+        render: (props, context) => {
+            const view =
                     props.type && props.x && !isEmpty(props.y)
                         ? (pick(props, VIEW_PROPS) as ChatChartView)
                         : null,
-                isPartial,
+                load = useChatDataLoad(context, 'data', {view: view ?? {}});
+            return chatUiChart({
+                title: props.title,
+                subtitle: props.subtitle,
+                load: isString(props.data) ? load : null,
+                registry: context.artifacts,
+                maxRows: CHAT_UI_CHART_DEFAULTS.maxRows,
+                view,
+                isPartial: context.isPartial,
                 height
-            }),
+            });
+        },
         example: {
             title: 'Daily P&L',
             data: 'pnl-1',
             type: 'line',
             x: 'date',
             y: ['pnl'],
-            units: 'millions'
+            format: {name: 'millions', precision: 1, prefix: '$', label: true}
         }
     };
 }
@@ -315,13 +363,19 @@ export interface ChatUiChartProps extends HoistProps, Partial<ChatUiChartSpecPro
      */
     height?: number;
 
-    /** The data of a chart by reference, from the catalog's `context.data`. Takes the place of `series`. */
-    dataHandle?: ChatDataHandle;
+    /**
+     * The load of a chart by reference, from `useChatDataLoad()` for a `chart`: only the columns
+     * it plots, with the view applied. Takes the place of `series`.
+     */
+    load?: ChatDataLoadModel;
 
-    /** The registry that holds the artifact of `dataHandle`, for the expanded chart. */
+    /** The registry that holds the artifact of `load`, for the expanded chart. */
     registry?: ChatArtifactRegistry;
 
-    /** The chart view over the artifact of `dataHandle`: its type, x column and y columns. */
+    /** Most rows the chart loads - `ChatUiChart.defaults.maxRows` - for the expanded chart. */
+    maxRows?: number;
+
+    /** The chart view over the artifact of `load`: its type, x column and y columns. */
     view?: ChatChartView;
 }
 
@@ -347,6 +401,8 @@ export const [ChatUiChart, chatUiChart] = hoistCmp.withFactory<
     render({className, title, type, height}) {
         const impl = useLocalModel(ChatUiChartLocalModel);
         return div({
+            // A chart by reference loads once this element first scrolls into view.
+            ref: impl.props.load?.ref,
             className,
             children: [cardFrame(impl, title, type, height), expandDialog(impl)]
         });
@@ -365,7 +421,7 @@ const DESCRIPTION =
 const REF_DESCRIPTION =
     'A chart of a result set that a tool produced - an artifact. Name the artifact by its id in ' +
     '`data`, and never copy its values. Pick the type, the x column and the numeric y columns - ' +
-    'one series each, or one per value of `groupBy`. Filter, sort and scale with the view props.';
+    'one series each, or one per value of `groupBy`. Filter, sort and format with the view props.';
 
 const VIEW_PROPS = [
     'type',
@@ -377,7 +433,7 @@ const VIEW_PROPS = [
     'sortBy',
     'filter',
     'top',
-    'units'
+    'format'
 ];
 
 const TYPE_ICONS: Partial<Record<ChatChartType, () => ReactElement>> = {
@@ -387,12 +443,15 @@ const TYPE_ICONS: Partial<Record<ChatChartType, () => ReactElement>> = {
     pie: () => Icon.chartPie()
 };
 
-type ChartLayout = Pick<ChatUiChartLayoutProps, 'type' | 'xAxis' | 'yAxis' | 'stacking'>;
+type ChartLayout = Pick<
+    ChatUiChartLayoutProps,
+    'type' | 'xAxis' | 'yAxis' | 'stacking' | 'subtitle'
+>;
 
 /** What the card can draw: props, or why not. */
 interface ChartSource {
     /** `building` until the type and axes arrive, else the state of the data. */
-    state: 'building' | ChatDataHandle['state'] | 'empty' | 'invalid';
+    state: 'building' | ChatDataLoadState;
     props: ChatUiChartLayoutProps;
     error: unknown;
 }
@@ -413,8 +472,8 @@ class ChatUiChartLocalModel extends ChatUiExpandModel {
 
     @computed
     get source(): ChartSource {
-        const {dataHandle, view, isPartial, type, xAxis, yAxis, series} = this.props;
-        if (!dataHandle) {
+        const {load, view, isPartial, type, xAxis, yAxis, series} = this.props;
+        if (!load) {
             // The model writes the series after the axes, so the axes are complete once the series
             // begin.
             if (isPartial && series == null) return {state: 'building', props: null, error: null};
@@ -422,17 +481,12 @@ class ChatUiChartLocalModel extends ChatUiExpandModel {
         }
 
         if (!view) return {state: 'building', props: null, error: null};
-        const {state, frame, error} = dataHandle;
+        const {state, frame, error} = load;
+        if (state === 'refused') return {state, props: null, error: load.refusal};
         if (state !== 'ready') return {state, props: null, error};
-
-        const problems = findDataViewProblems(view, frame.columns);
-        if (problems.length) {
-            // A column name still streaming in is not yet a problem.
-            if (isPartial) return {state: 'building', props: null, error: null};
-            const isEmptyChart = problems.every(it => it.includes('is not numeric'));
-            return {state: isEmptyChart ? 'empty' : 'invalid', props: null, error: problems};
-        }
-        return {state: 'ready', props: toChartProps(frame, view), error: null};
+        // The load checked the view, and applied its filter, sort and top.
+        const plotted = omit(view, ['filter', 'sortBy', 'top']) as ChatChartView;
+        return {state: 'ready', props: toChartProps(frame, plotted), error: null};
     }
 
     /** The props the inline chart draws, and how many series it leaves out. */
@@ -450,18 +504,18 @@ class ChatUiChartLocalModel extends ChatUiExpandModel {
         const {props} = this.limited;
         if (!props) return null;
         const {type, xAxis, yAxis, stacking} = props;
-        return {type, xAxis, yAxis, stacking};
+        return {type, xAxis, yAxis, stacking, subtitle: this.props.subtitle};
     }
 
     @computed
     get series() {
         const {props} = this.limited;
-        return props ? toSeries(props, !this.props.dataHandle && !!this.props.isPartial) : [];
+        return props ? toSeries(props, !this.props.load && !!this.props.isPartial) : [];
     }
 
     /** True while the model still writes the series inline. */
     get isStreaming(): boolean {
-        return !this.props.dataHandle && !!this.props.isPartial;
+        return !this.props.load && !!this.props.isPartial;
     }
 
     override onLinked() {
@@ -489,34 +543,34 @@ class ChatUiChartLocalModel extends ChatUiExpandModel {
         if (request) this.expand(request, opener);
     }
 
-    /** Open the chart's data as a table - for a result with nothing to chart. */
-    openTable(opener: HTMLElement) {
-        const {dataHandle, registry, view, title} = this.props;
-        if (!dataHandle || !registry) return;
-        this.expand(
-            {
-                type: 'table',
-                artifactId: dataHandle.artifactId,
-                view: pick(view, ['sortBy', 'filter', 'top', 'units']),
-                registry,
-                title
-            },
-            opener
-        );
+    /** The chart's rows as a table, or null if the full grid cannot show them. */
+    get tableRequest(): ChatUiExpandRequest {
+        const {load, registry, view, title} = this.props,
+            artifact = load?.artifact;
+        if (!artifact || !registry) return null;
+        const tableView = toTableView(view, artifact.columns);
+        return planFullGrid(registry, artifact.id, tableView)?.type === 'refused'
+            ? null
+            : {type: 'table', artifactId: artifact.id, view: tableView, registry, title};
     }
 
-    /** Load the first page again, after it failed. */
+    /** Open the chart's data as a table - for a result it cannot chart. */
+    openTable(opener: HTMLElement) {
+        const request = this.tableRequest;
+        if (request) this.expand(request, opener);
+    }
+
+    /** Load the rows again, after they failed. */
     retry() {
-        this.props.dataHandle
-            ?.loadRangeAsync(0, this.props.dataHandle.artifact?.totalRows ?? 0)
-            .catch(() => null);
+        this.props.load?.retry();
     }
 
     private createRequest(): ChatUiExpandRequest {
-        const {dataHandle, registry, view, title} = this.props;
-        if (dataHandle) {
-            return registry && view
-                ? {type: 'chart', artifactId: dataHandle.artifactId, view, registry, title}
+        const {load, registry, view, title, subtitle, maxRows} = this.props;
+        if (load) {
+            const artifactId = load.artifact?.id;
+            return registry && view && artifactId
+                ? {type: 'chart', artifactId, view, registry, title, subtitle, maxRows}
                 : null;
         }
 
@@ -533,7 +587,8 @@ class ChatUiChartLocalModel extends ChatUiExpandModel {
                     registry: this.setInlineRegistry(
                         new ChatArtifactRegistry({artifacts: [artifact]})
                     ),
-                    title
+                    title,
+                    subtitle
                 }
             };
         }
@@ -580,14 +635,14 @@ function cardFrame(
             title,
             icon,
             children: body(chatUiSkeleton(null)),
-            footer: impl.props.dataHandle
+            footer: impl.props.load
                 ? div({className: 'xh-chat-ui-chart__busy', children: 'Loading rows…'})
                 : null
         });
     }
 
-    if (state === 'empty' || state === 'tooLarge') {
-        return chatUiFrame({title, icon, children: body(nothingToChart(impl, state))});
+    if (state === 'refused') {
+        return chatUiFrame({title, icon, children: body(nothingToChart(impl, error as string))});
     }
 
     if (state !== 'ready') {
@@ -656,25 +711,16 @@ function cardFrame(
     });
 }
 
-// Nothing to chart: say why, and offer the table instead.
-function nothingToChart(impl: ChatUiChartLocalModel, state: string): ReactNode {
-    const columns: ChatDataColumn[] = impl.props.dataHandle?.artifact?.columns ?? [],
-        names = columns.map(it => it.label ?? it.name).join(', '),
-        isTooLarge = state === 'tooLarge';
-
+// Why the chart's plan was refused, with the table offered if the full grid can show it.
+function nothingToChart(impl: ChatUiChartLocalModel, reason: string): ReactNode {
     return div({
         className: 'xh-chat-ui-center',
         role: 'note',
         children: [
             Icon.chartBar({className: 'xh-chat-ui-chart__empty-icon'}),
-            div({
-                className: 'xh-chat-ui-center__title',
-                children: isTooLarge ? 'Too many rows to chart here' : 'No numeric column to chart'
-            }),
-            !isTooLarge && !isEmpty(columns)
-                ? div(`The result has ${columns.length} columns: ${names}.`)
-                : null,
-            impl.props.registry
+            div({className: 'xh-chat-ui-center__title', children: 'Chart unavailable'}),
+            div(reason),
+            impl.tableRequest
                 ? button({
                       icon: Icon.grid(),
                       text: 'Show as Table',
@@ -689,7 +735,7 @@ function nothingToChart(impl: ChatUiChartLocalModel, state: string): ReactNode {
 function getUnavailableText(state: string, error: unknown): string {
     switch (state) {
         case 'missing':
-            return 'The data for this chart is no longer available.';
+            return getMissingDataText('chart');
         case 'failed':
             return "The chart's rows could not be loaded.";
         default:

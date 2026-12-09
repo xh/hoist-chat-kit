@@ -93,7 +93,7 @@
 
   // The chevron sits closer to the words than the icon does.
   &__chevron {
-    font-size: 0.8em;
+    font-size: calc(1em - 2px);
     margin-left: calc(var(--xh-chat-composer-pill-chevron-gap) - var(--xh-chat-composer-pill-gap));
   }
 

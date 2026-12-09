@@ -56,7 +56,7 @@
     background-color: var(--xh-grid-header-bg);
     border-bottom: var(--xh-border-width) solid var(--xh-grid-header-border-color);
     color: var(--xh-grid-header-text-color);
-    font-weight: 600;
+    font-weight: var(--xh-grid-header-font-weight);
   }
 
   td {

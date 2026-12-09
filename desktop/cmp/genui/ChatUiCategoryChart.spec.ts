@@ -3,25 +3,35 @@ import type {ReactElement} from 'react';
 import {CategoryChartModel} from '@xh/hoist/cmp/chart';
 import {div, fragment} from '@xh/hoist/cmp/layout';
 import {hoistCmp, type HoistProps, type PlainObject, type HoistModel, uses} from '@xh/hoist/core';
+import type {FormatRef} from '@xh/hoist/format';
 import {reaction} from '@xh/hoist/mobx';
 import {initTestAppAsync} from '@xh/hoist/test-support';
+import {LocalDate} from '@xh/hoist/utils/datetime';
 import {afterEach, beforeAll, beforeEach, describe, expect, it, onTestFinished, vi} from 'vitest';
 import {ChatModel, type ChatCategoryChartRequest, ChatSidePanelModel} from '../../../core';
 import {
     ChatArtifactRegistry,
     type ChatArtifact,
+    type ChatDataColumn,
+    type ChatDataFrame,
+    type ChatDataLoadSpec,
+    ChatDataLoadModel,
     ChatUiCatalog,
+    toChatUiDocument,
     type ChatUiDocumentContext,
     type ChatUiDocumentSegment
 } from '../../../genui';
 import {openUiLangFormat} from '../../../genui/openui';
 import {ScriptedChatTransport, textEvents} from '../../../transport';
 import {
+    findCategoryRowProblems,
     getCategoryStoreTypes,
     getCategoryTypeOptions,
     getCategoryFrameFields,
     toCategoryChartSpec,
-    toCategorySeriesSpecs
+    getUniformSeriesType,
+    toCategorySeriesSpecs,
+    validateCategoryChartProps
 } from './impl/ChatUiCategoryData';
 import {inferChartFrame, toChartStoreConfig, toEpochFrame} from './impl/ChatUiChartRows';
 import {chatUiCategoryChartView} from './ChatUiCategoryChartView';
@@ -31,6 +41,7 @@ import {
     chatUiCategoryChartSpec
 } from './ChatUiCategoryChart';
 import {ChatUiChartCardModel} from './impl/ChatUiChartCard';
+import {CHAT_UI_CHART_DEFAULTS} from './impl/ChatUiDefaults';
 import type {ChatUiChartViewModel} from './impl/ChatUiExpandedChart';
 import {chatUiStackSpec} from './ChatUiStack';
 
@@ -60,10 +71,20 @@ describe('chatUiCategoryChartSpec', () => {
                 'axes',
                 'valueLines',
                 'filter',
-                'units'
+                'categoryFormat',
+                'subtitle',
+                'categoryTitle',
+                'legend',
+                'tooltip',
+                'showTypeSwitch',
+                'showStackingSwitch'
             ]);
+            expect(spec.props.properties.subtitle).toMatchObject({type: 'string', maxLength: 160});
             expect(spec.props.required).toEqual(['data', 'categoryField', 'series']);
-            expect(spec.dataProps).toEqual([{name: 'data', pageSize: 5000, maxRows: 5000}]);
+            expect(spec.dataProps).toEqual([{name: 'data', consumer: 'chart', maxRows: 5000}]);
+            expect(spec.description).toContain(
+                'A result by reference of more than 5,000 rows cannot be charted.'
+            );
             expect(spec.rowProps).toEqual([{name: 'data', maxInlineRows: 5000}]);
             expect(spec.stateProps).toEqual(['type', 'stacking']);
             expect(Object.keys(spec.props.properties.axes.items.properties)).toEqual([
@@ -71,13 +92,14 @@ describe('chatUiCategoryChartSpec', () => {
                 'side',
                 'title',
                 'format',
-                'decimals',
-                'units',
                 'min',
-                'max'
+                'max',
+                'type'
             ]);
             expect(JSON.stringify(spec.props)).not.toContain('highchartsConfig');
-            expect(JSON.stringify(spec.props)).not.toContain('hidden');
+            expect(Object.keys(spec.props.properties.series.items.anyOf[1].properties)).toEqual(
+                expect.arrayContaining(['dashStyle', 'id', 'lineWidth', 'hidden', 'linkedTo'])
+            );
         });
 
         it('takes an artifact id or rows in data, up to its row cap', () => {
@@ -189,7 +211,7 @@ describe('chatUiCategoryChartSpec', () => {
             ).toEqual([
                 {id: 'pnl', field: 'pnl'},
                 {id: 'pnl-2', field: 'pnl', name: 'P&L', color: 'series3'},
-                {id: 'pnl-fund', field: 'pnl', splitBy: 'fund', splitLimit: 20},
+                {id: 'pnl-fund', field: 'pnl', splitBy: 'fund'},
                 {id: 'ret', field: 'ret', type: 'line', axis: 'pct'},
                 {id: 'pnl-3', field: 'pnl', colorBy: 'sign'}
             ]);
@@ -223,7 +245,6 @@ describe('chatUiCategoryChartSpec', () => {
                 })
             ).toEqual({
                 categoryField: 'sector',
-                categoryTitle: '',
                 series: [{id: 'pnl', field: 'pnl'}]
             });
             expect(
@@ -236,65 +257,125 @@ describe('chatUiCategoryChartSpec', () => {
             ).toMatchObject({type: 'bar', stacking: 'percent'});
         });
 
-        it('formats axes in the kit vocabulary, with units on all but percent axes', () => {
-            const base = {categoryField: 'sector', series: ['pnl']};
+        it('passes the format of each axis and series to Hoist as is', () => {
+            const base = {categoryField: 'sector', series: ['pnl']},
+                millions: FormatRef = {name: 'millions', precision: 1, prefix: '$', label: true};
 
             expect(toCategoryChartSpec(base).axes).toBeUndefined();
-            expect(toCategoryChartSpec({...base, units: 'millions'}).axes).toEqual([
-                {
-                    id: 'main',
-                    format: {name: 'millions', precision: 'auto', labelCls: null, label: true}
-                }
+            const spec = toCategoryChartSpec({
+                ...base,
+                series: ['pnl', {field: 'weight', axis: 'pct', format: 'percent'}],
+                axes: [
+                    {id: 'main', format: millions},
+                    {id: 'pct', side: 'right', format: {name: 'percent', precision: 1}}
+                ]
+            });
+            expect(spec.axes).toEqual([
+                {id: 'main', format: millions},
+                {id: 'pct', side: 'right', format: {name: 'percent', precision: 1}}
             ]);
-            expect(
-                toCategoryChartSpec({
-                    ...base,
-                    units: 'millions',
-                    axes: [
-                        {id: 'main', format: 'currency'},
-                        {id: 'pct', side: 'right', format: 'percent', decimals: 1},
-                        {id: 'count', units: 'none', decimals: 0}
-                    ]
-                }).axes
-            ).toEqual([
+            expect(spec.series[1]).toMatchObject({field: 'weight', format: 'percent'});
+        });
+
+        it('takes the formats of the series and the categories from their columns, if valid', () => {
+            const columns: ChatDataColumn[] = [
+                    {name: 'month', type: 'date', format: {name: 'date', fmt: 'MMM YYYY'}},
+                    {name: 'pnl', type: 'number', format: 'millions'},
+                    {name: 'ret', type: 'number', format: {name: 'percent', precision: 1}},
+                    {name: 'qty', type: 'number', format: 'dateTime'}
+                ],
+                spec = toCategoryChartSpec(
+                    {categoryField: 'month', series: ['pnl', 'qty', {field: 'ret', axis: 'pct'}]},
+                    {frame: {columns, rows: [], totalRows: 0}}
+                );
+
+            // A column format that is not valid for numbers is ignored.
+            expect(spec.series.map(it => it.format)).toEqual([
+                'millions',
+                undefined,
+                {name: 'percent', precision: 1}
+            ]);
+            expect(spec.categoryFormat).toEqual({name: 'date', fmt: 'MMM YYYY'});
+
+            // The model's formats win: a series with none takes its axis' format, not its column's.
+            const own = toCategoryChartSpec(
                 {
-                    id: 'main',
-                    format: {
-                        name: 'millions',
-                        prefix: '$',
-                        precision: 2,
-                        labelCls: null,
-                        label: true
-                    }
+                    categoryField: 'month',
+                    series: ['pnl', {field: 'ret', axis: 'pct'}],
+                    axes: [
+                        {id: 'main', format: 'thousands'},
+                        {id: 'pct', side: 'right'}
+                    ],
+                    categoryFormat: 'date'
                 },
-                {id: 'pct', side: 'right', format: {name: 'percent', precision: 1, labelCls: null}},
-                {id: 'count', format: {name: 'number', precision: 0, labelCls: null}}
+                {frame: {columns, rows: [], totalRows: 0}}
+            );
+            expect(own.categoryFormat).toBe('date');
+            expect(own.series.map(it => it.format)).toEqual([
+                undefined,
+                {name: 'percent', precision: 1}
             ]);
         });
 
-        it('lets an axis set units of its own, with no units on the chart', () => {
+        it('takes a date format from the category column only if it keeps each date apart', () => {
+            const base = {categoryField: 'month', series: ['pnl']};
+
+            expect(toCategoryChartSpec(base, {frame: monthFrame('MMM')})).not.toHaveProperty(
+                'categoryFormat'
+            );
             expect(
-                toCategoryChartSpec({
-                    categoryField: 'sector',
-                    series: ['pnl', {field: 'mv', axis: 'mv'}],
-                    axes: [
-                        {id: 'main', format: 'currency'},
-                        {id: 'mv', format: 'currency', units: 'thousands'}
-                    ]
-                }).axes
+                toCategoryChartSpec(base, {frame: monthFrame('MMM YYYY')}).categoryFormat
+            ).toEqual({name: 'date', fmt: 'MMM YYYY'});
+        });
+
+        it('says when a date format shows two dates as one category', () => {
+            const base = {categoryField: 'month', series: ['pnl']},
+                frame = monthFrame(null);
+
+            expect(
+                findCategoryRowProblems(
+                    {...base, categoryFormat: {name: 'date', fmt: 'MMM'}},
+                    frame
+                )
             ).toEqual([
-                {id: 'main', format: {name: 'number', prefix: '$', precision: 2, labelCls: null}},
-                {
-                    id: 'mv',
-                    format: {
-                        name: 'thousands',
-                        prefix: '$',
-                        precision: 2,
-                        labelCls: null,
-                        label: true
-                    }
-                }
+                "series[0]: dates '2024-01-31' and '2025-01-31' both show as category 'Jan' - " +
+                    'use a categoryFormat that keeps them apart'
             ]);
+            expect(findCategoryRowProblems(base, frame)).toEqual([]);
+            expect(
+                findCategoryRowProblems(
+                    {...base, categoryFormat: {name: 'date', fmt: 'MMM YY'}},
+                    frame
+                )
+            ).toEqual([]);
+        });
+
+        it('passes the date format of the categories to Hoist as is', () => {
+            const base = {categoryField: 'month', series: ['pnl']};
+
+            expect(
+                toCategoryChartSpec({...base, categoryFormat: {name: 'date', fmt: 'MMM YYYY'}})
+                    .categoryFormat
+            ).toEqual({name: 'date', fmt: 'MMM YYYY'});
+            expect(toCategoryChartSpec(base)).not.toHaveProperty('categoryFormat');
+            expect(
+                validateCategoryChartProps({
+                    data: [{month: '2024-01-31', pnl: 1}],
+                    ...base,
+                    categoryFormat: 'millions'
+                }).join('\n')
+            ).toContain("categoryFormat: 'millions' is not a date format");
+        });
+
+        it("reports a format that is not a valid number format, with Hoist's check", () => {
+            const errors = validateCategoryChartProps({
+                data: [{sector: 'Tech', pnl: 1}],
+                categoryField: 'sector',
+                series: [{field: 'pnl', format: 'date'}],
+                axes: [{id: 'main', format: {name: 'millions', precision: 13 as any}}]
+            });
+            expect(errors.join('\n')).toContain('axes[0].format.precision');
+            expect(errors.join('\n')).toContain("series[0].format: 'date' is not a number format");
         });
 
         it('offers the types that fit the series, and its own', () => {
@@ -383,17 +464,39 @@ describe('chatUiCategoryChartSpec', () => {
         });
 
         it('draws the same store from an artifact and from the same rows inline', async () => {
-            const registry = sectorRegistry(),
-                handle = registry.getHandle('pnl-1', {pageSize: 100});
-            await handle.loadRangeAsync(0, 100);
+            const registry = sectorRegistry();
 
             expect(toChartStoreConfig(inferChartFrame(SECTOR_ROWS))).toEqual(
-                toChartStoreConfig(toEpochFrame(handle.frame))
+                toChartStoreConfig(toEpochFrame(wholeFrame(registry, 'pnl-1')))
             );
         });
     });
 
     describe('card', () => {
+        it("shows a subtitle in Hoist's chart, in the card and when expanded", async () => {
+            const models = trackChartModels();
+            renderInHost(chatUiCategoryChart({...inlineProps(), subtitle: 'Month to date'}));
+            expect(models()[0].subtitle).toBe('Month to date');
+
+            const {modelRef, built} = trackViewChartModels();
+            renderInHost(
+                chatUiCategoryChartView({
+                    modelRef,
+                    request: {
+                        type: 'categoryChart',
+                        artifactId: 'pnl-1',
+                        registry: sectorRegistry(),
+                        props: {categoryField: 'sector', series: ['pnl'], subtitle: 'Month to date'}
+                    }
+                })
+            );
+            await waitFor(() => expect(built.length).toBeGreaterThan(0));
+            expect(built[0].subtitle).toBe('Month to date');
+            // A switch of type keeps it.
+            act(() => fireEvent.click(screen.getByRole('radio', {name: 'Bar'})));
+            expect(built[0].subtitle).toBe('Month to date');
+        });
+
         it('renders a category chart, named for screen readers by its type', () => {
             renderInHost(chatUiCategoryChart({...inlineProps(), type: 'bar'}));
 
@@ -428,7 +531,7 @@ describe('chatUiCategoryChartSpec', () => {
                     ...inlineProps(),
                     series: ['pnl', {field: 'ret', type: 'line', axis: 'pct'}],
                     axes: [
-                        {id: 'main', format: 'currency'},
+                        {id: 'main', format: {name: 'number', prefix: '$'}},
                         {id: 'pct', side: 'right', format: 'percent'}
                     ]
                 })
@@ -526,6 +629,47 @@ describe('chatUiCategoryChartSpec', () => {
             expect(screen.getByRole('img', {name: 'P&L: column chart of 1 series'})).toBeTruthy();
         });
 
+        it('says when its date format shows two dates as one category, rather than merge them', () => {
+            renderInHost(
+                chatUiCategoryChart({
+                    title: 'P&L',
+                    categoryField: 'month',
+                    series: ['pnl'],
+                    categoryFormat: {name: 'date', fmt: 'MMM'},
+                    rows: [
+                        {month: '2024-01-31', pnl: 1},
+                        {month: '2025-01-31', pnl: 2}
+                    ]
+                })
+            );
+            expect(screen.getByText('Nothing to chart')).toBeTruthy();
+            expect(
+                screen.getByText(
+                    "series[0]: dates '2024-01-31' and '2025-01-31' both show as category 'Jan' - " +
+                        'use a categoryFormat that keeps them apart'
+                )
+            ).toBeTruthy();
+        });
+
+        it('says rows repeat a category whose values differ only in type', () => {
+            renderInHost(
+                chatUiCategoryChart({
+                    ...inlineProps(),
+                    categoryField: 'year',
+                    rows: [
+                        {year: 2024, pnl: 1},
+                        {year: '2024', pnl: 2}
+                    ]
+                })
+            );
+            expect(screen.getByText('Nothing to chart')).toBeTruthy();
+            expect(
+                screen.getByText(
+                    "series[0]: rows repeat category '2024' - aggregate them first, or set splitBy"
+                )
+            ).toBeTruthy();
+        });
+
         it('says when rows repeat a category for one value of a split', () => {
             renderInHost(
                 chatUiCategoryChart({
@@ -569,13 +713,93 @@ describe('chatUiCategoryChartSpec', () => {
                     title: 'P&L',
                     categoryField: 'sector',
                     series: ['pnl'],
-                    dataHandle: registry.getHandle('pnl-1', {maxRows: 2}),
+                    load: loadFor(registry, 'pnl-1', {maxRows: 2}),
                     registry
                 })
             );
 
-            expect(screen.getByText('Too many rows to chart here')).toBeTruthy();
+            expect(
+                screen.getByText(
+                    `This result has ${SECTOR_ROWS.length} rows, and charts plot up to 2.`
+                )
+            ).toBeTruthy();
             expect(screen.getByRole('button', {name: 'Show as Table'})).toBeTruthy();
+        });
+
+        it('loads only the columns it plots, from a catalog, and draws them', async () => {
+            const specs: ChatDataLoadSpec[] = [],
+                artifact = {...sectorRegistry().get('pnl-1'), rows: undefined},
+                registry = new ChatArtifactRegistry({
+                    dataSource: {
+                        loadAsync: async spec => {
+                            specs.push(spec);
+                            return {columns: artifact.columns, rows: SECTOR_ROWS, totalRows: 0};
+                        }
+                    },
+                    artifacts: [artifact]
+                }),
+                catalog = new ChatUiCatalog({
+                    components: [chatUiCategoryChartSpec()],
+                    artifacts: () => registry
+                }),
+                models = trackChartModels();
+            onTestFinished(() => registry.destroy());
+            renderInHost(
+                fragment(
+                    catalog.renderDocument(
+                        toChatUiDocument('categoryChart', {
+                            title: 'P&L',
+                            data: 'pnl-1',
+                            categoryField: 'sector',
+                            series: ['pnl']
+                        }),
+                        {
+                            chatModel: null,
+                            messageId: 'm1',
+                            part: {type: 'data', id: 'd1', dataType: 'xh.chat.ui', data: null},
+                            isPartial: false
+                        }
+                    )
+                )
+            );
+
+            await vi.waitFor(() => expect(models()).toHaveLength(1));
+            expect(specs).toMatchObject([
+                {columns: ['sector', 'pnl'], offset: 0, limit: SECTOR_ROWS.length, sortBy: []}
+            ]);
+        });
+
+        it('defaults its type to the first allowed series type, where seriesTypes has no column', async () => {
+            expect(chatUiCategoryChartSpec().props.properties.type.description).toContain(
+                'Default "column".'
+            );
+            const spec = chatUiCategoryChartSpec({seriesTypes: ['line', 'area']}),
+                catalog = new ChatUiCatalog({components: [spec]}),
+                models = trackChartModels();
+            expect(spec.props.properties.type.description).toContain('Default "line".');
+            expect(spec.props.properties.type.enum).toEqual(['bar', 'line', 'area', 'pie']);
+
+            renderInHost(
+                fragment(
+                    catalog.renderDocument(
+                        toChatUiDocument('categoryChart', {
+                            title: 'P&L',
+                            data: SECTOR_ROWS,
+                            categoryField: 'sector',
+                            series: ['pnl']
+                        }),
+                        {
+                            chatModel: null,
+                            messageId: 'm1',
+                            part: {type: 'data', id: 'd1', dataType: 'xh.chat.ui', data: null},
+                            isPartial: false
+                        }
+                    )
+                )
+            );
+
+            await vi.waitFor(() => expect(models()[0]).toBeTruthy());
+            expect(models()[0].type).toBe('line');
         });
 
         it('shows rows as loading while they are placeholders', () => {
@@ -697,6 +921,39 @@ describe('chatUiCategoryChartSpec', () => {
     });
 
     describe('expanded view', () => {
+        it("shows the formats of the artifact's columns", async () => {
+            const registry = sectorRegistry({pnl: 'millions'}),
+                {modelRef, built} = trackViewChartModels();
+            renderInHost(
+                chatUiCategoryChartView({
+                    modelRef,
+                    request: {
+                        type: 'categoryChart',
+                        artifactId: 'pnl-1',
+                        registry,
+                        props: {categoryField: 'sector', series: ['pnl']}
+                    }
+                })
+            );
+            await waitFor(() => expect(built.length).toBeGreaterThan(0));
+            expect(built[0].series[0].format).toBe('millions');
+
+            // A switch of type keeps the format.
+            act(() => fireEvent.click(screen.getByRole('radio', {name: 'Bar'})));
+            expect(built[0].series[0].format).toBe('millions');
+
+            const models = trackChartModels();
+            renderInHost(
+                chatUiCategoryChart({
+                    categoryField: 'sector',
+                    series: ['pnl'],
+                    load: loadFor(registry, 'pnl-1'),
+                    registry
+                })
+            );
+            expect(models()[0].series[0].format).toBe('millions');
+        });
+
         it('loads the artifact, switches type in place, and destroys its chart when it unmounts', async () => {
             const registry = sectorRegistry(),
                 onStateChange = vi.fn(),
@@ -783,6 +1040,220 @@ describe('chatUiCategoryChartSpec', () => {
                 expect(screen.getByText('fund has 25 values - showing the first 20')).toBeTruthy()
             );
             expect(screen.getByRole('radio', {name: 'Waterfall'})).toBeTruthy();
+        });
+    });
+
+    describe("the app's config and the model's settings", () => {
+        it("passes the model's series and chart settings through, as Hoist names them", () => {
+            const props = {
+                categoryField: 'sector',
+                series: [
+                    {field: 'pnl', id: 'p'},
+                    {field: 'ret', type: 'line' as const, linkedTo: 'p', lineWidth: 3},
+                    {field: 'gross', dashStyle: 'dot' as const, hidden: true}
+                ],
+                categoryTitle: 'Sector',
+                legend: {position: 'right' as const},
+                tooltip: {mode: 'single' as const}
+            };
+            expect(toCategoryChartSpec(props)).toMatchObject({
+                categoryTitle: 'Sector',
+                legend: {position: 'right'},
+                tooltip: {mode: 'single'},
+                series: [
+                    {id: 'p', field: 'pnl'},
+                    {id: 'ret', field: 'ret', type: 'line', linkedTo: 'p', lineWidth: 3},
+                    {id: 'gross', field: 'gross', dashStyle: 'dot', hidden: true}
+                ]
+            });
+            expect(validateCategoryChartProps({data: 'pnl-1', ...props})).toEqual([]);
+        });
+
+        it('takes a log value axis, as Hoist does', () => {
+            const props = {
+                data: 'pnl-1',
+                categoryField: 'sector',
+                series: ['pnl'],
+                axes: [{id: 'main', type: 'logarithmic' as const}]
+            };
+            expect(createCatalog().validate('categoryChart', props)).toEqual([]);
+            expect(toCategoryChartSpec(props).axes).toEqual([{id: 'main', type: 'logarithmic'}]);
+            const models = trackChartModels();
+            renderInHost(chatUiCategoryChart({...inlineProps(), axes: props.axes}));
+            expect(models()[0].axes).toEqual([{id: 'main', type: 'logarithmic'}]);
+        });
+
+        it("shows the model's legend where it gives a position", () => {
+            const props = {
+                categoryField: 'sector',
+                series: ['pnl'],
+                legend: {position: 'top' as const}
+            };
+            expect(toCategoryChartSpec(props).legend).toEqual({position: 'top', enabled: true});
+        });
+
+        it("puts the app's config between the kit's choices and the props", () => {
+            setDefault('categoryChartConfig', {
+                categoryTitle: 'Sector',
+                legend: {position: 'top'},
+                highchartsConfig: {legend: {margin: 10}}
+            });
+            const models = trackChartModels();
+            renderInHost(chatUiCategoryChart({...inlineProps(), legend: {position: 'left'}}));
+
+            const [model] = models();
+            expect(model.categoryTitle).toBe('Sector');
+            expect(model.legend).toEqual({position: 'left', enabled: true});
+            // The app's Highcharts options merge over the card's own.
+            expect(model.highchartsConfig).toMatchObject({
+                legend: {margin: 10, padding: 4},
+                xAxis: {labels: {style: {width: '80px'}}}
+            });
+        });
+
+        it('gives the category axis no title by default, and the title the model sets', () => {
+            const models = trackChartModels();
+            renderInHost(chatUiCategoryChart(inlineProps()));
+            renderInHost(chatUiCategoryChart({...inlineProps(), categoryTitle: 'Sector'}));
+            expect(models().map(it => it.categoryTitle)).toEqual(['', 'Sector']);
+        });
+
+        it("hides the expanded chart's switches as the app or the model says", async () => {
+            setDefault('showTypeSwitch', false);
+            const {modelRef, built} = trackViewChartModels();
+            const {unmount} = renderInHost(
+                chatUiCategoryChartView({modelRef, request: fundRequest()})
+            );
+            await waitFor(() => expect(built.length).toBeGreaterThan(0));
+            expect(screen.queryByRole('radio', {name: 'Bar'})).toBeNull();
+            expect(screen.getByRole('radio', {name: 'Stacked'})).toBeTruthy();
+            unmount();
+
+            renderInHost(
+                chatUiCategoryChartView({
+                    modelRef,
+                    request: fundRequest({showTypeSwitch: true, showStackingSwitch: false})
+                })
+            );
+            await waitFor(() => expect(screen.getByRole('radio', {name: 'Bar'})).toBeTruthy());
+            expect(screen.queryByRole('radio', {name: 'Stacked'})).toBeNull();
+        });
+
+        it('draws the type the switch shows, for a series that repeats the chart type', async () => {
+            const {modelRef, built} = trackViewChartModels();
+            renderInHost(
+                chatUiCategoryChartView({
+                    modelRef,
+                    request: sectorRequest({
+                        series: [{field: 'pnl', type: 'column', colorBy: 'sign'}],
+                        type: 'column'
+                    })
+                })
+            );
+            await waitFor(() => expect(built.length).toBeGreaterThan(0));
+            const types = () => built.at(-1).resolvedSeries.map(it => it.type);
+            expect(types()).toEqual(['column']);
+
+            act(() => fireEvent.click(screen.getByRole('radio', {name: 'Line'})));
+            expect(types()).toEqual(['line']);
+            act(() => fireEvent.click(screen.getByRole('radio', {name: 'Area'})));
+            expect(types()).toEqual(['area']);
+            // A pie fits one series, typed or not.
+            expect(screen.getByRole('radio', {name: 'Pie'})).toBeTruthy();
+        });
+
+        it('takes the type that every series sets as the chart type, where the chart sets none', () => {
+            const models = trackChartModels();
+            renderInHost(
+                chatUiCategoryChart({
+                    ...inlineProps(),
+                    type: undefined,
+                    series: [{field: 'pnl', type: 'line'}]
+                })
+            );
+            expect(models()[0].type).toBe('line');
+            expect(models()[0].resolvedSeries.map(it => it.type)).toEqual(['line']);
+        });
+
+        it('keeps a shared series type that is not a chart type on the series', () => {
+            const series = [{field: 'pnl', type: 'donut' as any}];
+            expect(getUniformSeriesType(series)).toBeNull();
+            expect(toCategorySeriesSpecs(series)[0]).toMatchObject({type: 'donut'});
+        });
+
+        it('offers only the types that draw as labeled, where the series set different types', async () => {
+            const {modelRef, built} = trackViewChartModels();
+            renderInHost(
+                chatUiCategoryChartView({
+                    modelRef,
+                    request: sectorRequest({
+                        series: ['pnl', {field: 'pnl', name: 'Trend', type: 'line'}],
+                        type: 'column'
+                    })
+                })
+            );
+            await waitFor(() => expect(built.length).toBeGreaterThan(0));
+            expect(built[0].resolvedSeries.map(it => it.type)).toEqual(['column', 'line']);
+            // Column and Bar draw as labeled. Line and Area would leave the typed series as it is.
+            expect(screen.getByRole('radio', {name: 'Bar'})).toBeTruthy();
+            expect(screen.queryByRole('radio', {name: 'Line'})).toBeNull();
+            expect(screen.queryByRole('radio', {name: 'Area'})).toBeNull();
+            act(() => fireEvent.click(screen.getByRole('radio', {name: 'Bar'})));
+            expect(built.at(-1).type).toBe('bar');
+            expect(built.at(-1).resolvedSeries.map(it => it.type)).toEqual(['column', 'line']);
+        });
+
+        it("keeps a card unstacked, over the app's default, once the user picks none", () => {
+            setDefault('categoryChartConfig', {stacking: 'normal'});
+            const sidePanel = new ChatSidePanelModel(),
+                models = trackChartModels(),
+                onPropChange = vi.fn(),
+                props = {
+                    ...inlineProps(),
+                    series: [{field: 'pnl', splitBy: 'fund'}],
+                    rows: FUND_ROWS,
+                    onPropChange
+                };
+            onTestFinished(() => sidePanel.destroy());
+            const {rerender} = renderInHost(chatUiCategoryChart(props), {sidePanel});
+            expect(models()[0].stacking).toBe('normal');
+
+            fireEvent.click(screen.getByRole('button', {name: 'Expand P&L'}));
+            const request = sidePanel.request as ChatCategoryChartRequest;
+            expect(request.props.stacking).toBe('normal');
+            act(() => request.onStateChange({type: 'bar', stacking: null}));
+            expect(models()[0].stacking).toBeNull();
+            expect(onPropChange).toHaveBeenCalledWith('stacking', null);
+            expect(onPropChange).toHaveBeenCalledWith('type', 'bar');
+
+            // The props the chat writes back, then new rows, as a Query that runs again.
+            rerender(
+                inHost(chatUiCategoryChart({...props, type: 'bar', stacking: null}), sidePanel)
+            );
+            rerender(
+                inHost(
+                    chatUiCategoryChart({
+                        ...props,
+                        type: 'bar',
+                        stacking: null,
+                        rows: FUND_ROWS.map(it => ({...it, pnl: it.pnl + 1}))
+                    }),
+                    sidePanel
+                )
+            );
+            expect(models()[0].stacking).toBeNull();
+        });
+
+        it("keeps the user's stacking over the app's default stacking", async () => {
+            setDefault('categoryChartConfig', {stacking: 'normal'});
+            const {modelRef, built} = trackViewChartModels();
+            renderInHost(
+                chatUiCategoryChartView({modelRef, request: fundRequest({stacking: 'normal'})})
+            );
+            await waitFor(() => expect(built.length).toBeGreaterThan(0));
+            expect(built[0].stacking).toBe('normal');
+            act(() => fireEvent.click(screen.getByRole('radio', {name: 'Unstacked'})));
+            expect(built[0].stacking).toBeNull();
         });
     });
 
@@ -914,6 +1385,53 @@ const SECTOR_ROWS = [
         {sector: 'Energy', fund: 'Beta', pnl: -200_000}
     ];
 
+// Set an app-wide chart default for one test.
+function setDefault<K extends keyof typeof CHAT_UI_CHART_DEFAULTS>(
+    key: K,
+    value: (typeof CHAT_UI_CHART_DEFAULTS)[K]
+) {
+    const was = CHAT_UI_CHART_DEFAULTS[key];
+    CHAT_UI_CHART_DEFAULTS[key] = value;
+    onTestFinished(() => {
+        CHAT_UI_CHART_DEFAULTS[key] = was;
+    });
+}
+
+// A request for an expanded chart of P&L by sector, one row per sector.
+function sectorRequest(props: PlainObject = {}): ChatCategoryChartRequest {
+    return {
+        type: 'categoryChart',
+        artifactId: 'pnl-1',
+        registry: sectorRegistry(),
+        props: {categoryField: 'sector', series: ['pnl'], ...props}
+    };
+}
+
+// A request for an expanded chart of P&L by sector, split by fund.
+function fundRequest(props: PlainObject = {}): ChatCategoryChartRequest {
+    const registry = new ChatArtifactRegistry({
+        artifacts: [
+            {
+                id: 'funds-1',
+                columns: [
+                    {name: 'sector', type: 'string'},
+                    {name: 'fund', type: 'string'},
+                    {name: 'pnl', type: 'number'}
+                ],
+                rows: FUND_ROWS,
+                totalRows: FUND_ROWS.length
+            }
+        ]
+    });
+    onTestFinished(() => registry.destroy());
+    return {
+        type: 'categoryChart',
+        artifactId: 'funds-1',
+        registry,
+        props: {categoryField: 'sector', series: [{field: 'pnl', splitBy: 'fund'}], ...props}
+    };
+}
+
 function inlineProps(): ChatUiCategoryChartProps {
     return {title: 'P&L', categoryField: 'sector', series: ['pnl'], rows: SECTOR_ROWS};
 }
@@ -964,12 +1482,27 @@ function trackViewChartModels(): {
     };
 }
 
-function sectorRegistry(): ChatArtifactRegistry {
+// Rows of one series over the same month of two years, with a date format on the month column.
+function monthFrame(fmt: string): ChatDataFrame {
+    return {
+        columns: [
+            {name: 'month', type: 'date', format: fmt ? {name: 'date', fmt} : undefined},
+            {name: 'pnl', type: 'number'}
+        ],
+        rows: [
+            {month: LocalDate.get('2024-01-31').timestamp, pnl: 1},
+            {month: LocalDate.get('2025-01-31').timestamp, pnl: 2}
+        ],
+        totalRows: 2
+    };
+}
+
+function sectorRegistry(formats: Record<string, FormatRef> = {}): ChatArtifactRegistry {
     const artifact: ChatArtifact = {
             id: 'pnl-1',
             columns: [
                 {name: 'sector', type: 'string'},
-                {name: 'pnl', type: 'number'},
+                {name: 'pnl', type: 'number', format: formats.pnl},
                 {name: 'ret', type: 'number'}
             ],
             rows: SECTOR_ROWS,
@@ -1010,4 +1543,38 @@ function renderInHost(content: ReactElement, opts: {sidePanel?: ChatSidePanelMod
     const model = hostModel;
     onTestFinished(() => model.destroy());
     return render(inHost(content, opts.sidePanel));
+}
+
+/** A chart's load of an artifact, as the spec's render takes it with `useChatDataLoad()`. */
+function loadFor(
+    registry: ChatArtifactRegistry,
+    artifactId: string,
+    opts: {maxRows?: number; view?: PlainObject} = {}
+): ChatDataLoadModel {
+    const ret = new ChatDataLoadModel();
+    onTestFinished(() => ret.destroy());
+    ret.configure({
+        registry,
+        artifactId,
+        consumer: 'chart',
+        maxRows: opts.maxRows ?? 5000,
+        view: opts.view ?? {},
+        isComplete: true,
+        isStreaming: false
+    });
+    ret.noteMounted();
+    return ret;
+}
+
+/** Every row of an artifact, as a frame. */
+function wholeFrame(registry: ChatArtifactRegistry, artifactId: string): ChatDataFrame {
+    const {columns, totalRows} = registry.get(artifactId),
+        lease = registry.lease({
+            artifactId,
+            columns: columns.map(it => it.name),
+            offset: 0,
+            limit: totalRows
+        });
+    onTestFinished(() => lease.destroy());
+    return lease.frame;
 }

@@ -245,6 +245,22 @@ describe('ChatComposer', () => {
         expect(container.querySelector('[role="alert"]:not(.xh-chat-announcer *)')).toBeNull();
     });
 
+    it('focuses the input on a press in the empty space of its box, but not on its buttons', () => {
+        const {container} = renderComposer(createModel(), {leftItems: div('Pill')}),
+            box = container.querySelector('.xh-chat-composer__box');
+
+        fireEvent.mouseDown(container.querySelector('.xh-chat-composer__left'));
+        expect(document.activeElement).toBe(input());
+
+        input().blur();
+        fireEvent.mouseDown(box.querySelector('.xh-chat-composer__left > div'));
+        fireEvent.mouseDown(box.querySelector('.xh-chat-composer__send'));
+        expect(document.activeElement).not.toBe(input());
+
+        fireEvent.mouseDown(box);
+        expect(document.activeElement).toBe(input());
+    });
+
     it('renders the announcer regions, for a layout with no message list', () => {
         const {container} = renderHostComposerView(createHost());
 

@@ -16,20 +16,25 @@ import {button} from '@xh/hoist/cmp/button';
 import {Icon} from '@xh/hoist/icon';
 import {action, computed, observable} from '@xh/hoist/mobx';
 import {useComposedRefs, useOnResize} from '@xh/hoist/utils/react';
+import type {FormatRef} from '@xh/hoist/format';
+import {genDisplayName} from '@xh/hoist/data';
+import {ChatKit} from '../../../core';
 import {
-    CHAT_DATA_VIEW_PROPERTIES,
     ChatArtifactRegistry,
+    chatDataViewProperties,
     type ChatDataFrame,
-    type ChatDataHandle,
+    type ChatDataLoadModel,
+    type ChatDataLoadState,
     type ChatDataView,
+    type ChatLoadPlan,
     type ChatUiComponentSpec,
-    CHAT_UI_DECIMALS_SCHEMA,
-    CHAT_UI_NUMBER_FORMAT_SCHEMA,
-    type ChatUiNumberFormat
+    chatUiFormatSchema,
+    useChatDataLoad
 } from '../../../genui';
 import classNames from 'classnames';
 import {chatUiExpandButton, chatUiFrame} from './ChatUiFrame';
 import {CHAT_UI_GRID_DEFAULTS} from './impl/ChatUiDefaults';
+import {gridViewRule} from './impl/ChatUiViewRule';
 import {ChatUiExpandModel, expandDialog} from './impl/ChatUiExpand';
 import {toInlineFrame, toInlineView, validateGridProps} from './impl/ChatUiGridData';
 import {previewSkeleton, previewTable} from './impl/ChatUiPreviewTable';
@@ -38,11 +43,16 @@ import {
     describePreview,
     fmtCount,
     fmtRows,
-    toTablePreview
+    getViewColumns,
+    toTableColumns,
+    toTablePreview,
+    toTableRecords
 } from './impl/ChatUiTableData';
-import {exportResultAsync} from './impl/ChatUiTableExport';
+import {canExportPlan, exportResultAsync, planFullGrid} from './impl/ChatUiTableExport';
+import {isAbortError} from '../../../impl/AbortUtils';
 import type {ChatUiGridDefaults, ChatUiSpecOptions} from './Types';
 import './ChatUiGrid.scss';
+import {getMissingDataText} from './impl/ChatUiDataText';
 
 /** Type of the values in a {@link ChatUiGridColumn}. */
 export type ChatUiGridColumnType = 'string' | 'number' | 'date' | 'boolean';
@@ -58,11 +68,11 @@ export interface ChatUiGridColumn {
     /** Type of the values. Dates are `YYYY-MM-DD` strings. Default `string`. */
     type?: ChatUiGridColumnType;
 
-    /** How numbers display, for a `number` column. Default `number`. */
-    format?: ChatUiNumberFormat;
-
-    /** Decimal places, for a `number` column. Default suits the value and the format. */
-    decimals?: number;
+    /**
+     * How the values display, for a `number` or `date` column: a Hoist format reference of the
+     * column's type. Default `number` for numbers, and `date` for dates.
+     */
+    format?: FormatRef;
 }
 
 /** Props of a {@link ChatUiGrid}, as written by the model. */
@@ -102,11 +112,18 @@ export interface ChatUiGridSpecOptions extends ChatUiSpecOptions {
 
     /**
      * True for a table by reference: the model names an artifact a tool produced, with a view
-     * over it - its columns, sort, filter and units - and the chat loads the rows from the chat's
-     * artifact registry. The props are then {@link ChatUiGridRefSpecProps}. Default false - the
-     * model writes the columns and rows.
+     * over it - its columns and their formats, sort and filter - and the chat loads the rows from
+     * the chat's artifact registry. The props are then {@link ChatUiGridRefSpecProps}. Default
+     * false - the model writes the columns and rows.
      */
     byReference?: boolean;
+
+    /**
+     * True if the chat's data source sorts - its `sorts` is true. A table by reference then tells
+     * the model that a result over `ChatUiGrid.defaults.maxRows` takes a sort. Overrides
+     * `ChatKit.defaults.sourceSorts` for this spec. Default that setting.
+     */
+    sourceSorts?: boolean;
 }
 
 /**
@@ -116,8 +133,9 @@ export interface ChatUiGridSpecOptions extends ChatUiSpecOptions {
  * panel - or in a dialog where the chat has none. A result that fits the preview has no full tier.
  *
  * By default the model declares typed columns and writes the rows, which fill in as it streams.
- * With `byReference`, the model names an artifact instead, and the full grid pages through it from
- * the chat's `ChatDataSource`.
+ * With `byReference`, the model names an artifact instead. The card loads its preview rows, and the
+ * full grid loads a result within `ChatUiGrid.defaults.maxRows` whole, or pages a larger one from a
+ * chat's `ChatDataSource` that sorts. Set `ChatKit.defaults.sourceSorts` with such a source.
  *
  * ```ts
  * const catalog = new ChatUiCatalog({
@@ -143,26 +161,28 @@ export interface ChatUiGridProps extends HoistProps, Partial<ChatUiGridSpecProps
     isPartial?: boolean;
 
     /**
-     * The data of a table by reference, from the catalog's `context.data`. Takes the place of
-     * `columns` and `rows`.
+     * The load of a table by reference, from `useChatDataLoad()` for a `previewGrid`. Takes the
+     * place of `columns` and `rows`.
      */
-    dataHandle?: ChatDataHandle;
+    load?: ChatDataLoadModel;
 
-    /** The registry that holds the artifact of `dataHandle`, for the full grid. */
+    /** The registry that holds the artifact of `load`, for the full grid. */
     registry?: ChatArtifactRegistry;
 
-    /** The view over the artifact of `dataHandle`: its columns, sort, filter and units. */
+    /** The view over the artifact of `load`: its columns, sort, filter and top. */
     view?: ChatDataView;
 }
 
 /**
  * The result table that {@link chatUiGridSpec} renders: a card with the preview of the result,
  * and its full Hoist grid on Expand. Takes rows inline, as `columns` and `rows`, or an artifact by
- * reference, as `dataHandle`, `registry` and `view`.
+ * reference, as `load`, `registry` and `view`.
  *
  * The preview shows at most `ChatUiGrid.defaults.previewRows` rows and `previewColumns` columns,
- * fewer where they do not fit, and formats each cell as the full grid does. Its download exports
- * every row of the result, not just the preview.
+ * fewer where they do not fit, and formats each cell as the full grid does. By reference, it loads
+ * only those rows and the first `previewColumns` of the view, and its footer says what the view
+ * did. Its download exports every row of the result, as the full grid loads them. A result too
+ * large for the full grid to hold whole has no download, and one it cannot show has no Expand.
  */
 export const [ChatUiGrid, chatUiGrid] = hoistCmp.withFactory<ChatUiGridProps, ChatUiGridDefaults>({
     displayName: 'ChatUiGrid',
@@ -175,7 +195,8 @@ export const [ChatUiGrid, chatUiGrid] = hoistCmp.withFactory<ChatUiGridProps, Ch
         const impl = useLocalModel(ChatUiGridLocalModel),
             ref = useComposedRefs(
                 useOnResize(rect => impl.setWidth(rect.width), {debounce: 50}),
-                impl.nodeRef
+                impl.nodeRef,
+                impl.props.load?.ref ?? null
             );
 
         return div({
@@ -193,20 +214,20 @@ const DESCRIPTION =
     'A data table - records with typed columns. Use it for lists of records, such as ' +
     'positions, trades or orders, and for any table of more than a few rows. The chat shows the ' +
     'first rows inline, and the user can open the whole table. Declare each column with its type ' +
-    'and number format, then send the rows as objects keyed by column field.';
+    'and format, then send the rows as objects keyed by column field.';
 
 const REF_DESCRIPTION =
     'A data table of a result set that a tool produced - an artifact. Name the artifact by its ' +
-    'id in `data`, and never copy its rows. Choose and order the columns, sort, filter and scale ' +
-    'numbers with the view props. The chat shows the first rows inline, and the user can open ' +
-    'the whole result.';
+    'id in `data`, and never copy its rows. Choose, order and format the columns, sort and filter ' +
+    'with the view props. The chat shows the first rows inline, and the user can open the whole ' +
+    'result.';
 
 // Width each preview column needs, and the width below which the card is compact.
 const COLUMN_WIDTH = 110,
     COMPACT_WIDTH = 420,
     COMPACT_COLUMNS = 3;
 
-const VIEW_PROPS = ['columns', 'sortBy', 'filter', 'top', 'units'];
+const VIEW_PROPS = ['columns', 'sortBy', 'filter', 'top'];
 
 function createInlineSpec(opts: ChatUiGridSpecOptions): ChatUiComponentSpec<ChatUiGridSpecProps> {
     const {name = 'grid', description = DESCRIPTION, maxRows = 100, maxColumns = 12} = opts;
@@ -248,11 +269,13 @@ function createInlineSpec(opts: ChatUiGridSpecOptions): ChatUiComponentSpec<Chat
                                     'Type of the values. Dates are "YYYY-MM-DD" strings. ' +
                                     'Default "string".'
                             },
-                            format: {
-                                ...CHAT_UI_NUMBER_FORMAT_SCHEMA,
-                                description: `For number columns. ${CHAT_UI_NUMBER_FORMAT_SCHEMA.description}`
-                            },
-                            decimals: CHAT_UI_DECIMALS_SCHEMA
+                            format: chatUiFormatSchema({
+                                description:
+                                    'For number and date columns: a name, or {name, ...options}. ' +
+                                    'A number format for numbers - thousands, millions and ' +
+                                    'billions scale them, and percent takes fractions. A date ' +
+                                    'format for dates.'
+                            })
                         }
                     }
                 },
@@ -277,13 +300,32 @@ function createInlineSpec(opts: ChatUiGridSpecOptions): ChatUiComponentSpec<Chat
             title: 'Top positions',
             columns: [
                 {field: 'symbol', headerName: 'Symbol'},
-                {field: 'pnl', headerName: 'P&L', type: 'number', format: 'currency', decimals: 0},
-                {field: 'weight', type: 'number', format: 'percent'}
+                {
+                    field: 'pnl',
+                    headerName: 'P&L ($M)',
+                    type: 'number',
+                    format: {name: 'millions', precision: 2, prefix: '$', ledger: true}
+                },
+                {field: 'price', type: 'number', format: 'price'},
+                {field: 'weight', type: 'number', format: {name: 'percent', precision: 1}},
+                {field: 'tradeDate', type: 'date', format: {name: 'date', fmt: 'MMM D'}}
             ],
             sortBy: 'pnl|desc',
             rows: [
-                {symbol: 'AAPL', pnl: 125000, weight: 0.082},
-                {symbol: 'MSFT', pnl: -42000, weight: 0.064}
+                {
+                    symbol: 'AAPL',
+                    pnl: 1250000,
+                    price: 227.52,
+                    weight: 0.082,
+                    tradeDate: '2026-03-31'
+                },
+                {
+                    symbol: 'MSFT',
+                    pnl: -420000,
+                    price: 412.3,
+                    weight: 0.064,
+                    tradeDate: '2026-03-30'
+                }
             ]
         }
     };
@@ -294,7 +336,12 @@ function createRefSpec(opts: ChatUiGridSpecOptions): ChatUiComponentSpec<ChatUiG
 
     return {
         name,
-        description,
+        // A getter, as for `dataProps`. The catalog reads it once, as it is built, so the prompt
+        // states the limit and the source's sort as set then.
+        get description() {
+            const sourceSorts = opts.sourceSorts ?? ChatKit.defaults.sourceSorts;
+            return `${description.trim()} ${gridViewRule(CHAT_UI_GRID_DEFAULTS.maxRows, sourceSorts)}`;
+        },
         props: {
             type: 'object',
             required: ['data'],
@@ -307,28 +354,48 @@ function createRefSpec(opts: ChatUiGridSpecOptions): ChatUiComponentSpec<ChatUiG
                     maxLength: 200,
                     description: 'Id of the artifact to show - a result set a tool produced.'
                 },
-                ...CHAT_DATA_VIEW_PROPERTIES
+                // A top can reach the grid's row limit, as set when this spec is built.
+                ...chatDataViewProperties({maxTop: CHAT_UI_GRID_DEFAULTS.maxRows})
             }
         },
-        // The first page holds the rows the preview sorts and filters, and the full grid's first.
-        // Read as the catalog renders, so that defaults set after the catalog apply.
+        // Read as the catalog renders, so that the load and the checks follow a default set after
+        // the catalog is built.
         get dataProps() {
-            return [{name: 'data', pageSize: CHAT_UI_GRID_DEFAULTS.pageSize}];
+            return [
+                {
+                    name: 'data',
+                    consumer: 'previewGrid' as const,
+                    maxRows: CHAT_UI_GRID_DEFAULTS.maxRows
+                }
+            ];
         },
-        render: (props, {isPartial, data, artifacts}) =>
-            chatUiGrid({
+        render: (props, context) => {
+            const view = pick(props, VIEW_PROPS) as ChatDataView,
+                {previewColumns, previewRows} = CHAT_UI_GRID_DEFAULTS,
+                load = useChatDataLoad(context, 'data', {
+                    view,
+                    columns: getPreviewColumns(view, previewColumns),
+                    maxColumns: previewColumns,
+                    previewRows
+                });
+            return chatUiGrid({
                 title: props.title,
-                dataHandle: data.data ?? null,
-                registry: artifacts,
-                view: pick(props, VIEW_PROPS) as ChatDataView,
-                isPartial
-            }),
+                load,
+                registry: context.artifacts,
+                view,
+                isPartial: context.isPartial
+            });
+        },
         example: {
             title: 'Largest positions',
             data: 'positions-1',
-            columns: ['symbol', 'desk', 'gross', 'pnl'],
-            sortBy: 'gross|desc',
-            units: 'millions'
+            columns: [
+                'symbol',
+                'desk',
+                {name: 'gross', label: 'Gross ($M)', format: {name: 'millions', precision: 1}},
+                {name: 'pnl', format: {name: 'number', prefix: '$', precision: 0, ledger: true}}
+            ],
+            sortBy: 'gross|desc'
         }
     };
 }
@@ -336,14 +403,20 @@ function createRefSpec(opts: ChatUiGridSpecOptions): ChatUiComponentSpec<ChatUiG
 /** Where the card's rows are, for the preview and the full tier. */
 interface GridSource {
     /**
-     * `building` until the columns and the first rows or reference arrive; else the state of the
-     * data - see `ChatDataHandleState`.
+     * `building` until the columns and the first rows arrive, for rows inline; else the state of
+     * the data - see `ChatDataLoadState`.
      */
-    state: 'building' | ChatDataHandle['state'];
+    state: 'building' | ChatDataLoadState;
     frame: ChatDataFrame;
     view: ChatDataView;
-    isComplete: boolean;
     error: unknown;
+}
+
+// The columns a card by reference loads: the first of the view's, or of the result's.
+function getPreviewColumns(view: ChatDataView, count: number): string[] {
+    return view.columns
+        ? view.columns.map(it => (isString(it) ? it : it?.name)).slice(0, Math.max(1, count))
+        : undefined;
 }
 
 class ChatUiGridLocalModel extends ChatUiExpandModel {
@@ -385,10 +458,10 @@ class ChatUiGridLocalModel extends ChatUiExpandModel {
 
     @computed
     get source(): GridSource {
-        const {dataHandle, view, columns, rows, sortBy, isPartial} = this.props;
-        if (dataHandle) {
-            const {state, frame, isComplete, error} = dataHandle;
-            return {state, frame, view: view ?? {}, isComplete, error};
+        const {load, view, columns, rows, sortBy, isPartial} = this.props;
+        if (load) {
+            const {state, frame, error} = load;
+            return {state, frame, view: view ?? {}, error};
         }
 
         // The model writes the rows after the columns, so the columns are complete once the
@@ -396,13 +469,12 @@ class ChatUiGridLocalModel extends ChatUiExpandModel {
         const validColumns = (columns ?? []).filter(it => isPlainObject(it) && isString(it.field));
         if (!validColumns.length || (isPartial && rows == null)) {
             const state = isPartial ? 'building' : 'missing';
-            return {state, frame: null, view: null, isComplete: false, error: null};
+            return {state, frame: null, view: null, error: null};
         }
         return {
             state: 'ready',
             frame: toInlineFrame(validColumns, rows, !!isPartial),
             view: toInlineView(sortBy, validColumns),
-            isComplete: true,
             error: null
         };
     }
@@ -410,11 +482,11 @@ class ChatUiGridLocalModel extends ChatUiExpandModel {
     /** The preview, or the error that a view which does not fit its data threw. */
     @computed
     get preview(): {preview: ChatUiTablePreview; error: Error} {
-        const {frame, view, isComplete, state} = this.source;
+        const {frame, view, state} = this.source;
         if (state !== 'ready' || !frame) return {preview: null, error: null};
+        if (this.props.load) return {preview: this.getLoadedPreview(), error: null};
         try {
             const preview = toTablePreview(frame, view, {
-                isComplete,
                 maxRows: this.defaults.previewRows,
                 maxColumns: this.maxColumns
             });
@@ -426,7 +498,48 @@ class ChatUiGridLocalModel extends ChatUiExpandModel {
 
     /** True while the model still writes the rows inline - the result is not yet whole. */
     get isStreaming(): boolean {
-        return !this.props.dataHandle && !!this.props.isPartial;
+        return !this.props.load && !!this.props.isPartial;
+    }
+
+    /** The full grid's plan, for a table by reference. Null for rows inline. */
+    @computed
+    get fullPlan(): ChatLoadPlan {
+        const {load, registry, view} = this.props,
+            artifactId = load?.artifact?.id;
+        return artifactId ? planFullGrid(registry, artifactId, view) : null;
+    }
+
+    /** True if Download can export the whole result. */
+    get canDownload(): boolean {
+        if (this.isStreaming) return false;
+        return !this.props.load || canExportPlan(this.fullPlan);
+    }
+
+    /** What the footer of a table by reference says: its rows, what its view did, its columns. */
+    get loadedCounts(): string {
+        const {preview, error} = this.preview;
+        if (!preview || error) return null;
+        const {records, totalRows, columns, totalColumns} = preview,
+            {view} = this.source,
+            compact = this.isCompact,
+            noun = view.filter?.length ? 'matching ' + (totalRows === 1 ? 'row' : 'rows') : null,
+            count = noun ? `${fmtCount(totalRows)} ${noun}` : fmtRows(totalRows),
+            shown = records.length,
+            rows = shown < totalRows ? `${compact ? '' : 'Showing '}${shown} of ${count}` : count,
+            sortLabel = view.sortBy ? this.getColumnLabel(view.sortBy.split('|')[0]) : null,
+            viewText =
+                view.top != null
+                    ? sortLabel
+                        ? `Top ${fmtCount(view.top)} by ${sortLabel}`
+                        : `First ${fmtCount(view.top)}`
+                    : sortLabel
+                      ? `Sorted by ${sortLabel}`
+                      : null,
+            cols =
+                totalColumns > columns.length
+                    ? `${columns.length} of ${fmtCount(totalColumns)} ${compact ? 'cols' : 'columns'}`
+                    : null;
+        return [rows, viewText, cols].filter(Boolean).join(' · ');
     }
 
     @action
@@ -451,27 +564,54 @@ class ChatUiGridLocalModel extends ChatUiExpandModel {
     async downloadAsync() {
         const request = this.createRequest();
         if (!request) return;
-        const {pageSize, exportConfirmAbove} = this.defaults;
         try {
-            await exportResultAsync({...request, pageSize, exportConfirmAbove}).linkTo(
-                this.downloadTask
-            );
+            await exportResultAsync(request).linkTo(this.downloadTask);
         } catch (e) {
+            // An artifact that changed meanwhile aborts the load. The card shows the change, and
+            // the user can download again.
+            if (isAbortError(e)) return;
             XH.handleException(e, {title: 'Download failed'});
         }
     }
 
-    /** Load the first page again, after it failed. */
+    /** Load the rows again, after they failed. */
     retry() {
-        this.props.dataHandle?.loadRangeAsync(0, this.defaults.pageSize).catch(() => null);
+        this.props.load?.retry();
+    }
+
+    // The preview of a table by reference: the rows and columns it loaded, with the view applied.
+    private getLoadedPreview(): ChatUiTablePreview {
+        const {load, view} = this.props,
+            {frame, matchingRows, artifact} = load,
+            columns = toTableColumns(frame.columns.slice(0, Math.max(1, this.maxColumns))),
+            records = toTableRecords(frame.rows, columns),
+            totalRows = Math.min(view?.top ?? Infinity, matchingRows),
+            totalColumns = artifact?.columns.length ?? columns.length;
+        return {
+            columns,
+            records,
+            totalRows,
+            totalColumns,
+            hasMore:
+                totalRows > records.length ||
+                totalColumns > columns.length ||
+                this.fullPlan?.type === 'paged'
+        };
+    }
+
+    private getColumnLabel(name: string): string {
+        const columns = this.props.load?.artifact?.columns ?? [],
+            column = getViewColumns(columns, this.source.view).find(it => it?.name === name);
+        return column?.label ?? columns.find(it => it.name === name)?.label ?? genDisplayName(name);
     }
 
     private createRequest() {
-        const {dataHandle, registry, title} = this.props,
+        const {load, registry, title} = this.props,
             {view, frame} = this.source;
-        if (dataHandle) {
-            return registry
-                ? {type: 'table' as const, artifactId: dataHandle.artifactId, view, registry, title}
+        if (load) {
+            const artifactId = load.artifact?.id;
+            return registry && artifactId
+                ? {type: 'table' as const, artifactId, view, registry, title}
                 : null;
         }
         if (!frame) return null;
@@ -536,8 +676,11 @@ function cardFrame(impl: ChatUiGridLocalModel, title: string): ReactNode {
         });
     }
 
-    const counts = describePreview(preview, impl.isCompact),
-        canExpand = preview.hasMore && !impl.isStreaming,
+    const {fullPlan} = impl,
+        isRef = !!impl.props.load,
+        counts = isRef ? impl.loadedCounts : describePreview(preview, impl.isCompact),
+        isRefused = fullPlan?.type === 'refused',
+        canExpand = preview.hasMore && !impl.isStreaming && !isRefused,
         isOpen = impl.isOpenInPanel;
 
     return chatUiFrame({
@@ -557,6 +700,15 @@ function cardFrame(impl: ChatUiGridLocalModel, title: string): ReactNode {
             : div({className: 'xh-chat-ui-center xh-chat-ui-grid__empty', children: 'No rows.'}),
         footer: [
             span({key: 'counts', className: 'xh-chat-ui-grid__counts', children: counts}),
+            // Why the card cannot open its full grid, which a larger result would need.
+            isRefused && preview.hasMore
+                ? span({
+                      key: 'refused',
+                      className: 'xh-chat-ui-grid__note',
+                      role: 'note',
+                      children: fullPlan.reason
+                  })
+                : null,
             isOpen
                 ? span({
                       key: 'open',
@@ -578,9 +730,11 @@ function cardFrame(impl: ChatUiGridLocalModel, title: string): ReactNode {
                 key: 'download',
                 className: 'xh-chat-ui-frame__button',
                 icon: Icon.download(),
-                tooltip: 'Download every row',
+                tooltip: impl.canDownload
+                    ? 'Download every row'
+                    : 'This result is too large to download whole',
                 'aria-label': title ? `Download ${title}` : 'Download',
-                disabled: impl.isStreaming,
+                disabled: !impl.canDownload,
                 loading: impl.downloadTask,
                 onClick: () => impl.downloadAsync()
             })
@@ -607,19 +761,23 @@ function unavailable(
         children: errorMessage({
             error: error ?? {},
             title: 'Preview unavailable',
-            message: getUnavailableText(state, error),
+            message: getUnavailableText(impl, state, error),
             actionFn: canRetry ? () => impl.retry() : null,
             actionButtonProps: canRetry ? {text: 'Retry', icon: Icon.refresh()} : null
         })
     });
 }
 
-function getUnavailableText(state: GridSource['state'], error: unknown): string {
+function getUnavailableText(
+    impl: ChatUiGridLocalModel,
+    state: GridSource['state'],
+    error: unknown
+): string {
     switch (state) {
         case 'missing':
-            return 'The data for this table is no longer available.';
-        case 'tooLarge':
-            return 'This result has too many rows to show here.';
+            return getMissingDataText('table');
+        case 'refused':
+            return impl.props.load.refusal;
         case 'failed':
             return "The table's rows could not be loaded.";
         default:

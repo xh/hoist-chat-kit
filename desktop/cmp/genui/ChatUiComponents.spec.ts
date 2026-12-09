@@ -2,7 +2,6 @@ import {fireEvent, render, screen} from '@testing-library/react';
 import type {ReactElement} from 'react';
 import {ChartModel} from '@xh/hoist/cmp/chart';
 import {fragment} from '@xh/hoist/cmp/layout';
-import {Formats} from '@xh/hoist/format';
 import {hoistCmp, type HoistProps, uses} from '@xh/hoist/core';
 import {runInAction} from '@xh/hoist/mobx';
 import {initTestAppAsync} from '@xh/hoist/test-support';
@@ -85,6 +84,31 @@ describe('generative UI components', () => {
             expect(toolNames('kpis')).toEqual(['show_kpis']);
         });
 
+        it('shows a figure as a plain number while its format is not yet valid', () => {
+            const warn = vi.spyOn(console, 'warn');
+            onTestFinished(() => warn.mockRestore());
+            const {container} = renderStrip({
+                cards: [
+                    {
+                        label: 'Revenue',
+                        value: 1250000,
+                        format: 'pe',
+                        delta: 25000,
+                        deltaFormat: {name: 'number', precision: 'x' as any},
+                        trend: [900000, 1250000]
+                    },
+                    {label: 'Ids', value: 1234, format: 'date'}
+                ]
+            });
+            const values = [...container.querySelectorAll('.xh-stat-card__value-primary')].map(
+                it => it.textContent
+            );
+
+            expect(values).toEqual(['1.25M', '1,234']);
+            expect(container.querySelector('.xh-stat-card__sub-value').textContent).toBe('▴25,000');
+            expect(warn.mock.calls.flat().join(' ')).not.toMatch(/not found|ignoring/);
+        });
+
         it('renders a Hoist StatCard for each figure, in a StatCardStrip', () => {
             const {container} = renderStrip({
                 cards: [
@@ -105,25 +129,19 @@ describe('generative UI components', () => {
 
         it('shows a large value in a compact form, with the full value in a tooltip', () => {
             renderStrip({
-                cards: [{label: 'Market cap', value: 48500000000, format: 'currency'}]
+                cards: [
+                    {
+                        label: 'Market cap',
+                        value: 48500000000,
+                        format: {name: 'number', prefix: '$', precision: 2}
+                    },
+                    {label: 'Notional', value: 4200000000, format: 'millions'}
+                ]
             });
 
             expect(screen.getByText('$48.5B').getAttribute('title')).toBe('$48,500,000,000.00');
-        });
-
-        it("renders an app preset's markup in a compact value, with a plain tooltip", () => {
-            Formats.register({name: 'number', base: 'number', colorSpec: true}, {replace: true});
-            onTestFinished(() =>
-                Formats.register({name: 'number', base: 'number'}, {replace: true})
-            );
-
-            const {container} = renderStrip({
-                cards: [{label: 'Market cap', value: 48500000000, format: 'currency'}]
-            });
-
-            const value = container.querySelector('.xh-stat-card__value-primary .xh-title-tip');
-            expect(value.querySelector('.xh-pos-val').textContent).toBe('$48.5B');
-            expect(value.getAttribute('title')).toBe('$48,500,000,000.00');
+            // Only the plain number format compacts. A scaled format shows as the model chose.
+            expect(screen.getByText('4,200').getAttribute('title')).toBeNull();
         });
 
         it('shows only complete figures while the props stream', () => {
@@ -171,9 +189,9 @@ describe('generative UI components', () => {
             });
 
             const names = screen.getAllByRole('img').map(it => it.getAttribute('aria-label'));
-            expect(names).toEqual(['up 1.2%', 'down 400K', 'unchanged']);
+            expect(names).toEqual(['up 1.20%', 'down 400K', 'unchanged']);
             // StatCard shows a cut-off delta's text in a tooltip, which holds no words.
-            expect(container.querySelector('.xh-stat-card__sub-value').textContent).toBe('▴1.2%');
+            expect(container.querySelector('.xh-stat-card__sub-value').textContent).toBe('▴1.20%');
         });
 
         it('draws a trend as a Hoist Sparkline under the value, after the label of the delta', () => {
@@ -182,7 +200,7 @@ describe('generative UI components', () => {
                     {
                         label: 'Revenue',
                         value: 1250000,
-                        format: 'currency',
+                        format: {name: 'number', prefix: '$'},
                         delta: 0.04,
                         deltaFormat: 'percent',
                         deltaLabel: 'vs Q2',
@@ -391,7 +409,7 @@ describe('generative UI components', () => {
                 chatUiRecordCard({
                     title: 'Acme Corp',
                     fields: [
-                        {label: 'Exposure', value: 4200000, format: 'currency', decimals: 0},
+                        {label: 'Exposure', value: 4200000, format: {name: 'number', prefix: '$'}},
                         {label: 'Rating', value: 'A+'},
                         {label: 'Owner', value: ' '}
                     ],

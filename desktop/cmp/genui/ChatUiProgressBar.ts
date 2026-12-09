@@ -1,12 +1,9 @@
 import {progressBar} from '@xh/hoist/cmp/progressbar';
+import type {FormatRef} from '@xh/hoist/format';
 import {has, isEmpty, isFinite, isPlainObject, isString} from 'lodash';
 import type {ReactNode} from 'react';
-import {
-    type ChatUiComponentSpec,
-    CHAT_UI_NUMBER_FORMAT_SCHEMA,
-    fmtChatUiNumber,
-    type ChatUiNumberFormat
-} from '../../../genui';
+import {chatUiFormatSchema, type ChatUiComponentSpec, fmtChatUiValue} from '../../../genui';
+import {isPercentFormat, toValidFormat} from '../../../genui/impl/formatSupport';
 import {CHAT_UI_INTENTS, toHoistIntent} from './impl/ChatUiIntents';
 import type {ChatUiIntent, ChatUiSpecOptions} from './Types';
 
@@ -22,11 +19,12 @@ export interface ChatUiProgressBarSpecProps {
     max?: number;
 
     /**
-     * How the figure over the bar shows the value and `max`, such as `$7,200 of $10,000`. With
-     * `percent`, the figure is the share of `max`, such as `24.9%`. With none, it is the whole
-     * percent of `max`.
+     * How the figure over the bar shows the value and `max`: a Hoist format reference, such as
+     * `{name: 'number', prefix: '$'}` for `$7,200 of $10,000`. With `percent`, or a preset of it,
+     * the figure is the share of `max`, such as `24.90%`. With none, it is the whole percent of
+     * `max`. A large number of the `number` format shows in a compact form, such as `$150M`.
      */
-    format?: ChatUiNumberFormat;
+    format?: FormatRef;
 
     /** Color of the fill - for example `danger` for a limit that is close. Default `primary`. */
     intent?: ChatUiIntent;
@@ -63,12 +61,12 @@ export function chatUiProgressBarSpec(
                     type: 'number',
                     description: 'Value of a full bar. Default 100, or 1 with "percent".'
                 },
-                format: {
-                    ...CHAT_UI_NUMBER_FORMAT_SCHEMA,
+                format: chatUiFormatSchema({
+                    type: 'number',
                     description:
                         'Shows the value and max in this format, as "$7,200 of $10,000". ' +
-                        '"percent" shows the share of max. Default the whole percent of max.'
-                },
+                        'percent shows the share of max. Default the whole percent of max.'
+                }),
                 intent: {
                     enum: CHAT_UI_INTENTS,
                     description: 'Color of the fill. Default "primary".'
@@ -95,7 +93,13 @@ export function chatUiProgressBarSpec(
             });
         },
         result: ({label}) => label,
-        example: {label: 'Budget', value: 7200, max: 10000, format: 'currency', intent: 'warning'}
+        example: {
+            label: 'Budget',
+            value: 7200,
+            max: 10000,
+            format: {name: 'number', prefix: '$', precision: 0},
+            intent: 'warning'
+        }
     };
 }
 
@@ -105,8 +109,6 @@ export function chatUiProgressBarSpec(
 const DESCRIPTION =
     'A progress bar: a label and a value against a maximum. Use it for usage against a limit, ' +
     'or for the progress of a task or a goal. Put several in a stack.';
-
-const FORMATS: ChatUiNumberFormat[] = ['number', 'percent', 'currency', 'none'];
 
 // A bar with no number has no place on its track, and Hoist would draw it empty.
 function isBar(bar: unknown): bar is ChatUiProgressBarSpecProps {
@@ -124,14 +126,15 @@ function isSettled(bar: ChatUiProgressBarSpecProps): boolean {
 
 // A full bar is above zero. A fraction, as the percent format takes it, is full at 1.
 function toMax({max, format}: ChatUiProgressBarSpecProps): number {
-    return isFinite(max) && max > 0 ? max : format === 'percent' ? 1 : 100;
+    return isFinite(max) && max > 0 ? max : isPercentFormat(format) ? 1 : 100;
 }
 
-// The figure over the bar. With no format, null leaves Hoist's default: the value as a whole
+// The figure over the bar. With no valid format, null leaves Hoist's default: the value as a whole
 // percent of `max`. With `percent`, one figure: the share of `max`. A model may write a fraction
 // with no `max`, or a raw value with its `max`, and both read the same.
-function toValueRenderer(format: ChatUiNumberFormat, max: number): (value: number) => ReactNode {
-    if (!FORMATS.includes(format)) return null;
-    const fmt = (it: number) => fmtChatUiNumber(it, format, null, {compact: true, zeroPad: false});
-    return value => (format === 'percent' ? `${fmt(value / max)}` : `${fmt(value)} of ${fmt(max)}`);
+function toValueRenderer(ref: FormatRef, max: number): (value: number) => ReactNode {
+    const format = toValidFormat(ref, 'number', null);
+    if (format == null) return null;
+    const fmt = (it: number) => fmtChatUiValue(it, format, {compact: true, output: 'text'});
+    return value => (isPercentFormat(format) ? fmt(value / max) : `${fmt(value)} of ${fmt(max)}`);
 }

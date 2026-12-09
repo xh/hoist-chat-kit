@@ -66,8 +66,8 @@ describe('built-in form components', () => {
 
             expect(signature('TextInput')).toBe(
                 'TextInput(name: string, label?: string, placeholder?: string, ' +
-                    'rules?: {required?: boolean; email?: boolean; minLength?: number; ' +
-                    'maxLength?: number}, value?: $binding<string>)'
+                    'rules?: {required?: boolean; email?: boolean; minLength?: number(0..100); ' +
+                    'maxLength?: number(1..100)}, value?: $binding<string>)'
             );
             expect(signature('Select')).toMatch(
                 /^Select\(name: string, options: .*, value\?: \$binding<string \| number \| \(string \| number\)\[\]>\)$/
@@ -77,8 +77,8 @@ describe('built-in form components', () => {
             );
             expect(signature('DateInput')).toMatch(/value\?: \$binding<string>\)$/);
             expect(signature('Slider')).toBe(
-                'Slider(name: string, min: number, max: number, label?: string, step?: number, ' +
-                    'format?: "number" | "percent" | "currency" | "none", range?: boolean, ' +
+                'Slider(name: string, min: number(-1e12..1e12), max: number(-1e12..1e12), label?: string, step?: number, ' +
+                    'format?: NumberFormat, range?: boolean, ' +
                     'value?: $binding<number | number[]>)'
             );
             expect(signature('RadioInput')).toBe(
@@ -327,7 +327,13 @@ describe('built-in form components', () => {
                 {
                     top: {
                         component: 'slider',
-                        props: {name: 'share', min: 0, max: 1, step: 0.05, format: 'percent'}
+                        props: {
+                            name: 'share',
+                            min: 0,
+                            max: 1,
+                            step: 0.05,
+                            format: {name: 'percent', precision: 0}
+                        }
                     }
                 },
                 {top: 0.25}
@@ -344,7 +350,12 @@ describe('built-in form components', () => {
                 {
                     top: {
                         component: 'slider',
-                        props: {name: 'size', min: 0, max: 150000000, format: 'currency'}
+                        props: {
+                            name: 'size',
+                            min: 0,
+                            max: 150000000,
+                            format: {name: 'number', prefix: '$'}
+                        }
                     }
                 },
                 {top: 25000000}
@@ -386,6 +397,20 @@ describe('built-in form components', () => {
 
             rerender(view({name: 'level', min: 20, max: 40, value: 30}, false));
             expect(range()).toEqual(['20', '40', '30']);
+        });
+
+        it('shows its values in the default format while its format name still streams', () => {
+            const warn = vi.spyOn(console, 'warn');
+            onTestFinished(() => warn.mockRestore());
+            const {container} = render(
+                streamed('slider')({name: 'size', min: 0, max: 150000000, format: 'pe'}, true)
+            );
+            const labels = [...container.querySelectorAll('.xh-slider__label')].map(
+                it => it.textContent
+            );
+
+            expect(labels.slice(0, 2)).toEqual(['0', '150M']);
+            expect(warn.mock.calls.flat().join(' ')).not.toContain('not found');
         });
 
         describe('a default that streams in before the props that check it', () => {

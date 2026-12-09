@@ -1,9 +1,6 @@
-import {isArray, isEmpty, isEqual} from 'lodash';
+import {isArray, isEmpty, isEqual, isString, omit} from 'lodash';
 import type {ReactElement, ReactNode} from 'react';
-import {type CategoryChartModel, TimeSeriesChartModel} from '@xh/hoist/cmp/chart';
-// Hoist preview APIs, used by design - see D141 in DECISIONS.md.
-import type {CategoryChartSpec} from '@xh/hoist/cmp/chart/impl/CategoryChartSpec';
-import type {TimeSeriesChartSpec} from '@xh/hoist/cmp/chart/impl/TimeSeriesChartSpec';
+import type {BaseStoreChartModel} from '@xh/hoist/cmp/chart';
 import {button} from '@xh/hoist/cmp/button';
 import {errorMessage} from '@xh/hoist/cmp/error';
 import {div} from '@xh/hoist/cmp/layout';
@@ -16,7 +13,9 @@ import {
     type ChatDataColumn,
     type ChatDataFilter,
     type ChatDataFrame,
-    type ChatDataHandle
+    type ChatDataLoadModel,
+    type ChatUiRenderContext,
+    useChatDataLoad
 } from '../../../../genui';
 import {chatUiExpandButton, chatUiFrame, chatUiSkeleton} from '../ChatUiFrame';
 import {chartMenuButton} from './ChatUiChartMenu';
@@ -25,35 +24,65 @@ import {
     filterChartFrame,
     findDateValueProblems,
     findInlineRowsProblem,
-    findSplitOverflowNotes,
+    getSplitNotes,
     inferChartFrame,
     toChartStoreConfig,
     toEpochFrame
 } from './ChatUiChartRows';
+import {
+    type ChatUiChartKind,
+    type ChatUiResolvedChartConfig,
+    getChartConfigSource,
+    resolveChartConfig,
+    withChartConfig
+} from './ChatUiChartConfig';
+import {CHAT_UI_CHART_DEFAULTS} from './ChatUiDefaults';
 import {ChatUiExpandModel} from './ChatUiExpand';
+import type {ChatUiChartConfig, ChatUiValueColors} from '../Types';
+import {planFullGrid} from './ChatUiTableExport';
+import {getMissingDataText} from './ChatUiDataText';
 
 // The card tier shared by the chart components over Hoist's declarative chart models: a compact
 // chart in the message. See `ChatUiExpandedChart` for the expanded tier.
 
-/** A Hoist declarative chart model that the tiers draw. @internal */
-export type ChatUiDeclarativeChartModel = TimeSeriesChartModel | CategoryChartModel;
+/** A Hoist declarative chart model that the tiers draw: any model over Hoist's shared base. @internal */
+export type ChatUiStoreChartModel = BaseStoreChartModel<any, any, any, any>;
 
-/** The definition of a Hoist declarative chart. @internal */
-export type ChatUiDeclarativeChartSpec = TimeSeriesChartSpec | CategoryChartSpec;
+/** The definition that a chart model of kind `M` takes. @internal */
+export type ChatUiChartSpecOf<M extends ChatUiStoreChartModel> =
+    M extends BaseStoreChartModel<any, any, infer Spec, any> ? Spec : never;
 
 /** The props a chart card takes beside the chart's own definition. @internal */
 export interface ChatUiChartCardProps extends HoistProps {
     title?: string;
     filter?: ChatDataFilter[];
 
-    /** Rows passed inline. Takes the place of `dataHandle`. */
+    /** Rows passed inline. Takes the place of `load`. */
     rows?: PlainObject[];
 
-    /** The data of a chart by reference, from the catalog's `context.data`. */
-    dataHandle?: ChatDataHandle;
+    /** The load of a chart by reference - see `useChartCardLoad()`. */
+    load?: ChatDataLoadModel;
 
-    /** The registry that holds the artifact of `dataHandle`, for the expanded chart. */
+    /** The registry that holds the artifact of `load`, for the expanded chart. */
     registry?: ChatArtifactRegistry;
+
+    /** Most rows the chart loads - `ChatUiChart.defaults.maxRows` - for the expanded chart. */
+    maxRows?: number;
+
+    /** Colors by value, for the card and the expanded chart. Default `ChatUiChart.defaults.valueColors`. */
+    valueColors?: ChatUiValueColors;
+
+    /**
+     * Most series one split series draws, for the card and the expanded chart. Default
+     * `ChatUiChart.defaults.splitLimit`.
+     */
+    splitLimit?: number;
+
+    /**
+     * Config for the chart's Hoist model, for the card and the expanded chart. Default the
+     * app-wide config for the chart's kind, such as `ChatUiChart.defaults.timeSeriesChartConfig`.
+     */
+    chartConfig?: ChatUiChartConfig<PlainObject>;
 
     /** True while the props stream - the card shows a placeholder until they are complete. */
     isPartial?: boolean;
@@ -77,8 +106,12 @@ export interface ChatUiChartCardProps extends HoistProps {
 /** Props of a chart card that are not the chart's definition. @internal */
 export const CHART_CARD_PROPS = [
     'rows',
-    'dataHandle',
+    'load',
     'registry',
+    'maxRows',
+    'valueColors',
+    'splitLimit',
+    'chartConfig',
     'isPartial',
     'isLoading',
     'height',
@@ -92,7 +125,7 @@ export interface ChatUiChartSource {
         | 'waiting'
         | 'loading'
         | 'missing'
-        | 'tooLarge'
+        | 'refused'
         | 'failed'
         | 'empty'
         | 'invalid'
@@ -109,7 +142,7 @@ export interface ChatUiChartSource {
  * @internal
  */
 export abstract class ChatUiChartCardModel<
-    M extends ChatUiDeclarativeChartModel
+    M extends ChatUiStoreChartModel
 > extends ChatUiExpandModel {
     /** The chart's model - null until the props are complete and the rows are at hand. */
     @managed @observableRef accessor chartModel: M = null;
@@ -118,14 +151,52 @@ export abstract class ChatUiChartCardModel<
         return this.componentProps as ChatUiChartCardProps;
     }
 
+    /** The colors by value the chart applies: the card's, else the app's default. */
+    get valueColors(): ChatUiValueColors {
+        return this.props.valueColors ?? CHAT_UI_CHART_DEFAULTS.valueColors;
+    }
+
+    /** Most series one split series draws: the card's, else the app's default. */
+    get splitLimit(): number {
+        return this.props.splitLimit ?? CHAT_UI_CHART_DEFAULTS.splitLimit;
+    }
+
+    /** The kind of chart, for the app's config. */
+    protected abstract get chartKind(): ChatUiChartKind;
+
+    /** The props the user changes, such as a range. The app's config never sees them. */
+    protected get stateProps(): string[] {
+        return [];
+    }
+
+    /**
+     * The app's config for the card's chart model: the card's own, else the app-wide default for
+     * its kind. Resolved again only when it or the props it sees change, so that a config function
+     * that returns new functions does not rebuild the chart.
+     */
+    @computed
+    get chartConfig(): ChatUiResolvedChartConfig {
+        const source = getChartConfigSource(this.chartKind, this.props.chartConfig),
+            props = omit(this.props, [...CHART_CARD_PROPS, ...this.stateProps]),
+            cached = this.configCache;
+        if (cached?.source === source && isEqual(cached.props, props)) return cached.value;
+        const value = resolveChartConfig(this.chartKind, source, 'card', props);
+        this.configCache = {source, props, value};
+        return value;
+    }
+
+    // The last config resolved, with what it was resolved from.
+    private configCache: {source: unknown; props: PlainObject; value: ChatUiResolvedChartConfig} =
+        null;
+
     /** How the chart reads rows passed inline: the fields it reads, and how to read each. */
     protected abstract getFrameFields(): ChatUiChartFrameFields;
 
     /** Problems with the props that show only against the columns of the data. */
     protected abstract findDataProblems(columns: ChatDataColumn[]): string[];
 
-    /** The chart's definition from the props. */
-    protected abstract toSpec(): ChatUiDeclarativeChartSpec;
+    /** The chart's definition from the props, with formats from the rows it draws. */
+    protected abstract toSpec(frame: ChatDataFrame): ChatUiChartSpecOf<M>;
 
     /** A new chart model. */
     protected abstract createChartModel(config: PlainObject): M;
@@ -144,19 +215,28 @@ export abstract class ChatUiChartCardModel<
     }
 
     /** The definition with any state of the props, for a chart made or updated with it. */
-    protected withState(spec: ChatUiDeclarativeChartSpec): ChatUiDeclarativeChartSpec {
+    protected withState(spec: ChatUiChartSpecOf<M>): ChatUiChartSpecOf<M> {
         return spec;
+    }
+
+    /** The kit's own choices for the card's chart, under the app's config and the props. */
+    protected getKitDefaults(): PlainObject {
+        return {};
+    }
+
+    /** A definition from the props, with the app's config and the kit's choices under it. */
+    protected withConfig(spec: ChatUiChartSpecOf<M>): ChatUiChartSpecOf<M> {
+        return withChartConfig(spec, this.chartConfig, this.getKitDefaults());
     }
 
     @computed
     get source(): ChatUiChartSource {
-        const {rows, dataHandle, isPartial, isLoading} = this.props;
+        const {rows, load, isPartial, isLoading} = this.props;
         if (isPartial) return {state: 'building', frame: null, error: null};
-        if (dataHandle) {
-            const {state, frame, error} = dataHandle;
-            return state === 'ready'
-                ? this.checkFrame(toEpochFrame(frame))
-                : {state, frame: null, error};
+        if (load) {
+            const {state, frame, error} = load;
+            if (state === 'ready') return this.checkFrame(toEpochFrame(frame));
+            return {state, frame: null, error: state === 'refused' ? load.refusal : error};
         }
         // Placeholder rows, such as the defaults of a Query that has no result yet.
         if (isLoading) return {state: 'loading', frame: null, error: null};
@@ -174,10 +254,11 @@ export abstract class ChatUiChartCardModel<
 
     /** The definition and the rows to draw. */
     @computed
-    get chartInput(): {spec: ChatUiDeclarativeChartSpec; frame: ChatDataFrame} {
+    get chartInput(): {spec: ChatUiChartSpecOf<M>; frame: ChatDataFrame} {
         const {state, frame} = this.source;
         if (state !== 'ready') return null;
-        return {spec: this.toSpec(), frame: filterChartFrame(frame, this.props)};
+        const filtered = filterChartFrame(frame, this.props);
+        return {spec: this.withConfig(this.toSpec(filtered)), frame: filtered};
     }
 
     /**
@@ -186,10 +267,7 @@ export abstract class ChatUiChartCardModel<
      */
     @computed
     get notes(): string[] {
-        const {chartInput} = this;
-        return chartInput
-            ? findSplitOverflowNotes(chartInput.frame, (this.props as PlainObject).series)
-            : [];
+        return getSplitNotes(this.chartModel);
     }
 
     get seriesCount(): number {
@@ -218,8 +296,15 @@ export abstract class ChatUiChartCardModel<
 
     /** Load the rows again, after they failed. */
     retry() {
-        const {dataHandle} = this.props;
-        dataHandle?.loadRangeAsync(0, dataHandle.artifact?.totalRows ?? 0).catch(() => null);
+        this.props.load?.retry();
+    }
+
+    /** True if the rows can open as a table: inline, or a result the full grid can show. */
+    get canShowTable(): boolean {
+        const {load, registry} = this.props;
+        if (!load) return true;
+        const artifactId = load.artifact?.id;
+        return !!artifactId && planFullGrid(registry, artifactId, {})?.type !== 'refused';
     }
 
     //------------------
@@ -241,9 +326,12 @@ export abstract class ChatUiChartCardModel<
      * for the rows passed inline.
      */
     protected getTarget(): {artifactId: string; registry: ChatArtifactRegistry} {
-        const {dataHandle, registry} = this.props,
+        const {load, registry} = this.props,
             {frame} = this.source;
-        if (dataHandle) return registry ? {artifactId: dataHandle.artifactId, registry} : null;
+        if (load) {
+            const artifactId = load.artifact?.id;
+            return registry && artifactId ? {artifactId, registry} : null;
+        }
         if (!frame) return null;
         if (this.inlineRegistry?.frame !== frame) {
             this.inlineRegistry = {
@@ -293,7 +381,7 @@ export abstract class ChatUiChartCardModel<
     // Update the chart in place where its columns are the same, as when a Query reads new rows,
     // so that the chart does not blink. Otherwise make it again.
     @action
-    private updateChartModel(input: {spec: ChatUiDeclarativeChartSpec; frame: ChatDataFrame}) {
+    private updateChartModel(input: {spec: ChatUiChartSpecOf<M>; frame: ChatDataFrame}) {
         const {chartModel} = this;
         if (!input) {
             XH.safeDestroy(chartModel);
@@ -309,19 +397,18 @@ export abstract class ChatUiChartCardModel<
             );
 
         if (chartModel && isEqual(this.storeFields, storeConfig.fields)) {
-            // Each kind of chart model takes the definition of its kind.
-            if (chartModel instanceof TimeSeriesChartModel) {
-                chartModel.setSpec(spec as TimeSeriesChartSpec);
-            } else {
-                chartModel.setSpec(spec as CategoryChartSpec);
-            }
+            chartModel.setSpec(spec);
             chartModel.store.loadData(data);
             return;
         }
 
         XH.safeDestroy(chartModel);
         this.storeFields = storeConfig.fields;
-        this.chartModel = this.createChartModel({...spec, store: {...storeConfig, data}});
+        this.chartModel = this.createChartModel({
+            ...this.chartConfig.build,
+            ...spec,
+            store: {...storeConfig, data}
+        });
     }
 }
 
@@ -349,7 +436,7 @@ export interface ChatUiChartCardFrameConfig {
  * @internal
  */
 export function chartCardFrame(
-    impl: ChatUiChartCardModel<ChatUiDeclarativeChartModel>,
+    impl: ChatUiChartCardModel<ChatUiStoreChartModel>,
     config: ChatUiChartCardFrameConfig
 ): ReactNode {
     const {title, height, icon, noun, meta, ariaLabel, renderChart, onExpand} = config,
@@ -377,7 +464,7 @@ export function chartCardFrame(
         });
     }
 
-    if (state === 'empty' || state === 'tooLarge' || state === 'invalid') {
+    if (state === 'empty' || state === 'refused' || state === 'invalid') {
         return chatUiFrame({title, icon, children: body(nothingToChart(impl, state, error))});
     }
 
@@ -395,7 +482,7 @@ export function chartCardFrame(
                         title: 'Chart unavailable',
                         message:
                             state === 'missing'
-                                ? 'The data for this chart is no longer available.'
+                                ? getMissingDataText('chart')
                                 : "The chart's rows could not be loaded.",
                         actionFn: canRetry ? () => impl.retry() : null,
                         actionButtonProps: canRetry ? {text: 'Retry', icon: Icon.refresh()} : null
@@ -447,6 +534,26 @@ export function chartCardFrame(
     });
 }
 
+/**
+ * The load of a chart card's rows by reference, in its spec's `render`: only the columns it
+ * plots, through the filter of its props. Null for rows passed inline. A hook, so call it on
+ * every render.
+ * @internal
+ */
+export function useChartCardLoad(
+    context: ChatUiRenderContext,
+    data: unknown,
+    filter: ChatDataFilter[],
+    fields: string[]
+): ChatDataLoadModel {
+    // The load leaves out fields the result lacks, so that the card can name them.
+    const load = useChatDataLoad(context, 'data', {
+        view: isEmpty(filter) ? {} : {filter},
+        columns: isEmpty(fields) ? undefined : fields
+    });
+    return isString(data) ? load : null;
+}
+
 /** The label of a chart for screen readers: `<title>: <noun> of <n> series`. @internal */
 export function getChartAriaLabel(title: string, noun: string, seriesCount: number): string {
     const series = seriesCount === 1 ? '1 series' : `${seriesCount} series`;
@@ -460,23 +567,22 @@ export function getChartAriaLabel(title: string, noun: string, seriesCount: numb
 //------------------
 const INLINE_ID = 'xh-inline-chart';
 
-// Nothing to chart: say why, and offer the table where there are rows.
+// Nothing to chart: say why, and offer the table where there are rows it can show.
 function nothingToChart(
-    impl: ChatUiChartCardModel<ChatUiDeclarativeChartModel>,
-    state: 'empty' | 'tooLarge' | 'invalid',
+    impl: ChatUiChartCardModel<ChatUiStoreChartModel>,
+    state: 'empty' | 'refused' | 'invalid',
     error: unknown
 ): ReactNode {
-    const {dataHandle} = impl.props,
-        hasRows =
-            state === 'tooLarge' || (state === 'invalid' && !isEmpty(impl.source.frame?.rows)),
+    const hasRows =
+            state === 'refused' || (state === 'invalid' && !isEmpty(impl.source.frame?.rows)),
         titles = {
             empty: 'No rows to chart',
-            tooLarge: 'Too many rows to chart here',
+            refused: 'Chart unavailable',
             invalid: 'Nothing to chart'
         },
         detail =
-            state === 'tooLarge'
-                ? `The result has ${dataHandle?.totalRows} rows.`
+            state === 'refused' && isString(error)
+                ? error
                 : state === 'invalid' && isArray(error)
                   ? error.map((it, idx) => div({key: idx, children: it}))
                   : null;
@@ -488,7 +594,7 @@ function nothingToChart(
             Icon.chartLine({className: 'xh-chat-ui-chart__empty-icon'}),
             div({className: 'xh-chat-ui-center__title', children: titles[state]}),
             ...(isArray(detail) ? detail : [detail]),
-            hasRows && (impl.props.registry || !dataHandle)
+            hasRows && impl.canShowTable && (impl.props.registry || !impl.props.load)
                 ? button({
                       icon: Icon.grid(),
                       text: 'Show as Table',

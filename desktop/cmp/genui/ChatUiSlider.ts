@@ -1,11 +1,7 @@
 import {slider} from '@xh/hoist/desktop/cmp/input';
+import type {FormatRef} from '@xh/hoist/format';
 import {clamp, isArray, isFinite} from 'lodash';
-import {
-    type ChatUiComponentSpec,
-    CHAT_UI_NUMBER_FORMAT_SCHEMA,
-    fmtChatUiNumber,
-    type ChatUiNumberFormat
-} from '../../../genui';
+import {chatUiFormatSchema, type ChatUiComponentSpec, fmtChatUiValue} from '../../../genui';
 import type {ChatUiInputSpecProps} from './ChatUiInput';
 import {chatUiField} from './impl/ChatUiField';
 import {LABEL_SCHEMA, NAME_SCHEMA} from './impl/ChatUiInputSupport';
@@ -25,8 +21,8 @@ export interface ChatUiSliderSpecProps extends Omit<
     /** Increment between values. Default 1, or less for a range of 1 or under. */
     step?: number;
 
-    /** How the slider shows its values. Default `number`. */
-    format?: ChatUiNumberFormat;
+    /** How the slider shows its values: a Hoist format reference. Default `number`. */
+    format?: FormatRef;
 
     /** True for two handles. The value is then a list of the low and the high value. */
     range?: boolean;
@@ -66,10 +62,10 @@ export function chatUiSliderSpec(
                     type: 'number',
                     description: 'Increment between values. Default 1, or less for a range of 1.'
                 },
-                format: {
-                    ...CHAT_UI_NUMBER_FORMAT_SCHEMA,
-                    description: 'How to display the values. "percent" takes a fraction.'
-                },
+                format: chatUiFormatSchema({
+                    type: 'number',
+                    description: 'Format of the values. percent takes a fraction.'
+                }),
                 range: {
                     type: 'boolean',
                     description: 'True for two handles. The value is then [low, high].'
@@ -115,8 +111,7 @@ export function chatUiSliderSpec(
                     // A label at each end only. Hoist draws one per label step.
                     labelStepSize: max - min,
                     // Compact, as $150M, so that a label of a wide range fits the slider.
-                    labelRenderer: it =>
-                        fmtChatUiNumber(it, format, null, {compact: true, zeroPad: false})
+                    labelRenderer: it => fmtChatUiValue(it, format, {compact: true})
                 })
             });
         },

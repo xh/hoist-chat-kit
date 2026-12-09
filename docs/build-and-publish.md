@@ -51,8 +51,9 @@ once the branch merges, with `npm dist-tag rm @xh/hoist-chat-kit beta`.
 Publishing authenticates with npm through OIDC trusted publishing, with no stored npm token.
 npm attaches a provenance attestation to each published tarball.
 
-After it publishes, the job polls npm until the dist-tag resolves to the new version. npm can take
-10 minutes or more to make a version available, so a green run means apps can install it. For the
+After it publishes, the job polls npm until the dist-tag resolves to the new version and its
+tarball downloads. npm can list a version before it serves the tarball, and it can take 10 minutes
+or more to make a version available. A green run means apps can install it. For the
 `next` dist-tag, the job then triggers a Toolbox snapshot build, which installs the new kit. If npm
 has not caught up within 30 minutes, the job warns and skips the trigger, but it does not fail.
 
@@ -75,6 +76,8 @@ and runs lint, type check, tests and the package check. Then it:
 4. Creates a GitHub Release. Its notes lead with the version's `CHANGELOG.md` entry, followed by
    GitHub's auto-generated notes. A hotfix is marked as not the latest release, so it does not
    supplant the most recent mainline release.
+5. Polls npm until the release resolves and its tarball downloads. A release is not done until an
+   app can install it. After 30 minutes, the run warns but does not fail.
 
 The tag points at a commit whose `package.json` still reads `-SNAPSHOT`. The workflow does not
 commit the version back, which avoids paired set-and-reset commits on every release. The
@@ -95,6 +98,9 @@ leaves it there, and 2.0.0 moves it to `3.0.0-SNAPSHOT`.
 1. Make sure `develop` is green in CI and holds everything the release needs.
 2. Pick the version. A release with breaking changes is the major version that `develop` holds.
    Any other release is the next minor or patch from the latest `v*` tag, such as `1.1.0`.
+   If the `@xh/hoist` peer still names a snapshot, as `^93.0.0-SNAPSHOT` would, release that
+   Hoist version first, then set the peer to `^93.0.0`. The peer is capped at one Hoist major. A
+   later release widens it, as `^93.0.0 || ^94.0.0`, once the kit works on the new major.
 3. On `develop`, run `pnpm changelog release <version>`, as in `pnpm changelog release 1.1.0`. It
    assembles the fragments in `changelog.d/` into a new `## 1.1.0 - <today>` block in
    `CHANGELOG.md`. Review and curate the block. For a major release, also set the `Released` date
@@ -131,7 +137,10 @@ A hotfix patches a release that is no longer the latest.
 A hotfix branch cut from v3.0.0 or an earlier tag has no `changelog.d/`. Edit `CHANGELOG.md` there
 directly, as before.
 
-A patch to the latest release is an ordinary release, cut from `main`.
+A patch to the latest release is an ordinary release, cut from `main`. Deploy Release refuses it
+as a hotfix. When `develop` already holds work for the next major, make the fix on a branch from
+the release tag, fast-forward `main` to it, and release from `main`. Then merge `main` into
+`develop`, so `main` can still fast-forward to `develop` at the next release.
 
 ## Dependabot (`dependabot.yml`)
 

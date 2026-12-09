@@ -1,4 +1,6 @@
+import {fragment} from '@xh/hoist/cmp/layout';
 import {initTestAppAsync} from '@xh/hoist/test-support';
+import {renderToStaticMarkup} from 'react-dom/server';
 import {beforeAll, describe, expect, it, onTestFinished, vi} from 'vitest';
 import {type ChatArtifact, ChatUiCatalog, type ChatUiComponentSpec} from '../genui';
 import {type ChatEvent, ScriptedChatTransport, textEvents, toolCallEvents} from '../transport';
@@ -55,6 +57,47 @@ describe('ChatModel catalog', () => {
             expect(model.getToolSpec('show_note').execute).toBeUndefined();
             expect(transport.requests[0].tools).toEqual([]);
         });
+
+        it.each<ChatModelConfig['historyMode']>(['client', 'server'])(
+            'sends no tool of a component hidden from the model, and renders its stored calls, in %s mode',
+            async historyMode => {
+                const catalog = createCatalog({
+                        components: [NOTE, {...NOTE, name: 'oldNote', sendToModel: false}]
+                    }),
+                    stored = {
+                        type: 'toolCall' as const,
+                        id: 'c1',
+                        toolName: 'show_oldNote',
+                        state: 'output-available' as const,
+                        inputText: '{"text":"Kept."}',
+                        input: {text: 'Kept.'},
+                        output: 'Rendered oldNote for the user.',
+                        errorText: null
+                    },
+                    {model, transport} = createModel({
+                        catalog,
+                        historyMode,
+                        initialMessages: [
+                            {role: 'user', content: 'Hi'},
+                            {role: 'assistant', parts: [stored]}
+                        ],
+                        responses: [textEvents('Hi.')]
+                    });
+
+                await model.sendAsync('Again');
+
+                const sent = transport.requests[0].tools.map(it => it.name);
+                expect(sent).toEqual(historyMode === 'client' ? ['show_note'] : []);
+                const message = model.messages[1],
+                    rendered = model
+                        .getToolSpec('show_oldNote')
+                        .renderer(message.parts[0] as typeof stored, {
+                            chatModel: model,
+                            messageId: message.id
+                        });
+                expect(renderToStaticMarkup(fragment({children: rendered}))).toBe('Kept.');
+            }
+        );
 
         it('adds a catalog tool the app also listed only once', () => {
             const catalog = createCatalog(),
@@ -190,7 +233,7 @@ describe('ChatModel catalog', () => {
 
         it('loads rows through the configured data source', async () => {
             const loadAsync = vi.fn(async ({offset, limit}) => ({
-                    columns: [],
+                    columns: [{name: 'n', type: 'number' as const}],
                     rows: Array.from({length: limit}, (_, idx) => ({n: offset + idx})),
                     totalRows: 50
                 })),
@@ -201,7 +244,14 @@ describe('ChatModel catalog', () => {
                     ]
                 });
 
-            const frame = await model.artifacts.loadRangeAsync('big', 10, 2);
+            const lease = model.artifacts.lease({
+                artifactId: 'big',
+                columns: ['n'],
+                offset: 10,
+                limit: 2
+            });
+            onTestFinished(() => lease.destroy());
+            const frame = await lease.whenReadyAsync();
 
             expect(frame.rows.map(it => it.n)).toEqual([10, 11]);
             expect(loadAsync).toHaveBeenCalledExactlyOnceWith(

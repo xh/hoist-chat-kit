@@ -9,49 +9,36 @@ import {
     isPlainObject,
     isString,
     keyBy,
-    omit,
     omitBy,
     pick,
     uniq,
     without
 } from 'lodash';
+import type {ChartColor, ChartSplitCounts} from '@xh/hoist/cmp/chart';
 import type {PlainObject} from '@xh/hoist/core';
+import {Highcharts} from '@xh/hoist/kit/highcharts';
+import {throwIf} from '@xh/hoist/utils/js';
 import type {StoreConfig} from '@xh/hoist/data';
-import type {FormatRef} from '@xh/hoist/format';
 import {LocalDate} from '@xh/hoist/utils/datetime';
+import {CHAT_UI_CHART_DEFAULTS} from './ChatUiDefaults';
 import {
     applyDataView,
     CHAT_DATA_ROW_ID,
-    CHAT_DATA_VIEW_PROPERTIES,
     type ChatDataColumn,
     type ChatDataColumnType,
     type ChatDataFilter,
     type ChatDataFrame,
-    type ChatDataUnits,
-    findDataViewProblems,
-    CHAT_UI_DECIMALS_SCHEMA,
-    toFormatRef
+    chatUiFormatSchema,
+    findDataViewProblems
 } from '../../../../genui';
+import type {ChatUiValueColors} from '../Types';
+import type {FormatRef} from '@xh/hoist/format';
+import {toValidFormat} from '../../../../genui/impl/formatSupport';
 import {toTimestamp} from './ChatUiChartData';
 
 // Rows, schemas and formats shared by the chart components over Hoist's declarative chart models:
 // `timeSeriesChart` and `categoryChart`. Each takes an artifact id or rows inline, series in the
-// same shorthand, value axes in the kit's number formats, and a filter.
-
-/**
- * How a value axis of a chart shows its values: the kit's number formats, without `none`.
- * `percent` takes fractions. `units` scales the others.
- */
-export type ChatUiChartAxisFormat = 'number' | 'percent' | 'currency';
-
-/** What a value axis of a chart sets for its format, as written by the model. */
-export interface ChatUiChartAxisFormatProps {
-    /** Default `number`, with any `units`. */
-    format?: ChatUiChartAxisFormat;
-    decimals?: number;
-    /** The unit of this axis, in place of the chart's `units`. Not used by a `percent` axis. */
-    units?: ChatDataUnits;
-}
+// same shorthand, value axes and series with Hoist format references, and a filter.
 
 //------------------
 // Schemas
@@ -76,21 +63,35 @@ export const CHART_ID_SCHEMA = {type: 'string', minLength: 1, maxLength: 40, pat
         'A numeric column, or {field, ...}. splitBy makes a series per value of a column. ' +
         'colorBy "sign" colors values by sign, as for P&L. Colors: positive, negative, neutral, ' +
         'series1 to series10.',
-    /**
-     * The format keys of a value axis, after its `id`, `pane` and `side`. The `units` of an axis
-     * take the place of the chart's.
-     * @internal
-     */
-    CHART_AXIS_FORMAT_PROPERTIES = {
-        title: CHART_LABEL_SCHEMA,
-        format: {
-            enum: ['number', 'percent', 'currency'],
-            description: '"percent" takes fractions: 0.05 shows as 5%.'
+    /** @internal */
+    CHART_LEGEND_SCHEMA = {
+        type: 'object',
+        additionalProperties: false,
+        description: 'Default shown for two or more series, at the bottom. A position shows it.',
+        properties: {
+            enabled: {type: 'boolean'},
+            position: {enum: ['top', 'bottom', 'left', 'right']}
+        }
+    },
+    /** @internal */
+    CHART_TOOLTIP_SCHEMA = {
+        type: 'object',
+        additionalProperties: false,
+        description: '"shared" (default) shows every series at the point, "single" one.',
+        properties: {enabled: {type: 'boolean'}, mode: {enum: ['shared', 'single']}}
+    },
+    /** The keys a series takes in every chart, for how it shows. @internal */
+    CHART_SERIES_DISPLAY_PROPERTIES = {
+        id: {
+            ...CHART_ID_SCHEMA,
+            description: 'Unique id, for linkedTo. Default the field.'
         },
-        decimals: omit(CHAT_UI_DECIMALS_SCHEMA, 'description'),
-        units: omit(CHAT_DATA_VIEW_PROPERTIES.units, 'description'),
-        min: {type: 'number'},
-        max: {type: 'number'}
+        lineWidth: {type: 'number', minimum: 0, maximum: 10},
+        hidden: {type: 'boolean', description: 'True to hide it until the user shows it.'},
+        linkedTo: {
+            ...CHART_ID_SCHEMA,
+            description: 'Id of a series to show and hide with, with no legend item of its own.'
+        }
     },
     /** @internal */
     CHART_VALUE_LINES_SCHEMA = {
@@ -109,12 +110,40 @@ export const CHART_ID_SCHEMA = {type: 'string', minLength: 1, maxLength: 40, pat
                 dashStyle: CHART_DASH_SCHEMA
             }
         }
-    },
-    /** @internal */
-    CHART_UNITS_SCHEMA = {
-        ...CHAT_DATA_VIEW_PROPERTIES.units,
-        description: 'Scales each value axis that is not "percent" and sets no units of its own.'
     };
+
+/**
+ * The format of a series, for its values in tooltips. It takes the format names registered when
+ * this runs.
+ * @internal
+ */
+export function chartSeriesFormatSchema(): PlainObject {
+    return chatUiFormatSchema({
+        type: 'number',
+        description:
+            'Number format of the values in tooltips. Default the format of the axis, else of ' +
+            'the column.'
+    });
+}
+
+/**
+ * The keys of a value axis after its `id`, `pane` and `side`: its title, its format and its
+ * range. The format takes the format names registered when this runs.
+ * @internal
+ */
+export function chartAxisProperties(): PlainObject {
+    return {
+        title: CHART_LABEL_SCHEMA,
+        format: chatUiFormatSchema({
+            type: 'number',
+            description:
+                'Number format of the axis and its series: a name, or {name, ...options}. ' +
+                'thousands, millions and billions scale the values. percent takes fractions.'
+        }),
+        min: {type: 'number'},
+        max: {type: 'number'}
+    };
+}
 
 /**
  * The schema of a `data` prop: an artifact id, or rows. It names no cap, as the cap depends on how
@@ -375,62 +404,71 @@ export function getChartFrameFields(
 }
 
 /**
- * Most series one split series of a chart draws: one per value of its `splitBy`, in order of
- * first appearance. The kit sets it as each split series' `splitLimit`.
- * @internal
- */
-export const CHART_SPLIT_LIMIT = 20;
-
-/**
  * Problems with rows that would draw a chart that looks right and is wrong: a key, such as a
  * category or a time, that two rows of one series hold, each with a value. Hoist keeps one point
  * per category, the last, and draws repeated times as a jagged line. So rows that hold one value
  * per sector and fund, charted by sector, would show one fund's value as the sector's. A split
  * series is checked per split value. Reads the rows that pass the filter.
+ *
+ * Hoist keys a category on its label. With `labelKey`, two dates that show the same label, as a
+ * date format without the year would, are the same category too.
  * @internal
  */
 export function findRepeatedKeyProblems(
     frame: ChatDataFrame,
     keyField: string,
     series: unknown[],
-    noun: 'category' | 'time'
+    noun: 'category' | 'time',
+    labelKey: (key: unknown) => string = null
 ): string[] {
     const keyType = find(frame.columns, {name: keyField})?.type;
     return toSeriesShapes(series).flatMap(({field, splitBy, idx}) => {
-        const seen = new Set<string>();
+        // The first key of each id, by id.
+        const seen = new Map<string, unknown>();
         for (const row of frame.rows) {
             const key = row[keyField];
             if (!isFinite(row[field]) || key == null || key === '') continue;
             const split = splitBy ? toLabel(row[splitBy]) : '',
-                id = `${split}|${key}`;
+                id = `${split}|${labelKey ? labelKey(key) : key}`;
             if (!seen.has(id)) {
-                seen.add(id);
+                seen.set(id, key);
                 continue;
             }
-            const label = formatKey(key, keyType),
-                where = splitBy ? ` for ${splitBy} '${split}'` : '',
-                fix = splitBy ? 'aggregate them first' : 'aggregate them first, or set splitBy';
-            return [`series[${idx}]: rows repeat ${noun} '${label}'${where} - ${fix}`];
+            const first = seen.get(id),
+                where = splitBy ? ` for ${splitBy} '${split}'` : '';
+            // Keys that differ but print the same, such as 2024 and '2024', are repeats.
+            if (labelKey && first !== key) {
+                return [
+                    `series[${idx}]: dates '${formatKey(first, keyType)}' and ` +
+                        `'${formatKey(key, keyType)}' both show as ${noun} '${labelKey(key)}'` +
+                        `${where} - use a ${noun}Format that keeps them apart`
+                ];
+            }
+            const fix = splitBy ? 'aggregate them first' : 'aggregate them first, or set splitBy';
+            return [
+                `series[${idx}]: rows repeat ${noun} '${formatKey(key, keyType)}'${where} - ${fix}`
+            ];
         }
         return [];
     });
 }
 
 /**
- * Notes on split series with more values than {@link CHART_SPLIT_LIMIT}, whose other values the
- * chart does not draw, as in `fund has 25 values - showing the first 20`. Reads the rows that
- * pass the filter, with a value in the series' field.
+ * Notes on split series that the chart draws in part, as in `fund has 25 values - showing the
+ * first 20`, from the counts the Hoist chart model keeps. Empty with no model.
  * @internal
  */
-export function findSplitOverflowNotes(frame: ChatDataFrame, series: unknown[]): string[] {
-    const notes = toSeriesShapes(series)
-        .filter(it => it.splitBy)
-        .map(({field, splitBy}) => {
-            const count = new Set(
-                frame.rows.filter(row => isFinite(row[field])).map(row => toLabel(row[splitBy]))
-            ).size;
-            return count > CHART_SPLIT_LIMIT
-                ? `${splitBy} has ${count} values - showing the first ${CHART_SPLIT_LIMIT}`
+export function getSplitNotes(model: {
+    series: {id?: string; splitBy?: string}[];
+    splitCounts: Record<string, ChartSplitCounts>;
+}): string[] {
+    if (!model) return [];
+    const {splitCounts} = model,
+        notes = model.series.map(({id, splitBy}) => {
+            const counts = splitBy ? splitCounts[id] : null;
+            return counts && counts.valueCount > counts.seriesCount
+                ? `${splitBy} has ${counts.valueCount} values - showing the first ` +
+                      `${counts.seriesCount}`
                 : null;
         });
     return uniq(compact(notes));
@@ -484,12 +522,25 @@ export function toCheckFields(columns: ChatDataColumn[]): {name: string; type: s
     return columns.map(it => ({name: it.name, type: HOIST_TYPES[it.type] ?? 'auto'}));
 }
 
+/**
+ * The legend as the model wrote it, for Hoist. A legend with a `position` and no `enabled` shows,
+ * as the model placed it to see it. Hoist would show a legend only for two or more series. The
+ * app's config takes no such rule, so an app-wide position leaves a chart of one series as it is.
+ * @internal
+ */
+export function toModelLegend(legend: unknown): PlainObject {
+    if (!isPlainObject(legend)) return null;
+    const ret = legend as PlainObject;
+    return ret.position != null && ret.enabled === undefined ? {...ret, enabled: true} : ret;
+}
+
 //------------------
 // Series and formats
 //------------------
 /**
  * The series of the props as Hoist series specs, with the given keys. A column name is a series
- * of that column. Each series gets an id from its field, and its `splitBy` if any, made unique.
+ * of that column. Each series takes its own `id`, else an id from its field and its `splitBy` if
+ * any, made unique.
  * @internal
  */
 export function toChartSeriesSpecs<T>(series: unknown[], keys: string[]): T[] {
@@ -497,41 +548,114 @@ export function toChartSeriesSpecs<T>(series: unknown[], keys: string[]): T[] {
     return (isArray(series) ? series : []).flatMap(it => {
         const spec = (isString(it) ? {field: it} : it) as PlainObject;
         if (!isPlainObject(spec) || !isString(spec.field)) return [];
-        const base = (spec.splitBy ? `${spec.field}-${spec.splitBy}` : spec.field).replace(
-            /\|/g,
-            '-'
-        );
+        const own = isString(spec.id) && spec.id ? spec.id : null,
+            base = (own ?? (spec.splitBy ? `${spec.field}-${spec.splitBy}` : spec.field)).replace(
+                /\|/g,
+                '-'
+            );
         let id = base;
         for (let n = 2; used.has(id); n++) id = `${base}-${n}`;
         used.add(id);
         return [
             {
                 id,
-                ...omitBy(pick(spec, keys), isNil),
-                ...(spec.splitBy ? {splitLimit: CHART_SPLIT_LIMIT} : {})
+                ...omitBy(pick(spec, keys), isNil)
             } as T
         ];
     });
 }
 
-/** True for units that scale values. @internal */
-export function isScaled(units: ChatDataUnits): boolean {
-    return units != null && units !== 'none';
+/**
+ * The series types of `types` that a spec offers the model: those in `allowed`, the app's own
+ * list, if given. Else those that Highcharts can draw, as a bubble or a waterfall needs the
+ * `highcharts-more` module. With no Highcharts installed, as in a build script or a test, every
+ * type, so that a catalog export matches a browser with every module.
+ *
+ * @throws if `allowed` names none of `types` - a mistake in the spec's setup.
+ * @internal
+ */
+export function getOfferedSeriesTypes<T extends string>(
+    types: readonly T[],
+    allowed: readonly string[],
+    specName: string
+): T[] {
+    if (allowed) {
+        const ret = types.filter(it => allowed.includes(it));
+        throwIf(
+            isEmpty(ret),
+            `${specName}: seriesTypes must list at least one of ${types.join(', ')}.`
+        );
+        return ret;
+    }
+    const installed = Highcharts?.seriesTypes;
+    return installed ? types.filter(it => !!installed[it]) : [...types];
 }
 
 /**
- * The format ref of a value axis as the model wrote it: with its own `units`, else the chart's.
- * An axis with `decimals` or units and no `format` is a `number`. Null for none.
+ * The format of a column, if it is valid for the type, else null.
  * @internal
  */
-export function toAxisFormatRef(
-    axis: ChatUiChartAxisFormatProps,
-    chartUnits: ChatDataUnits
+export function getColumnFormat(
+    columns: ChatDataColumn[],
+    field: string,
+    type: 'number' | 'date'
 ): FormatRef {
-    const {decimals} = axis,
-        units = axis.units ?? chartUnits,
-        format = axis.format ?? (decimals != null || isScaled(units) ? 'number' : null);
-    return format ? toFormatRef(format, decimals, units) : null;
+    return toValidFormat(find(columns, {name: field})?.format, type, null);
+}
+
+/**
+ * Series with the format of their column, where neither the series nor its axis sets one. So a
+ * chart shows the formats that a table of the same result shows, and the model's own format wins.
+ * @internal
+ */
+export function withColumnFormats<S extends {field?: string; format?: unknown}>(
+    series: S[],
+    columns: ChatDataColumn[],
+    getAxisFormat: (series: S) => unknown
+): S[] {
+    if (!isArray(series)) return series;
+    return series.map(it => {
+        if (it.format != null || getAxisFormat(it) != null) return it;
+        const format = getColumnFormat(columns, it.field, 'number');
+        return format ? {...it, format} : it;
+    });
+}
+
+/**
+ * Series with the app's split settings. Each split series takes `splitLimit`, default
+ * `ChatUiChart.defaults.splitLimit`. A series split by a column of `valueColors` takes that
+ * column's colors as its `splitColors`. A series colored by sign takes none, as Hoist colors it
+ * by sign alone.
+ * @internal
+ */
+export function withSplitSettings<S extends {splitBy?: string; colorBy?: string}>(
+    series: S[],
+    opts: {valueColors?: ChatUiValueColors; splitLimit?: number}
+): S[] {
+    if (!isArray(series)) return series;
+    const {valueColors, splitLimit = CHAT_UI_CHART_DEFAULTS.splitLimit} = opts;
+    return series.map(it => {
+        if (!it.splitBy) return it;
+        const splitColors = getValueColors(valueColors, it.splitBy);
+        return splitColors && it.colorBy !== 'sign'
+            ? {...it, splitLimit, splitColors}
+            : {...it, splitLimit};
+    });
+}
+
+/**
+ * The app's colors of the values of one column, or null for none.
+ * @internal
+ */
+export function getValueColors(
+    valueColors: ChatUiValueColors,
+    field: string
+): Record<string, ChartColor> {
+    return isString(field) &&
+        valueColors &&
+        Object.prototype.hasOwnProperty.call(valueColors, field)
+        ? valueColors[field]
+        : null;
 }
 
 //------------------

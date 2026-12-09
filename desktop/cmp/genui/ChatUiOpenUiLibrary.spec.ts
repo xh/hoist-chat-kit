@@ -7,6 +7,7 @@ import {ChatUiCatalog} from '../../../genui';
 import {openUiLangFormat, toOpenUiLibrary} from '../../../genui/openui';
 import {chatUiBadgeSpec} from './ChatUiBadge';
 import {chatUiCalloutSpec} from './ChatUiCallout';
+import {chatUiIconSpec} from './ChatUiIcon';
 import {chatUiProgressBarSpec} from './ChatUiProgressBar';
 import {chatUiPropertyTableSpec} from './ChatUiPropertyTable';
 import {chatUiSeparatorSpec} from './ChatUiSeparator';
@@ -15,6 +16,16 @@ import {chatUiStackSpec} from './ChatUiStack';
 import {chatUiTabContainerSpec} from './ChatUiTabContainer';
 import {chatUiMarkdownSpec} from './ChatUiMarkdown';
 import {chatUiTreeMapSpec} from './ChatUiTreeMap';
+import {chatUiCategoryChartSpec} from './ChatUiCategoryChart';
+import {chatUiChartSpec} from './ChatUiChart';
+import {chatUiGridSpec} from './ChatUiGrid';
+import {chatUiInputSpecs} from './ChatUiInput';
+import {chatUiRecordCardSpec} from './ChatUiRecordCard';
+import {chatUiStatCardStripSpec} from './ChatUiStatCardStrip';
+import {chatUiTimeSeriesChartSpec} from './ChatUiTimeSeriesChart';
+import {chatUiXYChartSpec} from './ChatUiXYChart';
+import {isChatUiFormatSchema} from '../../../genui/impl/formatSupport';
+import type {PlainObject} from '@xh/hoist/core';
 
 /**
  * Every built-in spec is also an OpenUI component. Apps that take OpenUI Lang rely on the
@@ -25,7 +36,12 @@ describe('built-in specs as an OpenUI library', () => {
     beforeAll(() => initTestAppAsync());
 
     const INTENT = '"none" | "primary" | "success" | "warning" | "danger"',
-        FORMAT = '"number" | "percent" | "currency" | "none"',
+        // The type that NumberFormat stands for.
+        FORMAT =
+            '"number" | "thousands" | "millions" | "billions" | "quantity" | "price" | ' +
+            '"percent" | {name: string; precision?: "auto" | number(0..12); prefix?: string; ' +
+            'label?: boolean | string; withCommas?: boolean; withPlusSign?: boolean; ' +
+            'ledger?: boolean; colorSpec?: boolean}',
         CHILDREN =
             '(Stack | Markdown | TabContainer | Card | Callout | Badge | Separator | TreeMap | ' +
             'PropertyTable | ProgressBar)[]';
@@ -47,17 +63,122 @@ describe('built-in specs as an OpenUI library', () => {
         expect(components.Separator.signature).toBe('Separator(label?: string)');
         expect(components.TreeMap.signature).toBe(
             'TreeMap(title?: string, nodes: {label: string; value: number; heat?: number}[], ' +
-                `format?: ${FORMAT}, decimals?: number, heatLabel?: string, ` +
-                `heatFormat?: ${FORMAT})`
+                'format?: NumberFormat, heatLabel?: string, heatFormat?: NumberFormat)'
         );
         expect(components.PropertyTable.signature).toBe(
             'PropertyTable(entries: {label: string; value?: number | string | boolean; ' +
-                `format?: ${FORMAT}; decimals?: number; intent?: ${INTENT}}[], columns?: number)`
+                `format?: NumberFormat; intent?: ${INTENT}}[], columns?: number(1..4))`
         );
         expect(components.ProgressBar.signature).toBe(
             'ProgressBar(label: string, value: number, max?: number, ' +
-                `format?: ${FORMAT}, intent?: ${INTENT}, target?: number)`
+                `format?: NumberFormat, intent?: ${INTENT}, target?: number)`
         );
+    });
+
+    it('names the type of a format prop, and defines each name in use once', () => {
+        const {components, types} = toOpenUiLibrary(createCatalog(), {root: 'stack'});
+
+        expect(components.TreeMap.signature).toContain('format?: NumberFormat, ');
+        expect(types).toEqual({NumberFormat: FORMAT});
+    });
+
+    it('shows the range of each bounded number of every built-in spec in its signature', () => {
+        const catalog = new ChatUiCatalog({
+                components: [
+                    chatUiStackSpec(),
+                    chatUiMarkdownSpec(),
+                    chatUiTabContainerSpec(),
+                    chatUiCardSpec(),
+                    chatUiCalloutSpec(),
+                    chatUiBadgeSpec(),
+                    chatUiIconSpec(),
+                    chatUiSeparatorSpec(),
+                    chatUiTreeMapSpec(),
+                    chatUiPropertyTableSpec(),
+                    chatUiProgressBarSpec(),
+                    chatUiGridSpec(),
+                    chatUiGridSpec({name: 'refGrid', byReference: true}),
+                    chatUiChartSpec(),
+                    chatUiChartSpec({name: 'refChart', byReference: true}),
+                    chatUiTimeSeriesChartSpec(),
+                    chatUiCategoryChartSpec(),
+                    chatUiXYChartSpec(),
+                    chatUiStatCardStripSpec(),
+                    chatUiRecordCardSpec(),
+                    // The form and the button come with the inputs.
+                    ...chatUiInputSpecs()
+                ],
+                textFormats: [openUiLangFormat({root: 'stack'})],
+                modes: ['openui']
+            }),
+            {components, types} = toOpenUiLibrary(catalog, {root: 'stack'});
+
+        // The bounded number schemas a signature shows, as the library walks them. A format
+        // prop shows by its type name, and its own bounds in the named type.
+        const countBounds = (schema: PlainObject, depth = 0): number => {
+            if (!schema || typeof schema !== 'object' || isChatUiFormatSchema(schema)) return 0;
+            if (schema.enum || Object.hasOwn(schema, 'const')) return 0;
+            const branches = schema.anyOf ?? schema.oneOf;
+            if (branches) return branches.reduce((n, it) => n + countBounds(it, depth), 0);
+            const typeList = [schema.type].flat();
+            let ret = 0;
+            if (typeList.some(it => it === 'number' || it === 'integer')) {
+                const bounds = ['minimum', 'maximum', 'exclusiveMinimum', 'exclusiveMaximum'];
+                if (bounds.some(it => Number.isFinite(schema[it]))) ret++;
+            }
+            if (typeList.includes('array')) ret += countBounds(schema.items, depth);
+            if (typeList.includes('object') && depth < 3) {
+                Object.values<PlainObject>(schema.properties ?? {}).forEach(it => {
+                    ret += countBounds(it, depth + 1);
+                });
+            }
+            return ret;
+        };
+
+        let checked = 0;
+        catalog.components.forEach(spec => {
+            // OpenUI names are the catalog names with a capital, such as XYChart for xyChart.
+            const key = Object.keys(components).find(
+                    it => it.toLowerCase() === spec.name.toLowerCase()
+                ),
+                signature = components[key]?.signature ?? '',
+                expected = Object.values<PlainObject>(spec.props.properties ?? {}).reduce(
+                    (n, it) => n + countBounds(it),
+                    0
+                );
+            checked += expected;
+            expect(signature.match(/number\(/g)?.length ?? 0, spec.name).toBe(expected);
+        });
+        expect(checked).toBeGreaterThan(10);
+        expect(types.NumberFormat).toContain('precision?: "auto" | number(0..12)');
+    });
+
+    it('writes the icon with its name first, and renders it by name', () => {
+        const catalog = new ChatUiCatalog({
+                components: [chatUiStackSpec(), chatUiIconSpec()],
+                textFormats: [openUiLangFormat({root: 'stack'})],
+                modes: ['openui']
+            }),
+            {components} = toOpenUiLibrary(catalog, {root: 'stack'}),
+            program = 'root = Stack([mark])\nmark = Icon("warning", "danger", "lg", "Breach")',
+            [segment] = catalog.parseText(program, {messageId: 'm1', partId: 'p1'});
+
+        expect(components.Icon.signature).toBe(
+            `Icon(name: string, intent?: ${INTENT}, size?: "sm" | "lg" | "xl" | "2x", ` +
+                'title?: string)'
+        );
+        expect(components.Icon.description).toContain('Use one of these names: info, success');
+
+        const {container} = render(
+            fragment({
+                children: catalog.renderSegment(segment, {
+                    chatModel: null as ChatModel,
+                    messageId: 'm1',
+                    part: {type: 'text', id: 'p1', text: program, state: 'done'}
+                })
+            })
+        );
+        expect(container.querySelector('svg.xh-chat-ui-icon title').textContent).toBe('Breach');
     });
 
     it('tells the model how to write each prop, in the description of its component', () => {

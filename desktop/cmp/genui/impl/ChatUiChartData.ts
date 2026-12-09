@@ -3,18 +3,21 @@ import {
     escape,
     groupBy,
     isArray,
+    isEmpty,
     isFinite,
     isPlainObject,
     isString,
     keyBy,
     max,
     omit,
+    pick,
     sortBy,
     unescape,
     uniq
 } from 'lodash';
 import type {PlainObject} from '@xh/hoist/core';
 import {genDisplayName} from '@xh/hoist/data';
+import type {FormatRef} from '@xh/hoist/format';
 import {LocalDate} from '@xh/hoist/utils/datetime';
 import {
     applyDataView,
@@ -23,9 +26,10 @@ import {
     type ChatChartView,
     type ChatDataColumn,
     type ChatDataFrame,
-    fmtChatUiNumber,
-    type ChatUiNumberFormat
+    type ChatDataView,
+    fmtChatUiValue
 } from '../../../../genui';
+import {toValidFormat} from '../../../../genui/impl/formatSupport';
 import type {ChatUiChartSpecProps, ChatUiChartPoint} from '../ChatUiChart';
 
 /**
@@ -48,14 +52,36 @@ export interface ChatUiChartLayoutProps extends Omit<ChatUiChartSpecProps, 'type
  * Highcharts decodes the entities for display.
  */
 export function toHighchartsConfig(
-    props: Pick<ChatUiChartLayoutProps, 'type' | 'xAxis' | 'yAxis' | 'stacking'>
+    props: Pick<ChatUiChartLayoutProps, 'type' | 'xAxis' | 'yAxis' | 'stacking' | 'subtitle'>
 ): PlainObject {
-    const {type = 'line', xAxis = {}, yAxis = {}, stacking} = props,
-        {format, decimals} = yAxis,
-        fmtValue = (v: number) => fmtChatUiNumber(v, format, decimals, {asHtml: true}),
+    const {type = 'line', xAxis = {}, yAxis = {}, stacking, subtitle} = props,
+        {format} = yAxis,
+        fmtValue = (v: number) => fmtChatUiValue(v, format, {output: 'html'}),
         // Axis labels are short, so large values scale to K, M, B or T - tooltips show them in full.
-        fmtAxisValue = (v: number) =>
-            fmtChatUiNumber(v, format, decimals, {asHtml: true, compact: true});
+        fmtAxisValue = (v: number) => fmtChatUiValue(v, format, {output: 'html', compact: true}),
+        // A date format of a datetime axis. Without one, Highcharts labels the axis and the
+        // tooltip by the zoom level. A pie has no axis: its tooltip names the slice.
+        timeFormat =
+            type !== 'pie' && xAxis.type === 'datetime'
+                ? toValidFormat(xAxis.format, 'date', null)
+                : null,
+        fmtTime = (ms: number) => fmtChatUiValue(ms, timeFormat, {type: 'date', output: 'html'}),
+        // A line of the tooltip: the point's series and value. The header over the points names
+        // the category, the time or the slice. The name reaches Highcharts escaped - see
+        // `toSeries()`.
+        pointLine = (point: any) => {
+            const name = point.series?.name,
+                label = name ? `${name}: ` : '',
+                // A slice also shows its share of the pie, as its data label does.
+                share =
+                    type === 'pie' && isFinite(point.percentage)
+                        ? ` (${fmtChatUiValue(point.percentage / 100, PIE_SHARE_FORMAT, {output: 'html'})})`
+                        : '';
+            return (
+                `<span style="color:${point.color}">●</span> ${label}` +
+                `<b>${fmtValue(point.y)}</b>${share}<br/>`
+            );
+        };
 
     return {
         // The card behind the chart supplies the surface.
@@ -67,12 +93,23 @@ export function toHighchartsConfig(
             events: {exportData: decodeExportData}
         },
         legend: {enabled: true},
+        // The card shows the title in its header, so the chart shows only the subtitle.
+        subtitle: {text: escapeText(subtitle) ?? null},
         xAxis: {
             type: xAxis.type ?? 'category',
             categories: isArray(xAxis.categories)
                 ? xAxis.categories.map(escapeText)
                 : xAxis.categories,
-            title: {text: escapeText(xAxis.title) ?? null}
+            title: {text: escapeText(xAxis.title) ?? null},
+            ...(timeFormat
+                ? {
+                      labels: {
+                          formatter: function (this: any) {
+                              return fmtTime(this.value);
+                          }
+                      }
+                  }
+                : {})
         },
         yAxis: {
             title: {text: escapeText(yAxis.title) ?? null},
@@ -84,21 +121,21 @@ export function toHighchartsConfig(
         },
         tooltip: {
             shared: type !== 'pie',
-            // The header over the points names the category or the slice, so each line names
-            // the series. The name reaches Highcharts escaped - see `toSeries()`.
             pointFormatter: function (this: any) {
-                const name = this.series?.name,
-                    label = name ? `${name}: ` : '',
-                    // A slice also shows its share of the pie, as its data label does.
-                    share =
-                        type === 'pie' && isFinite(this.percentage)
-                            ? ` (${fmtChatUiNumber(this.percentage / 100, 'percent', 1, {asHtml: true})})`
-                            : '';
-                return (
-                    `<span style="color:${this.color}">●</span> ${label}` +
-                    `<b>${fmtValue(this.y)}</b>${share}<br/>`
-                );
-            }
+                return pointLine(this);
+            },
+            // A date format heads the tooltip with the time in that format.
+            ...(timeFormat
+                ? {
+                      formatter: function (this: any) {
+                          const points: any[] = this.points ?? [this];
+                          return (
+                              `<span>${fmtTime(this.x)}</span><br/>` +
+                              points.map(pointLine).join('')
+                          );
+                      }
+                  }
+                : {})
         },
         plotOptions: {
             // Markers only where points are far enough apart to read - not on a dense series.
@@ -168,7 +205,7 @@ export function toSeries(
 /**
  * The props of a chart of a view over a frame: the view applied to the rows, then its x column as
  * the axis and its y columns as series - or the series of each value of `groupBy`. A date x column
- * makes a datetime axis.
+ * makes a datetime axis. The values take the view's format, else the first y column's.
  *
  * @throws if the view does not fit the frame's columns - see `findDataViewProblems()`.
  */
@@ -182,13 +219,17 @@ export function toChartProps(frame: ChatDataFrame, view: ChatChartView): ChatUiC
         isPie = type === 'pie',
         isDatetime = !isPie && (xCol.type === 'date' || xCol.type === 'datetime'),
         isPairs = isDatetime || type === 'scatter',
+        timeFormat = isDatetime ? toValidFormat(xCol.format, 'date', null) : null,
         first = yCols[0],
         yAxis = {
-            title: yCols.length === 1 && !groupField ? getLabel(first) : null,
-            format: toNumberFormat(first.format),
-            decimals: isFinite(first.decimals) ? first.decimals : null
+            title: yCols.length === 1 && !groupField ? getChartColumnLabel(first) : null,
+            format: toValidFormat(view.format, 'number', null) ?? toNumberFormat(first.format)
         },
-        xAxis = {type: isDatetime ? 'datetime' : 'category', title: getLabel(xCol)} as const;
+        xAxis = {
+            type: isDatetime ? 'datetime' : 'category',
+            title: getChartColumnLabel(xCol),
+            ...(timeFormat ? {format: timeFormat} : {})
+        } as const;
 
     if (isPie) {
         return {
@@ -196,7 +237,7 @@ export function toChartProps(frame: ChatDataFrame, view: ChatChartView): ChatUiC
             yAxis,
             series: [
                 {
-                    name: getLabel(first),
+                    name: getChartColumnLabel(first),
                     data: rows.map(row => [toText(row[xCol.name]), toNumber(row[first.name])])
                 }
             ]
@@ -240,10 +281,30 @@ export function toChartProps(frame: ChatDataFrame, view: ChatChartView): ChatUiC
         stacking,
         colorBySign,
         series: yCols.map(col => ({
-            name: getLabel(col),
+            name: getChartColumnLabel(col),
             data: isPairs ? pairs(rows, col.name) : rows.map(row => toNumber(row[col.name]))
         }))
     };
+}
+
+/**
+ * The view of a table that shows the data of a chart by reference: the chart view's columns, sort,
+ * filter and top rows. With a format of its own, the chart formats its `y` columns that set none.
+ * A chart view that names no columns takes the artifact's, so that the table shows them all. With
+ * no columns to name, the table shows all of them in their own formats.
+ */
+export function toTableView(view: ChatChartView, columns: ChatDataColumn[]): ChatDataView {
+    const ret: ChatDataView = pick(view, ['columns', 'sortBy', 'filter', 'top']),
+        format = toValidFormat(view?.format, 'number', null),
+        named = ret.columns ?? (columns ?? []).map(it => it.name);
+    if (format == null || isEmpty(named)) return ret;
+    ret.columns = named.map(it => {
+        const name = isString(it) ? it : it?.name;
+        if (!view.y?.includes(name)) return it;
+        if (isString(it)) return {name, format};
+        return it.format != null ? it : {...it, format};
+    });
+    return ret;
 }
 
 /**
@@ -264,14 +325,14 @@ export function toChartArtifact(props: ChatUiChartSpecProps): {
             {
                 name: 'x',
                 type: isDatetime ? 'datetime' : 'string',
-                label: xAxis.title ?? (isPie ? 'Name' : isDatetime ? 'Date' : 'Category')
+                label: xAxis.title ?? (isPie ? 'Name' : isDatetime ? 'Date' : 'Category'),
+                ...(isDatetime && xAxis.format ? {format: xAxis.format} : {})
             },
             ...series.map((it, idx) => ({
                 name: `s${idx}`,
                 type: 'number' as const,
                 label: it.name || `Series ${idx + 1}`,
-                format: yAxis.format,
-                decimals: yAxis.decimals
+                format: yAxis.format
             }))
         ],
         rowsByX = new Map<string | number, PlainObject>();
@@ -397,22 +458,26 @@ export function toTimestamp(value: unknown): number {
     return isNaN(ret) ? null : ret;
 }
 
+/**
+ * The name a chart shows for a column - its label, or its name, humanized. The axis titles and the
+ * expanded chart's pickers use it, as the grid's headers do.
+ * @internal
+ */
+export function getChartColumnLabel(column: ChatDataColumn): string {
+    return column.label ?? genDisplayName(column.name);
+}
+
 //------------------
 // Implementation
 //------------------
 const DATE_RE = /^\d{4}-\d{2}-\d{2}$/,
     LINE_TYPES: ChatChartType[] = ['line', 'area'],
-    NUMBER_FORMATS: ChatUiNumberFormat[] = ['number', 'percent', 'currency', 'none'],
+    PIE_SHARE_FORMAT: FormatRef = {name: 'percent', precision: 1},
     INLINE_CHART_ID = 'xh-inline-chart';
 
-function getLabel(column: ChatDataColumn): string {
-    return column.label ?? genDisplayName(column.name);
-}
-
-function toNumberFormat(format: string): ChatUiNumberFormat {
-    return NUMBER_FORMATS.includes(format as ChatUiNumberFormat)
-        ? (format as ChatUiNumberFormat)
-        : 'number';
+// The format of a column, if it suits numbers. A column of an artifact may carry any format.
+function toNumberFormat(format: FormatRef): FormatRef {
+    return toValidFormat(format, 'number', 'number');
 }
 
 function toNumber(value: unknown): number {
