@@ -1615,7 +1615,8 @@ table request is `{type: 'table', artifactId, view?, registry?, title?}`, a char
 `{type: 'timeSeriesChart', artifactId, props, registry?, title?, onStateChange?}`, a category
 chart request is `{type: 'categoryChart', artifactId, props, registry?, title?, onStateChange?}`,
 and an XY chart request is `{type: 'xyChart', artifactId, props, registry?, title?}`.
-A content request is `{type: 'content', title?, render}`, and always renders. The `registry` holds the artifact. Without it, the panel cannot render a table or a chart.
+A content request is `{type: 'content', title?, render}`, and always renders. The `registry`
+holds the artifact. Without it, the panel cannot render a table or a chart.
 `ChatSidePanelModel` adds `documentRenderer`, `documentStatus` and `setDocumentStatus()`.
 
 ### ChatKitDefaults
