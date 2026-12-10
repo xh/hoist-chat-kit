@@ -1501,23 +1501,6 @@ first. A parser that keeps state per part keys it by all three.
 | `configure()` | `(config: ChatDataLoadConfig) => void` | Set what to load. The hook calls it after each render. A host with no render context calls it itself. |
 | `noteMounted()` | `() => void` | Note that the host has mounted. The hook calls it. A host with no render context calls it in `afterLinked()`. |
 
-### Number formats
-
-`ChatUiNumberFormat` names how a number displays: `number`, `percent`, `currency` or `none`. The
-built-in components take it as their `format` prop, with `decimals` - see
-[Number formats](../desktop/cmp/genui/README.md#number-formats) of `/desktop/cmp/genui/`. These
-helpers are platform-neutral:
-
-| Export | Use |
-|--------|-----|
-| `fmtChatUiNumber(value, format, decimals, opts)` | Formats a number as the kit's components do. `compact` scales a large value, as in `$48.5B`. `asHtml` and `asText` return a string |
-| `toFormatRef(format, decimals, units)` | The Hoist format reference of a format, for a grid column, chart or formatter of the app's own |
-| `getNumberFormatOptions(format, decimals)` | The Hoist number format options of a format |
-| `CHAT_UI_NUMBER_FORMAT_SCHEMA`, `CHAT_UI_DECIMALS_SCHEMA` | JSON Schemas for the same props in a component of your own |
-
-Each format renders through Hoist's `Formats`, so an app preset that replaces a built-in name, such
-as `number`, applies to it. `compact` is the kit's own.
-
 ### Supported JSON Schema keywords
 
 The catalog checks props with a built-in subset of JSON Schema, and adds no validator
