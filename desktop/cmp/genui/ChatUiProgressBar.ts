@@ -22,7 +22,7 @@ export interface ChatUiProgressBarSpecProps {
      * How the figure over the bar shows the value and `max`: a Hoist format reference, such as
      * `{name: 'number', prefix: '$'}` for `$7,200 of $10,000`. With `percent`, or a preset of it,
      * the figure is the share of `max`, such as `24.90%`. With none, it is the whole percent of
-     * `max`. A large number of the `number` format shows in a compact form, such as `$150M`.
+     * `max`. A large number of the `number` format shows in a compact form, such as `$150m`.
      */
     format?: FormatRef;
 

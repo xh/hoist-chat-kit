@@ -67,7 +67,7 @@ Key features:
 - **Themes** - the components use Hoist and chat CSS variables, and the chart uses Hoist's chart
   themes, so they follow the light and dark themes.
 - **Numbers that never cut short** - a stat card shows a large value in a compact form, such as
-  `$48.5B`, with the full value in a tooltip.
+  `$48.5b`, with the full value in a tooltip.
 - **Follow-up actions** - a record card's follow-up chips run typed actions. By default each one sends
   a message as the user's next turn, and its tooltip shows what the click does.
 - **One card frame** - the table, chart and treemap share a 28 px header strip, a footer for
@@ -345,7 +345,7 @@ count and the limit, as "This result has 85,000 rows, and tables load up to 50,0
 For a time series, set `xAxis.type` to `datetime` and send `[date, value]` pairs. A date is a
 `YYYY-MM-DD` string, read at local midnight, or epoch milliseconds. `xAxis.format` takes a Hoist
 date format for the axis labels and the tooltip header. Without one, the labels change with the zoom
-level. With the `number` format, axis labels show large values in a compact form, such as `$1.25M`,
+level. With the `number` format, axis labels show large values in a compact form, such as `$1.25m`,
 and tooltips show them in full. A chart by reference takes a `format` in its view, which applies
 over the format of its first `y` column. A `subtitle` shows in the chart under the title, in the
 card and in the expanded chart.
@@ -980,7 +980,7 @@ backwards draws the right way round. `min` and `max` are from -1e12 to 1e12. Hoi
 adjusts any other scale it cannot draw, and renders a range of no width disabled. With `range` it
 has two handles, and its value is a list of the low and the high value. `format` sets how the
 slider shows its values, as a [number format](#formats). A large value of the `number` format
-shows in a compact form, such as `$150M`, so that the label at each end fits. Hoist's `Slider` has
+shows in a compact form, such as `$150m`, so that the label at each end fits. Hoist's `Slider` has
 no compact size, so a slider looks the same in a compact chat.
 
 **Rules** are an object, such as `{required: true, email: true}`. They run as Hoist rules, and
@@ -1095,7 +1095,7 @@ README, which covers presets.
 
 An empty value shows as nothing, whatever the format. A stat card, a progress bar, a slider and
 an inline chart's axis show a large value of the `number` format in a compact form, such as
-`$48.5B`. A `number` format with a `label`, or with `withCommas: false` for an id or a year, shows
+`$48.5b`. A `number` format with a `label`, or with `withCommas: false` for an id or a year, shows
 in full, as does a preset.
 
 ### Factory options

@@ -29,7 +29,7 @@ export interface ChatUiValueFormatOptions<O extends ChatUiFormatOutput = 'node'>
 
     /**
      * True to show a large value of the `number` format in a compact form, scaled to thousands,
-     * millions, billions or trillions with a `K`, `M`, `B` or `T` suffix - `$48.5B` rather than
+     * millions, billions or trillions with a `k`, `m`, `b` or `t` suffix - `$48.5b` rather than
      * `$48,500,000,000`. Applies from 100,000 up, to three significant digits, in place of the
      * format's precision. A format with a `label` of its own, or with `withCommas: false`, is not
      * compacted. Default false.
@@ -115,7 +115,7 @@ export function chatUiFormatSchema(opts: ChatUiFormatSchemaOptions = {}): PlainO
  *
  * ```ts
  * fmtChatUiValue(-1250000, {name: 'millions', precision: 1, prefix: '$', ledger: true}); // ($1.3)
- * fmtChatUiValue(48500000000, {name: 'number', prefix: '$'}, {compact: true});         // $48.5B
+ * fmtChatUiValue(48500000000, {name: 'number', prefix: '$'}, {compact: true});         // $48.5b
  * fmtChatUiValue('2026-03-31', {name: 'date', fmt: 'MMM D, YYYY'}, {output: 'text'});   // Mar 31, 2026
  * ```
  *
@@ -198,10 +198,10 @@ const NUMBER_OPTIONS: PlainObject = {
 const COMPACT_MIN = 100_000;
 
 const COMPACT_UNITS = [
-    {size: 1e12, label: 'T'},
-    {size: 1e9, label: 'B'},
-    {size: 1e6, label: 'M'},
-    {size: 1e3, label: 'K'}
+    {size: 1e12, label: 't'},
+    {size: 1e9, label: 'b'},
+    {size: 1e6, label: 'm'},
+    {size: 1e3, label: 'k'}
 ];
 
 // The registered names of a type, in Hoist's order - built-ins first.
@@ -235,6 +235,6 @@ function getCompactUnit(value: unknown, ref: FormatRef) {
     const opts = isPlainObject(ref) ? (ref as PlainObject) : {};
     if (opts.label != null || opts.withCommas === false) return null;
     const absValue = Math.abs(value as number);
-    // A value that would round up to 1000 of one unit takes the next - `1M`, not `1,000K`.
+    // A value that would round up to 1000 of one unit takes the next - `1m`, not `1,000k`.
     return absValue < COMPACT_MIN ? null : find(COMPACT_UNITS, it => absValue >= it.size * 0.9995);
 }

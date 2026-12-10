@@ -3367,8 +3367,8 @@ and sliders. The kit's own concepts go: the `ChatUiNumberFormat` names `currency
   catalog's `version` hashes the props schemas, so it changes with the list.
 - An empty value shows as an empty string, whatever the format. The kit sets no `nullDisplay`.
 - A stat card, a progress bar, a slider and the inline chart's axis keep the kit's compact form,
-  as `$48.5B`, for the `number` format alone. Hoist's `quantity` shows `m` and `b` only, from a
-  million up, so it does not cover it.
+  as `$48.5b`, for the `number` format alone. Its units are lower case, as Hoist's `m` and `b`.
+  Hoist's `quantity` shows `m` and `b` only, from a million up, so it does not cover it.
 - Hoist's chart APIs take a `FormatRef` for value axes and series, and a date `FormatRef` for a
   time axis, its tooltip and a category axis of dates. The kit passes the model's reference
   through. The inline chart, which builds its own Highcharts config, takes a date format on its

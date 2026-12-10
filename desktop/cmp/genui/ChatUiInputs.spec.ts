@@ -364,7 +364,7 @@ describe('built-in form components', () => {
                 it => it.textContent
             );
 
-            expect(labels).toEqual(['$0', '$150M', '$25M']);
+            expect(labels).toEqual(['$0', '$150m', '$25m']);
         });
 
         it.each([
@@ -409,7 +409,7 @@ describe('built-in form components', () => {
                 it => it.textContent
             );
 
-            expect(labels.slice(0, 2)).toEqual(['0', '150M']);
+            expect(labels.slice(0, 2)).toEqual(['0', '150m']);
             expect(warn.mock.calls.flat().join(' ')).not.toContain('not found');
         });
 
