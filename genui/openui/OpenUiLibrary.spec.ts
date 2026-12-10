@@ -2,6 +2,7 @@ import {initTestAppAsync} from '@xh/hoist/test-support';
 import {createStreamingParser} from '@openuidev/lang-core';
 import {cloneDeep} from 'lodash';
 import {beforeAll, describe, expect, it} from 'vitest';
+import {hoistNumberFormatUnion} from '../../test/support/hoistFormats';
 import {
     chatUiRecordCardSpec,
     chatUiChartSpec,
@@ -203,8 +204,7 @@ describe('toOpenUiLibrary', () => {
                 components: [chatUiStackSpec(), chatUiStatCardStripSpec(), chatUiChartSpec()]
             }),
             {types} = toOpenUiLibrary(catalog, {root: 'stack'}),
-            names =
-                '"number" | "thousands" | "millions" | "billions" | "quantity" | "price" | "percent"';
+            names = hoistNumberFormatUnion();
 
         // No signature here takes a format of either type.
         expect(Object.keys(types)).toEqual(['NumberFormat', 'DateFormat']);

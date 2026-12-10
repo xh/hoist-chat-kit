@@ -1079,7 +1079,7 @@ every name and option.
 
 | Type | Names |
 |------|-------|
-| Number | `number`, `thousands`, `millions`, `billions`, `quantity`, `price`, `percent`, and the app's number presets |
+| Number | Hoist's number formats, such as `number`, `thousands`, `millions`, `billions`, `quantity`, `price` and `percent`, and the app's number presets |
 | Date | `date`, `dateTime`, `dateTimeSec`, `time`, `compactDate`, and the app's date presets |
 
 `percent` takes a fraction: `0.125` shows as `12.50%`. `thousands`, `millions` and `billions`
