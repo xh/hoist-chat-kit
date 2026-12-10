@@ -129,8 +129,8 @@ export function chatUiSkeleton(height: number): ReactNode {
  * "Expand" plus the card's title. The kit's own cards use it.
  *
  * To open app content, pass `onClick` a function that opens a `ChatContentRequest` in the
- * `ChatSidePanelHost` found in model context, and `isActive` true while the host's `request` is
- * the request it opened.
+ * `ChatSidePanelHost` found in model context, and `isActive` true while the host has room and its
+ * `request` is the request it opened.
  *
  * @param spec.title - the card's title, for the accessible name.
  * @param spec.isActive - true while the side panel shows what this button opened.

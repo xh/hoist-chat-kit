@@ -3642,11 +3642,12 @@ render}`. The panel always renders it, in the same frame as a table, with the ti
 mounts `render()` afresh for each request. `chatUiExpandButton` is public, so that an app's own
 card in a `chatUiFrame` shows the kit's Expand button.
 
-A card keeps the request it opened, and shows as open while the host's `request` is that same
-object. A closed or replaced request shows in the observable `request`, so the kit adds no key and
-no close callback. The card closes its request when what `render` shows is destroyed. A content
-request has no dialog fallback: a card offers Expand only where a host is in model context with
-room.
+A card keeps the request it opened, and shows as open while the host has room and its `request`
+is that same object. A closed or replaced request shows in the observable `request`, so the kit
+adds no key and no close callback. The card closes its request when what `render` shows is
+destroyed. Content in the panel finds the same host, so a card that `render` shows maximized draws
+no Expand. A content request has no dialog fallback: a card offers Expand only where a host is in
+model context with room.
 
 An app that hosts the panel adds its own actions with `ChatSidePanel`'s `panelProps.headerItems`.
 They show in every frame, before the frame's own buttons and Close. The app reads the model's

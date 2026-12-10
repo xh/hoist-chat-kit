@@ -26,6 +26,7 @@ import {chatUiTableView} from '../genui/ChatUiTableView';
 import '../../../styles/vars.scss';
 import './ChatSidePanel.scss';
 import {chatCopyButton} from './ChatCopyButton';
+import {chatErrorBoundary} from './ChatErrorBoundary';
 import {formatHost} from './impl/ChatFormat';
 import {chatSpinner} from '../../impl/ChatLiveCues';
 
@@ -61,7 +62,8 @@ export interface ChatSidePanelProps extends HoistProps<ChatSidePanelModel> {
  * viewer reports one, and a failure with only the actions that can work. The kit draws no
  * document itself.
  *
- * For app content, the body is the request's `render`, mounted afresh for each request.
+ * For app content, the body is the request's `render`, mounted afresh for each request. An error
+ * thrown as it renders shows a note in its place, as in a message.
  *
  * Close - or Esc with focus in the panel - closes it and returns focus to the element that opened
  * it.
@@ -298,8 +300,19 @@ const contentFrame = hoistCmp.factory<ContentFrameProps>({
             ...panelProps,
             title: request.title,
             headerItems: headerItems(model, {panelProps, closeButtonProps}),
-            children: request.render()
+            // An error in the app's content shows in the panel, not across the whole chat.
+            item: chatErrorBoundary({item: contentBody({request})})
         });
+    }
+});
+
+// Calls `render` as a child of the boundary, so that the boundary catches its errors too.
+const contentBody = hoistCmp.factory<HoistProps & {request: ChatContentRequest}>({
+    displayName: 'ChatContentBody',
+    model: false,
+
+    render({request}) {
+        return request.render();
     }
 });
 

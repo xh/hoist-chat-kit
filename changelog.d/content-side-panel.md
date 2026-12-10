@@ -14,3 +14,8 @@
   every request.
 * Added `closeButtonProps` to `ChatSidePanel`, to relabel Close, such as Restore for content the
   app shows as its card, maximized.
+
+### 🐞 Bug Fixes
+
+* A result table or chart card no longer shows as open in the side panel while the panel hides
+  for lack of room.

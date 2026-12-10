@@ -227,9 +227,13 @@ export interface ChatXYChartRequest {
  * A request to show the app's own content in the side panel, such as a larger view of a component
  * in a reply. The panel draws its frame, with the title and Close, and calls `render` for the body.
  *
- * Keep the request you open: the component that opened it shows as open while the host's `request`
- * is that same object. Close the request when what `render` shows is destroyed, so that the panel
- * never renders it.
+ * Keep the request you open: the component that opened it shows as open while the host has room
+ * and its `request` is that same object. Without room the panel hides, and the request stays open
+ * until the panel shows again. Close the request when what `render` shows is destroyed, so that
+ * the panel never renders it.
+ *
+ * The content finds the same host in model context. When `render` shows the component that opened
+ * it, such as its card maximized, render that copy with no Expand button.
  */
 export interface ChatContentRequest {
     type: 'content';

@@ -1035,11 +1035,14 @@ const host = useContextModel(isChatSidePanelHost) as ChatSidePanelHost,
         [model]
     );
 
+// Open only while the panel shows it. Without room, the request stays but the panel hides.
+const isOpen = !!host?.hasRoom && host.request === request;
+
 // Only where the panel has room.
 const expand = host?.hasRoom
     ? chatUiExpandButton({
           title,
-          isActive: host.request === request,
+          isActive: isOpen,
           onClick: opener => host.open(request, opener)
       })
     : null;
@@ -1069,9 +1072,15 @@ chatSidePanel({
 });
 ```
 
-The component shows as open while the host's `request` is the request it opened. It must close
-that request when what `render` shows is destroyed. A Hoist `GridModel` backs one grid at a time,
-so a component that shows its own model in the panel draws a placeholder in its place while open.
+The component shows as open while the host has room and its `request` is the request it opened.
+Where the workspace narrows, the panel hides and the request stays open, so check both. The
+component must close that request when what `render` shows is destroyed. A Hoist `GridModel`
+backs one grid at a time, so a component that shows its own model in the panel draws a
+placeholder in its place while `isOpen`.
+
+The content in the panel finds the same host in model context. When `render` shows the component
+that opened it, such as its card maximized, render that copy with no Expand button. Otherwise the
+copy offers Expand on itself, and a click replaces the open request with its own.
 
 The viewer reports its progress with `setDocumentStatus()`. The panel shows it in a strip under
 its toolbar, never over the document:
