@@ -145,6 +145,22 @@ describe('ChatModel', () => {
             expect(onTurnComplete).toHaveBeenCalledExactlyOnceWith(model.lastMessage);
             expect(onTurnComplete.mock.calls[0][0].status).toBe('complete');
         });
+
+        it('calls onTurnComplete before a reaction sees the chat go idle', async () => {
+            const order: string[] = [],
+                model = createModel({
+                    transport: scripted([textEvents('Done.')]),
+                    onTurnComplete: () => order.push('onTurnComplete')
+                });
+            model.addReaction({
+                track: () => model.isBusy,
+                run: isBusy => order.push(isBusy ? 'busy' : 'idle')
+            });
+
+            await model.sendAsync('Hi');
+
+            expect(order).toEqual(['busy', 'onTurnComplete', 'idle']);
+        });
     });
 
     describe('streaming', () => {
