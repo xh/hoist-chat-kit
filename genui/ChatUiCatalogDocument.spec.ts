@@ -1188,6 +1188,31 @@ describe('ChatUiCatalog answer renderer', () => {
         expect(html).toContain('elements.gone: missing');
     });
 
+    it('puts its caption items on every tool the catalog makes, given the call', () => {
+        const captionItems = vi.fn(() => ['Add']),
+            catalog = createCatalog({answers: {...REVERSED, captionItems}}),
+            part = callPart('output-available', {text: 'a'}),
+            context = renderContext(),
+            tools = [...catalog.tools, catalog.documentTool, ...catalog.displayTools];
+
+        expect(catalog.tools).not.toHaveLength(0);
+        tools.forEach(tool => expect(tool.captionItems(part, context)).toEqual(['Add']));
+        expect(captionItems).toHaveBeenCalledWith(catalog, {part}, context);
+    });
+
+    it("keeps its document tool's own caption items", () => {
+        const own = () => ['Own'],
+            catalog = createCatalog({
+                answers: {
+                    ...REVERSED,
+                    documentTool: (_, tool) => ({...tool, captionItems: own}),
+                    captionItems: () => ['Add']
+                }
+            });
+
+        expect(catalog.documentTool.captionItems).toBe(own);
+    });
+
     it('contains a component that throws in a fallback', () => {
         silenceWarnings();
         const error = vi.spyOn(console, 'error').mockImplementation(() => {});

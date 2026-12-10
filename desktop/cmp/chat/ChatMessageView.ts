@@ -1069,23 +1069,41 @@ const textPart = hoistCmp.factory<TextPartProps>({
         }
 
         // Segments only grow at the end as the text streams, so their index is a stable key.
-        const lastMarkdownIdx = findLastIndex(segments, it => it.type === 'markdown');
+        const lastMarkdownIdx = findLastIndex(segments, it => it.type === 'markdown'),
+            {answers} = catalog;
+        let answerIdx = 0;
         return div({
             className,
-            children: segments.map((segment, idx) =>
-                segment.type === 'markdown'
-                    ? markdown(
-                          segment.text,
-                          idx === segments.length - 1,
-                          idx === lastMarkdownIdx,
-                          `s${idx}`
-                      )
-                    : div({
-                          key: `s${idx}`,
-                          className: 'xh-chat-message__ui',
-                          children: catalog.renderSegment(segment, {...context, part})
-                      })
-            )
+            children: segments.map((segment, idx) => {
+                if (segment.type === 'markdown') {
+                    return markdown(
+                        segment.text,
+                        idx === segments.length - 1,
+                        idx === lastMarkdownIdx,
+                        `s${idx}`
+                    );
+                }
+                const isAnswer = segment.type === 'component' || segment.type === 'document',
+                    answer = isAnswer ? {part, segment, index: answerIdx++} : null,
+                    // The catalog draws it only under UI that renders complete.
+                    caption =
+                        answer && answers?.captionItems
+                            ? () => {
+                                  const items = answers.captionItems(catalog, answer, context);
+                                  return !isEmpty(items)
+                                      ? div({
+                                            className: 'xh-chat-message__ui-caption',
+                                            children: items
+                                        })
+                                      : null;
+                              }
+                            : null;
+                return div({
+                    key: `s${idx}`,
+                    className: 'xh-chat-message__ui',
+                    children: catalog.renderSegment(segment, {...context, part}, caption)
+                });
+            })
         });
     }
 });

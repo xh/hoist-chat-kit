@@ -35,6 +35,8 @@ import type {
     ChatModel,
     ChatPartRenderContext,
     ChatSourcePart,
+    ChatTextPart,
+    ChatToolCallPart,
     ChatToolSpec
 } from '../core';
 import {ChatArtifactRegistry} from './ChatArtifactRegistry';
@@ -74,6 +76,7 @@ import {type ChatUiState, isChatUiBindings, isChatUiStateSpec} from './ChatUiSta
 import type {ChatUiFormatContext, ChatUiTextFormat} from './ChatUiTextFormat';
 import type {
     ChatUiComponentSegment,
+    ChatUiDocumentSegment,
     ChatUiParseTagsOptions,
     ChatUiParseTextOptions,
     ChatUiTextSegment
@@ -232,7 +235,32 @@ export interface ChatUiAnswerRenderer {
         doc: ChatUiDocument,
         context: ChatUiDocumentContext
     ): ReactNode;
+    /**
+     * Items for the quiet caption row under each answer, such as a minimal button that acts on it.
+     * The catalog sets them as `captionItems` on every tool it makes, unless the document tool has
+     * its own. A message list draws them under each component or document of a reply's text too,
+     * once it renders complete, in a row that shows on hover or focus, and draws no row for no
+     * items. Called as the answer renders, so the items follow the observables they read.
+     */
+    captionItems?(
+        catalog: ChatUiCatalog,
+        answer: ChatUiCaptionAnswer,
+        context: ChatPartRenderContext
+    ): ReactNode[];
 }
+
+/**
+ * An answer whose caption row is drawn - see {@link ChatUiAnswerRenderer.captionItems}. A tool call,
+ * or a component or document of a text part. Its `index` counts the text part's components and
+ * documents only, in order, as {@link ChatUiCatalog.documentsOf} does.
+ */
+export type ChatUiCaptionAnswer =
+    | {part: ChatToolCallPart}
+    | {
+          part: ChatTextPart;
+          segment: ChatUiComponentSegment | ChatUiDocumentSegment;
+          index: number;
+      };
 
 /** A document in a reply, from {@link ChatUiCatalog.documentsOf}. */
 export interface ChatUiDocumentOf {
@@ -417,8 +445,10 @@ export class ChatUiCatalog {
         this.fallbackRenderer = fallback;
         this.placeholderRenderer = placeholder;
 
-        this.tools = components.filter(isStandalone).map(it => this.createComponentTool(it));
-        this.documentTool = this.createDocumentTool();
+        this.tools = components
+            .filter(isStandalone)
+            .map(it => this.withCaptionItems(this.createComponentTool(it)));
+        this.documentTool = this.withCaptionItems(this.createDocumentTool());
         this.displayTools = [...this.tools, this.documentTool].map(toDisplayTool);
         this.instructions = this.toPrompt();
 
@@ -569,14 +599,23 @@ export class ChatUiCatalog {
      * @param context - the part that holds the document, and whether it is still streaming.
      */
     renderDocument(doc: ChatUiDocument, context: ChatUiDocumentContext): ReactNode {
+        return this.renderAnswer(doc, context, null);
+    }
+
+    /** As {@link renderDocument}, with a caption under a document that renders complete. */
+    private renderAnswer(
+        doc: ChatUiDocument,
+        context: ChatUiDocumentContext,
+        caption: () => ReactNode
+    ): ReactNode {
         if (!isPlainObject(doc) || !isChatUiStateSpec(doc.state)) {
-            return this.renderResolved(doc, context);
+            return this.renderResolved(doc, context, caption);
         }
         return chatUiLiveDocument({
             doc,
             context,
             renderDocument: (resolved, resolvedContext) =>
-                this.renderResolved(resolved, resolvedContext),
+                this.renderResolved(resolved, resolvedContext, caption),
             // State that fails while the reply streams may yet resolve.
             renderError: e => {
                 if (context.isPartial) return this.renderPlaceholder(null);
@@ -595,7 +634,11 @@ export class ChatUiCatalog {
     }
 
     /** Render a document with no state of its own, or one that its state resolved. */
-    private renderResolved(doc: ChatUiDocument, context: ChatUiDocumentContext): ReactNode {
+    private renderResolved(
+        doc: ChatUiDocument,
+        context: ChatUiDocumentContext,
+        caption: () => ReactNode = null
+    ): ReactNode {
         const {isPartial} = context;
 
         let repaired: ChatUiDocument;
@@ -622,8 +665,12 @@ export class ChatUiCatalog {
         // A nested document cites its own lists, never those of the document around it.
         const sources = this.collectSources(repaired, context),
             docContext = (context.sources ?? null) === sources ? context : {...context, sources};
-        if (this.answers) return this.answers.renderDocument(this, repaired, docContext);
-        return this.renderElement(repaired, repaired.root, docContext);
+        const ret = this.answers
+            ? this.answers.renderDocument(this, repaired, docContext)
+            : this.renderElement(repaired, repaired.root, docContext);
+        // Only a complete document takes the caption, never a placeholder or a fallback. The
+        // fragment wraps it while it streams too, so that it does not remount as it completes.
+        return caption ? fragment(ret, isPartial ? null : caption()) : ret;
     }
 
     /**
@@ -731,25 +778,34 @@ export class ChatUiCatalog {
      *
      * @param segment - the segment to render.
      * @param context - the text part that holds the UI, and its chat.
+     * @param caption - renders a row to draw under a component or document once it renders
+     *      complete. Not called for UI still streaming, nor for UI that renders as a fallback or a
+     *      placeholder.
      */
     renderSegment(
         segment: ChatUiTextSegment,
-        context: Omit<ChatUiDocumentContext, 'isPartial'>
+        context: Omit<ChatUiDocumentContext, 'isPartial'>,
+        caption: () => ReactNode = null
     ): ReactNode {
         switch (segment.type) {
             case 'component': {
                 const {component, props} = segment.element;
-                return this.renderDocument(toChatUiDocument(component, props), {
-                    ...context,
-                    isPartial: false
-                });
+                return this.renderAnswer(
+                    toChatUiDocument(component, props),
+                    {...context, isPartial: false},
+                    caption
+                );
             }
             case 'document':
-                return this.renderDocument(segment.document, {
-                    ...context,
-                    isPartial: segment.isPartial,
-                    elementErrors: segment.elementErrors ?? context.elementErrors
-                });
+                return this.renderAnswer(
+                    segment.document,
+                    {
+                        ...context,
+                        isPartial: segment.isPartial,
+                        elementErrors: segment.elementErrors ?? context.elementErrors
+                    },
+                    caption
+                );
             case 'placeholder':
                 return this.renderPlaceholder(segment.component);
             case 'fallback': {
@@ -1595,6 +1651,15 @@ export class ChatUiCatalog {
                 }
                 return this.renderDocument(doc, renderContext);
             }
+        };
+    }
+
+    private withCaptionItems(tool: ChatToolSpec): ChatToolSpec {
+        const {answers} = this;
+        if (!answers?.captionItems || tool.captionItems) return tool;
+        return {
+            ...tool,
+            captionItems: (part, context) => answers.captionItems(this, {part}, context)
         };
     }
 

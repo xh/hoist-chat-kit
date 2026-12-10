@@ -1043,6 +1043,23 @@ tools this way - see [`/genui/`](../../../genui/README.md).
 An inline tool with no `renderer` shows the call's output itself, once it has one. Text renders
 as markdown, and any other value as JSON. This suits a tool whose result is the answer.
 
+The tool's `captionItems` add the app's own items to that quiet row, before View input, such as a
+minimal button that acts on what the call showed. Only a call that shows its output, in state
+`output-available`, gets them. They show with the row, on hover or focus. A Hoist
+button in the row takes View input's look: muted text with no chrome, underlined on hover. The
+function runs as the call renders, so a button can read `chatModel.isBusy` and stay current:
+
+```typescript
+captionItems: (part, {chatModel}) => [
+    button({
+        key: 'pin',
+        text: 'Pin',
+        disabled: chatModel?.isBusy,
+        onClick: () => pinAnswer(part.id)
+    })
+]
+```
+
 An interactive tool needs a renderer, because the default card has no controls for an answer.
 `ChatModel` logs a warning for an interactive tool with no `renderer`. While a call waits for
 its answer, the card shows "Waiting for you". See
