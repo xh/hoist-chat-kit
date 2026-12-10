@@ -235,20 +235,11 @@
     overflow: visible;
   }
 
-  // A quiet meta row under an inline call - plain muted text, with no button chrome.
   &__caption {
-    align-items: center;
-    color: var(--xh-chat-meta-text-color);
-    display: flex;
-    flex-wrap: wrap;
-    font-size: var(--xh-chat-meta-font-size);
-    gap: var(--xh-spacing);
-    line-height: normal;
-    min-height: 18px;
-    transition: opacity var(--xh-chat-motion-reveal) var(--xh-chat-motion-ease);
+    @include chat-caption;
   }
 
-  // With no status to show, the row holds only the input toggle, shown on hover or focus.
+  // With no status to show, the row shows on hover or focus.
   &__caption--quiet {
     opacity: 0;
   }
@@ -272,27 +263,9 @@
     }
   }
 
-  @include hoist-button('.xh-chat-tool-call__input-toggle') {
-    --xh-button-text-color: var(--xh-chat-meta-text-color);
-    --xh-button-bg-darker: transparent;
-
-    background-color: transparent;
-    font-size: var(--xh-chat-meta-font-size);
-    gap: calc(var(--xh-spacing) * 0.3);
-    min-height: 18px;
-    padding: 0;
-
-    > * {
-      margin: 0;
-    }
-
-    &:hover,
-    &:focus-visible {
-      --xh-button-text-color: var(--xh-chat-text-color);
-
-      background-color: transparent;
-      text-decoration: underline;
-    }
+  // View input, and any button an app adds to the row.
+  @include hoist-button(null, '.xh-chat-tool-call__caption') {
+    @include chat-caption-button;
   }
 
   &__details {
