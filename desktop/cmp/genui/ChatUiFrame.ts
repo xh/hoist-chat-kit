@@ -125,23 +125,27 @@ export function chatUiSkeleton(height: number): ReactNode {
 
 /**
  * The one Expand button of a card that opens in the side panel: icon-only, with the pop-out icon,
- * the tooltip "Expand" and the accessible name "Expand" plus the card's title.
+ * the tooltip "Expand" and the accessible name "Expand" plus the card's title. While active, given
+ * `onClose`, it closes what it opened, as "Close".
  * @internal
  */
 export function chatUiExpandButton(spec: {
     title: string;
     isActive: boolean;
     onClick: (opener: HTMLElement) => void;
+    onClose?: () => void;
 }): ReactNode {
-    const {title, isActive, onClick} = spec;
+    const {title, isActive, onClick, onClose} = spec,
+        isClose = isActive && !!onClose,
+        label = isClose ? 'Close' : 'Expand';
     return button({
         key: 'expand',
         className: 'xh-chat-ui-frame__button',
         icon: Icon.openExternal(),
-        tooltip: 'Expand',
-        'aria-label': title ? `Expand ${title}` : 'Expand',
+        tooltip: label,
+        'aria-label': title ? `${label} ${title}` : label,
         active: isActive,
-        onClick: e => onClick(e.currentTarget as HTMLElement)
+        onClick: e => (isClose ? onClose() : onClick(e.currentTarget as HTMLElement))
     });
 }
 

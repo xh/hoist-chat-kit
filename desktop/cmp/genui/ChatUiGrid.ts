@@ -691,7 +691,8 @@ function cardFrame(impl: ChatUiGridLocalModel, title: string): ReactNode {
                   chatUiExpandButton({
                       title,
                       isActive: isOpen,
-                      onClick: opener => impl.openFullTable(opener)
+                      onClick: opener => impl.openFullTable(opener),
+                      onClose: () => impl.closeInPanel()
                   })
               ]
             : [],

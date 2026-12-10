@@ -153,6 +153,33 @@ describe('ChatUiGrid', () => {
             expect(sidePanel.request?.type).toBe('table');
         });
 
+        it('closes the side panel from its active Expand button, labeled Close', () => {
+            const sidePanel = createSidePanel();
+            renderInChat(chatUiGrid({title: 'Positions', columns: COLUMNS, rows: rows(30)}), {
+                sidePanel
+            });
+
+            fireEvent.click(screen.getByRole('button', {name: 'Expand Positions'}));
+            fireEvent.click(screen.getByRole('button', {name: 'Close Positions'}));
+
+            expect(sidePanel.request).toBeNull();
+            expect(screen.getByRole('button', {name: 'Expand Positions'})).toBeTruthy();
+        });
+
+        it('opens its own request again, not close, once another request replaced it', () => {
+            const sidePanel = createSidePanel();
+            renderInChat(chatUiGrid({title: 'Positions', columns: COLUMNS, rows: rows(30)}), {
+                sidePanel
+            });
+            fireEvent.click(screen.getByRole('button', {name: 'Expand Positions'}));
+            const other = {...(sidePanel.request as ChatTableRequest), title: 'Other'};
+            act(() => sidePanel.open(other));
+
+            fireEvent.click(screen.getByRole('button', {name: 'Expand Positions'}));
+
+            expect(sidePanel.request).toMatchObject({type: 'table', title: 'Positions'});
+        });
+
         it('opens the full grid in a dialog where the chat has no side panel', () => {
             renderInChat(chatUiGrid({title: 'Positions', columns: COLUMNS, rows: rows(30)}));
 
