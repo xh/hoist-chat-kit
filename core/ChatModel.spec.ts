@@ -657,6 +657,16 @@ describe('ChatModel', () => {
             expect(getToolSpec).toHaveBeenCalledExactlyOnceWith('acme__search');
         });
 
+        it("keeps the caption items of an unlisted tool's display spec", () => {
+            const captionItems = () => ['Pin'],
+                model = createModel({
+                    transport: scripted([]),
+                    getToolSpec: name => ({name, display: 'inline', captionItems})
+                });
+
+            expect(model.getToolSpec('acme__search').captionItems).toBe(captionItems);
+        });
+
         it('asks the resolver once for a name it has no spec for', () => {
             const getToolSpec = vi.fn(() => null),
                 model = createModel({transport: scripted([]), getToolSpec});

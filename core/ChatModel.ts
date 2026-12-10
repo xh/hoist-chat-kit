@@ -2355,7 +2355,8 @@ const TOOL_DISPLAY_KEYS: Array<keyof ChatToolSpec> = [
     'renderer',
     'display',
     'approvalPrompt',
-    'preview'
+    'preview',
+    'captionItems'
 ];
 
 /** Activity tracking message for a finished turn, by how it ended. */

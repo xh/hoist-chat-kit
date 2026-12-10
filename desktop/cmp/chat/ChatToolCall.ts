@@ -245,7 +245,12 @@ function inlineToolCall({
         showsOutput =
             hasOutputView &&
             state !== 'output-denied' &&
-            (state !== 'approval-requested' || spec.preview === true);
+            (state !== 'approval-requested' || spec.preview === true),
+        // Items act on what the call showed, so they wait for its output.
+        captionItems =
+            showsOutput && state === 'output-available'
+                ? (spec.captionItems?.(part, context) ?? [])
+                : [];
 
     return div({
         ref,
@@ -264,7 +269,7 @@ function inlineToolCall({
             state === 'approval-requested' && chatModel && !isDetached
                 ? chatToolApproval({part, spec, chatModel})
                 : null,
-            status || hasDetails
+            status || hasDetails || !isEmpty(captionItems)
                 ? div({
                       className: classNames('xh-chat-tool-call__caption', {
                           'xh-chat-tool-call__caption--quiet': !status && !isInputShown
@@ -276,6 +281,7 @@ function inlineToolCall({
                                     children: [inlineStatusIcon(status.type), status.label]
                                 })
                               : null,
+                          ...captionItems,
                           hasDetails
                               ? button({
                                     className: 'xh-chat-tool-call__input-toggle',

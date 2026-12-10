@@ -1318,7 +1318,7 @@ with the reason as its tooltip.
 |--------|---------|-------------|
 | `parseText(text, opts)` | `ChatUiTextSegment[]` | Split a text part into markdown and UI with the `textFormats`. `opts` is a `ChatUiParseTextOptions`: `isStreaming`, `messageId` and `partId`. |
 | `parseTags(text, {isStreaming})` | `ChatUiTextSegment[]` | Split a text part with the tag format alone. |
-| `renderSegment(segment, context)` | `ReactNode` | Render a UI segment: a component, a document, a placeholder or a fallback. Nothing for markdown. |
+| `renderSegment(segment, context, caption?)` | `ReactNode` | Render a UI segment: a component, a document, a placeholder or a fallback. Nothing for markdown. `caption` renders a row under a component or document once it renders complete. |
 | `toCopyText(segments)` | `string` | Plain words for parsed text: trimmed markdown pieces and a line per component or element, joined with blank lines. |
 | `toPrompt({modes, rules})` | `string` | System prompt text for the given modes, with each named format's section. |
 | `toToolSchemas({modes})` | `ChatUiToolSchema[]` | The tools for the given modes, as JSON. |
@@ -1333,6 +1333,20 @@ with the reason as its tooltip.
 |--------|---------|-------------|
 | `documentTool(catalog, defaultTool)` | `ChatToolSpec` | The catalog's document tool. It gets the catalog's own, to wrap or replace. |
 | `renderDocument(catalog, doc, context)` | `ReactNode` | Render a document. The catalog first migrates and repairs it, and checks its structure. A document that fails shows the catalog's fallback, and never reaches the renderer. |
+| `captionItems(catalog, answer, context)` | `ReactNode[]` | Optional. Items for a quiet caption row under each answer, shown on hover or focus. See below. |
+
+`captionItems` puts the same items under every answer in a reply, whatever its form:
+
+- **A tool call** - the catalog sets them as `captionItems` on every tool it makes, its component
+  tools and its document tool, unless `documentTool()` returns one with its own. They show before
+  the call's View input, once the call has its output. `answer` is `{part}`.
+- **UI in the text** - the message list draws a row of them under each component or document of a
+  text part, and no row for no items. `answer` is `{part, segment, index}`, where `index` counts
+  the part's components and documents only, in order, as `documentsOf()` does. UI still streaming,
+  and UI that renders as a fallback or a placeholder, get no row.
+
+A Hoist button in either row takes the look of the call's View input. The function runs as the
+answer renders, so its items follow the observables they read.
 
 A renderer draws and reads with these methods of the catalog:
 
