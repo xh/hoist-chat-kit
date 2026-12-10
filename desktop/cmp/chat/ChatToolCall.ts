@@ -217,7 +217,7 @@ interface InlineToolCallArgs extends ChatToolCallProps {
  * renderer shows its output: text as markdown, anything else as JSON. The caption shows a status
  * only while the input streams, or if the call fails or is denied - the rendered output is the
  * progress otherwise. A toggle to view the input, and the details of any error, shows on
- * hover or focus.
+ * hover or focus. A call with neither a status nor input has no caption.
  *
  * A denied call renders no output, as the user refused what it would show. A call waiting for
  * approval renders none either, unless its spec sets `preview: true`.
@@ -264,30 +264,32 @@ function inlineToolCall({
             state === 'approval-requested' && chatModel && !isDetached
                 ? chatToolApproval({part, spec, chatModel})
                 : null,
-            div({
-                className: classNames('xh-chat-tool-call__caption', {
-                    'xh-chat-tool-call__caption--quiet': !status && !isInputShown
-                }),
-                children: [
-                    status
-                        ? span({
-                              className: `xh-chat-tool-call__caption-status xh-chat-tool-call__caption-status--${status.type}`,
-                              children: [inlineStatusIcon(status.type), status.label]
-                          })
-                        : null,
-                    hasDetails
-                        ? button({
-                              className: 'xh-chat-tool-call__input-toggle',
-                              text: isInputShown ? 'Hide input' : 'View input',
-                              rightIcon: isInputShown
-                                  ? Icon.groupRowExpanded()
-                                  : Icon.groupRowCollapsed(),
-                              'aria-expanded': isInputShown,
-                              onClick: () => impl.setExpanded(!isInputShown)
-                          })
-                        : null
-                ]
-            }),
+            status || hasDetails
+                ? div({
+                      className: classNames('xh-chat-tool-call__caption', {
+                          'xh-chat-tool-call__caption--quiet': !status && !isInputShown
+                      }),
+                      children: [
+                          status
+                              ? span({
+                                    className: `xh-chat-tool-call__caption-status xh-chat-tool-call__caption-status--${status.type}`,
+                                    children: [inlineStatusIcon(status.type), status.label]
+                                })
+                              : null,
+                          hasDetails
+                              ? button({
+                                    className: 'xh-chat-tool-call__input-toggle',
+                                    text: isInputShown ? 'Hide input' : 'View input',
+                                    rightIcon: isInputShown
+                                        ? Icon.groupRowExpanded()
+                                        : Icon.groupRowCollapsed(),
+                                    'aria-expanded': isInputShown,
+                                    onClick: () => impl.setExpanded(!isInputShown)
+                                })
+                              : null
+                      ]
+                  })
+                : null,
             isInputShown
                 ? div({
                       className: 'xh-chat-tool-call__details',
