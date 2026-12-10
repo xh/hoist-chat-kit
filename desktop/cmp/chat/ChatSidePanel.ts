@@ -4,13 +4,14 @@ import {errorMessage} from '@xh/hoist/cmp/error';
 import {div, span} from '@xh/hoist/cmp/layout';
 import {mask} from '@xh/hoist/cmp/mask';
 import {hoistCmp, HoistModel, type HoistProps, useLocalModel, uses} from '@xh/hoist/core';
-import {button} from '@xh/hoist/cmp/button';
+import {button, type ButtonProps} from '@xh/hoist/cmp/button';
 import {panel, type PanelProps} from '@xh/hoist/desktop/cmp/panel';
 import {Icon} from '@xh/hoist/icon';
 import {action, observable} from '@xh/hoist/mobx';
 import {
     type ChatAnnouncePoliteness,
     chatAnnouncer,
+    type ChatContentRequest,
     type ChatDocumentError,
     type ChatDocumentRequest,
     type ChatDocumentStatus,
@@ -25,6 +26,7 @@ import {chatUiTableView} from '../genui/ChatUiTableView';
 import '../../../styles/vars.scss';
 import './ChatSidePanel.scss';
 import {chatCopyButton} from './ChatCopyButton';
+import {chatErrorBoundary} from './ChatErrorBoundary';
 import {formatHost} from './impl/ChatFormat';
 import {chatSpinner} from '../../impl/ChatLiveCues';
 
@@ -32,9 +34,18 @@ import {chatSpinner} from '../../impl/ChatLiveCues';
 export interface ChatSidePanelProps extends HoistProps<ChatSidePanelModel> {
     /**
      * Props for the frame's Hoist `Panel`, such as a `PanelModel` that sizes it beside the chat.
-     * The frame sets the title, icon, header items, toolbar and content.
+     * The frame sets the title, icon, toolbar and content. `headerItems` show before the frame's
+     * own buttons and Close - read the model's `request` to choose them for the request open.
      */
-    panelProps?: Omit<PanelProps, 'title' | 'icon' | 'headerItems' | 'tbar' | 'item' | 'items'>;
+    panelProps?: Omit<PanelProps, 'title' | 'icon' | 'tbar' | 'item' | 'items'>;
+
+    /**
+     * Props for the frame's Close button, such as an `icon` and `tooltip` that name it Restore for
+     * content the app shows as its card, maximized. The tooltip also names the button for assistive
+     * tech. Clicking it, or Esc, still closes the panel. Read the model's `request` to choose them
+     * for the request open. Default an icon-only button with the tooltip "Close".
+     */
+    closeButtonProps?: Omit<ButtonProps, 'onClick'>;
 }
 
 /**
@@ -51,7 +62,10 @@ export interface ChatSidePanelProps extends HoistProps<ChatSidePanelModel> {
  * viewer reports one, and a failure with only the actions that can work. The kit draws no
  * document itself.
  *
- * Close - or Esc with focus in the panel - closes it and returns focus to the citation that opened
+ * For app content, the body is the request's `render`, mounted afresh for each request. An error
+ * thrown as it renders shows a note in its place, as in a message.
+ *
+ * Close - or Esc with focus in the panel - closes it and returns focus to the element that opened
  * it.
  */
 export const [ChatSidePanel, chatSidePanel] = hoistCmp.withFactory<ChatSidePanelProps>({
@@ -59,15 +73,17 @@ export const [ChatSidePanel, chatSidePanel] = hoistCmp.withFactory<ChatSidePanel
     model: uses(ChatSidePanelModel),
     className: 'xh-chat-side-panel',
 
-    render({model, className, panelProps}, ref) {
+    render({model, className, panelProps, closeButtonProps}, ref) {
         const {request} = model;
         if (!request || !model.canRender(request)) return null;
+
+        const frameProps: FrameProps = {panelProps, closeButtonProps};
 
         let label: string, item: ReactNode;
         switch (request.type) {
             case 'document':
                 label = getTitle(request) ?? 'Document';
-                item = documentFrame({model, request, panelProps});
+                item = documentFrame({model, request, ...frameProps});
                 break;
             case 'table':
                 label = request.title || 'Table';
@@ -79,7 +95,7 @@ export const [ChatSidePanel, chatSidePanel] = hoistCmp.withFactory<ChatSidePanel
                         ...panelProps,
                         title: label,
                         icon: Icon.grid(),
-                        headerItems: [closeButton(model)]
+                        headerItems: headerItems(model, frameProps)
                     }
                 });
                 break;
@@ -92,7 +108,7 @@ export const [ChatSidePanel, chatSidePanel] = hoistCmp.withFactory<ChatSidePanel
                         ...panelProps,
                         title: label,
                         icon: Icon.chartLine(),
-                        headerItems: [closeButton(model)]
+                        headerItems: headerItems(model, frameProps)
                     }
                 });
                 break;
@@ -105,7 +121,7 @@ export const [ChatSidePanel, chatSidePanel] = hoistCmp.withFactory<ChatSidePanel
                         ...panelProps,
                         title: label,
                         icon: Icon.chartLine(),
-                        headerItems: [closeButton(model)]
+                        headerItems: headerItems(model, frameProps)
                     }
                 });
                 break;
@@ -118,7 +134,7 @@ export const [ChatSidePanel, chatSidePanel] = hoistCmp.withFactory<ChatSidePanel
                         ...panelProps,
                         title: label,
                         icon: Icon.chartBar(),
-                        headerItems: [closeButton(model)]
+                        headerItems: headerItems(model, frameProps)
                     }
                 });
                 break;
@@ -131,9 +147,13 @@ export const [ChatSidePanel, chatSidePanel] = hoistCmp.withFactory<ChatSidePanel
                         ...panelProps,
                         title: label,
                         icon: Icon.chartLine(),
-                        headerItems: [closeButton(model)]
+                        headerItems: headerItems(model, frameProps)
                     }
                 });
+                break;
+            case 'content':
+                label = request.title || 'Content';
+                item = contentFrame({key: getRequestKey(request), model, request, ...frameProps});
                 break;
         }
 
@@ -187,16 +207,17 @@ class DocumentFrameLocalModel extends HoistModel {
     private timer: ReturnType<typeof setTimeout>;
 }
 
-interface DocumentFrameProps extends HoistProps {
+type FrameProps = Pick<ChatSidePanelProps, 'panelProps' | 'closeButtonProps'>;
+
+interface DocumentFrameProps extends HoistProps, FrameProps {
     model: ChatSidePanelModel;
     request: ChatDocumentRequest;
-    panelProps: ChatSidePanelProps['panelProps'];
 }
 
 const documentFrame = hoistCmp.factory<DocumentFrameProps>({
     displayName: 'ChatDocumentFrame',
 
-    render({model, request, panelProps}) {
+    render({model, request, panelProps, closeButtonProps}) {
         const impl = useLocalModel(DocumentFrameLocalModel),
             {source, passage} = request,
             status = model.documentStatus,
@@ -214,7 +235,9 @@ const documentFrame = hoistCmp.factory<DocumentFrameProps>({
             icon: getSourceFileName(source)
                 ? Icon.fileIcon({filename: getSourceFileName(source)})
                 : Icon.file(),
-            headerItems: [
+            headerItems: headerItems(
+                model,
+                {panelProps, closeButtonProps},
                 !isError && isWebUrl(source.url)
                     ? button({
                           key: 'newTab',
@@ -223,9 +246,8 @@ const documentFrame = hoistCmp.factory<DocumentFrameProps>({
                           'aria-label': 'Open in New Tab',
                           onClick: () => openSourceUrl(source)
                       })
-                    : null,
-                closeButton(model)
-            ],
+                    : null
+            ),
             tbar: pageItems(status),
             mask:
                 state === 'opening'
@@ -265,6 +287,35 @@ const documentFrame = hoistCmp.factory<DocumentFrameProps>({
     }
 });
 
+interface ContentFrameProps extends HoistProps, FrameProps {
+    model: ChatSidePanelModel;
+    request: ChatContentRequest;
+}
+
+const contentFrame = hoistCmp.factory<ContentFrameProps>({
+    displayName: 'ChatContentFrame',
+
+    render({model, request, panelProps, closeButtonProps}) {
+        return panel({
+            ...panelProps,
+            title: request.title,
+            headerItems: headerItems(model, {panelProps, closeButtonProps}),
+            // An error in the app's content shows in the panel, not across the whole chat.
+            item: chatErrorBoundary({item: contentBody({request})})
+        });
+    }
+});
+
+// Calls `render` as a child of the boundary, so that the boundary catches its errors too.
+const contentBody = hoistCmp.factory<HoistProps & {request: ChatContentRequest}>({
+    displayName: 'ChatContentBody',
+    model: false,
+
+    render({request}) {
+        return request.render();
+    }
+});
+
 // A key for each request opened, so that a new one mounts a new view.
 const requestKeys = new WeakMap<object, number>();
 let lastRequestKey = 0;
@@ -273,14 +324,23 @@ function getRequestKey(request: object): number {
     return requestKeys.get(request);
 }
 
-function closeButton(model: ChatSidePanelModel): ReactNode {
-    return button({
-        key: 'close',
-        icon: Icon.close(),
-        tooltip: 'Close',
-        'aria-label': 'Close',
-        onClick: () => model.close()
-    });
+// The app's header items, then the frame's own, then Close.
+function headerItems(
+    model: ChatSidePanelModel,
+    {panelProps, closeButtonProps}: FrameProps,
+    ...frameItems: ReactNode[]
+): ReactNode[] {
+    return [
+        ...(panelProps?.headerItems ?? []),
+        ...frameItems,
+        button({
+            key: 'close',
+            icon: Icon.close(),
+            tooltip: 'Close',
+            ...closeButtonProps,
+            onClick: () => model.close()
+        })
+    ];
 }
 
 function getTitle({source}: ChatDocumentRequest): string {

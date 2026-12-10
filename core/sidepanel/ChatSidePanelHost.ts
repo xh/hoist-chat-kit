@@ -1,3 +1,4 @@
+import type {ReactNode} from 'react';
 import type {ChartColor} from '@xh/hoist/cmp/chart';
 import type {PlainObject} from '@xh/hoist/core';
 import type {ChatArtifactRegistry} from '../../genui/ChatArtifactRegistry';
@@ -222,6 +223,28 @@ export interface ChatXYChartRequest {
     title?: string;
 }
 
+/**
+ * A request to show the app's own content in the side panel, such as a larger view of a component
+ * in a reply. The panel draws its frame, with the title and Close, and calls `render` for the body.
+ *
+ * Keep the request you open: the component that opened it shows as open while the host has room
+ * and its `request` is that same object. Without room the panel hides, and the request stays open
+ * until the panel shows again. Close the request when what `render` shows is destroyed, so that
+ * the panel never renders it.
+ *
+ * The content finds the same host in model context. When `render` shows the component that opened
+ * it, such as its card maximized, render that copy with no Expand button.
+ */
+export interface ChatContentRequest {
+    type: 'content';
+
+    /** Title for the panel. */
+    title?: string;
+
+    /** Render the panel's body. Called while the request is open, and mounted afresh for each. */
+    render: () => ReactNode;
+}
+
 /** What the side panel can show - see {@link ChatSidePanelHost}. */
 export type ChatSidePanelRequest =
     | ChatDocumentRequest
@@ -229,7 +252,8 @@ export type ChatSidePanelRequest =
     | ChatChartRequest
     | ChatTimeSeriesChartRequest
     | ChatCategoryChartRequest
-    | ChatXYChartRequest;
+    | ChatXYChartRequest
+    | ChatContentRequest;
 
 /**
  * What a component needs to open content in the chat's side panel: the one open request, a check
@@ -252,7 +276,7 @@ export interface ChatSidePanelHost {
 
     /**
      * True if the panel can render the request, given room - for a document, a viewer, and for a
-     * table or chart, a registry.
+     * table or chart, a registry. App content always renders.
      */
     canRender(request: ChatSidePanelRequest): boolean;
 

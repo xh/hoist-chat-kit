@@ -1,17 +1,22 @@
 import {act, fireEvent, render, screen} from '@testing-library/react';
-import {useEffect} from 'react';
+import {useEffect, useState} from 'react';
+import {button} from '@xh/hoist/cmp/button';
 import {div} from '@xh/hoist/cmp/layout';
-import {hoistCmp, type HoistProps} from '@xh/hoist/core';
+import {hoistCmp, type HoistProps, XH} from '@xh/hoist/core';
+import {Icon} from '@xh/hoist/icon';
+import {observable, runInAction} from '@xh/hoist/mobx';
 import {initTestAppAsync} from '@xh/hoist/test-support';
 import {beforeAll, beforeEach, describe, expect, it, onTestFinished, vi} from 'vitest';
 import {
     chatAnnouncer,
+    type ChatContentRequest,
     type ChatDocumentRenderer,
     type ChatDocumentStatus,
     ChatSidePanelModel,
     type ChatTableRequest
 } from '../../../core';
 import {ChatArtifactRegistry} from '../../../genui';
+import {chatUiExpandButton, chatUiFrame} from '../genui/ChatUiFrame';
 import {chatSidePanel} from './ChatSidePanel';
 
 /**
@@ -174,8 +179,134 @@ describe('ChatSidePanel', () => {
         act(() => model.open({...request(), source: {type: 'source', id: 'd9', title: 'Other'}}));
         expect(mounts).toEqual(['d2', 'd9']);
     });
+
+    describe('app content', () => {
+        it("frames the app's content with its title and Close, which returns to the opener", () => {
+            const model = panel(null),
+                card = opener();
+            model.open(
+                {
+                    type: 'content',
+                    title: 'Exposure',
+                    render: () => div({className: 'app-widget', children: 'Widget'})
+                },
+                card
+            );
+            render(chatSidePanel({model}));
+
+            expect(screen.getByRole('complementary', {name: 'Exposure'})).toBeTruthy();
+            expect(document.querySelector('.app-widget')).toBeTruthy();
+
+            fireEvent.keyDown(screen.getByRole('button', {name: 'Close'}), {key: 'Escape'});
+            expect(model.request).toBeNull();
+            expect(document.activeElement).toBe(card);
+        });
+
+        it('mounts the content afresh for each request', () => {
+            const mounts: string[] = [],
+                model = panel(null),
+                content = () => ({
+                    type: 'content' as const,
+                    render: () => testViewer({id: 'a', mounts})
+                });
+            model.open(content());
+            render(chatSidePanel({model}));
+
+            act(() => model.open(content()));
+            expect(mounts).toEqual(['a', 'a']);
+        });
+
+        it('shows an error in the content in its place, and keeps Close', () => {
+            const handleException = vi.spyOn(XH, 'handleException').mockImplementation(() => {}),
+                consoleError = vi.spyOn(console, 'error').mockImplementation(() => {});
+            onTestFinished(() => {
+                handleException.mockRestore();
+                consoleError.mockRestore();
+            });
+            const model = panel(null);
+            model.open({
+                type: 'content',
+                title: 'Exposure',
+                render: () => {
+                    throw new Error('Model destroyed');
+                }
+            });
+            render(chatSidePanel({model}));
+
+            expect(screen.getByText('This part could not be displayed.')).toBeTruthy();
+            fireEvent.click(screen.getByRole('button', {name: 'Close'}));
+            expect(model.request).toBeNull();
+        });
+
+        it("opens from an app card's Expand button, which shows as active while the panel shows it", () => {
+            const model = panel(null);
+            render(div(appCard({panelModel: model}), chatSidePanel({model})));
+            const expand = () => screen.getByRole('button', {name: 'Expand Exposure'});
+
+            fireEvent.click(expand());
+            expect(document.querySelector('.app-widget')).toBeTruthy();
+            expect(expand().classList).toContain('xh-button--active');
+
+            act(() => model.close());
+            expect(expand().classList).not.toContain('xh-button--active');
+        });
+
+        it('shows the card as closed while the panel has no room, with its request still open', () => {
+            const hasRoom = observable.box(true),
+                model = new ChatSidePanelModel({hasRoom: () => hasRoom.get()});
+            onTestFinished(() => model.destroy());
+            render(div(appCard({panelModel: model}), chatSidePanel({model})));
+
+            fireEvent.click(screen.getByRole('button', {name: 'Expand Exposure'}));
+            expect(document.querySelector('.app-placeholder')).toBeTruthy();
+
+            act(() => runInAction(() => hasRoom.set(false)));
+            expect(model.request).not.toBeNull();
+            expect(document.querySelector('.app-placeholder')).toBeNull();
+            expect(screen.queryByRole('button', {name: 'Expand Exposure'})).toBeNull();
+        });
+
+        it("shows the app's header items, and labels Close, as it chooses for the request open", () => {
+            const model = panel(null),
+                card = opener(),
+                content = (title: string): ChatContentRequest => ({
+                    type: 'content',
+                    title,
+                    render: () => div(title)
+                });
+            model.open(content('Exposure'), card);
+            render(appHost({panelModel: model}));
+
+            expect(headerButtons()).toEqual(['Save as Report', 'Restore']);
+            fireEvent.click(screen.getByRole('button', {name: 'Restore'}));
+            expect(model.request).toBeNull();
+            expect(document.activeElement).toBe(card);
+
+            act(() => model.open(content('Exposure'), card));
+            fireEvent.keyDown(screen.getByRole('button', {name: 'Restore'}), {key: 'Escape'});
+            expect(model.request).toBeNull();
+            expect(document.activeElement).toBe(card);
+
+            act(() => model.open(content('Notes')));
+            expect(headerButtons()).toEqual(['Close']);
+        });
+    });
+
     describe('tables and charts', () => {
         beforeEach(() => vi.stubGlobal('ResizeObserver', NoopResizeObserver));
+
+        it("shows the app's header items before Close on a table", () => {
+            const model = panel(null);
+            model.open(tableRequest());
+            render(
+                chatSidePanel({
+                    model,
+                    panelProps: {headerItems: [appButton('Download')]}
+                })
+            );
+
+            expect(headerButtons()).toEqual(['Download', 'Close']);
+        });
 
         it('renders a table request as the full grid, with Close returning to the card', async () => {
             const model = panel(null),
@@ -228,6 +359,59 @@ const testViewer = hoistCmp.factory<TestViewerProps>({
             mounts.push(id);
         }, [id, mounts]);
         return div(id);
+    }
+});
+
+// An app that hosts the panel, with an action for the requests it understands.
+const appHost = hoistCmp.factory<HoistProps & {panelModel: ChatSidePanelModel}>({
+    displayName: 'AppHost',
+    model: false,
+    render({panelModel}) {
+        const {request} = panelModel,
+            canSave = request?.type === 'content' && request.title === 'Exposure';
+        return chatSidePanel({
+            model: panelModel,
+            panelProps: {headerItems: canSave ? [appButton('Save as Report')] : []},
+            closeButtonProps: canSave ? {icon: Icon.collapse(), tooltip: 'Restore'} : null
+        });
+    }
+});
+
+function appButton(name: string) {
+    return button({key: name, text: name});
+}
+
+function headerButtons(): string[] {
+    return Array.from(document.querySelectorAll('.xh-panel-header button')).map(
+        it => it.getAttribute('aria-label') ?? it.textContent
+    );
+}
+
+// An app's card that expands its own content with the kit's Expand button, as the core README
+// shows, and draws a placeholder while the panel shows it.
+const appCard = hoistCmp.factory<HoistProps & {panelModel: ChatSidePanelModel}>({
+    displayName: 'AppCard',
+    model: false,
+    render({panelModel}) {
+        const [request] = useState<ChatContentRequest>(() => ({
+                type: 'content',
+                title: 'Exposure',
+                render: () => div({className: 'app-widget', children: 'Widget'})
+            })),
+            isOpen = panelModel.hasRoom && panelModel.request === request;
+        return chatUiFrame({
+            title: 'Exposure',
+            headerItems: panelModel.hasRoom
+                ? [
+                      chatUiExpandButton({
+                          title: 'Exposure',
+                          isActive: isOpen,
+                          onClick: opener => panelModel.open(request, opener)
+                      })
+                  ]
+                : [],
+            children: isOpen ? div({className: 'app-placeholder'}) : null
+        });
     }
 });
 
