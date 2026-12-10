@@ -3,6 +3,7 @@ import {Formats} from '@xh/hoist/format';
 import {formatRegistry} from '@xh/hoist/format/impl/FormatRegistry';
 import {afterEach, beforeAll, describe, expect, it, onTestFinished, vi} from 'vitest';
 import {initTestAppAsync} from '@xh/hoist/test-support';
+import {hoistNumberFormatNames} from '../test/support/hoistFormats';
 import {ChatUiCatalog} from './ChatUiCatalog';
 import type {ChatUiComponentSpec} from './ChatUiComponentSpec';
 import {chatUiFormatSchema, fmtChatUiValue} from './ChatUiFormat';
@@ -25,15 +26,18 @@ describe('ChatUiFormat', () => {
             const schema = chatUiFormatSchema({type: 'number'}),
                 [names, object] = schema.anyOf;
 
-            expect(names.enum).toEqual([
-                'number',
-                'thousands',
-                'millions',
-                'billions',
-                'quantity',
-                'price',
-                'percent'
-            ]);
+            expect(names.enum).toEqual(hoistNumberFormatNames());
+            expect(names.enum).toEqual(
+                expect.arrayContaining([
+                    'number',
+                    'thousands',
+                    'millions',
+                    'billions',
+                    'quantity',
+                    'price',
+                    'percent'
+                ])
+            );
             expect(object.required).toEqual(['name']);
             expect(Object.keys(object.properties)).toEqual([
                 'name',

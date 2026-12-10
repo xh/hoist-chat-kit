@@ -26,6 +26,7 @@ import {chatUiTimeSeriesChartSpec} from './ChatUiTimeSeriesChart';
 import {chatUiXYChartSpec} from './ChatUiXYChart';
 import {isChatUiFormatSchema} from '../../../genui/impl/formatSupport';
 import type {PlainObject} from '@xh/hoist/core';
+import {hoistNumberFormatUnion} from '../../../test/support/hoistFormats';
 
 /**
  * Every built-in spec is also an OpenUI component. Apps that take OpenUI Lang rely on the
@@ -38,8 +39,8 @@ describe('built-in specs as an OpenUI library', () => {
     const INTENT = '"none" | "primary" | "success" | "warning" | "danger"',
         // The type that NumberFormat stands for.
         FORMAT =
-            '"number" | "thousands" | "millions" | "billions" | "quantity" | "price" | ' +
-            '"percent" | {name: string; precision?: "auto" | number(0..12); prefix?: string; ' +
+            `${hoistNumberFormatUnion()} | {name: string; precision?: "auto" | number(0..12); ` +
+            'prefix?: string; ' +
             'label?: boolean | string; withCommas?: boolean; withPlusSign?: boolean; ' +
             'ledger?: boolean; colorSpec?: boolean}',
         CHILDREN =
