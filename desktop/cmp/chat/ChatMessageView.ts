@@ -1084,24 +1084,24 @@ const textPart = hoistCmp.factory<TextPartProps>({
                     );
                 }
                 const isAnswer = segment.type === 'component' || segment.type === 'document',
-                    items =
-                        isAnswer && answers?.captionItems
-                            ? answers.captionItems(
-                                  catalog,
-                                  {part, segment, index: answerIdx},
-                                  context
-                              )
+                    answer = isAnswer ? {part, segment, index: answerIdx++} : null,
+                    // The catalog draws it only under UI that renders complete.
+                    caption =
+                        answer && answers?.captionItems
+                            ? () => {
+                                  const items = answers.captionItems(catalog, answer, context);
+                                  return !isEmpty(items)
+                                      ? div({
+                                            className: 'xh-chat-message__ui-caption',
+                                            children: items
+                                        })
+                                      : null;
+                              }
                             : null;
-                if (isAnswer) answerIdx++;
                 return div({
                     key: `s${idx}`,
                     className: 'xh-chat-message__ui',
-                    children: [
-                        catalog.renderSegment(segment, {...context, part}),
-                        !isEmpty(items)
-                            ? div({className: 'xh-chat-message__ui-caption', children: items})
-                            : null
-                    ]
+                    children: catalog.renderSegment(segment, {...context, part}, caption)
                 });
             })
         });

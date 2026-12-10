@@ -1236,7 +1236,11 @@ See `ChatModel.ts`, `ChatMessage.ts`, `ChatPart.ts`, `ChatToolSpec.ts`, `ChatCom
 
 `onTurnComplete` also runs for a turn that `clear()`, `loadMessages()`, `retryAsync()`,
 `regenerateAsync()` or `editMessageAsync()` stops or closes, just before the chat discards its
-message. An error thrown by the callback is logged and does not affect the chat.
+message. An error thrown by the callback is logged and does not affect the chat. It runs before
+any reaction sees the chat go idle, so `ChatThreadsModel` closes a background thread's chat only
+after it returns. Read the chat's state before the first `await` of an async save. Start a
+follow-up turn only after an `await`. A turn started before it hides the idle chat from reactions,
+so `ChatThreadsModel` does not save or mark the turn that ended.
 
 ### ChatModel state
 
@@ -1436,7 +1440,7 @@ views show it as cancelled, not failed. `isToolCallCancelled(part)` tests for it
 | `summary` | `(part) => string` | One-line summary next to the title, for example the city looked up. |
 | `renderer` | `(part, context) => ReactNode` | Custom body for the card, in place of the input and output JSON. Required for an interactive tool. |
 | `display` | `ChatToolDisplay` | How calls show in a reply. See [Tool display](#tool-display). Default `card`. |
-| `captionItems` | `(part, context) => ReactNode[]` | Items for the quiet caption row under an inline call, before View input, such as a minimal button that acts on what it showed. They show with the row, on hover or focus. Inline display only. |
+| `captionItems` | `(part, context) => ReactNode[]` | Items for the quiet caption row under an inline call, before View input, such as a minimal button that acts on what it showed. Only a call that shows its output, in state `output-available`, gets them. They show with the row, on hover or focus. Inline display only. |
 
 #### Tool display
 

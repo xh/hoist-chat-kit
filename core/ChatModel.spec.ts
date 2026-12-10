@@ -145,6 +145,22 @@ describe('ChatModel', () => {
             expect(onTurnComplete).toHaveBeenCalledExactlyOnceWith(model.lastMessage);
             expect(onTurnComplete.mock.calls[0][0].status).toBe('complete');
         });
+
+        it('calls onTurnComplete before a reaction sees the chat go idle', async () => {
+            const order: string[] = [],
+                model = createModel({
+                    transport: scripted([textEvents('Done.')]),
+                    onTurnComplete: () => order.push('onTurnComplete')
+                });
+            model.addReaction({
+                track: () => model.isBusy,
+                run: isBusy => order.push(isBusy ? 'busy' : 'idle')
+            });
+
+            await model.sendAsync('Hi');
+
+            expect(order).toEqual(['busy', 'onTurnComplete', 'idle']);
+        });
     });
 
     describe('streaming', () => {
@@ -639,6 +655,16 @@ describe('ChatModel', () => {
             expect(model.getToolSpec('acme__search')).toBe(spec);
             expect(model.getToolSpec('listed').display).toBe('card');
             expect(getToolSpec).toHaveBeenCalledExactlyOnceWith('acme__search');
+        });
+
+        it("keeps the caption items of an unlisted tool's display spec", () => {
+            const captionItems = () => ['Pin'],
+                model = createModel({
+                    transport: scripted([]),
+                    getToolSpec: name => ({name, display: 'inline', captionItems})
+                });
+
+            expect(model.getToolSpec('acme__search').captionItems).toBe(captionItems);
         });
 
         it('asks the resolver once for a name it has no spec for', () => {

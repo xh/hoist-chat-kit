@@ -331,6 +331,52 @@ describe('ChatToolCall display modes', () => {
         expect(caption.querySelector('.app-add').textContent).toBe('Added');
     });
 
+    it('draws no caption row under an inline call with nothing to show in it', () => {
+        const tools = [{name: 'chart', display: 'inline' as const}],
+            caption = (input: Record<string, unknown>) => {
+                const {container, unmount} = renderList(
+                    createChat({tools}, [reply(toolCall('chart', {input}))])
+                );
+                onTestFinished(unmount);
+                return container.querySelector('.xh-chat-tool-call__caption');
+            };
+
+        expect(caption({})).toBeNull();
+        expect(caption({kind: 'bar'}).classList).toContain('xh-chat-tool-call__caption--quiet');
+    });
+
+    it('draws the caption row for caption items alone', () => {
+        const tools = [
+                {name: 'chart', display: 'inline' as const, captionItems: () => [span('Add')]}
+            ],
+            {container} = renderList(createChat({tools}, [reply(toolCall('chart', {input: {}}))]));
+
+        expect(container.querySelector('.xh-chat-tool-call__caption').textContent).toBe('Add');
+    });
+
+    it.each<[string, Partial<ChatToolCallPart>]>([
+        ['streams its input', {state: 'input-streaming', output: null}],
+        ['waits for approval', {state: 'approval-requested', output: null}],
+        ['fails', {state: 'output-error', output: null, errorText: 'Bad input.'}],
+        ['is denied', {state: 'output-denied', output: null, errorText: 'No.'}],
+        [
+            'is stopped',
+            {state: 'output-error', output: null, errorText: 'Stopped.', cancelled: true}
+        ]
+    ])('draws no caption items under a call that %s', (_, rest) => {
+        const captionItems = vi.fn(() => [
+                span({key: 'add', className: 'app-add', children: 'Add'})
+            ]),
+            tools = [{name: 'chart', display: 'inline' as const, preview: true, captionItems}],
+            {container} = renderList(
+                createChat({tools}, [reply(toolCall('chart', {input: {kind: 'bar'}, ...rest}))])
+            );
+
+        expect(container.querySelector('.xh-chat-tool-call__caption')).not.toBeNull();
+        expect(container.querySelector('.app-add')).toBeNull();
+        expect(captionItems).not.toHaveBeenCalled();
+    });
+
     it('shows nothing for a hidden tool, until a call waits for approval', () => {
         const tools = [
                 {name: 'log_event', display: 'hidden' as const},

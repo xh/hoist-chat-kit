@@ -111,9 +111,10 @@ export interface ChatToolSpec {
 
     /**
      * Items for the quiet caption row under an inline call, before its View input toggle, such as
-     * a minimal button that acts on what the call showed. They show with the row: on hover or
-     * focus, or while the row shows a status. A Hoist button there takes View input's look. Called
-     * as the call renders, so the items follow the observables they read. Inline display only.
+     * a minimal button that acts on what the call showed. Only a call that shows its output, in
+     * state `output-available`, gets them. They show with the row: on hover or focus. A Hoist
+     * button there takes View input's look. Called as the call renders, so the items follow the
+     * observables they read. Inline display only.
      */
     captionItems?: (part: ChatToolCallPart, context: ChatPartRenderContext) => ReactNode[];
 }
