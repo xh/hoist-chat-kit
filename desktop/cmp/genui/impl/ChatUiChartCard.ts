@@ -509,7 +509,7 @@ export function chartCardFrame(
               }),
         headerItems: [
             isOpen
-                ? div({key: 'open', className: 'xh-chat-ui-chart__open', children: 'Open in panel'})
+                ? div({key: 'open', className: 'xh-chat-ui-chart__open', children: 'Expanded'})
                 : null,
             chatUiExpandButton({title, isActive: isOpen, onClick: onExpand}),
             chartMenuButton({

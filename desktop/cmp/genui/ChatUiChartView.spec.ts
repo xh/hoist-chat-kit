@@ -106,6 +106,7 @@ describe('ChatUiChart tiers', () => {
 
         fireEvent.click(screen.getByRole('button', {name: 'Expand Daily P&L'}));
 
+        expect(screen.getByText('Expanded')).toBeTruthy();
         const request = sidePanel.request as ChatChartRequest;
         expect(request).toMatchObject({
             type: 'chart',

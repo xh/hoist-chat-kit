@@ -896,6 +896,7 @@ describe('chatUiCategoryChartSpec', () => {
                 props: {categoryField: 'sector', series: ['pnl'], type: 'bar'}
             });
             expect(request.registry.get(request.artifactId).totalRows).toBe(3);
+            expect(screen.getByText('Expanded')).toBeTruthy();
             expect(onPropChange).not.toHaveBeenCalled();
 
             act(() => request.onStateChange({type: 'line', stacking: 'normal'}));

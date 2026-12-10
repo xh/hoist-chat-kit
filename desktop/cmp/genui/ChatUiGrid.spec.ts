@@ -140,7 +140,7 @@ describe('ChatUiGrid', () => {
             expect(request).toMatchObject({type: 'table', title: 'Positions', view: {}});
             expect(request.registry.get(request.artifactId).totalRows).toBe(30);
             expect(sidePanel.opener).toBe(viewFull);
-            expect(screen.getByText('Open in panel')).toBeTruthy();
+            expect(screen.getByText('Expanded')).toBeTruthy();
         });
 
         it('opens the same request from the Expand button in its header', () => {

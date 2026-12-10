@@ -685,7 +685,7 @@ function cardFrame(
                       ? div({
                             key: 'open',
                             className: 'xh-chat-ui-chart__open',
-                            children: 'Open in panel'
+                            children: 'Expanded'
                         })
                       : null,
                   chatUiExpandButton({title, isActive: isOpen, onClick: onExpand}),
