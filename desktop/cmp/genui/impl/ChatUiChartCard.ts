@@ -511,7 +511,12 @@ export function chartCardFrame(
             isOpen
                 ? div({key: 'open', className: 'xh-chat-ui-chart__open', children: 'Expanded'})
                 : null,
-            chatUiExpandButton({title, isActive: isOpen, onClick: onExpand}),
+            chatUiExpandButton({
+                title,
+                isActive: isOpen,
+                onClick: onExpand,
+                onClose: () => impl.closeInPanel()
+            }),
             chartMenuButton({
                 key: 'menu',
                 exportModel: chartModel,

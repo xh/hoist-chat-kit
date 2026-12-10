@@ -688,7 +688,12 @@ function cardFrame(
                             children: 'Expanded'
                         })
                       : null,
-                  chatUiExpandButton({title, isActive: isOpen, onClick: onExpand}),
+                  chatUiExpandButton({
+                      title,
+                      isActive: isOpen,
+                      onClick: onExpand,
+                      onClose: () => impl.closeInPanel()
+                  }),
                   chartMenuButton({
                       key: 'menu',
                       chartModel,
