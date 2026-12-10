@@ -340,6 +340,24 @@ describe('ChatThreadsModel', () => {
             expect(model.finishedAwayThreadIds).toEqual([]);
         });
 
+        it('calls onTurnComplete of a background turn before it closes the idle chat', async () => {
+            const turns = new TurnGates(),
+                savedOpen = vi.fn(),
+                {model} = setup({
+                    respond: turns.respond,
+                    chat: {onTurnComplete: () => savedOpen(!chatModel.isDestroyed)}
+                }),
+                chatModel = model.newThread(),
+                done = chatModel.sendAsync('Long question');
+
+            await model.selectThreadAsync('t1');
+            turns.open(chatModel.threadId);
+            await done;
+
+            expect(savedOpen).toHaveBeenCalledExactlyOnceWith(true);
+            expect(chatModel.isDestroyed).toBe(true);
+        });
+
         it('does not mark a thread whose turn finished while it was selected', async () => {
             const {model} = setup(),
                 chatModel = model.newThread();
