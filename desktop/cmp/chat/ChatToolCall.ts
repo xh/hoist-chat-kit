@@ -217,7 +217,7 @@ interface InlineToolCallArgs extends ChatToolCallProps {
  * renderer shows its output: text as markdown, anything else as JSON. The caption shows a status
  * only while the input streams, or if the call fails or is denied - the rendered output is the
  * progress otherwise. A toggle to view the input, and the details of any error, shows on
- * hover or focus. A call with no status, input or caption items has no caption.
+ * hover or focus. A call with neither a status nor input has no caption.
  *
  * A denied call renders no output, as the user refused what it would show. A call waiting for
  * approval renders none either, unless its spec sets `preview: true`.
@@ -239,14 +239,18 @@ function inlineToolCall({
         inputValue = getInputValue(part),
         hasDetails =
             !isEmpty(inputValue) || ((state === 'output-error' || part.cancelled) && !!errorText),
-        captionItems = spec.captionItems?.(part, context) ?? [],
         isInputShown = hasDetails && !!impl.expanded,
         // A tool with no renderer shows its output itself, once it has one.
         hasOutputView = !!spec.renderer || state === 'output-available',
         showsOutput =
             hasOutputView &&
             state !== 'output-denied' &&
-            (state !== 'approval-requested' || spec.preview === true);
+            (state !== 'approval-requested' || spec.preview === true),
+        // Items act on what the call showed, so they wait for its output.
+        captionItems =
+            showsOutput && state === 'output-available'
+                ? (spec.captionItems?.(part, context) ?? [])
+                : [];
 
     return div({
         ref,

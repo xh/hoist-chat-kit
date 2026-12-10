@@ -299,6 +299,8 @@ export interface ChatModelConfig {
      *
      * Runs before any reaction sees the chat go idle, so that a thread layer closes an idle chat
      * only after this returns. Read the chat's state before the first `await` of an async save.
+     * Start a follow-up turn only after an `await`. A turn started before it hides the idle chat
+     * from reactions, so a thread layer does not save or mark the turn that ended.
      */
     onTurnComplete?: (message: ChatMessage) => void;
 
@@ -2353,7 +2355,8 @@ const TOOL_DISPLAY_KEYS: Array<keyof ChatToolSpec> = [
     'renderer',
     'display',
     'approvalPrompt',
-    'preview'
+    'preview',
+    'captionItems'
 ];
 
 /** Activity tracking message for a finished turn, by how it ended. */

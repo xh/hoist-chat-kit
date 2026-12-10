@@ -21,8 +21,11 @@ import {
     type ChatUiAnswerRenderer,
     ChatUiCatalog,
     type ChatUiComponentSpec,
+    type ChatUiDocument,
     type ChatUiTextFormat
 } from '../../../genui';
+import {openUiLangFormat} from '../../../genui/openui';
+import {chatUiStackSpec} from '../genui';
 import {type ChatTransport, ScriptedChatTransport, textEvents} from '../../../transport';
 import {chatMessageList, type ChatMessageListProps} from './ChatMessageList';
 
@@ -843,6 +846,59 @@ describe('ChatMessageView', () => {
             );
         });
 
+        it('draws no caption under a document still streaming, and one once it is complete', () => {
+            const captionItems = vi.fn(() => [
+                    span({key: 'add', className: 'app-add', children: 'Add'})
+                ]),
+                program = '```openui\nroot = Stack([a, b])\na = Metrics()\n',
+                chatModel = createModel({catalog: openUiCatalog(captionItems)}, []),
+                {container} = renderList(chatModel),
+                show = (status: 'streaming' | 'complete', content: string) =>
+                    act(() =>
+                        runInAction(() => {
+                            const part: ChatPart = {
+                                type: 'text',
+                                id: 't1',
+                                text: content,
+                                state: status === 'streaming' ? 'streaming' : 'done',
+                                step: 0
+                            };
+                            chatModel.messages = [
+                                new ChatMessage(question()),
+                                new ChatMessage(reply('a1', [part], {status}))
+                            ];
+                        })
+                    );
+
+            show('streaming', program);
+            expect(container.querySelector('.test-answer')).not.toBeNull();
+            expect(container.querySelector('.app-add')).toBeNull();
+            expect(captionItems).not.toHaveBeenCalled();
+
+            show('complete', `${program}b = Metrics()\n\`\`\``);
+            expect(container.querySelector('.app-add')).not.toBeNull();
+        });
+
+        it('draws no caption under a document that renders as a fallback', () => {
+            const captionItems = vi.fn(() => [
+                    span({key: 'add', className: 'app-add', children: 'Add'})
+                ]),
+                // Its root names no element.
+                catalog = braceCatalog(captionItems, {
+                    root: 'gone',
+                    elements: {m: {component: 'metrics', props: {}}}
+                }),
+                chatModel = createModel({catalog}, [
+                    question(),
+                    reply('a1', [text('t1', 'See {{metrics}}')])
+                ]),
+                {container} = renderList(chatModel);
+
+            expect(container.textContent).toContain('could not be displayed');
+            expect(container.querySelector('.app-add')).toBeNull();
+            expect(captionItems).not.toHaveBeenCalled();
+        });
+
         it('copies words for a reply whose text holds UI, and the text as is without UI', async () => {
             const writeText = vi.fn(() => Promise.resolve());
             vi.stubGlobal('navigator', {...navigator, clipboard: {writeText}});
@@ -1169,8 +1225,28 @@ function tagCatalog(captionItems: ChatUiAnswerRenderer['captionItems']): ChatUiC
     });
 }
 
-/** A catalog whose brace format reads `{{metrics}}` as a document of one metrics element. */
-function braceCatalog(): ChatUiCatalog {
+/** A catalog of OpenUI Lang, whose answer renderer draws each answer's caption items. */
+function openUiCatalog(captionItems: ChatUiAnswerRenderer['captionItems']): ChatUiCatalog {
+    return new ChatUiCatalog({
+        components: [chatUiStackSpec(), {...METRICS, name: 'metrics'}],
+        textFormats: [openUiLangFormat({root: 'stack'})],
+        modes: ['openui'],
+        answers: {
+            documentTool: (_, tool) => tool,
+            renderDocument: () => span({className: 'test-answer', children: 'Answer'}),
+            captionItems
+        }
+    });
+}
+
+/**
+ * A catalog whose brace format reads `{{metrics}}` as a document, by default of one metrics
+ * element. Given `captionItems`, its answer renderer draws them.
+ */
+function braceCatalog(
+    captionItems: ChatUiAnswerRenderer['captionItems'] = null,
+    document: ChatUiDocument = {root: 'm', elements: {m: {component: 'metrics', props: {}}}}
+): ChatUiCatalog {
     const braceFormat: ChatUiTextFormat = {
         name: 'brace',
         parse: text =>
@@ -1181,10 +1257,7 @@ function braceCatalog(): ChatUiCatalog {
                     it === '{{metrics}}'
                         ? {
                               type: 'document',
-                              document: {
-                                  root: 'm',
-                                  elements: {m: {component: 'metrics', props: {}}}
-                              },
+                              document,
                               isPartial: false,
                               source: it
                           }
@@ -1195,6 +1268,13 @@ function braceCatalog(): ChatUiCatalog {
     return new ChatUiCatalog({
         components: [METRICS],
         textFormats: [braceFormat],
-        modes: ['brace']
+        modes: ['brace'],
+        answers: captionItems
+            ? {
+                  documentTool: (_, tool) => tool,
+                  renderDocument: () => span({className: 'test-answer', children: 'Answer'}),
+                  captionItems
+              }
+            : null
     });
 }
