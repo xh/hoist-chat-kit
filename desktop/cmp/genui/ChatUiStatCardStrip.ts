@@ -17,7 +17,7 @@ export interface ChatUiStatCard {
 
     /**
      * The headline value - a number, formatted with `format`, or text shown as is. A large number
-     * of the `number` format shows in a compact form, such as `$48.5B`, with the full value in a
+     * of the `number` format shows in a compact form, such as `$48.5b`, with the full value in a
      * tooltip.
      */
     value: number | string;
@@ -108,7 +108,7 @@ export function chatUiStatCardStripSpec(
                                 description:
                                     'A number, or short text shown as is. Send the full number - ' +
                                     'with the number format, a large value shows in a compact ' +
-                                    'form, such as $48.5B.'
+                                    'form, such as $48.5b.'
                             },
                             format: chatUiFormatSchema({type: 'number'}),
                             delta: {

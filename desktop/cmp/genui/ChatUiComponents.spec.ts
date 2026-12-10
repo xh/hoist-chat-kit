@@ -104,7 +104,7 @@ describe('generative UI components', () => {
                 it => it.textContent
             );
 
-            expect(values).toEqual(['1.25M', '1,234']);
+            expect(values).toEqual(['1.25m', '1,234']);
             expect(container.querySelector('.xh-stat-card__sub-value').textContent).toBe('▴25,000');
             expect(warn.mock.calls.flat().join(' ')).not.toMatch(/not found|ignoring/);
         });
@@ -139,7 +139,7 @@ describe('generative UI components', () => {
                 ]
             });
 
-            expect(screen.getByText('$48.5B').getAttribute('title')).toBe('$48,500,000,000.00');
+            expect(screen.getByText('$48.5b').getAttribute('title')).toBe('$48,500,000,000.00');
             // Only the plain number format compacts. A scaled format shows as the model chose.
             expect(screen.getByText('4,200').getAttribute('title')).toBeNull();
         });
@@ -172,7 +172,7 @@ describe('generative UI components', () => {
             );
             expect(pnl.className).toContain('xh-pos-val');
             expect(risk.className).toContain('xh-neg-val');
-            expect(pnl.textContent).toBe('▴1.1M');
+            expect(pnl.textContent).toBe('▴1.1m');
             expect(container.querySelector('.xh-stat-card__value-primary .xh-pos-val')).toBeNull();
             expect(container.querySelector('.xh-stat-card__detail').textContent).toBe(
                 'vs last week'
@@ -189,7 +189,7 @@ describe('generative UI components', () => {
             });
 
             const names = screen.getAllByRole('img').map(it => it.getAttribute('aria-label'));
-            expect(names).toEqual(['up 1.20%', 'down 400K', 'unchanged']);
+            expect(names).toEqual(['up 1.20%', 'down 400k', 'unchanged']);
             // StatCard shows a cut-off delta's text in a tooltip, which holds no words.
             expect(container.querySelector('.xh-stat-card__sub-value').textContent).toBe('▴1.20%');
         });
@@ -213,7 +213,7 @@ describe('generative UI components', () => {
 
             expect(revenue.textContent).toBe('vs Q2');
             expect(revenue.querySelector('.xh-sparkline').getAttribute('aria-label')).toBe(
-                'Revenue trend: 3 values, from $900K to $1.25M'
+                'Revenue trend: 3 values, from $900k to $1.25m'
             );
             expect(margin.querySelector('.xh-sparkline')).toBeTruthy();
             expect(margin.textContent).toBe('');
