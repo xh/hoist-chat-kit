@@ -1453,7 +1453,7 @@ those directly.
 | | `--xh-chat-border-radius` | `--xh-border-radius` (4px), for every frame |
 | Color | `--xh-chat-bg`, `--xh-chat-text-color` | `--xh-bg`, `--xh-text-color` |
 | | `--xh-chat-meta-text-color` | `--xh-text-color-muted` |
-| | `--xh-chat-user-bg`, `--xh-chat-user-text-color` | `--xh-intent-primary-trans1`, a light tint of the primary color, and `--xh-text-color` |
+| | `--xh-chat-user-bg`, `--xh-chat-user-text-color` | `--xh-intent-primary-tint`, a light tint of the primary color, and `--xh-text-color` |
 | | `--xh-chat-part-border-color` | `--xh-border-color` |
 | | `--xh-chat-part-header-bg` | `--xh-bg-alt` |
 | | `--xh-chat-code-bg` | `--xh-grid-odd-row-bg` |
@@ -1466,7 +1466,7 @@ those directly.
 | Status | `--xh-chat-busy-color` | `--xh-intent-primary-text-color` |
 | | `--xh-chat-attention-color` | `--xh-intent-primary-text-color` |
 | | `--xh-chat-success-color`, `--xh-chat-warning-color`, `--xh-chat-error-color` | Hoist's intent text colors |
-| | `--xh-chat-rated-color`, `--xh-chat-rated-bg` | `--xh-intent-primary-text-color` and `--xh-intent-primary-trans1`, for the chosen feedback thumb |
+| | `--xh-chat-rated-color`, `--xh-chat-rated-bg` | `--xh-intent-primary-text-color` and `--xh-intent-primary-tint`, for the chosen feedback thumb |
 | Composer | `--xh-chat-composer-bg` | `--xh-input-bg` |
 | | `--xh-chat-composer-border-color` | `--xh-border-color` |
 | | `--xh-chat-composer-focus-border-color` | `--xh-input-focused-border-color` |
@@ -1484,7 +1484,7 @@ those directly.
 | | `--xh-chat-drop-hint-color` | `--xh-intent-primary-text-color`, for the icon, and for the text over a composer |
 | | `--xh-chat-drop-hint-icon-size` | `24px`, over a `ChatPanel` |
 | | `--xh-chat-drop-hint-icon-box-size` | `56px`, the circle around the icon |
-| | `--xh-chat-drop-hint-icon-bg` | `--xh-intent-primary-trans1` |
+| | `--xh-chat-drop-hint-icon-bg` | `--xh-intent-primary-tint` |
 | | `--xh-chat-drop-hint-title-color` | `--xh-text-color-headings` |
 | | `--xh-chat-drop-hint-title-font-size` | `18px` |
 | | `--xh-chat-drop-hint-tip-color` | `--xh-text-color`, for the line of attachment rules |

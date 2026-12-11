@@ -195,7 +195,7 @@
   // An image that may not load, shown as a quiet chip that links to it.
   &__blocked-image {
     align-items: center;
-    background-color: var(--xh-intent-neutral-trans1);
+    background-color: var(--xh-intent-neutral-tint);
     border-radius: var(--xh-chat-border-radius);
     color: var(--xh-chat-meta-text-color);
     display: inline-flex;
