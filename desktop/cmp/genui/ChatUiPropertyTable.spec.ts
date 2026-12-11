@@ -5,6 +5,7 @@ import {beforeAll, beforeEach, describe, expect, it, onTestFinished, vi} from 'v
 import {ChatUiCatalog, type ChatUiRenderContext} from '../../../genui';
 import {chatUiPropertyTableSpec, type ChatUiPropertyTableSpecProps} from './ChatUiPropertyTable';
 import {chatUiStackSpec} from './ChatUiStack';
+import {hoistNumberFormatNames} from '../../../test/support/hoistFormats';
 
 /**
  * The property table spec shows model-written facts as a Hoist PropertyTable. Apps rely on an entry
@@ -177,7 +178,7 @@ describe('chatUiPropertyTableSpec', () => {
             catalog.validate('propertyTable', {entries: [{label: 'A', value: 1, format: 'date'}]})
         ).toEqual([
             "entries[0].format: 'date' is not a number format - expected one of " +
-                'number, thousands, millions, billions, quantity, price, percent'
+                hoistNumberFormatNames().join(', ')
         ]);
         expect(spec.result({entries: [item, {label: 'B'}]})).toBe('A, B');
     });
