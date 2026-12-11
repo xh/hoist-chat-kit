@@ -1,5 +1,6 @@
 import {render, screen} from '@testing-library/react';
 import type {ReactElement} from 'react';
+import type {PlainObject} from '@xh/hoist/core';
 import {Formats} from '@xh/hoist/format';
 import {formatRegistry} from '@xh/hoist/format/impl/FormatRegistry';
 import {initTestAppAsync} from '@xh/hoist/test-support';
@@ -18,12 +19,12 @@ describe('chatUiProgressBarSpec', () => {
 
     afterEach(() => formatRegistry.reset());
 
-    const renderBar = (props: ChatUiProgressBarSpecProps, isPartial = false) =>
-            render(
-                chatUiProgressBarSpec().render(props, {
-                    isPartial
-                } as ChatUiRenderContext) as ReactElement
-            ),
+    const toBar = (props: ChatUiProgressBarSpecProps, isPartial = false) =>
+            chatUiProgressBarSpec().render(props, {
+                isPartial
+            } as ChatUiRenderContext) as ReactElement<PlainObject>,
+        renderBar = (props: ChatUiProgressBarSpecProps, isPartial = false) =>
+            render(toBar(props, isPartial)),
         renderBars = (bars: ChatUiProgressBarSpecProps[]) =>
             bars.map(it => {
                 const {container, unmount} = renderBar(it),
@@ -38,26 +39,15 @@ describe('chatUiProgressBarSpec', () => {
         figures = (bars: ChatUiProgressBarSpecProps[]) => renderBars(bars).map(it => it.figure),
         widths = (bars: ChatUiProgressBarSpecProps[]) => renderBars(bars).map(it => it.width);
 
-    it('renders a Hoist ProgressBar, named by its label', () => {
-        const {container} = renderBar({
-                label: 'Seats',
-                value: 3,
-                max: 12,
-                intent: 'danger',
-                target: 9
-            }),
-            seats = screen.getByRole('progressbar', {name: 'Seats'});
+    it('renders a Hoist ProgressBar with its label, value, maximum, intent and target', () => {
+        const props = {label: 'Seats', value: 3, max: 12, intent: 'danger', target: 9} as const;
 
-        expect(seats.className).toContain('xh-chat-ui-progress-bar');
-        expect(seats.className).toContain('xh-progress-bar--intent-danger');
-        expect(container.querySelector<HTMLElement>('.xh-progress-bar__fill').style.width).toBe(
-            '25%'
-        );
-        expect(
-            seats
-                .querySelector<HTMLElement>('.xh-progress-bar__target')
-                .style.getPropertyValue('--xh-progress-bar-target-fraction')
-        ).toBe('0.75');
+        expect(toBar(props).props).toMatchObject({
+            className: 'xh-chat-ui-progress-bar',
+            ...props
+        });
+        renderBar(props);
+        expect(screen.getByRole('progressbar', {name: 'Seats'})).toBeTruthy();
     });
 
     it('shows a whole percent of the maximum, or the value and the maximum in a format', () => {
@@ -129,7 +119,7 @@ describe('chatUiProgressBarSpec', () => {
 
         expect(widths(bars)).toEqual(['100%', '0%', '40%', '40%']);
         expect(figures(bars)).toEqual(['100%', '0%', '40%', '40%']);
-        expect(renderBar(bars[3]).container.querySelector('[class*="--intent-"]')).toBeNull();
+        expect(toBar(bars[3]).props.intent).toBeNull();
     });
 
     it('shows nothing for a bar with no number, which Hoist would draw empty', () => {
@@ -166,9 +156,7 @@ describe('chatUiProgressBarSpec', () => {
         );
         unmount();
 
-        const withTarget = renderBar({label: 'Seats', value: 3, max: 12, target: 9}, true);
-        expect(withTarget.container.querySelector('.xh-progress-bar')).toBeTruthy();
-        expect(withTarget.container.querySelector('.xh-progress-bar__target')).toBeNull();
+        expect(toBar({label: 'Seats', value: 3, max: 12, target: 9}, true).props.target).toBeNull();
     });
 
     it('renders the label as text, not as markup', () => {

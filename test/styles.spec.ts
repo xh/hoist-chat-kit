@@ -24,11 +24,13 @@ describe('styles', () => {
 
     it('reads only --xh-* variables that Hoist or the kit declares, or with a fallback', () => {
         const declared = new Set(
-                [...findStyles(hoistRoot), ...findSources(root)].flatMap(file =>
-                    [...readFileSync(file, 'utf8').matchAll(/(--xh-[a-z0-9-]+)['"]?\s*:/g)].map(
-                        it => it[1]
-                    )
-                )
+                [...findStyles(hoistRoot), ...findSources(root)].flatMap(file => {
+                    const text = readFileSync(file, 'utf8');
+                    return [
+                        ...[...text.matchAll(/(--xh-[a-z0-9-]+)['"]?\s*:/g)].map(it => it[1]),
+                        ...familyVars(text)
+                    ];
+                })
             ),
             undeclared = findSources(root)
                 .filter(file => file.endsWith('.scss'))
@@ -81,6 +83,19 @@ function findStyles(dir: string): string[] {
     return readdirSync(dir, {recursive: true, encoding: 'utf8'})
         .filter(it => it.endsWith('.scss') && !it.includes('node_modules'))
         .map(it => path.join(dir, it));
+}
+
+// Hoist writes each color family with a mixin, as `@include helpers.color-family(xh-blue, ...)`.
+// Expand each include into the members its `color-alias` mixin lists, so a renamed member fails.
+const FAMILY_MEMBERS = /@mixin color-alias[\s\S]*?@each \$member in \(([^)]*)\)/
+    .exec(readFileSync(path.join(hoistRoot, 'styles/helpers.scss'), 'utf8'))[1]
+    .split(',')
+    .map(it => it.trim().replace(/'/g, ''));
+
+function familyVars(source: string): string[] {
+    return [...source.matchAll(/color-(?:family|alias)\(\s*(xh-[a-z0-9-]+)/g)].flatMap(it =>
+        FAMILY_MEMBERS.map(member => `--${it[1]}${member}`)
+    );
 }
 
 function isRead(source: string, name: string): boolean {

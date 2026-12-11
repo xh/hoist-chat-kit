@@ -21,6 +21,10 @@ savePrefix: '^'
 # Exempt XH's own packages - @xh/hoist SNAPSHOTs may be consumed minutes after publish.
 minimumReleaseAgeExclude:
   - '@xh/*'
+  - ag-charts-types@15.0.0
+  - ag-grid-community@37.0.0
+  - ag-grid-react@37.0.0
+  - ag-stack@37.0.0
 
 # Several transitive deps of @xh/hoist (react-popper, react-onsenui, react-windowed-select) still
 # declare react/react-dom peer ranges capped at 18. Hoist runs React 19 - acknowledge that here

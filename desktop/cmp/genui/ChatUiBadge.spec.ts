@@ -2,6 +2,8 @@ import {render} from '@testing-library/react';
 import {fragment} from '@xh/hoist/cmp/layout';
 import type {ReactElement} from 'react';
 import type {ChatModel} from '../../../core';
+import {Badge} from '@xh/hoist/cmp/badge';
+import type {PlainObject} from '@xh/hoist/core';
 import {initTestAppAsync} from '@xh/hoist/test-support';
 import {beforeAll, describe, expect, it} from 'vitest';
 import {ChatUiCatalog, type ChatUiRenderContext} from '../../../genui';
@@ -15,26 +17,32 @@ import {chatUiStackSpec} from './ChatUiStack';
 describe('chatUiBadgeSpec', () => {
     beforeAll(() => initTestAppAsync());
 
-    const renderBadge = (props: ChatUiBadgeSpecProps, isPartial = false) =>
-        render(chatUiBadgeSpec().render(props, {isPartial} as ChatUiRenderContext) as ReactElement);
+    // Hoist draws the badge. These tests check what the kit passes it.
+    const toBadge = (props: ChatUiBadgeSpecProps, isPartial = false) =>
+            chatUiBadgeSpec().render(props, {
+                isPartial
+            } as ChatUiRenderContext) as ReactElement<PlainObject>,
+        renderBadge = (props: ChatUiBadgeSpecProps, isPartial = false) =>
+            render(toBadge(props, isPartial));
 
-    it('renders a Hoist Badge, in the color of its intent', () => {
-        const tier = renderBadge({label: 'Tier 1', intent: 'success'}).container.firstElementChild,
-            usd = renderBadge({label: 'USD'}).container.firstElementChild;
+    it('renders a Hoist Badge with its label and intent', () => {
+        const tier = toBadge({label: 'Tier 1', intent: 'success'});
 
-        expect(tier.className).toContain('xh-badge');
-        expect(tier.className).toContain('xh-chat-ui-badge');
-        expect(tier.className).toContain('xh-bg-intent-success');
-        expect(tier.textContent).toBe('Tier 1');
-        expect(usd.className).not.toContain('xh-bg-intent');
+        expect(tier.type).toBe(Badge);
+        expect(tier.props).toMatchObject({
+            className: 'xh-chat-ui-badge',
+            intent: 'success',
+            children: 'Tier 1'
+        });
+        expect(toBadge({label: 'USD'}).props.intent).toBeNull();
+        expect(toBadge({label: 'USD', intent: 'none'}).props.intent).toBeNull();
     });
 
-    it('shows its label as it streams, with no color from an intent cut short', () => {
-        const streaming = renderBadge({label: 'Tier 1', intent: 'suc' as any}, true).container
-            .firstElementChild;
-
-        expect(streaming.textContent).toBe('Tier 1');
-        expect(streaming.className).not.toContain('xh-bg-intent');
+    it('shows its label as it streams, with no intent cut short', () => {
+        expect(toBadge({label: 'Tier 1', intent: 'suc' as any}, true).props).toMatchObject({
+            intent: null,
+            children: 'Tier 1'
+        });
     });
 
     it('shows each badge of a row while a document streams', () => {
@@ -64,10 +72,9 @@ describe('chatUiBadgeSpec', () => {
                 })
             );
 
-        expect([...container.querySelectorAll('.xh-badge')].map(it => it.textContent)).toEqual([
-            'Rates',
-            'US'
-        ]);
+        expect(
+            [...container.querySelectorAll('.xh-chat-ui-badge')].map(it => it.textContent)
+        ).toEqual(['Rates', 'US']);
     });
 
     it('shows nothing with no label', () => {

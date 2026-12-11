@@ -249,8 +249,8 @@ describe('built-in specs as an OpenUI library', () => {
             })
         );
         expect(container.querySelector('.xh-chat-ui-fallback')).toBeNull();
-        expect(container.querySelector('.xh-callout.xh-callout--intent-warning')).toBeTruthy();
-        expect(container.querySelector('.xh-badge.xh-bg-intent-danger').textContent).toBe('Rates');
+        expect(container.querySelector('.xh-callout.xh-chat-ui-callout')).toBeTruthy();
+        expect(container.querySelector('.xh-badge.xh-chat-ui-badge').textContent).toBe('Rates');
         expect(container.querySelector('.xh-separator.xh-chat-ui-separator')).toBeTruthy();
         expect(
             container.querySelector('.xh-property-table.xh-chat-ui-property-table').textContent
