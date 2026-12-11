@@ -49,7 +49,7 @@
   @include hoist-button('.xh-chat-tool-call__header') {
     // Set Hoist's `--xh-button-*` variables, not the colors, so Hoist still draws hover and press.
     --xh-button-text-color: var(--xh-chat-text-color);
-    --xh-button-bg-darker: var(--xh-intent-neutral-trans1);
+    --xh-button-bg-darker: var(--xh-intent-neutral-tint);
 
     @include row-button;
 
@@ -291,7 +291,7 @@
 
   @include hoist-button('.xh-chat-tool-call-group__header') {
     --xh-button-text-color: var(--xh-chat-text-color);
-    --xh-button-bg-darker: var(--xh-intent-neutral-trans1);
+    --xh-button-bg-darker: var(--xh-intent-neutral-tint);
 
     @include row-button;
 

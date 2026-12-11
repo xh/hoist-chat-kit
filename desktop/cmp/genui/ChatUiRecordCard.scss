@@ -73,7 +73,7 @@
     padding: var(--xh-chat-followup-padding, 0 8px);
 
     @include chip-hover-bg(
-      var(--xh-chat-followup-hover-bg, var(--xh-intent-primary-trans1)),
+      var(--xh-chat-followup-hover-bg, var(--xh-intent-primary-tint)),
       var(--xh-chat-followup-text-color, var(--xh-intent-primary-text-color))
     );
 

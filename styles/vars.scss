@@ -56,7 +56,7 @@ body {
   // All meta-size text.
   --xh-chat-meta-text-color: var(--xh-text-color-muted);
   // A light tint of the app's primary color, so a question stands out as the turn's marker.
-  --xh-chat-user-bg: var(--xh-intent-primary-trans1);
+  --xh-chat-user-bg: var(--xh-intent-primary-tint);
   --xh-chat-user-text-color: var(--xh-text-color);
   --xh-chat-part-border-color: var(--xh-border-color);
   // Card header strips only. Card bodies use `--xh-chat-bg`.
@@ -70,7 +70,7 @@ body {
   --xh-chat-error-color: var(--xh-intent-danger-text-color);
   --xh-chat-success-color: var(--xh-intent-success-text-color);
   --xh-chat-rated-color: var(--xh-intent-primary-text-color);
-  --xh-chat-rated-bg: var(--xh-intent-primary-trans1);
+  --xh-chat-rated-bg: var(--xh-intent-primary-tint);
 
   //------------------------
   // Chips
@@ -112,16 +112,16 @@ body {
   //------------------------
   --xh-chat-citation-font-size: var(--xh-font-size-small);
   --xh-chat-citation-height: 14px;
-  --xh-chat-citation-bg: var(--xh-intent-primary-trans1);
-  --xh-chat-citation-hover-bg: var(--xh-intent-primary-trans2);
+  --xh-chat-citation-bg: var(--xh-intent-primary-tint);
+  --xh-chat-citation-hover-bg: var(--xh-intent-primary-tint-strong);
   // The marker of the source shown in the viewer.
   --xh-chat-citation-active-bg: var(--xh-bg-highlight);
   --xh-chat-citation-text-color: var(--xh-intent-primary-text-color);
   // A marker whose source has not arrived yet, while its reply streams.
-  --xh-chat-citation-pending-bg: var(--xh-intent-neutral-trans1);
+  --xh-chat-citation-pending-bg: var(--xh-intent-neutral-tint);
   --xh-chat-citation-pending-text-color: var(--xh-chat-meta-text-color);
   // The cited span, in the hover card's excerpt and in the document.
-  --xh-chat-passage-bg: var(--xh-intent-warning-trans2);
+  --xh-chat-passage-bg: var(--xh-intent-warning-tint-strong);
   --xh-chat-hovercard-width: 320px;
   --xh-chat-source-row-height: 24px;
   --xh-chat-source-highlight-bg: var(--xh-grid-row-hover-bg);
@@ -156,7 +156,7 @@ body {
   --xh-chat-followup-height: var(--xh-chat-chip-height);
   --xh-chat-followup-padding: var(--xh-chat-chip-padding);
   --xh-chat-followup-text-color: var(--xh-intent-primary-text-color);
-  --xh-chat-followup-hover-bg: var(--xh-intent-primary-trans1);
+  --xh-chat-followup-hover-bg: var(--xh-intent-primary-tint);
 
   //------------------------
   // Workspace shell
@@ -173,7 +173,7 @@ body {
   --xh-chat-sidebar-bg: var(--xh-bg-alt);
   --xh-chat-sidebar-border-color: var(--xh-border-color);
   // A gray hover stays distinct from the blue selected row.
-  --xh-chat-sidebar-row-hover-bg: var(--xh-intent-neutral-trans2);
+  --xh-chat-sidebar-row-hover-bg: var(--xh-intent-neutral-tint-strong);
   --xh-chat-sidebar-row-selected-bg: var(--xh-bg-highlight);
   --xh-chat-sidebar-group-text-color: var(--xh-chat-meta-text-color);
 
@@ -212,7 +212,7 @@ body {
   --xh-chat-drop-hint-color: var(--xh-intent-primary-text-color);
   --xh-chat-drop-hint-icon-size: 24px;
   --xh-chat-drop-hint-icon-box-size: 56px;
-  --xh-chat-drop-hint-icon-bg: var(--xh-intent-primary-trans1);
+  --xh-chat-drop-hint-icon-bg: var(--xh-intent-primary-tint);
   --xh-chat-drop-hint-title-color: var(--xh-text-color-headings);
   --xh-chat-drop-hint-title-font-size: 18px;
   --xh-chat-drop-hint-tip-color: var(--xh-text-color);
