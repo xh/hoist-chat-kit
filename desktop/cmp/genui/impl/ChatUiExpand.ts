@@ -73,6 +73,11 @@ export class ChatUiExpandModel extends HoistModel {
         }
     }
 
+    /** Close the side panel, if it still shows this card's request. */
+    closeInPanel() {
+        if (this.isOpenInPanel) this.sidePanel.close();
+    }
+
     @action
     closeDialog() {
         this.dialogRequest = null;

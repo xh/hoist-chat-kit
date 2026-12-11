@@ -691,7 +691,8 @@ function cardFrame(impl: ChatUiGridLocalModel, title: string): ReactNode {
                   chatUiExpandButton({
                       title,
                       isActive: isOpen,
-                      onClick: opener => impl.openFullTable(opener)
+                      onClick: opener => impl.openFullTable(opener),
+                      onClose: () => impl.closeInPanel()
                   })
               ]
             : [],
@@ -713,7 +714,7 @@ function cardFrame(impl: ChatUiGridLocalModel, title: string): ReactNode {
                 ? span({
                       key: 'open',
                       className: 'xh-chat-ui-grid__open',
-                      children: [Icon.arrowRight(), 'Open in panel']
+                      children: [Icon.arrowRight(), 'Expanded']
                   })
                 : null,
             div({key: 'fill', className: 'xh-chat-ui-frame__fill'}),

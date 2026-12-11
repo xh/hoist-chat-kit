@@ -99,6 +99,17 @@ describe('ChatUiChart tiers', () => {
         });
     });
 
+    it('closes the side panel from its active Expand button, labeled Close', () => {
+        const sidePanel = new ChatSidePanelModel();
+        onTestFinished(() => sidePanel.destroy());
+        renderInHost(chatUiChart(props), {sidePanel});
+
+        fireEvent.click(screen.getByRole('button', {name: 'Expand Daily P&L'}));
+        fireEvent.click(screen.getByRole('button', {name: 'Close Daily P&L'}));
+
+        expect(sidePanel.request).toBeNull();
+    });
+
     it('opens a chart request for its inline series in the side panel', () => {
         const sidePanel = new ChatSidePanelModel();
         onTestFinished(() => sidePanel.destroy());
@@ -106,6 +117,7 @@ describe('ChatUiChart tiers', () => {
 
         fireEvent.click(screen.getByRole('button', {name: 'Expand Daily P&L'}));
 
+        expect(screen.getByText('Expanded')).toBeTruthy();
         const request = sidePanel.request as ChatChartRequest;
         expect(request).toMatchObject({
             type: 'chart',

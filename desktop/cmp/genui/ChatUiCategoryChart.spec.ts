@@ -863,6 +863,17 @@ describe('chatUiCategoryChartSpec', () => {
             await waitFor(() => expect(exportAsync).toHaveBeenCalledWith('P&L- Q1-Q2', 'csv'));
         });
 
+        it('closes the side panel from its active Expand button, labeled Close', () => {
+            const sidePanel = new ChatSidePanelModel();
+            onTestFinished(() => sidePanel.destroy());
+            renderInHost(chatUiCategoryChart(inlineProps()), {sidePanel});
+
+            fireEvent.click(screen.getByRole('button', {name: 'Expand P&L'}));
+            fireEvent.click(screen.getByRole('button', {name: 'Close P&L'}));
+
+            expect(sidePanel.request).toBeNull();
+        });
+
         it('destroys its chart and the registry of its inline rows when it unmounts', () => {
             const sidePanel = new ChatSidePanelModel(),
                 models = trackChartModels();
@@ -896,6 +907,7 @@ describe('chatUiCategoryChartSpec', () => {
                 props: {categoryField: 'sector', series: ['pnl'], type: 'bar'}
             });
             expect(request.registry.get(request.artifactId).totalRows).toBe(3);
+            expect(screen.getByText('Expanded')).toBeTruthy();
             expect(onPropChange).not.toHaveBeenCalled();
 
             act(() => request.onStateChange({type: 'line', stacking: 'normal'}));
