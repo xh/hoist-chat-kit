@@ -1101,7 +1101,7 @@ value as an empty string, whatever the format. It uses a format only if `Formats
 it for the type of the value. Otherwise a number takes `number`, and any other value shows as plain
 text, with no warning. So a format still streaming in shows the value plainly. Pass `type: 'date'`
 for a date as epoch milliseconds, and `options` for Hoist options over the format's, such as
-`withSignGlyph`. With `compact`, a large value of the `number` format shows as `$48.5B`, unless the
+`withSignGlyph`. With `compact`, a large value of the `number` format shows as `$48.5b`, unless the
 format sets a `label` or `withCommas: false`. Its `output` is `node`, `html` or `text`, as for
 `Formats.format()`. Use `text` for a tooltip, an export or a result for the model.
 

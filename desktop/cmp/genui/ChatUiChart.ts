@@ -97,7 +97,7 @@ export interface ChatUiChartSpecProps {
 
         /**
          * How values display, on the axis and in tooltips: a Hoist number format reference. On
-         * the axis, a large value of the `number` format shows in a compact form, such as `$1.2M`.
+         * the axis, a large value of the `number` format shows in a compact form, such as `$1.2m`.
          * Default `number`.
          */
         format?: FormatRef;

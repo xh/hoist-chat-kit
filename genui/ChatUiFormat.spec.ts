@@ -228,14 +228,14 @@ describe('ChatUiFormat', () => {
 
         describe('compact', () => {
             it('scales a large number to K, M, B or T, to three significant digits', () => {
-                expect(text(48500000000, {name: 'number', prefix: '$'}, true)).toBe('$48.5B');
-                expect(text(123456789012, {name: 'number', prefix: '$'}, true)).toBe('$123B');
-                expect(text(1250000, 'number', true)).toBe('1.25M');
-                expect(text(-2400000000000, 'number', true)).toBe('-2.4T');
+                expect(text(48500000000, {name: 'number', prefix: '$'}, true)).toBe('$48.5b');
+                expect(text(123456789012, {name: 'number', prefix: '$'}, true)).toBe('$123b');
+                expect(text(1250000, 'number', true)).toBe('1.25m');
+                expect(text(-2400000000000, 'number', true)).toBe('-2.4t');
             });
 
             it('takes the next unit for a value that would round up to 1000', () => {
-                expect(text(999800, 'number', true)).toBe('1M');
+                expect(text(999800, 'number', true)).toBe('1m');
             });
 
             it('leaves a number without commas in full, as for an id', () => {

@@ -28,7 +28,7 @@ describe('toHighchartsConfig', () => {
         });
         expect(config.yAxis.title).toEqual({text: 'Revenue'});
         // Axis labels compact large values, while tooltips show them in full.
-        expect(config.yAxis.labels.formatter.call({value: 1250000})).toBe('$1.25M');
+        expect(config.yAxis.labels.formatter.call({value: 1250000})).toBe('$1.25m');
         expect(config.yAxis.labels.formatter.call({value: 25000})).toBe('$25,000');
     });
 
@@ -43,7 +43,7 @@ describe('toHighchartsConfig', () => {
             toHighchartsConfig({type: 'line', yAxis: {format: 'date'}}).yAxis.labels.formatter.call(
                 {value: 1250000}
             )
-        ).toBe('1.25M');
+        ).toBe('1.25m');
     });
 
     it('escapes categories and axis titles, which Highcharts reads as markup', () => {

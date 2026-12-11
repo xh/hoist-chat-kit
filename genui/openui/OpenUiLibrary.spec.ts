@@ -238,7 +238,7 @@ describe('toOpenUiLibrary', () => {
         expect(props).toMatch(/^Props: /);
         expect(props).toContain(
             'cards[].value: A number, or short text shown as is. Send the full number - with ' +
-                'the number format, a large value shows in a compact form, such as $48.5B.'
+                'the number format, a large value shows in a compact form, such as $48.5b.'
         );
         expect(props).toContain('; cards[].delta: Change in the value');
         // A prop with no description is left out.

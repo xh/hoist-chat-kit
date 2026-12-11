@@ -62,7 +62,7 @@ describe('chatUiProgressBarSpec', () => {
         expect(figures(bars)).toEqual([
             '72%',
             '$7,200 of $10,000',
-            '1.5M of 4M',
+            '1.5m of 4m',
             '42.5%',
             '40.00%'
         ]);

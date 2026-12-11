@@ -33,7 +33,7 @@ export interface ChatUiSliderSpecProps extends Omit<
  * `FormField`. Its `value` is a state prop: a number, or a list of two with `range`. The slider
  * writes it once the user stops moving a handle for a quarter of a second, so that a drag makes
  * one write. A form sends the value shown at once. It shows the value on each handle, and the
- * least and greatest values under its ends, in a compact form such as `$150M`.
+ * least and greatest values under its ends, in a compact form such as `$150m`.
  *
  * A slider always shows a value, so it takes no rules. A value that is missing, not a number or
  * outside the range shows at the nearest end. A range written backwards draws the right way
@@ -110,7 +110,7 @@ export function chatUiSliderSpec(
                     stepSize: step,
                     // A label at each end only. Hoist draws one per label step.
                     labelStepSize: max - min,
-                    // Compact, as $150M, so that a label of a wide range fits the slider.
+                    // Compact, as $150m, so that a label of a wide range fits the slider.
                     labelRenderer: it => fmtChatUiValue(it, format, {compact: true})
                 })
             });
