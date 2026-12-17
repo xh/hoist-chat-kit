@@ -1002,7 +1002,7 @@ found". For such a backend, keep the backend's own text and send no fixed reply.
 ### Side panel
 
 `ChatSidePanelModel` holds the one request that the side panel shows beside the chat: a document,
-a table or a chart. Opening a request replaces the last. Close returns focus to the
+a table, a chart or the app's own content. Opening a request replaces the last. Close returns focus to the
 element that opened it, such as a citation marker. The kit renders tables and charts itself, as
 the full tier of a generative UI card. The kit has no document viewer. The app supplies one as
 `documentRenderer`, and the kit draws the panel's frame and status around it.
@@ -1023,6 +1023,64 @@ A component reaches the panel through `ChatSidePanelHost`, a narrow interface, f
 model context with `isChatSidePanelHost`. `ChatWorkspace` publishes its model's `sidePanel`. In a
 layout of the app's own, hold a `ChatSidePanelModel` on a model above the chat, and render it with
 the desktop `ChatSidePanel`.
+
+A component of the app's own can open a larger view of itself with a `ChatContentRequest`. The
+panel draws the frame, with the title and Close, and calls `render` for the body. The desktop
+`chatUiExpandButton` is the kit's own Expand button:
+
+```typescript
+const host = useContextModel(isChatSidePanelHost) as ChatSidePanelHost,
+    request = useMemo<ChatContentRequest>(
+        () => ({type: 'content', title, render: () => exposureView({model})}),
+        [model]
+    );
+
+// Open only while the panel shows it. Without room, the request stays but the panel hides.
+const isOpen = !!host?.hasRoom && host.request === request;
+
+// Only where the panel has room.
+const expand = host?.hasRoom
+    ? chatUiExpandButton({
+          title,
+          isActive: isOpen,
+          onClick: opener => host.open(request, opener)
+      })
+    : null;
+```
+
+An app that hosts the panel puts its own actions in the frame's header with
+`panelProps.headerItems`. They show in every frame, before Close. Read the model's `request` to
+choose them for the request open:
+
+```typescript
+chatSidePanel({
+    model: sidePanel,
+    panelProps: {headerItems: isReport(sidePanel.request) ? [saveButton(sidePanel.request)] : []}
+});
+```
+
+`closeButtonProps` relabels Close in the same way, such as Restore for content the app shows as
+its card, maximized. The tooltip also names the button for assistive tech. Clicking it, or Esc,
+still closes the panel and returns focus:
+
+```typescript
+chatSidePanel({
+    model: sidePanel,
+    closeButtonProps: isMaximizedCard(sidePanel.request)
+        ? {icon: Icon.collapse(), tooltip: 'Restore'}
+        : null
+});
+```
+
+The component shows as open while the host has room and its `request` is the request it opened.
+Where the workspace narrows, the panel hides and the request stays open, so check both. The
+component must close that request when what `render` shows is destroyed. A Hoist `GridModel`
+backs one grid at a time, so a component that shows its own model in the panel draws a
+placeholder in its place while `isOpen`.
+
+The content in the panel finds the same host in model context. When `render` shows the component
+that opened it, such as its card maximized, render that copy with no Expand button. Otherwise the
+copy offers Expand on itself, and a click replaces the open request with its own.
 
 The viewer reports its progress with `setDocumentStatus()`. The panel shows it in a strip under
 its toolbar, never over the document:
@@ -1568,7 +1626,8 @@ table request is `{type: 'table', artifactId, view?, registry?, title?}`, a char
 `{type: 'timeSeriesChart', artifactId, props, registry?, title?, onStateChange?}`, a category
 chart request is `{type: 'categoryChart', artifactId, props, registry?, title?, onStateChange?}`,
 and an XY chart request is `{type: 'xyChart', artifactId, props, registry?, title?}`.
-The `registry` holds the artifact. Without it, the panel cannot render a table or a chart.
+A content request is `{type: 'content', title?, render}`, and always renders. The `registry`
+holds the artifact. Without it, the panel cannot render a table or a chart.
 `ChatSidePanelModel` adds `documentRenderer`, `documentStatus` and `setDocumentStatus()`.
 
 ### ChatKitDefaults

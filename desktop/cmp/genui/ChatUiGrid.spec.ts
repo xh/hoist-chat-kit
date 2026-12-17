@@ -3,6 +3,7 @@ import type {ReactElement} from 'react';
 import {GridModel} from '@xh/hoist/cmp/grid';
 import {div, fragment} from '@xh/hoist/cmp/layout';
 import {hoistCmp, type HoistProps, type PlainObject, uses, XH} from '@xh/hoist/core';
+import {observable, runInAction} from '@xh/hoist/mobx';
 import {initTestAppAsync} from '@xh/hoist/test-support';
 import {afterEach, beforeAll, beforeEach, describe, expect, it, onTestFinished, vi} from 'vitest';
 import {ChatKit, ChatModel, ChatSidePanelModel, type ChatTableRequest} from '../../../core';
@@ -141,6 +142,25 @@ describe('ChatUiGrid', () => {
             expect(request.registry.get(request.artifactId).totalRows).toBe(30);
             expect(sidePanel.opener).toBe(viewFull);
             expect(screen.getByText('Open in panel')).toBeTruthy();
+        });
+
+        it('shows as open only while the side panel has room to show it', () => {
+            const hasRoom = observable.box(true),
+                sidePanel = new ChatSidePanelModel({hasRoom: () => hasRoom.get()});
+            onTestFinished(() => sidePanel.destroy());
+            renderInChat(chatUiGrid({title: 'Positions', columns: COLUMNS, rows: rows(30)}), {
+                sidePanel
+            });
+
+            fireEvent.click(screen.getByRole('button', {name: 'View Full Table'}));
+            expect(screen.queryByText('Open in panel')).toBeTruthy();
+
+            act(() => runInAction(() => hasRoom.set(false)));
+            expect(sidePanel.request).not.toBeNull();
+            expect(screen.queryByText('Open in panel')).toBeNull();
+
+            act(() => runInAction(() => hasRoom.set(true)));
+            expect(screen.queryByText('Open in panel')).toBeTruthy();
         });
 
         it('opens the same request from the Expand button in its header', () => {

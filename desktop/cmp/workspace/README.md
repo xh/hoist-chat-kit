@@ -255,7 +255,7 @@ from the app's own state.
 | `notice` | `ReactNode` | One line under the header. A string notice also shows as its tooltip. |
 | `sidePanel` | `ReactNode \| () => ReactNode` | Content for the side panel. |
 | `sidePanelProps` | `PanelProps` | Props for the side panel's `Panel` around the app's own content, such as `title`. Its header is compact by default. |
-| `requestPanelProps` | `PanelProps` | Props for the `Panel` of a request open in the side panel - a document, a table or a chart - as `ChatSidePanel`'s `panelProps`. Its header is compact by default. Pass `compactHeader: false` for a full one. |
+| `requestPanelProps` | `PanelProps` | Props for the `Panel` of a request open in the side panel - a document, a table or a chart - as `ChatSidePanel`'s `panelProps`. Its header is compact by default. Pass `compactHeader: false` for a full one. Its `headerItems` show before Close. |
 | `chatPanelProps` | `ChatPanelProps` | Props for the conversation's `ChatPanel`. |
 | `conversationView` | `ReactNode \| () => ReactNode` | The app's own view of the conversation, in place of the `ChatPanel`. `chatPanelProps` does not apply. |
 | `threadListProps` | `ChatThreadListProps` | Props for the sidebar's `ChatThreadList`. `enableNewChat`, `threadNoun`, `enableCopyId`, `enableDeleteRunning` and `selectNextOnDelete` apply to the workspace's own chrome too. |

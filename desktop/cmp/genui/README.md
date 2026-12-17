@@ -1260,6 +1260,9 @@ shared types.
   props and load the data in the component.
 - **Show the full tier elsewhere** - `ChatUiTableView` and `ChatUiChartView` take a table or
   chart request. Mount one in your own layout, or publish your own `ChatSidePanelModel`.
+- **Expand your own component** - put `chatUiExpandButton` in a `chatUiFrame`'s `headerItems`,
+  and open a `ChatContentRequest` that renders a larger view in the side panel. See
+  [Side panel](../../../core/README.md#side-panel).
 - **Match the look** - `chatUiFrame` draws the bordered surface, header strip and footer of the
   built-in components, and `chatUiSkeleton` their placeholder. `fmtChatUiValue()` formats a value
   with a format reference as they do, optionally `compact`. `chatUiFormatSchema()` declares the same

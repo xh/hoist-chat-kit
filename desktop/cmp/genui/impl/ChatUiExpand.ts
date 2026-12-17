@@ -46,10 +46,13 @@ export class ChatUiExpandModel extends HoistModel {
     /** The side panel in model context, or null. */
     sidePanel: ChatSidePanelHost = null;
 
-    /** True while the side panel shows this card's request. */
+    /**
+     * True while the side panel shows this card's request. False while the panel has no room,
+     * though its request stays until the panel returns.
+     */
     get isOpenInPanel(): boolean {
         const {panelRequest, sidePanel} = this;
-        return panelRequest != null && sidePanel?.request === panelRequest;
+        return panelRequest != null && !!sidePanel?.hasRoom && sidePanel.request === panelRequest;
     }
 
     override onLinked() {

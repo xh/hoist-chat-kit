@@ -78,6 +78,18 @@ describe('ChatSidePanelModel', () => {
         );
     });
 
+    it("renders the app's content whenever it has room", () => {
+        let hasRoom = true;
+        const model = panel({documentRenderer: null, hasRoom: () => hasRoom}),
+            content = {type: 'content' as const, title: 'Positions', render: () => 'Grid'};
+
+        expect(model.canOpen(content)).toBe(true);
+
+        hasRoom = false;
+        expect(model.canOpen(content)).toBe(false);
+        expect(model.canRender(content)).toBe(true);
+    });
+
     it('is found in model context as a side panel host', () => {
         expect(isChatSidePanelHost(panel())).toBe(true);
         expect(isChatSidePanelHost({})).toBe(false);
