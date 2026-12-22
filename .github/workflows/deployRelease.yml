@@ -66,7 +66,7 @@ jobs:
         - name: Check changelog
           # Pinned to commit SHA of xh/hoist-dev-utils master at time of pinning.
           # Bumped by Dependabot when newer versions of the action are released.
-          uses: xh/hoist-dev-utils/.github/actions/check-changelog@2ee2bbe91470f11efdcba24f2cce8230897c2153 # master
+          uses: xh/hoist-dev-utils/.github/actions/check-changelog@1424217df3eb7652ccb33e722caaaac6a856dd64 # master
           with:
               release: ${{ inputs.version }}
 
