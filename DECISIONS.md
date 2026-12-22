@@ -3353,9 +3353,10 @@ and sliders. The kit's own concepts go: the `ChatUiNumberFormat` names `currency
 `precision` takes the place of `decimals`. No old name stays as an alias.
 
 - One schema, `chatUiFormatSchema()`, types every format prop. The model reads a short version of
-  Hoist's schema: the names of the type, and these options. For a number, `precision`, `prefix`,
-  `label`, `withCommas`, `withPlusSign`, `ledger` and `colorSpec`, typed as a boolean. For a date,
-  `fmt`. Each option has a one-line description. `nullDisplay` and the other options are left out.
+  Hoist's schema: the names of the type, and these options. For a number, `precision`,
+  `unscaledPrecision`, `prefix`, `label`, `withCommas`, `withPlusSign`, `ledger` and `colorSpec`,
+  typed as a boolean. For a date, `fmt`. Hoist takes `unscaledPrecision` on `quantity` only, and
+  its description says so. Each option has a one-line description. `nullDisplay` and the other options are left out.
 - Validation stays Hoist's. The catalog knows the schema by the object `chatUiFormatSchema()`
   returned, as it knows an action schema. For a complete prop, it checks the value with
   `Formats.validate()` and the schema's type, in place of the JSON Schema. So any valid Hoist

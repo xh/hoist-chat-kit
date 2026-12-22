@@ -58,9 +58,9 @@ export type ChatUiFormatOutput = 'node' | 'html' | 'text';
  * of them.
  *
  * The schema is what the model reads. It lists the format names of the type, built in and
- * registered with `Formats.register()`, and only a few options of each: `precision`, `prefix`,
- * `label`, `withCommas`, `withPlusSign`, `ledger` and `colorSpec` for a number, and `fmt` for a
- * date. The names are those registered when this runs, so register presets before you create the
+ * registered with `Formats.register()`, and only a few options of each: `precision`,
+ * `unscaledPrecision`, `prefix`, `label`, `withCommas`, `withPlusSign`, `ledger` and `colorSpec`
+ * for a number, and `fmt` for a date. The names are those registered when this runs, so register presets before you create the
  * catalog and its component specs. A new name changes the catalog's `version`.
  *
  * The catalog checks a complete reference with Hoist's own `Formats.validate()`, so any valid
@@ -176,6 +176,13 @@ const NUMBER_OPTIONS: PlainObject = {
         precision: {
             anyOf: [{const: 'auto'}, {type: 'integer', minimum: 0, maximum: 12}],
             description: "Decimal places, or 'auto' to suit the value."
+        },
+        // Hoist refuses it on any other format, so the description names the one that takes it.
+        unscaledPrecision: {
+            anyOf: [{const: 'auto'}, {type: 'integer', minimum: 0, maximum: 12}],
+            description:
+                'quantity format only: decimal places of a value too small to show in a unit, ' +
+                'such as 1,234.5. Default 0.'
         },
         prefix: {type: 'string', description: "Text before the digits, such as '$'."},
         label: {

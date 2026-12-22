@@ -1069,7 +1069,7 @@ options:
 
 | Type | Options the schema offers |
 |------|---------------------------|
-| Number | `precision`, `prefix`, `label`, `withCommas`, `withPlusSign`, `ledger`, `colorSpec` (true only) |
+| Number | `precision`, `unscaledPrecision` (`quantity` only), `prefix`, `label`, `withCommas`, `withPlusSign`, `ledger`, `colorSpec` (true only) |
 | Date | `fmt`, a Moment.js format string |
 
 Validation stays Hoist's. For a complete prop, the catalog checks the value with

@@ -38,6 +38,7 @@ describe('ChatUiFormat', () => {
             expect(Object.keys(object.properties)).toEqual([
                 'name',
                 'precision',
+                'unscaledPrecision',
                 'prefix',
                 'label',
                 'withCommas',
@@ -126,6 +127,15 @@ describe('ChatUiFormat', () => {
             ).toMatch(/^format\.name: 'date' is not a number format/);
         });
 
+        it('takes unscaledPrecision on the quantity format, and on no other', () => {
+            const catalog = createCatalog(),
+                validate = (name: string) =>
+                    catalog.validate('figure', {value: 1, format: {name, unscaledPrecision: 1}});
+
+            expect(validate('quantity')).toEqual([]);
+            expect(validate('millions')[0]).toMatch(/unscaledPrecision/);
+        });
+
         it('lets a format still streaming pass', () => {
             const catalog = createCatalog();
             expect(
@@ -203,6 +213,12 @@ describe('ChatUiFormat', () => {
             ).toBe('($1.3)');
             expect(text(0.125, 'percent')).toBe('12.50%');
             expect(text(2026, {name: 'number', withCommas: false})).toBe('2026');
+        });
+
+        it('gives a quantity with no unit its own precision', () => {
+            const format = {name: 'quantity', precision: 1, unscaledPrecision: 2, label: false};
+            expect(text(1234.567, format)).toBe('1,234.57');
+            expect(text(1234.567, {name: 'quantity', precision: 1})).toBe('1,235');
         });
 
         it('formats dates, with a YYYY-MM-DD string read as a local date', () => {
