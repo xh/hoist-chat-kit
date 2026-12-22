@@ -123,7 +123,7 @@ Consequences:
   use that checkout. `pnpm typecheck` and CI always use the installed `@xh/hoist`.
   `xh-checkouts remove hoist-react` goes back to the installed release.
 - `tsc` compiles Hoist's own `.ts` source. The packages Hoist imports types from are therefore
-  devDependencies here too: `ag-grid-community`, `ag-grid-react`, `@types/lodash`, `type-fest`.
+  devDependencies here too: `ag-grid-community`, `ag-grid-react`, `@types/lodash`.
 - The `files` field in `package.json` lists what gets published. Add each new top-level source
   directory there.
 

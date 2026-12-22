@@ -42,7 +42,7 @@ describe('ChatScopeChip', () => {
 
         expect(chatModel.runOptions).toEqual({documentIds: ['d1', 'd3']});
         expect(chip('2 of 3').textContent).toBe('Documents2');
-        fireEvent.pointerEnter(chip('2 of 3'));
+        fireEvent.mouseEnter(chip('2 of 3'));
         expect((await screen.findByRole('tooltip')).textContent).toBe('Policy manual, Credit memo');
     });
 
@@ -109,7 +109,8 @@ describe('ChatScopeChip', () => {
         expect(onChange).toHaveBeenLastCalledWith(['t1', 't2']);
         expect(screen.getByRole('button', {name: 'Clear'})).toHaveProperty('disabled', true);
 
-        fireEvent.mouseEnter(screen.getByRole('img', {name: 'About Curves'}));
+        // Hoist's tooltip opens on hover of the wrapper around its target.
+        fireEvent.mouseEnter(screen.getByRole('img', {name: 'About Curves'}).parentElement);
         expect(await screen.findByText('Provider: Commodities')).toBeTruthy();
     });
 

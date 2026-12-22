@@ -145,8 +145,12 @@ the release tag, fast-forward `main` to it, and release from `main`. Then merge 
 ## Dependabot (`dependabot.yml`)
 
 Dependabot opens weekly PRs against `develop` for GitHub Actions and npm dependencies. Minor and
-patch bumps are grouped. Major bumps get a PR each. It leaves `@xh/hoist` alone, which moves by
-hand with each Hoist release, and `rxjs`, which must match the version `@ag-ui/client` pins.
+patch bumps are grouped. Major bumps get a PR each. It leaves three packages alone:
+
+- `@xh/hoist`, which moves by hand with each Hoist release.
+- `rxjs`, which must match the version `@ag-ui/client` pins.
+- `@openuidev/lang-core`, whose exact pin moves only after the review that
+  [`/genui/openui/`](../genui/openui/README.md#configuration-pattern) describes.
 
 ## Required Secrets and Variables
 
