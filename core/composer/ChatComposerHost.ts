@@ -14,7 +14,10 @@ import type {ChatSendSpec} from '../ChatModel';
  * to update as they change.
  */
 export interface ChatComposerHost {
-    /** True while a reply is in progress. The composer cannot send while busy. */
+    /**
+     * True while a reply is in progress. The composer cannot send while busy, unless the host is a
+     * `ChatModel` whose `sendWhileBusy` is 'stopAndSend'.
+     */
     readonly isBusy: boolean;
 
     /**

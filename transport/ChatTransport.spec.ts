@@ -59,6 +59,7 @@ describe('createChatRunRequest', () => {
             messages,
             newMessages: [userMessage],
             replacedMessageId: null,
+            stoppedRunId: null,
             runOptions: null,
             catalogVersion: null,
             resume: null,

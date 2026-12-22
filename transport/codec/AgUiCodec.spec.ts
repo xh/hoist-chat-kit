@@ -546,6 +546,23 @@ describe('AgUiCodec', () => {
             });
         });
 
+        it('names the run that the message stopped', () => {
+            const question = user('Hi'),
+                body = new AgUiCodec().encodeRequest(
+                    request([question], {
+                        historyMode: 'server',
+                        newMessages: [question],
+                        stoppedRunId: 'r0'
+                    })
+                );
+
+            expect(body.forwardedProps).toEqual({
+                turnId: 'u1',
+                trigger: 'submit',
+                stoppedRunId: 'r0'
+            });
+        });
+
         it('sends the whole reply on a continue step, each tool result after its call', () => {
             const reply = new ChatMessage({
                     id: 'a1',

@@ -6,7 +6,7 @@ import {createObservableRef} from '@xh/hoist/utils/react';
 import {findLast, has, isEmpty, take} from 'lodash';
 import {fmtFileSize, getAttachmentTip} from './AttachmentTip';
 import type {ChatComposerHost} from './ChatComposerHost';
-import type {ChatModel} from '../ChatModel';
+import type {ChatModel, ChatSendSpec} from '../ChatModel';
 import {
     type ChatComposerStatus,
     getChatComposerStatus,
@@ -190,16 +190,27 @@ export class ChatComposerModel extends HoistModel {
     }
 
     /**
-     * True if the draft can be sent now: it has content, the host is not busy, and nothing else
-     * blocks it - see {@link sendDisabledReason}.
+     * True if the draft can be sent now: it has content, the host is not busy or can stop its
+     * reply to send, and nothing else blocks it - see {@link canStopAndSend} and
+     * {@link sendDisabledReason}.
      */
     @computed
     get canSend(): boolean {
-        return !this.isEmpty && !this.host.isBusy && !this.sendDisabledReason;
+        return (
+            !this.isEmpty && (!this.host.isBusy || this.canStopAndSend) && !this.sendDisabledReason
+        );
     }
 
     /**
-     * Why Send is disabled for a draft with content, while the host is idle - the host's reason
+     * True if a send while a reply is in progress stops the reply, and goes at once - for a
+     * `ChatModel` whose `sendWhileBusy` is 'stopAndSend'.
+     */
+    get canStopAndSend(): boolean {
+        return this.chatModel?.sendWhileBusy === 'stopAndSend';
+    }
+
+    /**
+     * Why Send is disabled for a draft with content that could otherwise go - the host's reason
      * to wait, the browser being offline, or a wait before a retry - or null.
      */
     @computed
@@ -321,13 +332,18 @@ export class ChatComposerModel extends HoistModel {
     // Actions
     //------------------
     /**
-     * Send the draft through the host, and clear it. Does nothing if it cannot be sent.
+     * Send the draft through the host, and clear it. Stops a reply in progress first, if the host
+     * allows it - see {@link canStopAndSend}. Does nothing if the draft cannot be sent.
      *
      * @returns a promise that resolves when the host's `sendAsync` does.
      */
     async submitAsync(): Promise<void> {
         if (!this.canSend) return;
-        const spec = {text: this.text.trim(), files: this.attachments};
+        const spec: ChatSendSpec = {
+            text: this.text.trim(),
+            files: this.attachments,
+            ...(this.host.isBusy ? {stopAndSend: true} : {})
+        };
         this.clear();
         this.autoRetryCount = 0;
         await this.host.sendAsync(spec);

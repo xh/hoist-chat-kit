@@ -20,7 +20,15 @@ import {
 import type {ReactNode} from 'react';
 import type {PlainObject, TrackOptions} from '@xh/hoist/core';
 import {HoistModel, managed, XH} from '@xh/hoist/core';
-import {action, bindable, bindableRef, computed, observable, observableRef} from '@xh/hoist/mobx';
+import {
+    action,
+    bindable,
+    bindableRef,
+    computed,
+    observable,
+    observableRef,
+    runInAction
+} from '@xh/hoist/mobx';
 import {throwIf} from '@xh/hoist/utils/js';
 import {
     ChatArtifactRegistry,
@@ -89,6 +97,7 @@ import {
     getClientToolCalls,
     getEndTime,
     isDetachedReply,
+    isStoppedBySend,
     SETTLE_REASONS,
     settleOpenCalls,
     settleOpenParts,
@@ -243,6 +252,12 @@ export interface ChatModelConfig {
     sendBlocker?: () => string;
 
     /**
+     * What the composer does with a message the user sends while a reply is in progress. Default
+     * 'wait'. See {@link ChatSendWhileBusy}.
+     */
+    sendWhileBusy?: ChatSendWhileBusy;
+
+    /**
      * True to let the user edit a sent message and re-run the conversation from it. Default true.
      * Set false for a backend that cannot rewrite its history - see {@link ChatModel.allowEdit}.
      */
@@ -336,6 +351,20 @@ export interface ChatLoadOptions {
     agentState?: any;
 }
 
+/**
+ * What happens to a message sent while a reply is in progress - see
+ * {@link ChatModelConfig.sendWhileBusy}.
+ *
+ *  - `wait` - the composer offers Stop in place of Send, and a send does nothing until the reply
+ *    ends.
+ *  - `stopAndSend` - the composer's Send stops the reply, as {@link ChatModel.stop} does, and
+ *    starts the next turn at once. For a backend that can end a running turn to start another.
+ *    The turn's requests name the run it stopped, as `ChatRunRequest.stoppedRunId`, and its user
+ *    message carries `metadata.stopAndSend`. Other calls to `sendAsync()` still do nothing while
+ *    a reply is in progress, unless they set {@link ChatSendSpec.stopAndSend}.
+ */
+export type ChatSendWhileBusy = 'wait' | 'stopAndSend';
+
 /** Who owns the conversation history - see {@link ChatModelConfig.historyMode}. */
 export type ChatHistoryMode = 'client' | 'server';
 
@@ -421,6 +450,13 @@ export interface ChatSendSpec {
 
     /** App data to record on the user message. */
     metadata?: PlainObject;
+
+    /**
+     * True to stop a reply in progress and send at once, in a chat whose
+     * {@link ChatModelConfig.sendWhileBusy} is 'stopAndSend'. The composer sets it. Without it, a
+     * send does nothing while a reply is in progress. No effect while the chat is idle.
+     */
+    stopAndSend?: boolean;
 }
 
 /**
@@ -503,6 +539,9 @@ export class ChatModel extends HoistModel implements ChatComposerHost, ChatTrans
      * Copy copies each message's `text`, with words for any UI of the `catalog` in it.
      */
     readonly getCopyText: (message: ChatMessage) => string;
+
+    /** What the composer does with a message sent while a reply is in progress. */
+    readonly sendWhileBusy: ChatSendWhileBusy;
 
     /** Draft text and attachments for the next message. */
     @managed readonly composerModel: ChatComposerModel;
@@ -773,6 +812,7 @@ export class ChatModel extends HoistModel implements ChatComposerHost, ChatTrans
             getCopyText = null,
             activities = [],
             sendBlocker,
+            sendWhileBusy = 'wait',
             allowEdit = true,
             allowRegenerate = true,
             allowRetry = true,
@@ -784,6 +824,10 @@ export class ChatModel extends HoistModel implements ChatComposerHost, ChatTrans
         throwIf(
             historyMode !== 'client' && historyMode !== 'server',
             `ChatModel historyMode must be 'client' or 'server' - got '${historyMode}'.`
+        );
+        throwIf(
+            sendWhileBusy !== 'wait' && sendWhileBusy !== 'stopAndSend',
+            `ChatModel sendWhileBusy must be 'wait' or 'stopAndSend' - got '${sendWhileBusy}'.`
         );
         // Catalog tools that the app also listed, by identity, are added once.
         const catalogTools = getCatalogTools(catalog, historyMode).filter(
@@ -840,6 +884,7 @@ export class ChatModel extends HoistModel implements ChatComposerHost, ChatTrans
         this.getCopyText = getCopyText;
         this.activities = activities;
         this.sendBlockers = sendBlocker ? [sendBlocker] : [];
+        this.sendWhileBusy = sendWhileBusy;
         this.allowEdit = allowEdit;
         this.allowRegenerate = allowRegenerate;
         this.allowRetry = allowRetry;
@@ -876,8 +921,9 @@ export class ChatModel extends HoistModel implements ChatComposerHost, ChatTrans
     //------------------
     /**
      * Send a user message and stream the reply, running any client tools the model calls.
-     * Defaults to the composer's draft, which is then cleared. Does nothing while busy, while the
-     * `sendBlocker` gives a reason to wait, or if there is no text or file to send.
+     * Defaults to the composer's draft, which is then cleared. Does nothing while the
+     * `sendBlocker` gives a reason to wait, or if there is no text or file to send. Does nothing
+     * while busy either, unless the send may stop the reply - see {@link ChatSendSpec.stopAndSend}.
      *
      * Tool calls left waiting for the user by the previous turn - including one restored with
      * `loadMessages` - are closed, approvals as denied, so that the history stays valid for the
@@ -886,7 +932,8 @@ export class ChatModel extends HoistModel implements ChatComposerHost, ChatTrans
      * @returns a promise that resolves when the turn ends or pauses, however it ends.
      */
     async sendAsync(input?: string | ChatSendSpec): Promise<void> {
-        if (this.isTurnRunning) {
+        const isStopping = this.isTurnRunning;
+        if (isStopping && !(this.sendWhileBusy === 'stopAndSend' && isStopAndSend(input))) {
             this.logDebug('Send ignored - a turn is already in progress.');
             return;
         }
@@ -909,12 +956,25 @@ export class ChatModel extends HoistModel implements ChatComposerHost, ChatTrans
         if (isEmpty(parts)) return;
 
         const runOptions = cloneDeep(this.runOptions),
-            metadata = runOptions != null ? {...spec.metadata, runOptions} : spec.metadata,
-            message = new ChatMessage({role: 'user', parts, metadata});
-        await this.runNewTurnAsync('submit', () => {
-            if (fromComposer) composerModel.clear();
-            return [...this.messages, message];
-        });
+            metadata = {
+                ...spec.metadata,
+                ...(runOptions != null ? {runOptions} : {}),
+                ...(isStopping ? {stopAndSend: true} : {})
+            },
+            message = new ChatMessage({role: 'user', parts, metadata}),
+            // One action, so that the chat never reads as idle between the two turns.
+            turn = runInAction(() => {
+                if (isStopping) this.stopForNextTurn();
+                return this.startTurn(
+                    'submit',
+                    () => {
+                        if (fromComposer) composerModel.clear();
+                        return [...this.messages, message];
+                    },
+                    null
+                );
+            });
+        await this.runTurnAsync(turn, false);
     }
 
     /**
@@ -1697,6 +1757,7 @@ export class ChatModel extends HoistModel implements ChatComposerHost, ChatTrans
                 messages: this.messages,
                 newMessages: [this.getMessage(isFirstStep ? turnId : turn.messageId)],
                 replacedMessageId: turn.replacedMessageId,
+                stoppedRunId: this.getStoppedRunId(turnId),
                 runOptions: turn.runOptions,
                 catalogVersion: this.catalog?.version ?? null,
                 resume: this.interruptSet?.isSubmitted ? buildResume(this.interruptSet) : null,
@@ -1917,6 +1978,30 @@ export class ChatModel extends HoistModel implements ChatComposerHost, ChatTrans
         turn.abortController.abort(new ChatAbortError(reason));
         this.endTurn(turn, 'aborted', null, detached);
         if (run) this.cancelRun(run);
+    }
+
+    /**
+     * Stop the running turn for a message that takes its place. Its reply keeps the id of its last
+     * run - the kit's own id, if the server had not named one - for the next turn's requests.
+     */
+    private stopForNextTurn() {
+        const {turn} = this;
+        this.flush(turn);
+        const run = this.getRunRef(turn);
+        if (run) {
+            this.updateTurnMessage(turn, message =>
+                message.withChanges({metadata: {...message.metadata, runId: run.runId}})
+            );
+        }
+        this.stop();
+    }
+
+    /** The last run of the reply that a turn's user message stopped, or null if it stopped none. */
+    private getStoppedRunId(turnId: string): string {
+        const idx = findLastIndex(this.messages, it => it.id === turnId);
+        return isStoppedBySend(this.messages[idx - 1], this.messages[idx])
+            ? (this.messages[idx - 1].metadata.runId ?? null)
+            : null;
     }
 
     /** The run of the step in flight, or null if no step is in flight. */
@@ -2536,6 +2621,10 @@ function needsApproval(spec: ChatToolSpec, call: ChatToolCallPart): boolean {
 }
 
 /** True for an HTTP error that says the server refused the request - a 4xx response. */
+function isStopAndSend(input: string | ChatSendSpec): boolean {
+    return !isString(input) && !!input?.stopAndSend;
+}
+
 function isRefusedRequest(e: any): boolean {
     return e?.httpStatus >= 400 && e.httpStatus < 500;
 }

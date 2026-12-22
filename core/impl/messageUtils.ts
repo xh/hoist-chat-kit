@@ -100,6 +100,21 @@ export function isDetachedReply(message: ChatMessage): boolean {
 }
 
 /**
+ * True if the user stopped a reply by sending the message after it - a reply that ended `aborted`,
+ * not left running on the server, before a user message with the `metadata.stopAndSend` mark.
+ * @internal
+ */
+export function isStoppedBySend(reply: ChatMessage, next: ChatMessage): boolean {
+    return (
+        !!reply?.isAssistant &&
+        reply.status === 'aborted' &&
+        !isDetachedReply(reply) &&
+        !!next?.isUser &&
+        next.metadata.stopAndSend === true
+    );
+}
+
+/**
  * Why `settleOpenParts` closed a tool call, by how its turn ended.
  * @internal
  */

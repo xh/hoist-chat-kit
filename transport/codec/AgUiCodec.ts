@@ -1,6 +1,6 @@
 import type {PlainObject} from '@xh/hoist/core';
 import {logWarn} from '@xh/hoist/utils/js';
-import {compact, find, flatMap, isEmpty, isFunction, isNil, last, map, omitBy} from 'lodash';
+import {compact, find, flatMap, isEmpty, isFunction, isNil, last, map, omitBy, pick} from 'lodash';
 import {
     type ChatFilePart,
     type ChatMessage,
@@ -90,12 +90,12 @@ export interface AgUiContext {
  * in `forwardedProps`, alongside any the app adds:
  *
  * ```
- * {turnId, trigger, runOptions, replacedMessageId, catalogVersion}
+ * {turnId, trigger, runOptions, replacedMessageId, stoppedRunId, catalogVersion}
  * ```
  *
- * `replacedMessageId` is sent only for a retry or regenerate, and `catalogVersion` only for a chat
- * with a generative UI catalog. The app's own `forwardedProps` take
- * precedence over these keys.
+ * `replacedMessageId` is sent only for a retry or regenerate, `stoppedRunId` only for a turn whose
+ * message stopped a reply in progress, and `catalogVersion` only for a chat with a generative UI
+ * catalog. The app's own `forwardedProps` take precedence over these keys.
  *
  * Before it sends a request, the codec runs the official `@ag-ui/client` check on it, which strips
  * fields AG-UI does not define and fails the turn for a malformed one.
@@ -181,9 +181,9 @@ export class AgUiCodec implements ChatCodec {
                 (isFunction(forwardedProps) ? forwardedProps(request) : forwardedProps) ?? {};
         if (request.historyMode !== 'server') return appProps;
 
-        const {turnId, trigger, runOptions, replacedMessageId, catalogVersion} = request;
+        const turn = pick(request, TURN_KEYS);
         return {
-            ...omitBy({turnId, trigger, runOptions, replacedMessageId, catalogVersion}, isNil),
+            ...omitBy(turn, isNil),
             ...appProps
         };
     }
@@ -192,6 +192,16 @@ export class AgUiCodec implements ChatCodec {
 //------------------
 // Implementation
 //------------------
+/** The keys of a request that name its turn, sent in `forwardedProps` in server mode. */
+const TURN_KEYS = [
+    'turnId',
+    'trigger',
+    'runOptions',
+    'replacedMessageId',
+    'stoppedRunId',
+    'catalogVersion'
+] as const;
+
 function encodeMessage(message: ChatMessage, usedIds: Set<string>): PlainObject[] {
     if (message.isEmpty) return [];
 

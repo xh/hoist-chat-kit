@@ -40,6 +40,60 @@ describe('ChatComposerModel', () => {
         });
     });
 
+    describe('while a reply is in progress, in a chat that can stop it to send', () => {
+        it('can send a draft with content, of text or files alone', async () => {
+            const {composer} = await createBusy();
+            expect(composer.canSend).toBe(false);
+
+            composer.text = 'Next';
+            expect(composer.canSend).toBe(true);
+
+            composer.text = '';
+            await composer.addFilesAsync([new File(['a'], 'a.csv', {type: 'text/csv'})]);
+            expect(composer.canSend).toBe(true);
+        });
+
+        it('cannot send while something blocks it, and keeps the reply and the draft', async () => {
+            const {chatModel, composer} = await createBusy();
+            composer.text = 'Next';
+            chatModel.addSendBlocker(() => 'Wait.');
+            expect(composer.canSend).toBe(false);
+
+            await composer.submitAsync();
+
+            expect(chatModel.isBusy).toBe(true);
+            expect(composer.text).toBe('Next');
+        });
+
+        it('sends the draft with its files, and clears it', async () => {
+            const {chatModel, composer} = await createBusy();
+            composer.text = 'Next';
+            await composer.addFilesAsync([new File(['a'], 'a.csv', {type: 'text/csv'})]);
+
+            composer.submitAsync();
+
+            expect(chatModel.messages[1].status).toBe('aborted');
+            expect(chatModel.messages[2].parts.map(it => it.type)).toEqual(['file', 'text']);
+            expect(chatModel.messages[2].metadata.stopAndSend).toBe(true);
+            expect(composer.isEmpty).toBe(true);
+        });
+
+        async function createBusy() {
+            const chatModel = new ChatModel({
+                transport: new ScriptedChatTransport({
+                    responses: [textEvents('Hi.'), textEvents('Hi.')],
+                    delayMs: 60_000
+                }),
+                sendWhileBusy: 'stopAndSend',
+                composer: {enableAttachments: true}
+            });
+            onTestFinished(() => chatModel.destroy());
+            chatModel.sendAsync('Hello');
+            expect(chatModel.isBusy).toBe(true);
+            return {chatModel, composer: chatModel.composerModel};
+        }
+    });
+
     describe('sendBlocker', () => {
         it('blocks sending while it gives a reason, and follows the state it reads', async () => {
             const state = observable({hasDocument: false}),
