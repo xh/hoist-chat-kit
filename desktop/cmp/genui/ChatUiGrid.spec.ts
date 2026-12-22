@@ -21,8 +21,8 @@ import {ChatUiGrid, chatUiGrid, type ChatUiGridColumn, chatUiGridSpec} from './C
 
 /**
  * The result table's inline tier (D69, B1). Users rely on the preview never mounting a grid, on
- * its footer always saying what it leaves out, and on Expand opening the whole result - in the
- * side panel when the chat has one, else in a dialog. Apps rely on the defaults capping the
+ * its footer always saying what it leaves out, and on Expand opening the whole result, however
+ * small - in the side panel when the chat has one, else in a dialog. Apps rely on the defaults capping the
  * preview, and on failures offering only the actions that can work.
  */
 describe('ChatUiGrid', () => {
@@ -54,15 +54,32 @@ describe('ChatUiGrid', () => {
             expect(footerText(container)).toBe('Showing 3 of 5 rows · 2 of 8 columns');
         });
 
-        it('offers no full tier for a result that fits the preview', () => {
+        it('offers Expand, but not View Full Table, for a result that fits the preview', () => {
             const {container} = renderInChat(
                 chatUiGrid({title: 'Desks', columns: COLUMNS.slice(0, 3), rows: rows(3)})
             );
 
             expect(footerText(container)).toBe('3 rows');
-            expect(screen.queryByRole('button', {name: 'Expand Desks'})).toBeNull();
+            expect(screen.getByRole('button', {name: 'Expand Desks'})).toBeTruthy();
             expect(screen.queryByRole('button', {name: 'View Full Table'})).toBeNull();
             expect(screen.getByRole('button', {name: 'Download Desks'})).toBeTruthy();
+        });
+
+        it('offers no Expand for a result with no rows, even one with columns left out', () => {
+            renderInChat(chatUiGrid({title: 'Positions', columns: COLUMNS, rows: []}));
+
+            expect(screen.getByText('No rows.')).toBeTruthy();
+            expect(screen.queryByRole('button', {name: 'Expand Positions'})).toBeNull();
+            expect(screen.queryByRole('button', {name: 'View Full Table'})).toBeNull();
+        });
+
+        it('offers no Expand until the rows are complete', () => {
+            const card = {title: 'Desks', columns: COLUMNS.slice(0, 3), rows: rows(3)},
+                {rerender} = renderInChat(chatUiGrid({...card, isPartial: true}));
+            expect(screen.queryByRole('button', {name: 'Expand Desks'})).toBeNull();
+
+            rerender(chatUiGrid(card));
+            expect(screen.getByRole('button', {name: 'Expand Desks'})).toBeTruthy();
         });
 
         it('sorts by the sortBy before it takes the first rows', () => {
@@ -153,6 +170,25 @@ describe('ChatUiGrid', () => {
             expect(sidePanel.request?.type).toBe('table');
         });
 
+        it('opens a result that fits the preview in the same full grid', () => {
+            const card = {title: 'Desks', columns: COLUMNS.slice(0, 3), rows: rows(3)},
+                sidePanel = createSidePanel(),
+                {unmount} = renderInChat(chatUiGrid(card), {sidePanel}),
+                expand = screen.getByRole('button', {name: 'Expand Desks'});
+            fireEvent.click(expand);
+
+            const request = sidePanel.request as ChatTableRequest;
+            expect(request).toMatchObject({type: 'table', title: 'Desks'});
+            expect(request.registry.get(request.artifactId).totalRows).toBe(3);
+            expect(sidePanel.opener).toBe(expand);
+            unmount();
+
+            renderInChat(chatUiGrid(card));
+            fireEvent.click(screen.getByRole('button', {name: 'Expand Desks'}));
+            const dialog = document.querySelector('.xh-chat-ui-expand-dialog');
+            expect(dialog.querySelector('.xh-chat-ui-table-view')).toBeTruthy();
+        });
+
         it('opens the full grid in a dialog where the chat has no side panel', () => {
             renderInChat(chatUiGrid({title: 'Positions', columns: COLUMNS, rows: rows(30)}));
 
@@ -235,6 +271,16 @@ describe('ChatUiGrid', () => {
                 registry,
                 title: 'Positions'
             });
+        });
+
+        it('offers Expand, but not View Full Table, for a view that fits the preview', async () => {
+            ChatUiGrid.defaults.previewColumns = 8;
+            const sidePanel = createSidePanel();
+            renderRef({title: 'Desks', data: 'pos'}, {totalRows: 3, sidePanel});
+
+            fireEvent.click(await screen.findByRole('button', {name: 'Expand Desks'}));
+            expect(sidePanel.request).toMatchObject({type: 'table', artifactId: 'pos'});
+            expect(screen.queryByRole('button', {name: 'View Full Table'})).toBeNull();
         });
 
         it('says why it cannot expand when the full plan is refused, and cannot download', async () => {

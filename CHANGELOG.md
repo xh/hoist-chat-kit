@@ -40,6 +40,8 @@ detailed, step-by-step upgrade instructions with before/after code examples.
 * Added `unscaledPrecision` to the format options that `chatUiFormatSchema()` offers the model, for
   the `quantity` format. Saved replies are not affected. If your server loads a file written by
   `ChatUiCatalog.toExport()`, regenerate it to offer the option.
+* `ChatUiGrid` now offers Expand on every completed table with rows, so a user can open a small
+  result in the full grid. View Full Table still shows only where the preview leaves something out.
 
 ### 🐞 Bug Fixes
 

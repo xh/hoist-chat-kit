@@ -128,7 +128,7 @@ describe('ChatUiTableData', () => {
             expect(preview.columns.map(it => it.name)).toEqual(['h']);
         });
 
-        it('counts the rows the view keeps, and offers no full tier when all show', () => {
+        it('counts the rows the view keeps, and has no more to show when all show', () => {
             const preview = toTablePreview(
                 frame,
                 {sortBy: 'a|desc', top: 1},

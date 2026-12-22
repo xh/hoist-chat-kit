@@ -90,7 +90,7 @@ still in force, with their amendments. Do not read the whole file.
 | [D66](#d66-the-keyboard-map-configurable) | The keyboard map, configurable | Accepted |
 | [D67](#d67-drafts-persist-in-local-storage) | Drafts persist in local storage | Accepted |
 | [D68](#d68-the-side-panel-is-a-request-seam-with-no-viewer-in-the-kit) | The side panel is a request seam, with no viewer in the kit | Amended by D95 |
-| [D69](#d69-a-result-table-renders-a-preview-inline-and-the-grid-in-the-side-panel) | A result table renders a preview inline and the Grid in the side panel | Accepted |
+| [D69](#d69-a-result-table-renders-a-preview-inline-and-the-grid-in-the-side-panel) | A result table renders a preview inline and the Grid in the side panel | Amended by D156 |
 | [D70](#d70-feedback-reasons-and-the-inline-form) | Feedback reasons and the inline form | Accepted |
 | [D71](#d71-suggestions-fill-the-composer) | Suggestions fill the composer | Accepted |
 | [D72](#d72-source-kinds-favicons-and-fixed-no-answer-replies) | Source kinds, favicons and fixed no-answer replies | Accepted |
@@ -174,6 +174,7 @@ still in force, with their amendments. Do not read the whole file.
 | [D152](#d152-the-app-resolves-references-once-the-reply-ends) | The app resolves references once the reply ends | Accepted |
 | [D153](#d153-charts-pass-hoists-chart-config-through) | Charts pass Hoist's chart config through | Accepted |
 | [D155](#d155-an-answers-caption-row-takes-the-apps-items) | An answer's caption row takes the app's items | Accepted. Amends D139 |
+| [D156](#d156-every-completed-table-with-rows-expands) | Every completed table with rows expands | Accepted. Amends D69 |
 
 ## D1. A standalone package that follows Hoist's own conventions
 
@@ -1326,7 +1327,8 @@ the request and Back.
 
 ## D69. A result table renders a preview inline and the Grid in the side panel
 
-**Status.** Accepted.
+**Status.** Amended by [D156](#d156-every-completed-table-with-rows-expands): a result that fits the
+preview has a full tier too.
 
 **Decision.** `chatUiGrid` keeps its name and spec. Inline, it renders a plain HTML table of at most
 8 rows and 6 columns, on Hoist's compact grid tokens. The footer always states what is hidden. View
@@ -3659,3 +3661,22 @@ all, so a spec option alone reaches one of the three.
   would need a second placement, and they are common in a chat that writes OpenUI Lang.
 - Caption items on card and timeline display. Add them when an app needs them.
 
+## D156. Every completed table with rows expands
+
+**Status.** Accepted. Amends D69.
+
+**Decision.** A `chatUiGrid` card shows Expand once its rows are complete, if it has at least one
+row and the plan for its full grid is not refused. View Full Table shows in the footer only where
+the preview leaves out rows or columns. There is no setting for either.
+
+**Why.** The full grid does more than show the hidden rows. It adds sort, find, a column chooser and
+room. Chart cards offer Expand on every completed chart, so a reply with a chart and a small table
+offered it on one card and not the other. D69 keeps grids out of the thread, and this does too: the
+grid mounts only when the user opens it.
+
+**Alternatives.**
+
+- An app-wide setting, off by default. It leaves every other app with the mismatch.
+- View Full Table on every table. It would no longer tell the user that the preview is partial.
+- Expand on an empty result, which D69 allowed where columns were hidden. A user could clear a
+  filter there, but in most cases the full grid would open with nothing to show.

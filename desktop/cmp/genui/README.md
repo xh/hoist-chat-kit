@@ -159,8 +159,9 @@ A component that can show more than fits inline has two tiers:
 | XY chart | A Hoist XY chart at a fixed height | `ChatUiXYChartView`: the same chart of the whole artifact, with zoom on both axes |
 
 The preview is not an ag-Grid instance, so a long thread with many tables stays light. Its cells
-use the same formatter as the full grid. A table whose result fits the preview has no full tier,
-only a download.
+use the same formatter as the full grid. A completed table with rows has Expand in its header, even
+where the preview shows the whole result. View Full Table shows in the footer only where the preview
+leaves out rows or columns.
 
 Expand, or View Full Table, opens the full tier as a request in the chat's side panel - see
 `ChatSidePanelHost`. `ChatWorkspace` publishes one. Where no side panel is in model context, or

@@ -129,8 +129,8 @@ export interface ChatUiGridSpecOptions extends ChatUiSpecOptions {
 /**
  * A result table for a {@link ChatUiCatalog}, in two tiers. Inline, it shows a light
  * preview: a plain table of the first rows and columns, with a footer that says what it leaves
- * out. Expand, or View Full Table, opens one Hoist grid over the whole result in the chat's side
- * panel - or in a dialog where the chat has none. A result that fits the preview has no full tier.
+ * out. Expand opens one Hoist grid over the whole result in the chat's side panel - or in a dialog
+ * where the chat has none. View Full Table does the same, and shows only for a partial preview.
  *
  * By default the model declares typed columns and writes the rows, which fill in as it streams.
  * With `byReference`, the model names an artifact instead. The card loads its preview rows, and the
@@ -182,7 +182,8 @@ export interface ChatUiGridProps extends HoistProps, Partial<ChatUiGridSpecProps
  * fewer where they do not fit, and formats each cell as the full grid does. By reference, it loads
  * only those rows and the first `previewColumns` of the view, and its footer says what the view
  * did. Its download exports every row of the result, as the full grid loads them. A result too
- * large for the full grid to hold whole has no download, and one it cannot show has no Expand.
+ * large for the full grid to hold whole has no download. One that is empty, or that the full grid
+ * cannot show, has no Expand.
  */
 export const [ChatUiGrid, chatUiGrid] = hoistCmp.withFactory<ChatUiGridProps, ChatUiGridDefaults>({
     displayName: 'ChatUiGrid',
@@ -680,7 +681,7 @@ function cardFrame(impl: ChatUiGridLocalModel, title: string): ReactNode {
         isRef = !!impl.props.load,
         counts = isRef ? impl.loadedCounts : describePreview(preview, impl.isCompact),
         isRefused = fullPlan?.type === 'refused',
-        canExpand = preview.hasMore && !impl.isStreaming && !isRefused,
+        canExpand = !!preview.records.length && !impl.isStreaming && !isRefused,
         isOpen = impl.isOpenInPanel;
 
     return chatUiFrame({
@@ -717,7 +718,8 @@ function cardFrame(impl: ChatUiGridLocalModel, title: string): ReactNode {
                   })
                 : null,
             div({key: 'fill', className: 'xh-chat-ui-frame__fill'}),
-            canExpand
+            // Only for a partial preview, so that the footer says when there is more to see.
+            canExpand && preview.hasMore
                 ? button({
                       key: 'full',
                       icon: Icon.openExternal(),
