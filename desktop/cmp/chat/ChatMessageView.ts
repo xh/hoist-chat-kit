@@ -40,6 +40,7 @@ import {
     isChatModel,
     isToolCallFailed
 } from '../../../core';
+import {isReplyNotSent} from '../../../core/impl/messageUtils';
 import '../../../styles/vars.scss';
 import {chatFileChip} from './ChatFileChip';
 import './ChatMessageView.scss';
@@ -88,7 +89,7 @@ import {ChatSourceLinks, findSidePanel} from './impl/ChatSourceLinks';
 import {jsonView} from './impl/JsonView';
 import {replyDetachedProvider} from './impl/ReplyDetached';
 import {useChatMarkdownComponents} from './ChatMarkdownComponents';
-import {formatFailureDetails, getFailureCause, isReplyNotSent} from './impl/ReplyFailure';
+import {formatFailureDetails, getFailureCause} from './impl/ReplyFailure';
 
 /**
  * Renders extra content for a message - action buttons or header items. Receives the message and

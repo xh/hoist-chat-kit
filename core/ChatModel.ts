@@ -11,6 +11,7 @@ import {
     isFunction,
     isString,
     keys,
+    map,
     maxBy,
     omit,
     pick,
@@ -97,6 +98,7 @@ import {
     getClientToolCalls,
     getEndTime,
     isDetachedReply,
+    isReplyNotSent,
     isStoppedBySend,
     SETTLE_REASONS,
     settleOpenCalls,
@@ -956,7 +958,9 @@ export class ChatModel extends HoistModel implements ChatComposerHost, ChatTrans
         if (isEmpty(parts)) return;
 
         const runOptions = cloneDeep(this.runOptions),
+            unsent = this.getReturnedMessage(),
             metadata = {
+                ...getInheritedMetadata(unsent, text, spec.files),
                 ...spec.metadata,
                 ...(runOptions != null ? {runOptions} : {}),
                 ...(isStopping ? {stopAndSend: true} : {})
@@ -969,7 +973,9 @@ export class ChatModel extends HoistModel implements ChatComposerHost, ChatTrans
                     'submit',
                     () => {
                         if (fromComposer) composerModel.clear();
-                        return [...this.messages, message];
+                        // This message takes the place of one that went back to the composer.
+                        const history = unsent ? this.messages.slice(0, -2) : this.messages;
+                        return [...history, message];
                     },
                     null
                 );
@@ -1465,6 +1471,9 @@ export class ChatModel extends HoistModel implements ChatComposerHost, ChatTrans
     // Current turn - running or paused. Not observable, so it can guard against a second send in
     // the same tick, before any MobX state could change.
     private turn: ChatTurn = null;
+
+    // The last message that went back to the composer - see returnUnsent().
+    private returnedMessageId: string = null;
 
     private get isTurnRunning(): boolean {
         return !!this.turn?.isRunning;
@@ -2035,11 +2044,32 @@ export class ChatModel extends HoistModel implements ChatComposerHost, ChatTrans
         const message = this.settleTurn(turn, status, error, detached);
         if (!message) return;
         this.trackTurn(turn, message);
+        this.returnUnsent(turn, message);
         try {
             this.onTurnComplete?.(message);
         } catch (e) {
             this.logError('Error in onTurnComplete', e);
         }
+    }
+
+    /**
+     * Put the text and files of a message that never reached the server back in the composer, if
+     * the chat offers no way to resend it from the transcript. The message stays there, to say why
+     * it failed, until the next send takes its place.
+     */
+    private returnUnsent(turn: ChatTurn, reply: ChatMessage) {
+        if (this.allowRetry || this.allowEdit) return;
+        if (turn.trigger !== 'submit' || !isReplyNotSent(reply)) return;
+        const message = this.messages.find(it => it.id === turn.turnId);
+        this.composerModel.returnToDraft(message);
+        this.returnedMessageId = message.id;
+    }
+
+    /** The message in the last turn that went back to the composer, or null. */
+    private getReturnedMessage(): ChatMessage {
+        const {messages, returnedMessageId} = this,
+            message = messages[messages.length - 2];
+        return message && message.id === returnedMessageId ? message : null;
     }
 
     /** Messages from stored specs, closed as `loadMessages` describes. */
@@ -2621,6 +2651,23 @@ function needsApproval(spec: ChatToolSpec, call: ChatToolCallPart): boolean {
 }
 
 /** True for an HTTP error that says the server refused the request - a 4xx response. */
+/**
+ * Metadata that a message takes from the unsent one it replaces. It still follows any reply that
+ * one stopped. The app's own data describes the content, so it carries over only if that is the
+ * same.
+ */
+function getInheritedMetadata(
+    unsent: ChatMessage,
+    text: string,
+    files: ChatFilePart[] = []
+): PlainObject {
+    if (!unsent) return {};
+    const {metadata, parts} = unsent,
+        unsentFiles = parts.filter(it => it.type === 'file'),
+        isSame = unsent.text === (text ?? '') && isEqual(map(unsentFiles, 'id'), map(files, 'id'));
+    return isSame ? omit(metadata, 'runOptions') : pick(metadata, 'stopAndSend');
+}
+
 function isStopAndSend(input: string | ChatSendSpec): boolean {
     return !isString(input) && !!input?.stopAndSend;
 }

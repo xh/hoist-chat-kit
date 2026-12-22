@@ -7,6 +7,7 @@ import {findLast, has, isEmpty, take} from 'lodash';
 import {fmtFileSize, getAttachmentTip} from './AttachmentTip';
 import type {ChatComposerHost} from './ChatComposerHost';
 import type {ChatModel, ChatSendSpec} from '../ChatModel';
+import type {ChatMessage} from '../message/ChatMessage';
 import {
     type ChatComposerStatus,
     getChatComposerStatus,
@@ -412,6 +413,18 @@ export class ChatComposerModel extends HoistModel {
         this.attachmentErrors = [];
         this.setRestoredDraft(null);
         this.removeSavedDraft(this.threadId);
+    }
+
+    /**
+     * Put a message that was never sent back in the draft, ahead of anything the user has typed or
+     * attached since.
+     * @internal
+     */
+    @action
+    returnToDraft(message: ChatMessage) {
+        const files = message.parts.filter(it => it.type === 'file');
+        this.text = [message.text, this.text].filter(it => it.trim()).join('\n\n');
+        this.attachments = [...files, ...this.attachments];
     }
 
     /** Clear a restored draft - the Discard action of its notice. */

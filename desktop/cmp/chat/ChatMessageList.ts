@@ -11,6 +11,7 @@ import type {
     ChatMarkdownPlugins
 } from '../../../cmp/markdown';
 import {type ChatMessage, ChatModel, type ChatTranscript, isChatModel} from '../../../core';
+import {isReplyNotSent} from '../../../core/impl/messageUtils';
 import '../../../styles/vars.scss';
 import {chatEmptyState} from './ChatEmptyState';
 import './ChatMessageList.scss';
@@ -25,7 +26,7 @@ import {chatErrorBoundary} from './ChatErrorBoundary';
 import {chatStatusCue} from './ChatStatusCue';
 import {ChatMessageListLocalModel} from './impl/ChatMessageListLocalModel';
 import {FileDropZoneContext, refuseFileDrop} from './impl/FileDrop';
-import {getFailureCause, isReplyNotSent} from './impl/ReplyFailure';
+import {getFailureCause} from './impl/ReplyFailure';
 
 /** Props for {@link ChatMessageList}. */
 export interface ChatMessageListProps extends HoistProps<ChatModel>, BoxProps {
