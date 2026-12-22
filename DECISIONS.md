@@ -175,6 +175,9 @@ still in force, with their amendments. Do not read the whole file.
 | [D153](#d153-charts-pass-hoists-chart-config-through) | Charts pass Hoist's chart config through | Accepted |
 | [D155](#d155-an-answers-caption-row-takes-the-apps-items) | An answer's caption row takes the app's items | Accepted. Amends D139 |
 | [D156](#d156-every-completed-table-with-rows-expands) | Every completed table with rows expands | Accepted. Amends D69 |
+| [D157](#d157-a-send-can-stop-the-reply-in-progress) | A send can stop the reply in progress | Accepted |
+| [D158](#d158-stopped-work-merges-in-the-view-not-in-the-messages) | Stopped work merges in the view, not in the messages | Accepted |
+| [D159](#d159-an-unsent-message-goes-back-to-the-composer-when-nothing-can-resend-it) | An unsent message goes back to the composer when nothing can resend it | Accepted |
 
 ## D1. A standalone package that follows Hoist's own conventions
 
@@ -3680,3 +3683,68 @@ grid mounts only when the user opens it.
 - View Full Table on every table. It would no longer tell the user that the preview is partial.
 - Expand on an empty result, which D69 allowed where columns were hidden. A user could clear a
   filter there, but in most cases the full grid would open with nothing to show.
+
+## D157. A send can stop the reply in progress
+
+**Status.** Accepted.
+
+**Decision.** `ChatModelConfig.sendWhileBusy` says what the composer does with a message sent while
+a reply runs. `wait`, the default, keeps Stop in place of Send. `stopAndSend` stops the reply and
+starts the next turn in one action. The turn's requests name the stopped run as `stoppedRunId`, and
+its user message carries `metadata.stopAndSend`. Only the composer stops a reply. Other calls to
+`sendAsync()` must opt in, with `stopAndSend: true`. The chat still sends its normal cancel. Stop
+stays beside Send by default, and `showStopWithDraft: false` on the composer shows Send alone.
+
+**Why.** Products differ on a message sent mid-reply. Some queue it, some feed it into the running
+turn, and some stop the turn. The backend decides which is possible, so the app chooses, and the
+default changes nothing. A named mode leaves room for the others. The mark is on the user message
+because a retry or regenerate replaces the reply. A chip or a generative UI button that cut a reply
+short would surprise the user, so those still wait.
+
+**Alternatives.**
+
+- A `queue` or `steer` mode now. No app needs one yet. Steering also needs a way to send into a live
+  run, which the transport lacks.
+- The name "interrupt". The kit uses it for an AG-UI interrupt, which is an agent's question.
+- An option to skip the cancel. A redundant cancel does no harm, and it ends the old run if the
+  follow-up never arrives.
+- Send alone by default. A user with no keyboard could not stop a reply and keep the draft.
+
+## D158. Stopped work merges in the view, not in the messages
+
+**Status.** Accepted.
+
+**Decision.** `mergeStopAndSend` on `ChatMessageList` shows a reply that a follow-up stopped as the
+start of the follow-up's reply. The kit fixes what carries over: finished steps, and the text
+between them. `getCarriedReplies()` works it out from the stored messages on each render, for a live
+and a restored conversation alike. The stored messages never change. It is off by default.
+
+**Why.** A server that carries on from the stopped run uses its steps in the follow-up's answer. A
+separate stopped reply then reads as an abandoned answer. A server that starts fresh makes no such
+link, so the separate reply is right there. Moving the parts between messages would put them under
+the wrong question in the history that the model receives, and a reload would have to repeat the move.
+
+**Alternatives.**
+
+- A choice per message, from the server. No app has a case for it.
+- Merge after a plain Stop too. The user chose to end that turn, and the next message can come much
+  later.
+- An app callback that picks the parts. Each app would then differ on what a stop leaves behind.
+
+## D159. An unsent message goes back to the composer when nothing can resend it
+
+**Status.** Accepted.
+
+**Decision.** If a message never reached the server, and the chat has both `allowRetry` and
+`allowEdit` off, its text and files go back to the composer, ahead of any newer draft. The message
+stays in the transcript as "Not sent", with the reason, until the next send takes its place. A
+message that the server may have never goes back.
+
+**Why.** Such a chat gave the user no way to send the message again but to retype it. Where Try Again
+or Edit shows, the transcript already holds the way to resend, and a copy in the composer would show
+the message twice.
+
+**Alternatives.**
+
+- Return the text in every chat. The user would see it twice, with two ways to send it.
+- A setting. The kit already knows whether the chat offers a way to resend.

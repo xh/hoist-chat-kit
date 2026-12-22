@@ -54,6 +54,7 @@ ChatModel (HoistModel)
 ├── lastError: Error                  # Error from the last turn, or null
 ├── threadId: string                  # Identifies the conversation to the backend
 ├── historyMode: ChatHistoryMode      # 'client' | 'server' - who owns the history
+├── sendWhileBusy                     # 'wait' | 'stopAndSend' - a send while a reply runs
 ├── runOptions: PlainObject           # Options for the next turn (bindable)
 ├── agentState: any                   # The agent's shared state, a JSON value (observable)
 ├── allowEdit, allowRegenerate,       # Show Edit, Regenerate and Try Again (bindable)
@@ -364,6 +365,11 @@ never retries on its own after a wait the server asked for. A failure the server
 running offers Refresh Status, where the chat can refresh and the thread layer does not check on
 it by itself, and any other failure offers no action. `retryAsync()` does nothing.
 
+A message that never reached the server shows as "Not sent", with Edit under it and Try Again in
+the composer. If `allowEdit` and `allowRetry` are both false, neither shows, so its text and files
+go back to the composer. The next send then takes the unsent message's place. A message that the
+server may have does not go back, because a second send could run the turn twice.
+
 All three are `@bindable`, so an app can change them at run time, for example when the user
 picks an agent that supports none of them. With a thread layer, set them in `createChatModel`.
 
@@ -438,6 +444,39 @@ The turn's signal aborts with a `ChatAbortError`. Its `name` is `AbortError`, an
 `stop`, `detach`, `clear`, `load` or `destroy`. A client tool can read the reason from
 `context.signal.reason`. In client mode, a detach and a clear only abort, as a stop does, with no
 cancel.
+
+### Send while a reply runs
+
+By default the composer shows Stop in place of Send while a reply runs, and a send waits for the
+reply to end. If your backend can end a running turn to start another, set `sendWhileBusy`:
+
+```typescript
+new ChatModel({transport, historyMode: 'server', sendWhileBusy: 'stopAndSend'});
+```
+
+Once the draft has content, Enter and Send then stop the reply and start the next turn at once. The
+stopped reply ends as after `stop()`: `aborted`, with its finished work kept and its open calls
+cancelled. `onTurnComplete` runs for it first. `isBusy` stays true throughout. A draft that cannot
+go, such as while a send blocker gives a reason, never stops a reply.
+
+Only the composer stops a reply. A follow-up chip, a generative UI button or your own `sendAsync()`
+still does nothing while a reply runs. To let a call of your own stop it, set `stopAndSend`:
+
+```typescript
+await chatModel.sendAsync({text: 'Only look at 2026', stopAndSend: true});
+```
+
+The chat records the link between the two turns in two places:
+
+- **The request** names the run that the message stopped, as `stoppedRunId`. A server can carry on
+  from that run's work. See
+  [Carry on from a stopped run](../transport/README.md#carry-on-from-a-stopped-run).
+- **The user message** gets `metadata.stopAndSend: true`. Save it with your history, and set it as
+  you load. A message sent after a plain Stop, or after a reply failed, gets no mark.
+
+By default the stopped reply shows on its own, above the follow-up. If your server carries on from
+its work, the message list can show both as one reply. See
+[Show stopped work in the follow-up's reply](../desktop/cmp/chat/README.md#show-stopped-work-in-the-follow-ups-reply).
 
 ### Rate a reply
 
@@ -1215,6 +1254,7 @@ See `ChatModel.ts`, `ChatMessage.ts`, `ChatPart.ts`, `ChatToolSpec.ts`, `ChatCom
 | `initialMessages` | `ChatMessageSpec[]` | Messages to start with, such as a greeting or restored history. Closed as by `loadMessages()`. |
 | `threadId` | `string` | Identifies the conversation to the backend. Default a new UUID. |
 | `historyMode` | `'client' \| 'server'` | Who owns the history. Default `client`. See [Run a server-owned conversation](#run-a-server-owned-conversation). |
+| `sendWhileBusy` | `'wait' \| 'stopAndSend'` | What the composer does with a message sent while a reply runs. Default `wait`. See [Send while a reply runs](#send-while-a-reply-runs). |
 | `runOptions` | `PlainObject` | Initial value of `runOptions`. Default null. |
 | `agentState` | `any` | Initial value of `agentState`, such as the state the backend holds for a restored thread. Serves the chat's first thread only. Default an empty object. |
 | `prepareAgentState` | `(state, request) => any` | Prepares the agent's shared state before each step. Its result becomes `agentState`, and the request carries it. For values of the app's own that every run must send. See [Share state with an agent](#send-the-apps-values-with-every-run). Default none. |
@@ -1282,7 +1322,7 @@ so `ChatThreadsModel` does not save or mark the turn that ended.
 
 | Method | Description |
 |--------|-------------|
-| `sendAsync(input?)` | Send a string, a `ChatSendSpec`, or the composer draft. Ignored while busy, while blocked by the `sendBlocker`, or when empty. |
+| `sendAsync(input?)` | Send a string, a `ChatSendSpec`, or the composer draft. Ignored while busy unless the send may stop the reply, while blocked by the `sendBlocker`, or when empty. |
 | `stop()` | Stop the current turn, running or paused. Content stays, and the message becomes `aborted`. Asks the transport to cancel a step in flight. |
 | `detach()` | Stop following the current turn, with no cancel. In server mode the reply gets `metadata.detached`. |
 | `retryAsync()` | Re-run the last user message, replacing everything after it. |
@@ -1360,7 +1400,8 @@ The kit records these keys in the `metadata` of an assistant message:
 | `catalogVersion` | Version of the chat's catalog, on a reply that shows its UI. |
 
 A user message records `runOptions`, the copy of the options it was sent with, and `serverId`
-when the server reports one. A message sent by a generative UI `send` action records its
+when the server reports one. It records `stopAndSend: true` if it stopped a reply in progress. See
+[Send while a reply runs](#send-while-a-reply-runs). A message sent by a generative UI `send` action records its
 structured `context`.
 
 A backend can add its own keys through the `metadata` of its `RUN_FINISHED` event. The chat
@@ -1503,7 +1544,8 @@ construction, for example to allow files only while an agent that reads them is 
 | `isEmpty` | True if the draft has no text and no files. |
 | `host` | The `ChatComposerHost` the composer sends to. |
 | `chatModel` | The host when it is a `ChatModel`, else null. Stop, per-thread drafts and the status region need one. |
-| `canSend` | True if the draft is not empty, the host is not busy, and nothing in `sendDisabledReason` blocks it. |
+| `canStopAndSend` | True if a send while a reply runs stops the reply, and goes at once. |
+| `canSend` | True if the draft is not empty, the host is not busy or `canStopAndSend` is true, and nothing in `sendDisabledReason` blocks it. |
 | `sendDisabledReason` | The host's `sendBlockedReason`, `"You're offline"`, or `'Waiting to retry'`, or null. |
 | `isOffline` | True while the browser reports it is offline. The draft stays, and nothing queues. |
 | `restoredDraft` | The saved draft the composer restored, `{text, savedAt}`, while its notice shows. |
@@ -1528,7 +1570,7 @@ need the turn loop, so they work only when the host is a `ChatModel`.
 
 | Member | Type | Description |
 |--------|------|-------------|
-| `isBusy` | `boolean` | True while a reply is in progress. The composer cannot send while busy. |
+| `isBusy` | `boolean` | True while a reply is in progress. The composer cannot send while busy, unless the host is a `ChatModel` whose `sendWhileBusy` is `stopAndSend`. |
 | `sendAsync(spec)` | `(ChatSendSpec) => Promise<void>` | Send a user message. The composer passes its trimmed draft as `{text, files}`. |
 | `sendBlockedReason` | `string` | Optional. Why sending must wait, or null. |
 | `messages` | `{isUser, text}[]` | Optional. The conversation, oldest first, for `recallLastMessage()`. |
@@ -1686,7 +1728,8 @@ such as local storage.
 
 ### Expecting `sendAsync()` to queue
 
-A send while a turn runs does nothing, and logs at debug level. Wait for the promise from the
+A send while a turn runs does nothing, and logs at debug level. The exception is a send with
+`stopAndSend`, which stops the turn. See [Send while a reply runs](#send-while-a-reply-runs). Wait for the promise from the
 previous call, or check `isBusy`, before you send from code.
 
 ## Related Packages

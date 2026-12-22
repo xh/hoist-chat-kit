@@ -333,8 +333,8 @@ export class AssistantThreadStore implements ChatThreadStore {
 
 - **Times** come from the events' `timestamp`s, not from the load. The reply starts at its first
   event, and each part ends at the event that ends it. Stamp every event as you store it.
-- **Status** follows from how the events end: `RUN_FINISHED` completes the reply, and `RUN_ERROR`
-  fails it. With neither, the turn is still running on the server, and the reply loads detached.
+- **Status** follows from how the events end: `RUN_FINISHED` completes the reply, or stops it
+  with a `cancelled` outcome, and `RUN_ERROR` fails it. With neither, the turn is still running on the server, and the reply loads detached.
   Pass `status` when the backend records the outcome its own way, such as a turn the user stopped
   that it stores as a `RUN_ERROR`.
 - **A failed reply** always shows as failed, with its error, never as "Not sent", even with no
@@ -355,6 +355,27 @@ export class AssistantThreadStore implements ChatThreadStore {
 - **Superseded attempts** drop, as they do live.
 - **Shared state** is not part of a reply, so the replay skips `STATE_SNAPSHOT` and `STATE_DELTA`
   events. See [Restore an agent's shared state](#restore-an-agents-shared-state).
+
+### Restore a stopped reply and its follow-up
+
+In a chat with `sendWhileBusy: 'stopAndSend'`, a user's message can stop the reply before it. To
+show such a turn as it showed live, give the kit two facts from the backend's record:
+
+- `status: 'aborted'` on the stopped reply. Pass it to `replayChatEvents()` too. Work saved with no
+  result then shows as cancelled.
+- `metadata: {stopAndSend: true}` on the user message that stopped it.
+
+```typescript
+const user: ChatMessageSpec = {
+    id: turn.requestId,
+    role: 'user',
+    content: turn.userMessage,
+    metadata: turn.isInterrupting ? {stopAndSend: true} : {}
+};
+```
+
+A list with `mergeStopAndSend` needs both to show the two replies as one. See
+[Send while a reply runs](../core/README.md#send-while-a-reply-runs).
 
 ### Restore an agent's shared state
 

@@ -145,6 +145,7 @@ server-mode codec also sends the turn's ids:
 - `turnId` is the id of the user message the turn answers. A retry sends it again, so a backend
   with an idempotency key can replay the result rather than start a second run.
 - `trigger` says what started the step: `submit`, `retry`, `regenerate`, `edit` or `continue`.
+- `stoppedRunId` is the run that the user's message stopped, if it stopped one.
 - `runOptions` is the copy of the user's per-turn options, taken when the message was sent.
 
 Kit ids never change. A message keeps the id the kit gave it, so React keys and renderers never
@@ -216,6 +217,7 @@ its render, renderer included.
 | Send blocker | `ChatModelConfig.sendBlocker`, or `addSendBlocker()` | Hold sends while the app is not ready, and show the reason in the composer |
 | Lifecycle | `onTurnComplete`, observable `status` and `lastError` | Save history, show toasts, react to errors |
 | History mode | `ChatModelConfig.historyMode` | Let an agent service own the history and the threads |
+| Send while busy | `ChatModelConfig.sendWhileBusy` | Let the user's next message stop the reply in progress |
 | Run options | `ChatModel.runOptions` | Send per-turn choices, such as a document scope, fixed at send time |
 | Edit and Regenerate | `allowEdit` and `allowRegenerate` on `ChatModel` | Hide actions that the backend cannot do |
 | Cancel | `ChatTransport.cancelAsync`, or `cancelUrl` on the HTTP transports | Stop a run on a backend that keeps going after a disconnect |
