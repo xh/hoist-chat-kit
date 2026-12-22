@@ -13,7 +13,49 @@
   3. Plain ASCII punctuation only. Use " - " for in-sentence breaks, never an em dash.
 -->
 
-## 5.0.0-SNAPSHOT - unreleased
+## 6.0.0-SNAPSHOT - unreleased
+
+## 5.0.0 - 2026-12-22
+
+Requires `@xh/hoist` 93.
+
+### 💥 Breaking Changes (upgrade difficulty: 🟢 LOW - requires Hoist v93)
+
+See [`docs/upgrade-notes/v5-upgrade-notes.md`](docs/upgrade-notes/v5-upgrade-notes.md) for
+detailed, step-by-step upgrade instructions with before/after code examples.
+
+* Requires `@xh/hoist` 93, which requires AG Grid 37.
+* Apps that use `/genui/openui/` must set the `@openuidev/lang-core` peer to exactly `1.3.1`.
+* `ChatModel` now calls `onTurnComplete` before any reaction sees the chat go idle. A callback that
+  starts a follow-up turn must do so after an `await`, or `ChatThreadsModel` does not save the turn
+  that ended.
+* In Hoist 93, `precision` on the `quantity` format applies only to values shown in a unit. If app
+  code sets it, also set `unscaledPrecision` to keep decimals on smaller values.
+
+### 🎁 New Features
+
+* Added `captionItems` to `ChatToolSpec`, for the app's own items under an inline tool call, such as
+  a button that acts on what it showed. Set `captionItems` on a `ChatUiAnswerRenderer` to show them
+  under every generative UI answer, in a tool call or in the reply's text.
+* Added `unscaledPrecision` to the format options that `chatUiFormatSchema()` offers the model, for
+  the `quantity` format. Saved replies are not affected. If your server loads a file written by
+  `ChatUiCatalog.toExport()`, regenerate it to offer the option.
+
+### 🐞 Bug Fixes
+
+* Fixed the loss of a turn that ended in a background thread. `ChatThreadsModel` closed its chat
+  before the app could save the turn in `onTurnComplete`.
+* Fixed an empty caption row under an inline tool call with no input and no status.
+
+### ✨ Styles
+
+* Moved the defaults of the `--xh-chat-*` variables to Hoist 93's renamed tint variables, such as
+  `--xh-intent-primary-tint`.
+
+### 📚 Libraries
+
+* @xh/hoist `92 → 93`
+* @openuidev/lang-core `1.2 → 1.3`
 
 ## 4.0.0 - 2026-12-08
 
