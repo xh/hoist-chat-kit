@@ -104,6 +104,19 @@ export interface ChatMessageListProps extends HoistProps<ChatModel>, BoxProps {
      * its body, or `ChatKit.defaults.workingCue`. Default true.
      */
     showMessageHeader?: boolean;
+
+    /**
+     * True to show a reply the user cut short with a follow-up as the start of the follow-up's
+     * reply, for a server that carries on from the stopped run - see
+     * `ChatModelConfig.sendWhileBusy`. Its finished steps and the text between them show there.
+     * Calls and sub-agents cut short do not, nor does text after the last finished step. Copy,
+     * feedback and the time taken are those of the follow-up's reply.
+     *
+     * Only the view changes. The stored messages stay apart, so a reopened conversation shows the
+     * same, given the `metadata.stopAndSend` mark on its user messages. Default false: the stopped
+     * reply shows on its own, as after Stop.
+     */
+    mergeStopAndSend?: boolean;
 }
 
 /**
@@ -150,6 +163,7 @@ export const [ChatMessageList, chatMessageList] = hoistCmp.withFactory<ChatMessa
             messageActions,
             messageHeaderItems,
             showMessageHeader,
+            mergeStopAndSend,
             ...rest
         },
         ref
@@ -168,12 +182,15 @@ export const [ChatMessageList, chatMessageList] = hoistCmp.withFactory<ChatMessa
         const {messages} = host,
             chatModel = isChatModel(host) ? host : null,
             lastIdx = messages.length - 1,
+            carriedReplies = impl.getCarriedReplies(),
+            carriedIds = new Set([...carriedReplies.values()].flat().map(it => it.id)),
             // A reply the server still writes, after a page reload, shows that it is on its way.
             isAwaiting =
                 !!chatModel?.isRunningOnServer && (!messages.length || messages[lastIdx].isUser);
 
-        const renderMessage = (message: ChatMessage, idx: number) =>
-            chatErrorBoundary({
+        const renderMessage = (message: ChatMessage, idx: number) => {
+            if (carriedIds.has(message.id)) return null;
+            return chatErrorBoundary({
                 key: message.id,
                 subject: 'message',
                 resetKey: message.status,
@@ -194,9 +211,11 @@ export const [ChatMessageList, chatMessageList] = hoistCmp.withFactory<ChatMessa
                     showHeader: showMessageHeader,
                     isEditing: impl.editingId === message.id,
                     onEditingChange: impl.onEditingChange,
-                    onEditPrompt: impl.onEditPrompt
+                    onEditPrompt: impl.onEditPrompt,
+                    carriedReplies: carriedReplies.get(message.id)
                 })
             });
+        };
 
         return vbox({
             ref,

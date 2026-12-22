@@ -64,6 +64,13 @@ export interface ChatTimelineProps extends HoistProps {
     context?: ChatPartRenderContext;
 
     /**
+     * Render context of each part, for a block with parts of more than one reply. Default
+     * `context` for all.
+     * @internal
+     */
+    getPartContext?: (part: ChatPart) => ChatPartRenderContext;
+
+    /**
      * True if more of the reply follows the block. Once the work is done, the answer below it
      * turns the line to its summary while the reply still streams. Default false.
      */
@@ -158,7 +165,7 @@ export const [ChatTimeline, chatTimeline] = hoistCmp.withFactory<
             rowCtx = {
                 impl,
                 host,
-                context,
+                getContext: props.getPartContext ?? (() => context),
                 isStopped: state === 'stopped',
                 isDetached: state === 'detached',
                 isLive,

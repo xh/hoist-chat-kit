@@ -3,6 +3,7 @@ import {
     type ChatDataPart,
     type ChatMessage,
     type ChatTextPart,
+    type ChatToolCallPart,
     type ChatTranscript,
     isChatSubagentPart,
     isToolCallFailed
@@ -27,23 +28,28 @@ import {getActivityDisplay, getToolCallDisplay, groupParts} from './groupParts';
  * Activities count only with a host, by the `noun` of their type's spec, as in "after 5 tools and
  * 2 skills". A host that draws reply text with a `textRenderer` has its text read as the message's
  * copy text, as its source may not be words - and none of it without `getCopyText`.
+ *
+ * Replies carried into this one count toward its tools and agents. The time and text are its own.
  * @internal
  */
 export function formatReplyAnnouncement(
     message: ChatMessage,
     assistantName: string,
-    host: ChatTranscript = null
+    host: ChatTranscript = null,
+    carriedReplies: ChatMessage[] = []
 ): string {
-    const calls = message.toolCalls.filter(
-            it => !host || getToolCallDisplay(it, host) !== 'hidden'
+    const parts = [...carriedReplies, message].flatMap(it => it.parts),
+        calls = parts.filter(
+            (it): it is ChatToolCallPart =>
+                it.type === 'toolCall' && (!host || getToolCallDisplay(it, host) !== 'hidden')
         ),
-        activities = message.parts.filter(
+        activities = parts.filter(
             (it): it is ChatDataPart =>
                 it.type === 'data' &&
                 !isChatSubagentPart(it) &&
                 getActivityDisplay(it, host) !== 'hidden'
         ),
-        agentCount = message.parts.filter(isChatSubagentPart).length,
+        agentCount = parts.filter(isChatSubagentPart).length,
         // A timeline's failures count only while its done summary shows them.
         failed = calls.filter(
             it =>
