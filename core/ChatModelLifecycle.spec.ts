@@ -309,6 +309,33 @@ describe('ChatModel run lifecycle', () => {
             expect(model.messages[1].parts[0]).toMatchObject({state: 'output-error'});
         });
 
+        it('ends as stopped when the server cancels the run, and runs none of its calls', async () => {
+            const execute = vi.fn(),
+                transport = scripted([
+                    [
+                        toolCallEvents('lookup', {}, {toolCallId: 'c1'}),
+                        {
+                            type: 'RUN_FINISHED',
+                            threadId: 't',
+                            runId: 'r',
+                            outcome: {type: 'cancelled'}
+                        }
+                    ]
+                ]),
+                model = createModel({transport, tools: [{name: 'lookup', execute}]});
+
+            await model.sendAsync('Hi');
+
+            expect(execute).not.toHaveBeenCalled();
+            expect(transport.requests).toHaveLength(1);
+            expect(model.status).toBe('ready');
+            expect(model.lastMessage).toMatchObject({status: 'aborted', error: null});
+            expect(model.lastMessage.toolCalls[0]).toMatchObject({
+                state: 'output-error',
+                cancelled: true
+            });
+        });
+
         it('restores a detached reply with its unfinished work still open', () => {
             const model = createModel({transport: scripted([]), historyMode: 'server'});
 

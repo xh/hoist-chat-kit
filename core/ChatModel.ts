@@ -1615,6 +1615,15 @@ export class ChatModel extends HoistModel implements ChatComposerHost, ChatTrans
                     return;
                 }
 
+                // A run cancelled on the server ends the turn as a stop does. None of its calls run.
+                if (turn.reducer?.outcome?.type === 'cancelled') {
+                    this.updateTurnMessage(turn, message =>
+                        settleOpenParts(message, SETTLE_REASONS.cancelled, true)
+                    );
+                    this.endTurn(turn, 'aborted');
+                    return;
+                }
+
                 const outcome = await this.runToolCallsAsync(turn);
                 if (!this.isCurrent(turn)) return;
 
@@ -2476,7 +2485,10 @@ function restoreMessages(specs: ChatMessageSpec[]): ChatMessage[] {
                 });
             default:
                 if (!isDetachedReply(message)) {
-                    return settleOpenParts(message, SETTLE_REASONS.interrupted);
+                    // A stopped reply's open work was cancelled, as a live stop closes it.
+                    return message.status === 'aborted'
+                        ? settleOpenParts(message, SETTLE_REASONS.aborted, true)
+                        : settleOpenParts(message, SETTLE_REASONS.interrupted);
                 }
                 return idx === lastIdx ? settleStreamingParts(message) : closeMovedPast(message);
         }

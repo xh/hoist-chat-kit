@@ -106,6 +106,7 @@ export function isDetachedReply(message: ChatMessage): boolean {
 export const SETTLE_REASONS = {
     complete: 'No result - the conversation moved on.',
     aborted: 'Stopped by the user.',
+    cancelled: 'Not completed - the run was cancelled.',
     error: 'Not completed - the turn failed.',
     interrupted: 'Not completed - the response was interrupted.'
 };

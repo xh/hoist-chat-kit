@@ -72,6 +72,34 @@ describe('replayChatEvents', () => {
         expect((spec.parts[1] as ChatDataPart).data.status).toBe('cancelled');
     });
 
+    it('stops a turn whose run was cancelled, closing what it left open as cancelled', () => {
+        const spec = replayChatEvents([
+            STARTED,
+            ...toolCallEvents('search', {}, {toolCallId: 'c1', result: 'ok'}),
+            ...toolCallEvents('search', {}, {toolCallId: 'c2'}),
+            ...(subagentEvents('Researcher', [], {subagentRunId: 's1'}) as ChatEvent[]).slice(0, 1),
+            CANCELLED
+        ]);
+
+        expect(spec).toMatchObject({status: 'aborted', error: null});
+        expect(spec.metadata).not.toHaveProperty('detached');
+        const [done, open, agent] = spec.parts as [
+            ChatToolCallPart,
+            ChatToolCallPart,
+            ChatDataPart
+        ];
+        expect(done).toMatchObject({state: 'output-available'});
+        expect(open).toMatchObject({state: 'output-error', cancelled: true});
+        expect(agent.data).toMatchObject({status: 'cancelled'});
+    });
+
+    it('stops a turn whose run was cancelled before it wrote anything', () => {
+        expect(replayChatEvents([STARTED, CANCELLED])).toMatchObject({
+            status: 'aborted',
+            error: null
+        });
+    });
+
     it('leaves a turn with no end detached, unless the backend says how it ended', () => {
         const events = [...at(1000, [STARTED]), ...at(3000, textEvents('Working').slice(0, -1))],
             spec = replayChatEvents(events, {decoder: new AgUiCodec().createDecoder()});
@@ -331,6 +359,12 @@ describe('replayChatEvents', () => {
 //------------------
 const STARTED: ChatEvent = {type: 'RUN_STARTED', threadId: 't', runId: 'r'},
     FINISHED: ChatEvent = {type: 'RUN_FINISHED', threadId: 't', runId: 'r'},
+    CANCELLED: ChatEvent = {
+        type: 'RUN_FINISHED',
+        threadId: 't',
+        runId: 'r',
+        outcome: {type: 'cancelled'}
+    },
     QUESTION = {id: 'q1', reason: 'input_required', message: 'Which floor?'};
 
 /** The end of a run that asks the user questions. */

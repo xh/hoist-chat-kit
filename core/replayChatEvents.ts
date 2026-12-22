@@ -59,7 +59,8 @@ export interface ChatReplayOptions {
  *
  * Its status follows from how the events end, unless `opts.status` says otherwise:
  *
- *  - `RUN_FINISHED` - `complete`, or `paused` if the run ended on interrupts for the user.
+ *  - `RUN_FINISHED` - `complete`, `paused` if the run ended on interrupts for the user, or
+ *    `aborted` if its outcome is `cancelled`.
  *  - `RUN_ERROR` - `error`, with the event's message and code.
  *  - neither - `aborted` and `metadata.detached`, for a turn still running on the server. The
  *    chat then offers to refresh its status, as after the user left a live reply running.
@@ -269,5 +270,12 @@ function endStatus(
 ): 'complete' | 'error' | 'aborted' | 'paused' {
     if (!isEnded) return 'aborted';
     if (message.status === 'error') return 'error';
-    return reducer.outcome?.type === 'interrupt' ? 'paused' : 'complete';
+    switch (reducer.outcome?.type) {
+        case 'interrupt':
+            return 'paused';
+        case 'cancelled':
+            return 'aborted';
+        default:
+            return 'complete';
+    }
 }
