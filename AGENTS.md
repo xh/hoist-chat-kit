@@ -123,7 +123,7 @@ Consequences:
   use that checkout. `pnpm typecheck` and CI always use the installed `@xh/hoist`.
   `xh-checkouts remove hoist-react` goes back to the installed release.
 - `tsc` compiles Hoist's own `.ts` source. The packages Hoist imports types from are therefore
-  devDependencies here too: `ag-grid-community`, `ag-grid-react`, `@types/lodash`, `type-fest`.
+  devDependencies here too: `ag-grid-community`, `ag-grid-react`, `@types/lodash`.
 - The `files` field in `package.json` lists what gets published. Add each new top-level source
   directory there.
 
@@ -139,7 +139,7 @@ only when a second implementer really exists - see D82.
 ### Hoist conventions apply
 
 Code here follows the conventions of the Hoist version it targets. Read them with
-`hoist-docs conventions` or the `hoist-react` MCP server. The essentials:
+`hoist-docs conventions` or the `hoist-docs` MCP server. The essentials:
 
 - **Models** extend `HoistModel` and hold state and logic. **Components** are `hoistCmp`
   functional components, rendered with element factories in preference to JSX. **Services** extend
@@ -174,7 +174,7 @@ entry amends, supersedes or withdraws an older one, update the older entry's sta
 ## Unit Tests
 
 Before you write or change a unit test, read hoist-react's unit testing doc
-(`hoist-docs read docs/unit-testing.md`, or the `hoist-react` MCP server). The essentials:
+(`hoist-docs read docs/unit-testing.md`, or the `hoist-docs` MCP server). The essentials:
 
 - Specs sit next to the code they test, as `Foo.spec.ts` for `Foo.ts`. CI runs them on every PR.
 - When you change behavior, add or update the specs that cover it, and run `pnpm test`.
@@ -219,12 +219,14 @@ checkout, or pass `--dir <path of Toolbox>`.
 2. Start the servers with `xh-server`. Toolbox's `start` script installs this checkout's
    dependencies.
 
-Rsbuild serves `http://localhost:3000` and rebuilds when files here change. Grails serves the API
-on port 8080. A Toolbox worktree uses other ports. The app gets one copy of Hoist and React.
+Rsbuild serves the app and rebuilds when files here change. Grails serves the API. `xh-server` takes
+the first free pair of ports, so get them from `xh-server status`. The app gets one copy of Hoist
+and React.
 
-For an agent login, the user and password come from Toolbox's
+For an agent login, start the servers with `xh-server start --agent-login`. The user and password
+come from Toolbox's
 [`xh-server.json`](https://github.com/xh/toolbox/blob/develop/xh-server.json). To log in, POST them
-to `/api/xh/login` from a page on `localhost:3000`, then reload. See "Agent-driven sessions with a
+to `/api/xh/login` from a page of the app, then reload. See "Agent-driven sessions with a
 throwaway database" in `../toolbox/docs/running-locally.md`.
 
 ## Code Style

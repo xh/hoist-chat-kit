@@ -209,7 +209,8 @@ describe('toOpenUiLibrary', () => {
         // No signature here takes a format of either type.
         expect(Object.keys(types)).toEqual(['NumberFormat', 'DateFormat']);
         expect(types.NumberFormat).toBe(
-            `${names} | {name: string; precision?: "auto" | number(0..12); prefix?: string; ` +
+            `${names} | {name: string; precision?: "auto" | number(0..12); ` +
+                'unscaledPrecision?: "auto" | number(0..12); prefix?: string; ' +
                 'label?: boolean | string; withCommas?: boolean; withPlusSign?: boolean; ' +
                 'ledger?: boolean; colorSpec?: boolean}'
         );

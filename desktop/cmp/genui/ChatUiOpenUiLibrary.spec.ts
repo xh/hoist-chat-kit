@@ -39,7 +39,8 @@ describe('built-in specs as an OpenUI library', () => {
         // The type that NumberFormat stands for.
         FORMAT =
             '"number" | "thousands" | "millions" | "billions" | "quantity" | "price" | ' +
-            '"percent" | {name: string; precision?: "auto" | number(0..12); prefix?: string; ' +
+            '"percent" | {name: string; precision?: "auto" | number(0..12); ' +
+            'unscaledPrecision?: "auto" | number(0..12); prefix?: string; ' +
             'label?: boolean | string; withCommas?: boolean; withPlusSign?: boolean; ' +
             'ledger?: boolean; colorSpec?: boolean}',
         CHILDREN =

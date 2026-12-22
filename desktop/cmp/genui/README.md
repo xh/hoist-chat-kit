@@ -1088,8 +1088,8 @@ scale the value, and `label: true` adds their unit, such as `m`. A grid column w
 Any other value with no format takes `number`.
 
 The schema the model reads, `chatUiFormatSchema()`, offers a short list of options: `precision`,
-`prefix`, `label`, `withCommas`, `withPlusSign`, `ledger` and `colorSpec` for numbers, and `fmt`
-for dates. The catalog accepts any valid Hoist reference, with Hoist's own check. See
+`unscaledPrecision` (`quantity` only), `prefix`, `label`, `withCommas`, `withPlusSign`, `ledger`
+and `colorSpec` for numbers, and `fmt` for dates. The catalog accepts any valid Hoist reference, with Hoist's own check. See
 [Format numbers and dates](../../../genui/README.md#format-numbers-and-dates) in the genui
 README, which covers presets.
 

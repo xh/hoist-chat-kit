@@ -25,9 +25,12 @@ updates:
     # unreleased API. `pnpm update` moves it, not Dependabot.
     # rxjs matches the exact version @ag-ui/client pins. A second copy breaks the RxJS types the
     # AG-UI checks share, so bump it only alongside @ag-ui/client.
+    # @openuidev/lang-core is pinned to an exact version. Each bump needs a review of its parser and
+    # evaluator first - see D127 in DECISIONS.md.
     ignore:
       - dependency-name: "@xh/hoist"
       - dependency-name: "rxjs"
+      - dependency-name: "@openuidev/lang-core"
     # Group routine version bumps to keep the PR volume manageable. Major
     # bumps are excluded so they always surface as their own PR for review.
     groups:

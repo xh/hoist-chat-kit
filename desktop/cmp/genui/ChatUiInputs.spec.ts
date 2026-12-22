@@ -1246,6 +1246,6 @@ async function clickAsync(target: HTMLElement) {
 
 /** The text of the tooltip that opens as the pointer rests on a button, disabled or not. */
 async function hoverTooltip(button: HTMLElement): Promise<string> {
-    fireEvent.pointerEnter(button);
+    fireEvent.mouseEnter(button);
     return (await screen.findByRole('tooltip')).textContent;
 }
