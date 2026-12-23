@@ -198,8 +198,9 @@ This kit ships with strong docs. They are part of the product, not a follow-up t
 or feature is not done until its README, doc comments, index row, and registry entry are written.
 
 Read [`docs/doc-conventions.md`](docs/doc-conventions.md) before you write or change a doc. It
-covers the README template, the `docs/README.md` index, and the `docs/doc-registry.json` catalog.
-These match hoist-react's documentation structure. At publish, `prepack` builds the kit's Hoist
+covers the principles, README sections, code samples, the `docs/README.md` index, and the
+`docs/doc-registry.json` catalog. These match hoist-react's documentation conventions. Check every
+statement and sample against the source before you commit it. At publish, `prepack` builds the kit's Hoist
 Docs index from the registry and its source, and the package ships it (`hoistDocs` in
 `package.json`), so Hoist Docs serves the kit's docs and API to agents in any app that installs
 it. Follow the `xh:clear-writing` skill for all prose.

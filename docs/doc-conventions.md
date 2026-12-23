@@ -2,101 +2,96 @@
 
 How to write and maintain the documentation for Hoist Chat Kit.
 
-Docs are part of the product. A component or feature is not done until its docs are written and
-indexed. The docs ship in the npm package next to the source, as hoist-react's do.
+Docs are part of the product. Developers read them, and AI coding agents read them on disk and
+through [Hoist Docs](https://github.com/xh/hoist-docs). Both act on a doc as written, so a wrong
+sample becomes wrong app code. Accuracy comes first, then clarity, then how long the text stays
+true.
 
-This kit uses the same documentation structure as hoist-react: package READMEs, a `docs/README.md`
-index, and a `docs/doc-registry.json` catalog. Hoist Docs and Toolbox's doc viewer both read that
-catalog format. See [How Agents Read These Docs](#how-agents-read-these-docs).
+The [Principles](#principles) apply to every Hoist library. The sections after them describe how
+this kit applies them.
+
+## Principles
+
+1. **Docs change with the code.** A change to public behavior is not done until its docs match.
+   That covers the package README, the doc comments, and any concept doc that describes the
+   behavior.
+2. **Every statement matches the source.** Before you write or change a statement or a sample,
+   read the implementation, not only the signature. Do not rely on another doc or on memory.
+3. **The source is the reference.** Doc comments are the API reference. A README explains how the
+   parts fit together and how to use them. It does not restate every property.
+4. **Point to the source, do not copy it.** Do not copy a list of members, a count or a value
+   from the source. Name the type or the file that holds it, for example "See `GridConfig` for
+   the full list".
+5. **Write text that stays true.** Describe the code as it is. Leave out counts, line numbers,
+   version floors, and words such as "new", "currently" and "now". The changelog and the upgrade
+   notes hold the history.
+6. **Show only the current API.** If the source marks an API as deprecated, or keeps it only as
+   an alias, do not show it. That it still works is not a reason to keep it.
+7. **State a rule as a rule.** A convention says what code should do. If some code does not
+   follow it, fix the code or raise it with the team. Do not weaken the rule or add an exception
+   so that the doc matches the code.
 
 ## What to Write
 
 | Doc | Where | Covers |
 |-----|-------|--------|
-| Package README | `<package>/README.md`, one per source package | What the package does, its classes, and how to use them |
-| Concept doc | `docs/<topic>.md` | A topic that spans packages, such as message streaming or theming |
+| Package README | `<package>/README.md` | What the package does, how its parts fit together, and how to use them |
+| Concept doc | `docs/<topic>.md` | A topic that spans packages, such as protocols or the flow of a turn |
+| Doc comments | In the source | The API reference, on every exported class, interface, config property and public method |
 | Documentation index | `docs/README.md` | Every doc, with a description and key topics, plus a "Quick Reference by Task" table |
-| Doc registry | `docs/doc-registry.json` | The same catalog, in the JSON schema that Hoist Docs reads |
+| Doc registry | `docs/doc-registry.json` | The same catalog, in the format that Hoist Docs reads |
 | Root README | `README.md` | What the kit is, how to install it in an app, and where the docs start |
-| CHANGELOG | `changelog.d/` fragments, assembled into `CHANGELOG.md` at release | One entry per change that an app developer can see |
+| Changelog | `changelog.d/` fragments | See [Changelog Format](./changelog-format.md) |
 
-Doc comments in the code are the API reference. Write them on every exported class, interface,
-config property, and public method. The READMEs explain how the parts fit together. They do not
-restate every property.
+## Package READMEs
 
-## Package README Template
+A package README says what the package is, how to use it, and what to avoid. Use these sections
+where they have something to say:
 
-Each package README has these seven sections, in this order. Leave out a section only when it has
-nothing to say.
+- **Overview** - what the package does and why it exists.
+- **Architecture** - the key classes and how they relate. Describe the relationships. Do not list
+  members, because the doc comments already hold them.
+- **Usage** - the main part of the README. Give each task its own section, with a sample.
+- **Extension Points** - where an app can plug in its own code, and what each point is for. Link to
+  the task that shows how.
+- **Common Pitfalls** - the mistakes that matter, each under its own `###` heading.
+- **Related Packages** - relative links to connected packages.
 
-1. **Overview** - what the package does and why it exists. List the key features.
-2. **Architecture** - the key classes and how they relate. Use an ASCII tree for a class with
-   important members:
+Name the task in each heading. Hoist Docs search returns sections and weighs their headings, so
+"Persist the selected tab" finds its reader and "Usage" does not. A heading is also a link
+anchor. Rename one only for a reason, and fix the links to it when you do.
 
-    ```
-    ChatModel
-    ├── messages: ChatMessage[]     # Conversation, oldest first
-    ├── isStreaming: boolean        # True while a response arrives
-    └── Methods:
-        ├── sendAsync()             # Send the draft and await the reply
-        └── clear()                 # Remove all messages
-    ```
+Use a table for options that the reader must choose between or is likely to misuse, and say what
+each one does in use. Do not add a table that lists every option. State a default only where the
+reader needs it to choose, and put it in the description, not in its own column.
 
-3. **Configuration Pattern** - how to create and configure instances. Show constructor-based
-   setup for complex models.
-4. **Common Usage Patterns** - code for the typical use cases.
-5. **Properties/API Reference** - tables of the key config options:
+## Code Samples
 
-    ```markdown
-    | Property | Type | Description |
-    |----------|------|-------------|
-    | `name` | `string` | What it does. Fold the default into the description. |
-    ```
+- Every sample works against the current API. Check that each identifier and option exists. Then
+  trace each value through the implementation, because an option can exist and its value can
+  still be wrong.
+- A fragment has no imports. Show an import only where the path is the point, for example for a
+  desktop or mobile component. An import block that a sample does show is complete and correct.
+- Follow hoist-react's
+  [Coding Conventions](https://github.com/xh/hoist-react/blob/develop/docs/coding-conventions.md),
+  as library code does. That includes element factories in place of JSX.
+- Name things as a real app would. Take models, fields and URLs from a business domain such as
+  orders, trades or positions, not placeholders such as `foo` and `bar`.
+- Show the Toolbox example when one exists.
+- Mark right and wrong code with `// ✅ Do:` and `// ❌ Don't:` comments. Put a short `**Avoid:**`
+  note next to the content it applies to.
 
-    Do not add a separate "Default" column.
+## Prose
 
-6. **Extension Points** - how to customize or extend the behavior.
-7. **Related Packages** - links to connected packages in this kit and in hoist-react, with
-   relative paths inside this repo.
-
-## Tone and Content
-
-- Write for AI agents and human developers alike. Agents read these docs to write app code, so a
-  missing pattern becomes a wrong guess.
+- Follow the `xh:clear-writing` skill, and lint each doc with its script.
 - Explain why, not only what.
-- Prefer patterns and relationships over an exhaustive list of APIs.
-- Name the source file for the full API where it helps, for example "See `ChatModel.ts`".
-- Follow the `xh:clear-writing` skill for all prose, and lint each doc with its script.
-
-## Code Examples
-
-- Use element factories, not JSX.
-- Make each example runnable and close to real use. Show the Toolbox example when one exists.
-- Use `config` for the arguments to a model or class constructor. Keep `props` for React
+- Say `config` for the arguments to a model or class constructor. Keep `props` for React
   component props.
-- Assign `@bindable` properties directly (`model.draft = 'Hi'`). Call a `setFoo()` method only
-  when the class defines one.
-
-## Anti-Patterns
-
-Document anti-patterns in two places:
-
-1. **Inline warnings.** Put a short `**Avoid:**` note next to the content it applies to.
-2. **Common Pitfalls.** End the README with a section for the significant ones.
-
-Mark correct and incorrect code like this:
-
-```typescript
-// ✅ Do: Describe the correct approach
-correctCode();
-
-// ❌ Don't: Describe what is wrong and why
-incorrectCode();
-```
+- Link to other docs with relative paths.
 
 ## Index and Registry
 
-When you add or change a doc, update the index and the registry in the same change.
+When you add, move or remove a doc, update the index and the registry in the same change.
 
 - **`docs/README.md`** - add a row to the right table. Paths are relative to `docs/`:
 
@@ -104,8 +99,8 @@ When you add or change a doc, update the index and the registry in the same chan
     | [`/package/`](../package/README.md) | One-sentence description | Key, Topics, Here |
     ```
 
-- **`docs/doc-registry.json`** - add an entry. The `id` is the doc's path from the repo root and
-  must be unique:
+- **`docs/doc-registry.json`** - add an entry. The `id` is the path of the doc from the repo root.
+  Take the `mcpCategory` and `viewerCategory` from a similar entry:
 
     ```json
     {
@@ -118,10 +113,10 @@ When you add or change a doc, update the index and the registry in the same chan
     }
     ```
 
-    Put the class names and terms that a developer would search for in `keywords`. These drive
-    search ranking.
+    Put the class names and terms that a developer would search for in `keywords`.
 
-Also add each new top-level source package to the `files` list in `package.json`, so it ships.
+If you add a top-level source package, also add it to the `files` list in `package.json`, so it
+ships.
 
 ## How Agents Read These Docs
 
@@ -142,14 +137,11 @@ Write each doc with that reader in mind:
 
 - **Register every doc that an app developer reads.** Agents in an app see only registered docs,
   even when the package ships others.
-- **Name the task in each heading.** A search returns one section, not the whole doc. A heading
-  such as "Relay Claude through a Hoist server" finds its reader. "Usage" does not.
-- **Link with relative paths.** When the tools serve a doc, they rewrite a relative link to a
-  registered doc as its full doc id. A link to any other file in the package becomes a path that
-  an agent can open. The same link works on GitHub and for agents.
+- **Link with relative paths.** The same link works on GitHub and in the installed package. Hoist
+  Docs serves the link as written, so name the doc or the package in the link text.
 - **Mark maintainer docs.** Give a doc for kit maintainers, such as this one,
-  `"mcpAudience": "maintainers"`. The tools then serve it only to agents in this repo. Link to it
-  only from text for maintainers. In an app, such a link leads to the raw file, not a served doc.
+  `"mcpAudience": "maintainers"`. The builder then leaves it out of the index. Link to it only
+  from text for maintainers.
 
 ### Agent Guidance
 
@@ -158,6 +150,16 @@ instructions, so they reach an agent that never searches the docs.
 
 - **Write rules, not features.** Name the hand-rolled approach or Hoist API to avoid, and the kit
   API to use instead. The index already says what the kit provides.
-- **Keep the list under 1,500 characters.** The server cuts longer guidance.
+- **Keep the list under 1,500 characters.** The builder cuts longer guidance.
 - **Update a rule when its subject changes.** For example, remove "The kit has desktop components
   only." when the first mobile component ships.
+
+## Before You Commit
+
+1. Check that each statement you added says no more than the source supports. Words such as
+   "always", "never", "every" and "only" need proof.
+2. Search this doc and the other docs for text that repeats what you changed, such as an overview
+   table or a pitfalls list. Change it there too.
+3. Check that code fences are closed, tables are intact, and links and anchors resolve.
+4. Update the index and the registry if you added, moved or removed a doc.
+5. Lint the prose with the script from the `xh:clear-writing` skill.

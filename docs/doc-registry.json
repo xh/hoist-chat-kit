@@ -62,15 +62,16 @@
       "mcpAudience": "maintainers",
       "mcpCategory": "conventions",
       "viewerCategory": "overview",
-      "description": "How to write and maintain the kit's docs.",
+      "description": "How to write and maintain the kit's docs: principles, README sections, code samples, index and registry.",
       "keywords": [
         "documentation",
         "conventions",
-        "README template",
+        "README",
+        "code samples",
+        "doc comments",
         "index",
         "registry",
-        "code examples",
-        "anti-patterns"
+        "mcpInstructions"
       ]
     },
     {
