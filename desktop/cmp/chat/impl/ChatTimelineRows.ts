@@ -9,6 +9,7 @@ import type {
     ChatDataPart,
     ChatTextPart,
     ChatTranscript,
+    ChatPart,
     ChatPartRenderContext,
     ChatToolCallPart,
     ChatToolSpec
@@ -49,7 +50,9 @@ export interface ChatTimelineRowContext {
 
     /** The conversation, for the specs of its tools. */
     host: ChatTranscript;
-    context: ChatPartRenderContext;
+
+    /** The render context of a part, for its tool, data or text renderer. */
+    getContext: (part: ChatPart) => ChatPartRenderContext;
 
     /** True once the reply was stopped - calls still in flight show as cancelled. */
     isStopped: boolean;
@@ -103,7 +106,7 @@ export function timelineRows(
                                 children: narrationText({
                                     part: item.part,
                                     host: ctx.host,
-                                    context: ctx.context
+                                    context: ctx.getContext(item.part)
                                 })
                             })
                         })
@@ -200,7 +203,9 @@ function callRow(
                       children: `You: “${deniedReason}”`
                   })
                 : null,
-            isOpen ? timelineDetails({key: 'details', part, spec, context: ctx.context}) : null
+            isOpen
+                ? timelineDetails({key: 'details', part, spec, context: ctx.getContext(part)})
+                : null
         ]
     });
 }
@@ -470,7 +475,7 @@ function activityRow(
                 ? chatErrorBoundary({
                       key: 'details',
                       resetKey: part,
-                      children: activityDetails({part, context: ctx.context, host})
+                      children: activityDetails({part, context: ctx.getContext(part), host})
                   })
                 : null
         ]

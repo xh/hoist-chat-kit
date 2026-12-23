@@ -59,7 +59,8 @@ export interface ChatReplayOptions {
  *
  * Its status follows from how the events end, unless `opts.status` says otherwise:
  *
- *  - `RUN_FINISHED` - `complete`, or `paused` if the run ended on interrupts for the user.
+ *  - `RUN_FINISHED` - `complete`, `paused` if the run ended on interrupts for the user, or
+ *    `aborted` if its outcome is `cancelled`.
  *  - `RUN_ERROR` - `error`, with the event's message and code.
  *  - neither - `aborted` and `metadata.detached`, for a turn still running on the server. The
  *    chat then offers to refresh its status, as after the user left a live reply running.
@@ -129,7 +130,15 @@ export function replayChatEvents(
         settled =
             status === 'paused' || isDetached
                 ? settleStreamingParts(settleEarlierCalls(message, lastIdx, endedAt), endedAt)
-                : settleOpenParts(message, SETTLE_REASONS[status], status === 'aborted', endedAt);
+                : settleOpenParts(
+                      // The stop cut short the last run only.
+                      status === 'aborted'
+                          ? settleEarlierCalls(message, lastIdx, endedAt)
+                          : message,
+                      SETTLE_REASONS[status],
+                      status === 'aborted',
+                      endedAt
+                  );
 
     // The backend has the turn, so its message was sent - even if it stored no events of it.
     // A failure's details go with the failure, as for a stopped turn that a backend stored as one.
@@ -242,12 +251,14 @@ function splitRuns(events: ChatEvent[]): ChatEvent[][] {
 }
 
 /**
- * A paused or detached reply with the tool calls of its earlier steps closed. A call the browser
+ * A paused, stopped or detached reply with the tool calls of its earlier steps closed. A call the browser
  * ran has its result in the next step's request, not among the events, so it would otherwise stay
  * open. Other parts stay as they are, such as a sub-agent that waits on the reply's interrupts.
  */
 function settleEarlierCalls(message: ChatMessage, step: number, endedAt: number): ChatMessage {
-    const calls = message.toolCalls.filter(it => it.step < step),
+    // The run after an interrupt carries on with the call that it asked about.
+    const askedIds = message.metadata.interrupts?.map((it: ChatInterrupt) => it.toolCallId) ?? [],
+        calls = message.toolCalls.filter(it => it.step < step && !askedIds.includes(it.id)),
         earlier = message.withChanges({parts: calls}),
         settled = keyBy(
             settleOpenParts(earlier, SETTLE_REASONS.complete, false, endedAt).parts,
@@ -269,5 +280,12 @@ function endStatus(
 ): 'complete' | 'error' | 'aborted' | 'paused' {
     if (!isEnded) return 'aborted';
     if (message.status === 'error') return 'error';
-    return reducer.outcome?.type === 'interrupt' ? 'paused' : 'complete';
+    switch (reducer.outcome?.type) {
+        case 'interrupt':
+            return 'paused';
+        case 'cancelled':
+            return 'aborted';
+        default:
+            return 'complete';
+    }
 }

@@ -12,6 +12,7 @@ import {
     toolCallEvents
 } from '../transport';
 import type {ChatMessageSpec} from './message/ChatMessage';
+import {CHAT_SUBAGENT_DATA_TYPE} from './message/ChatSubagent';
 import {ChatModel, type ChatModelConfig} from './ChatModel';
 import type {ChatFilePart, ChatToolCallPart} from './message/ChatPart';
 import {ChatRunError} from './ChatRunError';
@@ -1159,6 +1160,33 @@ describe('ChatModel', () => {
                 ]);
             }
         );
+
+        it('closes the unfinished work of a stopped reply as cancelled, as a live stop does', () => {
+            const model = createModel([]);
+            model.loadMessages([
+                {role: 'user', content: 'Look it up'},
+                {
+                    role: 'assistant',
+                    status: 'aborted',
+                    parts: [
+                        {...callPart('c1'), state: 'input-available'},
+                        {
+                            type: 'data',
+                            id: 's1',
+                            step: 0,
+                            dataType: CHAT_SUBAGENT_DATA_TYPE,
+                            data: {name: 'Researcher', status: 'running'}
+                        }
+                    ]
+                }
+            ]);
+
+            expect(model.lastMessage.status).toBe('aborted');
+            expect(model.lastMessage.parts).toMatchObject([
+                {state: 'output-error', cancelled: true},
+                {data: {status: 'cancelled'}}
+            ]);
+        });
 
         it('closes a paused turn that is not at the end of the history', async () => {
             const specs = await pausedTurnSpecs(),

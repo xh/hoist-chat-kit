@@ -1,4 +1,4 @@
-import {findLastIndex, isEmpty, isEqual, isFunction, mapValues, minBy, sumBy, uniq} from 'lodash';
+import {findLastIndex, isEmpty, isEqual, isFunction, mapValues, minBy, sumBy} from 'lodash';
 import {type ReactElement, type ReactNode, useEffect, useLayoutEffect, useMemo} from 'react';
 import {getRelativeTimestamp, relativeTimestamp} from '@xh/hoist/cmp/relativetimestamp';
 import {div, span} from '@xh/hoist/cmp/layout';
@@ -40,6 +40,7 @@ import {
     isChatModel,
     isToolCallFailed
 } from '../../../core';
+import {isReplyNotSent} from '../../../core/impl/messageUtils';
 import '../../../styles/vars.scss';
 import {chatFileChip} from './ChatFileChip';
 import './ChatMessageView.scss';
@@ -58,6 +59,7 @@ import {
     useMarkerCitations
 } from './impl/ChatCitations';
 import {type ReplyMarkdown, replyMarkdownProvider} from './impl/ReplyMarkdown';
+import {type JoinedReplyParts, joinReplyParts} from './impl/StoppedReplies';
 import {chatCopyButton} from './ChatCopyButton';
 import {
     chatFeedbackForm,
@@ -88,7 +90,7 @@ import {ChatSourceLinks, findSidePanel} from './impl/ChatSourceLinks';
 import {jsonView} from './impl/JsonView';
 import {replyDetachedProvider} from './impl/ReplyDetached';
 import {useChatMarkdownComponents} from './ChatMarkdownComponents';
-import {formatFailureDetails, getFailureCause, isReplyNotSent} from './impl/ReplyFailure';
+import {formatFailureDetails, getFailureCause} from './impl/ReplyFailure';
 
 /**
  * Renders extra content for a message - action buttons or header items. Receives the message and
@@ -205,6 +207,14 @@ export interface ChatMessageViewProps extends HoistProps {
      * @internal
      */
     onEditPrompt?: (reply: ChatMessage) => void;
+
+    /**
+     * Replies the user cut short with a follow-up, whose finished work shows at the start of this
+     * reply - from `getCarriedReplies()`. Pass a stable array. The reply's actions, times and
+     * status stay its own.
+     * @internal
+     */
+    carriedReplies?: ChatMessage[];
 }
 
 /**
@@ -254,10 +264,14 @@ export const [ChatMessageView, chatMessageView] = hoistCmp.withFactory<ChatMessa
                 }),
                 [host, message.id]
             ),
+            shown = useShownReply(props, context),
             // Kept stable while unchanged, so cited text parts skip render as the message streams.
-            references = useCached(collectReferences(message.parts, citationMarkers), isEqual),
+            references = useCached(
+                collectReferences(shown.sources, citationMarkers, shown.origins),
+                isEqual
+            ),
             markerSources = useCached(
-                citationMarkers ? (message.parts.filter(isSource) as ChatSourcePart[]) : null,
+                citationMarkers ? (shown.sources.filter(isSource) as ChatSourcePart[]) : null,
                 isEqual
             ),
             replyMarkdown = useReplyMarkdownSettings(
@@ -306,7 +320,7 @@ export const [ChatMessageView, chatMessageView] = hoistCmp.withFactory<ChatMessa
                 ? userContent(props, impl, context)
                 : isSystem
                   ? div({className: 'xh-chat-message__system', children: message.text})
-                  : assistantContent(props, impl, context, references, replyMarkdown)
+                  : assistantContent(props, impl, context, shown, references, replyMarkdown)
         });
     }
 });
@@ -610,16 +624,40 @@ const editBox = hoistCmp.factory<EditBoxProps>({
 //------------------------
 // Assistant messages
 //------------------------
+/** What a reply shows: its own parts, after any carried from the replies it follows on from. */
+interface ShownReply extends JoinedReplyParts {
+    /**
+     * The render context of a part: that of the stored reply that holds it, which its renderer
+     * finds its data by.
+     */
+    getContext: (part: ChatPart) => ChatPartRenderContext;
+}
+
+function useShownReply(props: ViewProps, context: ChatPartRenderContext): ShownReply {
+    const {message, carriedReplies} = props,
+        // Stable, so that carried parts skip render as the reply streams.
+        contexts = useMemo(
+            () => new Map(carriedReplies?.map(it => [it.id, {...context, messageId: it.id}])),
+            [carriedReplies, context]
+        ),
+        joined = joinReplyParts(carriedReplies, message.parts);
+    return {
+        ...joined,
+        getContext: part => contexts.get(joined.origins.get(part.id)) ?? context
+    };
+}
+
 function assistantContent(
     props: ViewProps,
     impl: ChatMessageViewLocalModel,
     context: ChatPartRenderContext,
+    shown: ShownReply,
     references: ChatReference[],
     replyMarkdown: ReplyMarkdown
 ): ReactNode[] {
     const {message, host, isLast, messageActions} = props,
         {chatModel} = context,
-        runs = groupProcessRuns(groupParts(message.parts, host), host),
+        runs = groupProcessRuns(groupParts(shown.parts, host), host),
         // A fixed "not found" reply lists no sources.
         isNoAnswer = !!getChatNoAnswerPart(message);
 
@@ -628,7 +666,7 @@ function assistantContent(
             key: 'main',
             className: 'xh-chat-message__main',
             children: [
-                props.showHeader === false ? null : messageHeader(props, context),
+                props.showHeader === false ? null : messageHeader(props, context, shown),
                 replyDetachedProvider({
                     value: getChatReplyStatus({message}) === 'detached',
                     children: replyMarkdownProvider({
@@ -638,7 +676,7 @@ function assistantContent(
                             children: [
                                 ...withInterrupts(
                                     runs,
-                                    message,
+                                    [...(props.carriedReplies ?? []), message],
                                     chatModel,
                                     runs.map((run, idx) =>
                                         run.type === 'process'
@@ -646,7 +684,7 @@ function assistantContent(
                                                   run,
                                                   props,
                                                   impl,
-                                                  context,
+                                                  shown,
                                                   references,
                                                   replyMarkdown.citations
                                               )
@@ -655,13 +693,14 @@ function assistantContent(
                                                     run,
                                                     props,
                                                     context,
+                                                    shown,
                                                     idx < runs.length - 1
                                                 )
                                               : renderGroup(
                                                     run,
                                                     props,
                                                     impl,
-                                                    context,
+                                                    shown,
                                                     references,
                                                     replyMarkdown.citations
                                                 )
@@ -669,10 +708,10 @@ function assistantContent(
                                 ),
                                 // With no header to show its status, a reply that waits for its
                                 // first content shows a working cue in its body - after any answered
-                                // questions.
+                                // questions, and carried work with no timeline to show it.
                                 props.showHeader === false &&
                                 message.isStreaming &&
-                                isEmpty(runs) &&
+                                runs.every(it => isCarriedRun(it, shown)) &&
                                 chatModel
                                     ? workingCue({
                                           key: 'working',
@@ -728,7 +767,7 @@ function processRun(
     run: ChatProcessRun,
     props: ViewProps,
     impl: ChatMessageViewLocalModel,
-    context: ChatPartRenderContext,
+    shown: ShownReply,
     references: ChatReference[],
     markers: ChatMarkdownCitations
 ): ReactNode {
@@ -736,34 +775,54 @@ function processRun(
         key: run.id,
         className: 'xh-chat-message__process',
         children: run.groups.map(group =>
-            renderGroup(group, props, impl, context, references, markers)
+            renderGroup(group, props, impl, shown, references, markers)
         )
     });
 }
 
+/** True for work carried from an earlier reply, other than a timeline, which shows live status. */
+function isCarriedRun(run: ChatPartGroup | ChatProcessRun, shown: ShownReply): boolean {
+    return run.type !== 'timeline' && getRunParts(run).every(it => shown.origins.has(it.id));
+}
+
 /**
  * The rendered runs of a reply, with a server agent's questions after the step whose run asked
- * them - before the first run of a later step, or at the end.
+ * them - before the first run of a later step, or at the end. Takes the replies that the runs
+ * come from, in order.
  */
 function withInterrupts(
     runs: Array<ChatPartGroup | ChatProcessRun>,
-    message: ChatMessage,
+    messages: ChatMessage[],
     chatModel: ChatModel,
     items: ReactNode[]
 ): ReactNode[] {
-    const steps = uniq(((message.metadata.interrupts ?? []) as ChatInterrupt[]).map(it => it.step));
+    const messageByStep = new Map<number, ChatMessage>();
+    messages.forEach(message =>
+        ((message.metadata.interrupts ?? []) as ChatInterrupt[]).forEach(it =>
+            messageByStep.set(it.step, message)
+        )
+    );
+    const steps = [...messageByStep.keys()];
     if (isEmpty(steps)) return items;
 
     const ret: ReactNode[] = [],
         placed = new Set<number>(),
         place = (step: number) => {
             placed.add(step);
-            ret.push(chatInterrupts({key: `interrupts-${step}`, message, chatModel, step}));
+            ret.push(
+                chatInterrupts({
+                    key: `interrupts-${step}`,
+                    message: messageByStep.get(step),
+                    chatModel,
+                    step
+                })
+            );
         };
     runs.forEach((run, idx) => {
-        const first = getFirstStep(run);
+        // Content with no step, as restored history can have, follows any carried work.
+        const first = getFirstStep(run) ?? 0;
         steps.forEach(step => {
-            if (step != null && first != null && first > step && !placed.has(step)) place(step);
+            if (step != null && first > step && !placed.has(step)) place(step);
         });
         ret.push(items[idx]);
     });
@@ -772,13 +831,15 @@ function withInterrupts(
 }
 
 function getFirstStep(run: ChatPartGroup | ChatProcessRun): number {
-    const parts: ChatPart[] =
-        run.type === 'process'
-            ? run.groups.flatMap(it => ('parts' in it ? it.parts : [it as ChatPart]))
-            : 'parts' in run
-              ? run.parts
-              : [run as ChatPart];
-    return minBy(parts, 'step')?.step ?? null;
+    return minBy(getRunParts(run), 'step')?.step ?? null;
+}
+
+function getRunParts(run: ChatPartGroup | ChatProcessRun): ChatPart[] {
+    return run.type === 'process' ? run.groups.flatMap(getGroupParts) : getGroupParts(run);
+}
+
+function getGroupParts(group: ChatPartGroup): ChatPart[] {
+    return 'parts' in group ? group.parts : [group];
 }
 
 /**
@@ -789,6 +850,7 @@ function timelineBlock(
     group: ChatTimelineGroup,
     props: ViewProps,
     context: ChatPartRenderContext,
+    shown: ShownReply,
     isFollowed: boolean
 ): ReactNode {
     const {message, host, isLast} = props;
@@ -800,6 +862,7 @@ function timelineBlock(
             host,
             parts: group.parts,
             context,
+            getPartContext: shown.getContext,
             isFollowed,
             isLast
         })
@@ -816,18 +879,22 @@ function renderGroup(
     group: ChatPartGroup,
     props: ViewProps,
     impl: ChatMessageViewLocalModel,
-    context: ChatPartRenderContext,
+    shown: ShownReply,
     references: ChatReference[],
     markers: ChatMarkdownCitations
 ): ReactNode {
     return chatErrorBoundary({
         key: group.id,
         resetKey: getResetKey(group),
-        children: renderPartGroup(group, props, impl, context, references, markers)
+        children: renderPartGroup(group, props, impl, shown, references, markers)
     });
 }
 
-function messageHeader(props: ViewProps, context: ChatPartRenderContext): ReactNode {
+function messageHeader(
+    props: ViewProps,
+    context: ChatPartRenderContext,
+    shown: ShownReply
+): ReactNode {
     const {message, host, isLast, assistantName, assistantIcon, messageHeaderItems} = props,
         {chatModel} = context,
         {status, metadata, createdAt} = message,
@@ -838,8 +905,9 @@ function messageHeader(props: ViewProps, context: ChatPartRenderContext): ReactN
         thought = isDone ? formatElapsed(getHiddenThoughtMs(message)) : null,
         // A timeline counts its own failures, and hidden calls count in no summary.
         failedTools = isDone
-            ? message.toolCalls.filter(
+            ? shown.parts.filter(
                   it =>
+                      it.type === 'toolCall' &&
                       isToolCallFailed(it) &&
                       !['timeline', 'hidden'].includes(getToolCallDisplay(it, host))
               ).length
@@ -935,11 +1003,14 @@ function renderPartGroup(
     group: ChatPartGroup,
     props: ViewProps,
     impl: ChatMessageViewLocalModel,
-    context: ChatPartRenderContext,
+    shown: ShownReply,
     references: ChatReference[],
     markers: ChatMarkdownCitations
 ): ReactNode {
-    const {host, markdownComponents, allowImages, markdownPlugins, onEditPrompt} = props;
+    const {host, markdownComponents, allowImages, markdownPlugins, onEditPrompt} = props,
+        // A group never spans two replies, other than of files, which take no context.
+        [part] = getGroupParts(group),
+        context = shown.getContext(part);
     switch (group.type) {
         case 'fileGroup':
             return fileRow(group.parts, allowImages);
@@ -953,7 +1024,8 @@ function renderPartGroup(
                 citations: group.citations,
                 // Only cited text needs the references - passing them otherwise defeats memoization.
                 references: group.citations?.length ? references : null,
-                markers,
+                // Markers in carried text number the sources of the reply it came from.
+                markers: shown.origins.has(group.id) ? null : markers,
                 links: impl.sourceLinks,
                 context,
                 host,

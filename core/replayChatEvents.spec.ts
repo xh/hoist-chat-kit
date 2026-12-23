@@ -72,6 +72,64 @@ describe('replayChatEvents', () => {
         expect((spec.parts[1] as ChatDataPart).data.status).toBe('cancelled');
     });
 
+    it('stops a turn whose run was cancelled, closing what it left open as cancelled', () => {
+        const spec = replayChatEvents([
+            STARTED,
+            ...toolCallEvents('search', {}, {toolCallId: 'c1', result: 'ok'}),
+            ...toolCallEvents('search', {}, {toolCallId: 'c2'}),
+            ...(subagentEvents('Researcher', [], {subagentRunId: 's1'}) as ChatEvent[]).slice(0, 1),
+            CANCELLED
+        ]);
+
+        expect(spec).toMatchObject({status: 'aborted', error: null});
+        expect(spec.metadata).not.toHaveProperty('detached');
+        const [done, open, agent] = spec.parts as [
+            ChatToolCallPart,
+            ChatToolCallPart,
+            ChatDataPart
+        ];
+        expect(done).toMatchObject({state: 'output-available'});
+        expect(open).toMatchObject({state: 'output-error', cancelled: true});
+        expect(agent.data).toMatchObject({status: 'cancelled'});
+    });
+
+    it('closes the browser calls of earlier steps of a stopped turn as done, not cancelled', () => {
+        const spec = replayChatEvents(
+            [
+                STARTED,
+                ...toolCallEvents('lookup', {}, {toolCallId: 'c1'}),
+                FINISHED,
+                {...STARTED, runId: 'r2'} as ChatEvent,
+                ...toolCallEvents('lookup', {}, {toolCallId: 'c2'})
+            ],
+            {status: 'aborted'}
+        );
+
+        expect(spec.parts[0]).not.toHaveProperty('cancelled', true);
+        expect(spec.parts[1]).toMatchObject({cancelled: true});
+    });
+
+    it('closes a call the user approved as cancelled, when the stop came before its result', () => {
+        const spec = replayChatEvents(
+            [
+                STARTED,
+                ...toolCallEvents('send_report', {}, {toolCallId: 'c1'}),
+                interrupted([{id: 'a1', reason: 'tool_call', toolCallId: 'c1'}]),
+                {...STARTED, runId: 'r2'} as ChatEvent
+            ],
+            {status: 'aborted'}
+        );
+
+        expect(spec.parts[0]).toMatchObject({cancelled: true});
+    });
+
+    it('stops a turn whose run was cancelled before it wrote anything', () => {
+        expect(replayChatEvents([STARTED, CANCELLED])).toMatchObject({
+            status: 'aborted',
+            error: null
+        });
+    });
+
     it('leaves a turn with no end detached, unless the backend says how it ended', () => {
         const events = [...at(1000, [STARTED]), ...at(3000, textEvents('Working').slice(0, -1))],
             spec = replayChatEvents(events, {decoder: new AgUiCodec().createDecoder()});
@@ -331,6 +389,12 @@ describe('replayChatEvents', () => {
 //------------------
 const STARTED: ChatEvent = {type: 'RUN_STARTED', threadId: 't', runId: 'r'},
     FINISHED: ChatEvent = {type: 'RUN_FINISHED', threadId: 't', runId: 'r'},
+    CANCELLED: ChatEvent = {
+        type: 'RUN_FINISHED',
+        threadId: 't',
+        runId: 'r',
+        outcome: {type: 'cancelled'}
+    },
     QUESTION = {id: 'q1', reason: 'input_required', message: 'Which floor?'};
 
 /** The end of a run that asks the user questions. */

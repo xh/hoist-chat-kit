@@ -100,11 +100,13 @@ function holdsCurrentState(chatModel: ChatModel): boolean {
     const {lastMessage} = chatModel;
     if (chatModel.isBusy || chatModel.isRunningOnServer) return false;
     if (!lastMessage) return true;
-    return (
-        lastMessage.isAssistant &&
-        (lastMessage.status === 'complete' || lastMessage.status === 'paused') &&
-        !lastMessage.metadata.detached
-    );
+    const {status, metadata} = lastMessage,
+        // A run the server cancelled reported its end, where one the user stopped did not.
+        isEnded =
+            status === 'complete' ||
+            status === 'paused' ||
+            (status === 'aborted' && metadata.finishReason === 'cancelled');
+    return lastMessage.isAssistant && isEnded && !metadata.detached;
 }
 
 /** A feedback comment kept for a thread, with the ids its message may come back under. */

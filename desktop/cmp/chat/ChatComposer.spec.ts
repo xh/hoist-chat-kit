@@ -217,6 +217,112 @@ describe('ChatComposer', () => {
         await done;
     });
 
+    describe('in a chat that can stop a reply to send', () => {
+        it('shows Send beside Stop once there is a draft, and Stop alone without one', async () => {
+            const chatModel = await renderBusy();
+            expect(buttons()).toEqual(['Stop']);
+
+            act(() => typeDraft(chatModel, 'Only 2026'));
+            expect(buttons()).toEqual(['Stop', 'Send']);
+
+            act(() => typeDraft(chatModel, ''));
+            expect(buttons()).toEqual(['Stop']);
+        });
+
+        it.each([
+            ['Enter', () => fireEvent.keyDown(input(), {key: 'Enter'})],
+            ['Send', () => fireEvent.click(screen.getByRole('button', {name: 'Send'}))]
+        ])('stops the reply and sends the draft on %s', async (_, send) => {
+            const chatModel = await renderBusy();
+            act(() => typeDraft(chatModel, 'Only 2026'));
+
+            act(() => {
+                send();
+            });
+
+            expect(chatModel.messages.map(it => it.status)).toEqual([
+                'complete',
+                'aborted',
+                'complete',
+                'pending'
+            ]);
+            expect(chatModel.messages[2].text).toBe('Only 2026');
+            expect(input().value).toBe('');
+            expect(buttons()).toEqual(['Stop']);
+        });
+
+        it('stops the reply on Escape, and keeps the draft', async () => {
+            const chatModel = await renderBusy();
+            act(() => typeDraft(chatModel, 'Only 2026'));
+
+            act(() => {
+                fireEvent.keyDown(input(), {key: 'Escape'});
+            });
+
+            expect(chatModel.isBusy).toBe(false);
+            expect(chatModel.messages).toHaveLength(2);
+            expect(input().value).toBe('Only 2026');
+        });
+
+        it('shows Send alone while there is a draft to send, with showStopWithDraft false', async () => {
+            const chatModel = await renderBusy({showStopWithDraft: false});
+            expect(buttons()).toEqual(['Stop']);
+
+            act(() => typeDraft(chatModel, 'Only 2026'));
+            expect(buttons()).toEqual(['Send']);
+
+            // A draft that cannot go leaves Stop in reach.
+            act(() => window.dispatchEvent(new Event('offline')));
+            expect(buttons()).toEqual(['Stop']);
+            act(() => window.dispatchEvent(new Event('online')));
+        });
+
+        it.each([
+            ['Stop the reply and send', {}],
+            ['Interrupt and send', {stopAndSendTooltip: 'Interrupt and send'}]
+        ])('says that Send stops the reply, as "%s"', async (wording, props) => {
+            const chatModel = await renderBusy({showStopWithDraft: false, ...props}),
+                send = () => screen.getByRole('button', {name: 'Send'}),
+                description = () =>
+                    document.getElementById(send().getAttribute('aria-describedby'))?.textContent;
+            act(() => typeDraft(chatModel, 'Only 2026'));
+
+            expect(description()).toBe(wording);
+            expect(await hoverTooltip(send())).toBe(wording);
+
+            act(() => chatModel.stop());
+            expect(description()).toBeUndefined();
+        });
+
+        it('still says why Send is disabled, beside Stop', async () => {
+            const chatModel = await renderBusy();
+            act(() => typeDraft(chatModel, 'Only 2026'));
+
+            act(() => window.dispatchEvent(new Event('offline')));
+            expect(await hoverTooltip(screen.getByRole('button', {name: 'Send'}))).toBe(
+                "You're offline"
+            );
+            act(() => window.dispatchEvent(new Event('online')));
+        });
+
+        async function renderBusy(props: Partial<ChatComposerProps> = {}): Promise<ChatModel> {
+            const chatModel = createModel({sendWhileBusy: 'stopAndSend'}, 60_000);
+            renderComposer(chatModel, props);
+            await act(async () => {
+                chatModel.sendAsync('Hello').catchDefault();
+            });
+            return chatModel;
+        }
+
+        /** The names of the Stop and Send buttons that show, in order. */
+        function buttons(): string[] {
+            return screen
+                .getAllByRole('button')
+                .map(it => it.getAttribute('aria-label'))
+                .filter(it => it === 'Stop' || it === 'Send');
+        }
+    });
+
     it('uses the composer of the ChatModel in context', () => {
         const chatModel = createModel(),
             send = vi.spyOn(chatModel, 'sendAsync');

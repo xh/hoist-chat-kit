@@ -3,7 +3,7 @@ import {
     difference,
     differenceBy,
     find,
-    findLast,
+    findLastIndex,
     isEmpty,
     keyBy,
     keys,
@@ -24,8 +24,10 @@ import {
     type ChatModel,
     getChatReplyStatus,
     isChatRetrySafe,
-    RUN_ON_SERVER_REASON
+    RUN_ON_SERVER_REASON,
+    type ChatMessage
 } from '../core';
+import {isStoppedBySend} from '../core/impl/messageUtils';
 import {genChatId} from '../impl/LangUtils';
 import type {
     ChatConversation,
@@ -934,9 +936,7 @@ export class ChatThreadsModel extends HoistModel {
         const {chatModel} = thread;
         try {
             if (wait.isRenamed) return;
-            // The user's latest message as the backend first has the thread - their first,
-            // unless an earlier turn failed before it reached the backend.
-            const text = chatModel ? (findLast(chatModel.messages, 'isUser')?.text ?? null) : null,
+            const text = chatModel ? getTitleText(chatModel.messages) : null,
                 title = (await this.titleThreadFn({threadId: wait.threadId, text}))?.trim();
             while (wait.renaming) await wait.renaming;
             // A thread deleted meanwhile drops its wait. One a search hides keeps it. The wait
@@ -1539,4 +1539,15 @@ function getRunHistory(chatModel: ChatModel): RunHistory {
         return 'unsafeFailure';
     }
     return 'replied';
+}
+
+/**
+ * The text to title a new thread from, once the backend has it, or null. It is the user's first
+ * message, unless an earlier turn failed before it reached the backend. A message that stopped the
+ * reply to another follows on from that one.
+ */
+function getTitleText(messages: ChatMessage[]): string {
+    let idx = findLastIndex(messages, it => it.isUser);
+    while (isStoppedBySend(messages[idx - 1], messages[idx])) idx -= 2;
+    return messages[idx]?.text ?? null;
 }

@@ -1,3 +1,4 @@
+import {isEmpty} from 'lodash';
 import type {ChatMessage} from '../message/ChatMessage';
 import {
     type ChatDataPart,
@@ -100,12 +101,42 @@ export function isDetachedReply(message: ChatMessage): boolean {
 }
 
 /**
+ * True for a reply that failed before its run started - for example offline, or a failed thread
+ * create - so that the turn's message was never sent. Such a reply has no parts, no mark that its
+ * run started, no run id from the server, and no error code from a run. A reply rebuilt from the
+ * backend's history carries the mark, as the backend has its turn. The user message shows
+ * "Not sent" in its place.
+ * @internal
+ */
+export function isReplyNotSent(reply: ChatMessage): boolean {
+    if (!reply?.isAssistant || reply.status !== 'error' || !isEmpty(reply.parts)) return false;
+    const {runStarted, runId, errorCode} = reply.metadata;
+    return !runStarted && runId == null && errorCode == null;
+}
+
+/**
+ * True if the user stopped a reply by sending the message after it - a reply that ended `aborted`,
+ * not left running on the server, before a user message with the `metadata.stopAndSend` mark.
+ * @internal
+ */
+export function isStoppedBySend(reply: ChatMessage, next: ChatMessage): boolean {
+    return (
+        !!reply?.isAssistant &&
+        reply.status === 'aborted' &&
+        !isDetachedReply(reply) &&
+        !!next?.isUser &&
+        next.metadata.stopAndSend === true
+    );
+}
+
+/**
  * Why `settleOpenParts` closed a tool call, by how its turn ended.
  * @internal
  */
 export const SETTLE_REASONS = {
     complete: 'No result - the conversation moved on.',
     aborted: 'Stopped by the user.',
+    cancelled: 'Not completed - the run was cancelled.',
     error: 'Not completed - the turn failed.',
     interrupted: 'Not completed - the response was interrupted.'
 };

@@ -208,7 +208,11 @@ export class ChatStreamReducer {
      * neither `RUN_FINISHED` nor `RUN_ERROR` - such as a dropped connection - fails the message,
      * with error code `incomplete-stream`. A run that finished with nothing at all in the message
      * fails it too, with error code `empty-response`, rather than show a blank reply. A sub-agent
-     * still running ends with the run: complete if the run finished, else failed.
+     * still running ends with the run: complete if the run finished, cancelled if the run was, else
+     * failed.
+     *
+     * A run that ends with AG-UI's `cancelled` outcome never fails the message. The caller marks it
+     * `aborted`, as `ChatModel` does - see {@link outcome}.
      */
     finish(message: ChatMessage): ChatMessage {
         const draft = createDraft(message);
@@ -221,7 +225,8 @@ export class ChatStreamReducer {
             }
         });
 
-        if (draft.status !== 'error') {
+        const isCancelled = this.lastOutcome?.type === 'cancelled';
+        if (draft.status !== 'error' && !isCancelled) {
             if (!this.runFinished) {
                 setError(draft, 'The response ended before it was complete.', 'incomplete-stream');
             } else if (isEmpty(draft.parts) && this.lastOutcome?.type !== 'interrupt') {
@@ -237,7 +242,9 @@ export class ChatStreamReducer {
             this.endSubagent(
                 draft,
                 part.id,
-                isFailed ? {status: 'error', error: SUBAGENT_UNFINISHED} : {status: 'complete'}
+                isFailed
+                    ? {status: 'error', error: SUBAGENT_UNFINISHED}
+                    : {status: isCancelled ? 'cancelled' : 'complete'}
             );
         });
 
@@ -452,6 +459,7 @@ export class ChatStreamReducer {
                 // A stream may start a new run after one fails, which clears the failure.
                 if (draft.status === 'error') clearError(draft);
                 this.runFinished = false;
+                this.lastOutcome = null;
                 this.threadId = event.threadId ?? null;
                 this.startedRunId = event.runId ?? null;
                 // Marks a reply whose run the backend began. A reply that failed without it was
@@ -1134,6 +1142,7 @@ function isSuperseded(event: {metadata?: PlainObject}): boolean {
 /** The finish reason for an AG-UI `RUN_FINISHED` outcome, for runs that report no reason. */
 function outcomeFinishReason(outcomeType: string): string {
     if (outcomeType == null) return null;
+    if (outcomeType === 'cancelled') return 'cancelled';
     return outcomeType === 'success' ? 'stop' : 'other';
 }
 

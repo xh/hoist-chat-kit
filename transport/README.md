@@ -79,6 +79,7 @@ ChatRunRequest
 ├── messages: ChatMessage[]                     # History, ending with the reply being built
 ├── newMessages: ChatMessage[]                  # What the server has not seen
 ├── replacedMessageId: string                   # The reply a retry or regenerate replaces
+├── stoppedRunId?: string                       # The run that the user's message stopped
 ├── runOptions: PlainObject                     # Options the user picked, copied at send
 ├── catalogVersion: string                      # Version of the chat's generative UI catalog
 ├── resume?: ResumeEntry[]                      # Responses to the last interrupted run
@@ -450,6 +451,7 @@ codec works unchanged. A server-mode codec also sends these fields:
 | `trigger` | `submit`, `retry`, `regenerate`, `edit`, or `continue` for a later step of a turn. |
 | `stepIndex` | Zero-based index of the step within its turn. |
 | `replacedMessageId` | The reply that a `retry` or `regenerate` replaces, or null. |
+| `stoppedRunId` | The run that the turn's user message stopped, or null. See [Carry on from a stopped run](#carry-on-from-a-stopped-run). |
 | `runOptions` | The options the user picked, copied when the message was sent, or null. |
 | `catalogVersion` | Version of the chat's generative UI catalog, or null. The server compares it with the version of the catalog export it loaded. |
 | `resume` | The responses to the interrupts of the thread's last interrupted run, as AG-UI resume entries, or null. `AgUiCodec` sends them as `RunAgentInput.resume`. See [Answer an agent's questions](../core/README.md#answer-an-agents-questions). |
@@ -505,7 +507,8 @@ The turn goes in `forwardedProps`, merged under any props the app sets:
 }
 ```
 
-`replacedMessageId` joins them for a retry or regenerate. `catalogVersion` joins them for a chat
+`replacedMessageId` joins them for a retry or regenerate. `stoppedRunId` joins them for a turn
+whose message stopped a reply. `catalogVersion` joins them for a chat
 with a catalog. `runOptions` is left out when it is null. A key the app sets in its own
 `forwardedProps` wins over the kit's.
 
@@ -545,6 +548,34 @@ new SseChatTransport({
     headers: async () => ({Authorization: `Bearer ${await getTokenAsync()}`})
 });
 ```
+
+### Carry on from a stopped run
+
+In a chat with `sendWhileBusy: 'stopAndSend'`, the user can send a message that stops the reply in
+progress. The message starts an ordinary turn, whose requests name the stopped run as
+`stoppedRunId`. `AgUiCodec` sends it in `forwardedProps`, in server mode. For a server that wants
+it in another form, map it in the codec's own `forwardedProps`:
+
+```typescript
+new AgUiCodec({
+    forwardedProps: ({stoppedRunId}) => (stoppedRunId ? {continueFrom: stoppedRunId} : {})
+});
+```
+
+- **The id** is the one that the server reported on `RUN_STARTED`. A follow-up waits for that event
+  on the first step of a turn. Send it once the user's message is saved, and no sooner.
+- **An id the server does not know** is possible if your agent calls tools in the browser. A stop can
+  come after the chat sends their results and before the next run starts. The id is then the `runId`
+  of that request, which may never arrive. In that case, start from the last work saved for the
+  thread.
+- **The cancel** still goes out for the stopped run, as after Stop. The cancel and the new request
+  can arrive in either order. So end only the run that a cancel names, and accept a cancel for a
+  run that has already ended.
+- **Every request of the turn** has the id, including later steps and a retry, regenerate or edit.
+  To act on it once, record that the `turnId` has carried on from that run. Do not rely on a
+  `trigger` of `submit`, because a retry can be the first request that the server sees.
+- **The history** should record that the message stopped a reply, so that a reload can show it. See
+  [Restore a stopped reply and its follow-up](../threads/README.md#restore-a-stopped-reply-and-its-follow-up).
 
 ### Script a demo or a test
 
@@ -1126,7 +1157,7 @@ The kit acts on these AG-UI 1.0 events. It accepts the rest and ignores them.
 | Event | Fields used | Effect on the assistant message |
 |-------|-------------|---------------------------------|
 | `RUN_STARTED` | `threadId`, `runId` | Records `metadata.runId`. In server mode, the first run of a new thread may set the chat's `threadId`. |
-| `RUN_FINISHED` | `outcome?`, `usage?`, `metadata?`, `result?` | Records `finishReason`, `usage` and any `metadata`. A `result.messageId` sets `metadata.serverId`, if no event set it. An `interrupt` outcome adds its interrupts to `metadata.interrupts`, and the reply pauses for the user. Marks the step complete. |
+| `RUN_FINISHED` | `outcome?`, `usage?`, `metadata?`, `result?` | Records `finishReason`, `usage` and any `metadata`. A `result.messageId` sets `metadata.serverId`, if no event set it. An `interrupt` outcome adds its interrupts to `metadata.interrupts`, and the reply pauses for the user. A `cancelled` outcome ends the reply as `aborted`, with its open calls cancelled. Marks the step complete. |
 | `RUN_ERROR` | `message`, `code?`, `metadata?` | Fails the message, with `metadata.errorCode`. Records `metadata.retryAfterSeconds` if given. Shows `code`, and does not act on it. |
 | `TEXT_MESSAGE_START` | `messageId` | Opens a text part on its first content, with the `messageId` as its `serverId`. |
 | `TEXT_MESSAGE_CONTENT` | `messageId`, `delta` | Appends to the text part. |
@@ -1204,6 +1235,8 @@ WebSocket or an SDK with its own client. `run()` must:
    `ChatAbortError`, whose `reason` says why: `stop`, `detach`, `clear`, `load` or `destroy`.
 3. Throw on a failure to connect. For a failure mid-stream, throw or yield `RUN_ERROR`.
 4. End a complete run with `RUN_FINISHED`.
+5. In server mode, yield `RUN_STARTED` only once the backend answers, not as `run()` begins. The
+   chat takes it as word that the backend has the turn, so that a follow-up can stop the reply.
 
 Implement `cancelAsync(run)` too if the backend keeps running after a disconnect. The chat calls
 it when the user stops a step in flight, and logs a failure at warn level.
@@ -1219,8 +1252,11 @@ export class AgentSdkTransport implements ChatTransport {
             prompt = findLast(messages, it => it.isUser)?.text,
             stream = this.client.stream({threadId, prompt, signal});
 
-        yield {type: 'RUN_STARTED', threadId, runId};
+        let isStarted = false;
         for await (const chunk of stream) {
+            // The first chunk shows that the backend has the turn.
+            if (!isStarted) yield {type: 'RUN_STARTED', threadId, runId};
+            isStarted = true;
             yield {type: 'TEXT_MESSAGE_CHUNK', messageId: runId, delta: chunk.text};
         }
         yield {type: 'RUN_FINISHED', threadId, runId, metadata: {finishReason: 'stop'}};

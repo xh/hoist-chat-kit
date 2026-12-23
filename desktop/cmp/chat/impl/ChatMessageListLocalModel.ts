@@ -1,4 +1,4 @@
-import {findLast, findLastIndex, last} from 'lodash';
+import {findLast, findLastIndex, isEqual, last} from 'lodash';
 import type {KeyboardEvent, MouseEvent, WheelEvent} from 'react';
 import {HoistModel, type PlainObject} from '@xh/hoist/core';
 import {action, observable} from '@xh/hoist/mobx';
@@ -11,6 +11,7 @@ import {
     isChatModel
 } from '../../../../core';
 import {formatReplyAnnouncement} from './ReplyAnnouncement';
+import {getCarriedReplies} from './StoppedReplies';
 
 /**
  * Local model for a ChatMessageList: the stick-to-bottom scroll rules, the edit state, the keys
@@ -87,6 +88,30 @@ export class ChatMessageListLocalModel extends HoistModel {
             track: () => last(this.host?.messages),
             run: (message, prev) => this.announceFinished(message, prev)
         });
+    }
+
+    /**
+     * The replies to show as part of a later one, by its id - see `getCarriedReplies()`. Empty
+     * unless the list has `mergeStopAndSend`.
+     */
+    getCarriedReplies(): Map<string, ChatMessage[]> {
+        const {mergeStopAndSend} = this.componentProps as PlainObject;
+        if (!mergeStopAndSend) return NONE_CARRIED;
+
+        // Keep each entry while the replies it holds stay, so that they skip render as the last
+        // reply streams.
+        const messages = this.host?.messages ?? [],
+            stopped = messages.filter(it => it.isAssistant && it.status === 'aborted'),
+            next = getCarriedReplies(messages),
+            isSame =
+                isEqual([...next.keys()], [...this.carriedReplies.keys()]) &&
+                stopped.length === this.carriedFrom.length &&
+                stopped.every((it, idx) => it === this.carriedFrom[idx]);
+        if (!isSame) {
+            this.carriedReplies = next;
+            this.carriedFrom = stopped;
+        }
+        return this.carriedReplies;
     }
 
     scrollToBottom(smooth: boolean = false) {
@@ -178,6 +203,10 @@ export class ChatMessageListLocalModel extends HoistModel {
     // Implementation
     //------------------
     private _isSticky = true;
+    private carriedReplies: Map<string, ChatMessage[]> = NONE_CARRIED;
+
+    /** The stopped replies that `carriedReplies` was built from. */
+    private carriedFrom: ChatMessage[] = [];
     private lastScrollTop = 0;
 
     /** When the user last clicked in the last message, or 0. */
@@ -188,7 +217,8 @@ export class ChatMessageListLocalModel extends HoistModel {
 
         if (message.status === 'complete') {
             const name = (this.componentProps as PlainObject).assistantName ?? 'Assistant';
-            chatAnnouncer.announce(formatReplyAnnouncement(message, name, this.host));
+            const carried = this.getCarriedReplies().get(message.id);
+            chatAnnouncer.announce(formatReplyAnnouncement(message, name, this.host, carried));
         } else if (message.status === 'aborted' && !message.metadata.detached) {
             chatAnnouncer.announce('Reply stopped.');
         }
@@ -212,6 +242,8 @@ export class ChatMessageListLocalModel extends HoistModel {
         }
     }
 }
+
+const NONE_CARRIED: Map<string, ChatMessage[]> = new Map();
 
 // A message, as the focusable article its view renders.
 const MESSAGE_SELECTOR = '.xh-chat-message[role="article"]';

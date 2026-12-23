@@ -786,6 +786,40 @@ shows no empty state. The list shows "Still working on the server" instead, in
 `xh-chat-message-list__awaiting-reply`, and after the user's question when that is all the
 history holds - see `ChatModel.isRunningOnServer`.
 
+### Show stopped work in the follow-up's reply
+
+With `sendWhileBusy: 'stopAndSend'` on the chat, a user can cut a reply short with a follow-up. See
+[Send while a reply runs](../../../core/README.md#send-while-a-reply-runs). By default the
+stopped reply stays on its own, marked "Stopped". That is right for a server that starts fresh. If
+your server carries on from the stopped run, show its work where it is used:
+
+```typescript
+chatPanel({
+    messageListProps: {mergeStopAndSend: true},
+    composerProps: {showStopWithDraft: false}
+});
+```
+
+The list then shows both questions, and one reply after them:
+
+- **What carries over:** finished steps, the text and reasoning between them, sources, and answers
+  that the user gave to the agent's questions. A call that failed on its own is a finished step.
+- **What does not:** calls and sub-agents that the stop cut short, with all that nests under them,
+  and any text after the last finished step. That text leaves the view even if the user saw it.
+- **What stays with the follow-up's reply:** Copy, feedback, Regenerate and the time taken. The
+  count of steps and the screen reader summary include the carried steps.
+- **Sources** list the follow-up's own first, so that `[1]` in its answer keeps its meaning.
+
+Only the view changes. `ChatModel.messages` and the history sent keep both replies. Several
+follow-ups in a row merge into the last reply. A reply that the user stopped with Stop never
+merges, and neither does one that failed. While a follow-up shows "Not sent", the stopped reply
+stays on its own.
+
+A renderer of carried work gets the stopped reply's id as `context.messageId`.
+
+`showStopWithDraft: false` is a separate choice. It shows one button at a time in the composer.
+While Send stops the reply, its tooltip says so. Set `stopAndSendTooltip` for your own wording.
+
 ### Collect feedback
 
 Each reply shows thumbs up and down once its turn ends, if the chat can submit feedback. Set the
@@ -1320,6 +1354,7 @@ Accepts layout props, `testId`, `ref` and other box props.
 | `messageActions` | `(message, context) => ReactNode[]` | Buttons after Copy, Edit, Regenerate and the thumbs. Edit and Regenerate show only while the chat's `allowEdit` and `allowRegenerate` are true. Pass a stable function. |
 | `messageHeaderItems` | `(message, context) => ReactNode[]` | Items in an assistant message's header, which is one 16px line. Pass a stable function. |
 | `showMessageHeader` | `boolean` | False to leave out each reply's header line, and all it holds: the name, live status, time, time taken, "Thought for", failed tools, "Retried" and header items. Until its first content arrives, a reply then shows its live status in its body, or `ChatKit.defaults.workingCue`. Default true. |
+| `mergeStopAndSend` | `boolean` | True to show a reply that a follow-up stopped as the start of the follow-up's reply. Default false. See [Show stopped work in the follow-up's reply](#show-stopped-work-in-the-follow-ups-reply). |
 
 Each message is a focusable `article`, named for its author and time. With a message focused, Up
 and Down move to the one before or after. Escape stops a reply in progress while focus is in the
@@ -1344,13 +1379,16 @@ Accepts layout props, `testId`, `ref` and other box props.
 | `autoFocus` | `boolean` | True to focus the input on mount. |
 | `sendButtonProps` | `ChatComposerButtonProps` | How Send looks: `icon`, `text`, `intent`, `minimal`, `outlined`, and a `className` added to the kit's. The composer keeps what it does. A `text` label also names it for screen readers. Default a primary button with an up arrow. |
 | `stopButtonProps` | `ChatComposerButtonProps` | How Stop looks, as `sendButtonProps` for Send. Default outlined, with "Stop". |
+| `showStopWithDraft` | `boolean` | False to show Send alone, in Stop's place, while a reply runs and the draft can go. Applies to a chat whose `sendWhileBusy` is `stopAndSend`. Default true: both show, so that a user with no keyboard can stop a reply and keep the draft. |
+| `stopAndSendTooltip` | `string` | What Send's tooltip and accessible description say while a click stops the reply. Applies to a chat whose `sendWhileBusy` is `stopAndSend`. Default "Stop the reply and send". |
 | `breatheStartItems` | `boolean` | False to keep `startItems` still while a reply runs. Default true. See [Motion](#motion). |
 | `layout` | `'stacked' \| 'inline'` | `stacked` puts the bar of pills, attach and Send under the input. `inline` puts it after the input, in its row, for a one-row composer. Default `stacked`. |
 
 Enter sends, and Shift+Enter starts a new line. An Enter that confirms an IME candidate does not
 send. Up arrow in an empty input recalls the last user message. While a reply streams, Send
 becomes a Stop button, and Escape stops too, for a `ChatModel`. Focus returns to the
-input after Stop. A disabled Send with a reason - blocked, offline, or waiting to retry - sits
+input after Stop. In a chat whose `sendWhileBusy` is `stopAndSend`, Send shows beside Stop once
+the draft has content. Enter and Send then stop the reply and send the draft. A disabled Send with a reason - blocked, offline, or waiting to retry - sits
 in a focusable wrapper, so that keyboard users reach its tooltip. The composer names any file it
 cannot attach under the attachments, such as one of the wrong type, too large, or over the limit.
 The names come from the composer model's `attachmentErrors`, and stay until the user dismisses

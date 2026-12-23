@@ -120,6 +120,18 @@ export interface ChatRunRequest {
     replacedMessageId: string;
 
     /**
+     * The run that the turn's user message stopped, or null for an ordinary turn - see
+     * `ChatModelConfig.sendWhileBusy`. It is the stopped reply's last run: the id the server
+     * reported on `RUN_STARTED`, or else the `runId` of its request. A backend can then end that
+     * run and carry on from its work.
+     *
+     * Every request of the turn holds it, including a later step, retry, regenerate or edit. A
+     * retry can be the first that the server sees. The chat also calls `cancelAsync()` for the
+     * run, and the two can arrive in either order. Optional.
+     */
+    stoppedRunId?: string;
+
+    /**
      * Options the user picked for this turn, such as a document scope or an agent profile - a
      * copy of `ChatModel.runOptions` taken when the user sent the message, or null.
      */
@@ -200,7 +212,7 @@ export interface ChatRunRequestSpec extends Partial<ChatRunRequest> {
  *  - `historyMode` - 'client'. `trigger` - 'submit'. `stepIndex` - 0.
  *  - `turnId` - id of the last user message. `newMessages` - that message alone.
  *  - `runOptions` - the `metadata.runOptions` of that message, or null.
- *  - `replacedMessageId`, `catalogVersion` and `resume` - null. `tools` and `context` - empty.
+ *  - `replacedMessageId`, `stoppedRunId`, `catalogVersion` and `resume` - null. `tools` and `context` - empty.
  *  - `agentState` - an empty object.
  *  - `signal` - the signal of a new `AbortController`, which nothing aborts. Pass your own
  *    signal to be able to stop the step.
@@ -220,6 +232,7 @@ export function createChatRunRequest(spec: ChatRunRequestSpec): ChatRunRequest {
         messages,
         newMessages: userMessage ? [userMessage] : [],
         replacedMessageId: null,
+        stoppedRunId: null,
         runOptions: userMessage?.metadata.runOptions ?? null,
         catalogVersion: null,
         resume: null,

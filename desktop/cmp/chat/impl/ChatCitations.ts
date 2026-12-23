@@ -44,9 +44,16 @@ export interface ChatReference {
  * after the text match the numbers their citations already hold. One case can renumber: with
  * `citationMarkers` on and no source `marker`, sources take their positions first, so a citation
  * numbered before its source arrives may move to the source's number.
+ *
+ * @param origins - for parts joined from several replies, the reply that holds each one that is
+ *      not the message's own. Each reply decides for itself whether it cites its sources.
  * @internal
  */
-export function collectReferences(parts: ChatPart[], citationMarkers = false): ChatReference[] {
+export function collectReferences(
+    parts: ChatPart[],
+    citationMarkers = false,
+    origins: Map<string, string> = new Map()
+): ChatReference[] {
     const sources = parts.filter(it => it.type === 'source') as ChatSourcePart[],
         citations = parts.flatMap(it => (it.type === 'text' ? (it.citations ?? []) : [])),
         ret: ChatReference[] = [],
@@ -74,9 +81,12 @@ export function collectReferences(parts: ChatPart[], citationMarkers = false): C
             add(key, source, citation);
         }
     });
+    const citingReplies = new Set(
+        parts.filter(it => isCiting(it, citationMarkers)).map(it => origins.get(it.id))
+    );
     // A source that shares its marker with another still takes a number, the next free one.
     sources.forEach(source => {
-        if (source.marker != null || !isCiting(sources, citations, citationMarkers)) {
+        if (source.marker != null || !citingReplies.has(origins.get(source.id))) {
             add(sourceKey(source.id), source, null);
         }
     });
@@ -254,13 +264,10 @@ function toSource({key, source, citation}: ChatReference): ChatSourcePart {
     );
 }
 
-// True if the message cites its sources - by number, or with citations on its text.
-function isCiting(
-    sources: ChatSourcePart[],
-    citations: ChatCitation[],
-    citationMarkers: boolean
-): boolean {
-    return citationMarkers || hasMarkers(sources) || citations.length > 0;
+// True if a part shows that its reply cites its sources - by number, or with citations on text.
+function isCiting(part: ChatPart, citationMarkers: boolean): boolean {
+    if (part.type === 'source') return citationMarkers || part.marker != null;
+    return part.type === 'text' && !!part.citations?.length;
 }
 
 function nextNumber(references: ChatReference[]): number {
