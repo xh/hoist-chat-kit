@@ -363,8 +363,8 @@ export interface ChatLoadOptions {
  *    starts the next turn at once. For a backend that can end a running turn to start another.
  *    The turn's requests name the run it stopped, as `ChatRunRequest.stoppedRunId`, and its user
  *    message carries `metadata.stopAndSend`. Other calls to `sendAsync()` still do nothing while
- *    a reply is in progress, unless they set {@link ChatSendSpec.stopAndSend}. Until the running
- *    turn's request has gone out, every send waits, as for `wait`.
+ *    a reply is in progress, unless they set {@link ChatSendSpec.stopAndSend}. Every send waits,
+ *    as for `wait`, until {@link ChatModel.canStopAndSend} is true.
  */
 export type ChatSendWhileBusy = 'wait' | 'stopAndSend';
 
@@ -642,12 +642,13 @@ export class ChatModel extends HoistModel implements ChatComposerHost, ChatTrans
 
     /**
      * True if a message sent now with {@link ChatSendSpec.stopAndSend} stops the reply in progress
-     * and goes at once. False until the running turn's request has gone out, so that the server
-     * never misses the message it answers.
+     * and goes at once. In server mode, false until the server reports the running turn, with
+     * `RUN_STARTED`, so that it never misses the message the turn answers. In client mode, false
+     * until the turn's request has gone out, as each request sends every message again.
      */
     @computed
     get canStopAndSend(): boolean {
-        return this.sendWhileBusy === 'stopAndSend' && this.isBusy && this.isTurnSent;
+        return this.sendWhileBusy === 'stopAndSend' && this.isBusy && this.isTurnReceived;
     }
 
     /**
@@ -1488,8 +1489,8 @@ export class ChatModel extends HoistModel implements ChatComposerHost, ChatTrans
     // The last message that went back to the composer - see returnUnsent().
     private returnedMessageId: string = null;
 
-    // True once a request of the running turn has gone out.
-    @observable private accessor isTurnSent = false;
+    // True once a send can stop the running turn and lose no message - see canStopAndSend.
+    @observable private accessor isTurnReceived = false;
 
     // True while a turn stops for the one that takes its place.
     private isChangingTurn = false;
@@ -2040,11 +2041,11 @@ export class ChatModel extends HoistModel implements ChatComposerHost, ChatTrans
             : null;
     }
 
-    /** Note that a step's request went out, so that the server may have the turn. */
+    /** Note that a step's request went out. Only the server's own events say that it arrived. */
     @action
     private noteRequestSent(turn: ChatTurn, request: ChatRunRequest) {
         turn.lastRunId = request.runId;
-        if (this.isCurrent(turn)) this.isTurnSent = true;
+        if (this.isCurrent(turn) && this.historyMode === 'client') this.isTurnReceived = true;
     }
 
     /** The run of the step in flight, or null if no step is in flight. */
@@ -2238,7 +2239,7 @@ export class ChatModel extends HoistModel implements ChatComposerHost, ChatTrans
         const historyIds = history.map(it => it.id);
         this.feedbackDrafts = pick(this.feedbackDrafts, historyIds);
         this.status = 'submitted';
-        this.isTurnSent = false;
+        this.isTurnReceived = false;
         this.lastError = null;
         return turn;
     }
@@ -2246,7 +2247,7 @@ export class ChatModel extends HoistModel implements ChatComposerHost, ChatTrans
     @action
     private markResumed(turn: ChatTurn) {
         turn.runningSince = Date.now();
-        this.isTurnSent = true;
+        this.isTurnReceived = true;
         this.status = 'streaming';
         this.updateTurnMessage(turn, message =>
             message.status === 'streaming' ? message : message.withChanges({status: 'streaming'})
@@ -2334,6 +2335,7 @@ export class ChatModel extends HoistModel implements ChatComposerHost, ChatTrans
 
         const message = turn.reducer.apply(this.getTurnMessage(turn), events);
         turn.lastRunId = turn.reducer.runId ?? turn.lastRunId;
+        this.isTurnReceived = true;
         this.replaceMessage(message);
         this.addArtifactsOf([message]);
         this.applyServerIds(turn);

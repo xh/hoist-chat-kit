@@ -818,6 +818,7 @@ stays on its own.
 A renderer of carried work gets the stopped reply's id as `context.messageId`.
 
 `showStopWithDraft: false` is a separate choice. It shows one button at a time in the composer.
+While Send stops the reply, its tooltip says so. Set `stopAndSendTooltip` for your own wording.
 
 ### Collect feedback
 
@@ -1379,6 +1380,7 @@ Accepts layout props, `testId`, `ref` and other box props.
 | `sendButtonProps` | `ChatComposerButtonProps` | How Send looks: `icon`, `text`, `intent`, `minimal`, `outlined`, and a `className` added to the kit's. The composer keeps what it does. A `text` label also names it for screen readers. Default a primary button with an up arrow. |
 | `stopButtonProps` | `ChatComposerButtonProps` | How Stop looks, as `sendButtonProps` for Send. Default outlined, with "Stop". |
 | `showStopWithDraft` | `boolean` | False to show Send alone, in Stop's place, while a reply runs and the draft can go. Applies to a chat whose `sendWhileBusy` is `stopAndSend`. Default true: both show, so that a user with no keyboard can stop a reply and keep the draft. |
+| `stopAndSendTooltip` | `string` | What Send's tooltip and accessible description say while a click stops the reply. Applies to a chat whose `sendWhileBusy` is `stopAndSend`. Default "Stop the reply and send". |
 | `breatheStartItems` | `boolean` | False to keep `startItems` still while a reply runs. Default true. See [Motion](#motion). |
 | `layout` | `'stacked' \| 'inline'` | `stacked` puts the bar of pills, attach and Send under the input. `inline` puts it after the input, in its row, for a one-row composer. Default `stacked`. |
 

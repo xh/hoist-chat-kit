@@ -2,8 +2,9 @@
 
 * Added `ChatModelConfig.sendWhileBusy`. With `'stopAndSend'`, the composer's Enter and Send stop a
   reply in progress and start the next turn at once. The turn's requests name the stopped run as
-  `stoppedRunId`. Set `showStopWithDraft: false` on the composer to show Send alone, in Stop's
-  place, once there is a draft.
+  `stoppedRunId`. In server mode, a draft waits until the server reports the running turn. Set
+  `showStopWithDraft: false` on the composer to show Send alone, in Stop's place, once there is a
+  draft. Send's tooltip says that it stops the reply. Set `stopAndSendTooltip` for other wording.
 * Added `mergeStopAndSend` to `ChatMessageList`. It shows the finished work of a reply that a
   follow-up stopped at the start of the follow-up's reply, for a server that carries on from it.
 

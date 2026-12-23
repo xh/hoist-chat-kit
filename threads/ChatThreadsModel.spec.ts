@@ -922,7 +922,7 @@ describe('ChatThreadsModel', () => {
             const titles = new TitleGate(),
                 {model} = setup({
                     titleThreadAsync: titles.fn,
-                    chat: {sendWhileBusy: 'stopAndSend'},
+                    chat: {sendWhileBusy: 'stopAndSend', historyMode: 'client'},
                     respond: (_, {turnIndex}) =>
                         turnIndex === 0 ? [scriptedDelay(60_000)] : textEvents('Hi.')
                 }),

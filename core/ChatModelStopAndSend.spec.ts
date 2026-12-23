@@ -63,7 +63,9 @@ describe('ChatModel stop and send', () => {
     });
 
     it('names the run the chat asked for, when stopped before the server named one', async () => {
-        const {model, transport} = createModel([[scriptedDelay(60_000)], textEvents('Done.')]);
+        const {model, transport} = createModel([[scriptedDelay(60_000)], textEvents('Done.')], {
+            historyMode: 'client'
+        });
         model.sendAsync('Hi');
         await vi.waitFor(() => expect(transport.requests).toHaveLength(1));
 
@@ -126,34 +128,39 @@ describe('ChatModel stop and send', () => {
         expect(transport.requests[1].stoppedRunId).toBe(transport.requests[0].runId);
     });
 
-    it('keeps the draft until the request of the running turn has gone out', async () => {
-        let release: () => void;
-        const context = new Promise<void>(resolve => (release = resolve)),
-            {model, transport} = createModel([WORKING, textEvents('Done.')], {
-                contextProviders: [{name: 'page', getContext: () => context}]
-            }),
+    it('keeps the draft until the server reports the turn it has to stop', async () => {
+        let start: () => void;
+        const started = new Promise<void>(resolve => (start = resolve)),
+            response = async function* () {
+                await started;
+                yield runStarted('srv-1');
+                await new Promise(() => {});
+            },
+            {model, transport} = createModel([response(), textEvents('Done.')]),
             {composerModel} = model;
         model.sendAsync('First');
+        await vi.waitFor(() => expect(transport.requests).toHaveLength(1));
         composerModel.text = 'Second';
 
         expect(composerModel.canSend).toBe(false);
         await composerModel.submitAsync();
+        await model.sendAsync({text: 'Second', stopAndSend: true});
         expect(composerModel.text).toBe('Second');
         expect(model.messages).toHaveLength(2);
 
-        release();
+        start();
         await vi.waitFor(() => expect(composerModel.canSend).toBe(true));
-        await vi.waitFor(() => expect(model.lastMessage.toolCalls).toHaveLength(2));
         await composerModel.submitAsync();
         expect(transport.requests[1].stoppedRunId).toBe('srv-1');
+        expect(model.messages.map(it => it.text)).toEqual(['First', '', 'Second', 'Done.']);
     });
 
-    it('waits for a transport that reports when its request goes out', async () => {
+    it('waits only for the request to go out in client mode, which sends every message again', async () => {
         const transport = new ReportingTransport({
                 responses: [WORKING, textEvents('Done.')],
                 delayMs: 0
             }),
-            {model} = createModel([], {transport});
+            {model} = createModel([], {transport, historyMode: 'client'});
         model.sendAsync('First');
         await vi.waitFor(() => expect(transport.requests).toHaveLength(1));
 
@@ -164,8 +171,12 @@ describe('ChatModel stop and send', () => {
         transport.requests[0].onRequestSent();
         expect(model.canStopAndSend).toBe(true);
         await model.sendAsync({text: 'Second', stopAndSend: true});
-        expect(model.messages).toHaveLength(4);
-        expect(model.canStopAndSend).toBe(false);
+        expect(transport.requests[1].messages.map(it => it.text)).toEqual([
+            'First',
+            '',
+            'Second',
+            ''
+        ]);
     });
 
     it("lets the user's message win over one sent as the stopped turn completes", async () => {

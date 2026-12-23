@@ -80,6 +80,13 @@ export interface ChatComposerProps extends HoistProps<ChatComposerModel>, BoxPro
     showStopWithDraft?: boolean;
 
     /**
+     * What Send's tooltip and accessible description say while a click stops the reply in
+     * progress, in a chat whose `sendWhileBusy` is 'stopAndSend'. Default 'Stop the reply and
+     * send'.
+     */
+    stopAndSendTooltip?: string;
+
+    /**
      * False to keep start items still while a reply runs. By default they breathe - a slow fade
      * and scale - and ease back to rest when it ends, which suits a mark, not a control. They
      * breathe too while the chat's turn runs on the server, as after a page reload - see
@@ -153,6 +160,7 @@ export const [ChatComposer, chatComposer] = hoistCmp.withFactory<ChatComposerPro
             sendButtonProps,
             stopButtonProps,
             showStopWithDraft = true,
+            stopAndSendTooltip = 'Stop the reply and send',
             layout = 'stacked',
             breatheStartItems = true,
             ...rest
@@ -196,7 +204,8 @@ export const [ChatComposer, chatComposer] = hoistCmp.withFactory<ChatComposerPro
                         ...sendButtons(composerModel, impl, {
                             sendButtonProps,
                             stopButtonProps,
-                            showStopWithDraft
+                            showStopWithDraft,
+                            stopAndSendTooltip
                         })
                     ]
                 })
@@ -350,10 +359,19 @@ function attachmentErrorRow(composerModel: ChatComposerModel): ReactNode {
 function sendButtons(
     composerModel: ChatComposerModel,
     impl: ChatComposerLocalModel,
-    props: Pick<ChatComposerProps, 'sendButtonProps' | 'stopButtonProps' | 'showStopWithDraft'>
+    props: Pick<
+        ChatComposerProps,
+        'sendButtonProps' | 'stopButtonProps' | 'showStopWithDraft' | 'stopAndSendTooltip'
+    >
 ): ReactNode[] {
     const {chatModel, canSend, canStopAndSend, isEmpty} = composerModel,
-        send = () => sendButton(composerModel, impl, props.sendButtonProps);
+        send = () =>
+            sendButton(
+                composerModel,
+                impl,
+                props.sendButtonProps,
+                canStopAndSend ? props.stopAndSendTooltip : null
+            );
     if (!chatModel?.isBusy) return send();
 
     const stop = stopButton(composerModel, props.stopButtonProps);
@@ -383,16 +401,18 @@ function stopButton(
     });
 }
 
-// A reason Send is disabled shows as its tooltip, and in an element that describes it for
-// assistive technology. A disabled button cannot take focus, so a focusable wrapper carries both
+// A reason Send is disabled, or a note that it stops the reply, shows as its tooltip, and in an
+// element that describes it for assistive technology. A disabled button cannot take focus, so a focusable wrapper carries both
 // to keyboard users.
 function sendButton(
     composerModel: ChatComposerModel,
     impl: ChatComposerLocalModel,
-    sendProps: ChatComposerButtonProps = {}
+    sendProps: ChatComposerButtonProps = {},
+    stopNote: string = null
 ): ReactNode[] {
     const {canSend, sendDisabledReason: reason} = composerModel,
-        reasonId = `${impl.xhId}-send-reason`,
+        note = reason ?? stopNote,
+        noteId = `${impl.xhId}-send-note`,
         sendName = labelOf(sendProps.text, 'Send'),
         send = button({
             icon: Icon.arrowUp(),
@@ -400,9 +420,9 @@ function sendButton(
             minimal: false,
             ...sendProps,
             className: classNames('xh-chat-composer__send', sendProps.className),
-            tooltip: reason ?? sendName,
+            tooltip: note ?? sendName,
             'aria-label': sendName,
-            'aria-describedby': reason ? reasonId : undefined,
+            'aria-describedby': note ? noteId : undefined,
             disabled: !canSend,
             onClick: () => {
                 composerModel.focus();
@@ -411,10 +431,10 @@ function sendButton(
         });
     return [
         div({
-            key: 'reason',
-            id: reasonId,
+            key: 'note',
+            id: noteId,
             className: 'xh-chat-composer__send-reason',
-            children: reason
+            children: note
         }),
         reason
             ? span({
@@ -422,7 +442,7 @@ function sendButton(
                   className: 'xh-chat-composer__send-wrap',
                   tabIndex: 0,
                   title: reason,
-                  'aria-describedby': reasonId,
+                  'aria-describedby': noteId,
                   children: send
               })
             : span({key: 'send', className: 'xh-chat-composer__send-wrap', children: send})

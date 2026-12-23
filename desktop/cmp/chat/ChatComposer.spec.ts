@@ -277,6 +277,34 @@ describe('ChatComposer', () => {
             act(() => window.dispatchEvent(new Event('online')));
         });
 
+        it.each([
+            ['Stop the reply and send', {}],
+            ['Interrupt and send', {stopAndSendTooltip: 'Interrupt and send'}]
+        ])('says that Send stops the reply, as "%s"', async (wording, props) => {
+            const chatModel = await renderBusy({showStopWithDraft: false, ...props}),
+                send = () => screen.getByRole('button', {name: 'Send'}),
+                description = () =>
+                    document.getElementById(send().getAttribute('aria-describedby'))?.textContent;
+            act(() => typeDraft(chatModel, 'Only 2026'));
+
+            expect(description()).toBe(wording);
+            expect(await hoverTooltip(send())).toBe(wording);
+
+            act(() => chatModel.stop());
+            expect(description()).toBeUndefined();
+        });
+
+        it('still says why Send is disabled, beside Stop', async () => {
+            const chatModel = await renderBusy();
+            act(() => typeDraft(chatModel, 'Only 2026'));
+
+            act(() => window.dispatchEvent(new Event('offline')));
+            expect(await hoverTooltip(screen.getByRole('button', {name: 'Send'}))).toBe(
+                "You're offline"
+            );
+            act(() => window.dispatchEvent(new Event('online')));
+        });
+
         async function renderBusy(props: Partial<ChatComposerProps> = {}): Promise<ChatModel> {
             const chatModel = createModel({sendWhileBusy: 'stopAndSend'}, 60_000);
             renderComposer(chatModel, props);

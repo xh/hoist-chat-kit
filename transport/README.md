@@ -562,10 +562,12 @@ new AgUiCodec({
 });
 ```
 
-- **The id** is the one that the server reported on `RUN_STARTED`. If the stop came before that
-  event, it is the `runId` of the stopped request.
-- **An id the server does not know** is possible, because the stop can close the connection before the
-  request arrives. In that case, start from the last work saved for the thread.
+- **The id** is the one that the server reported on `RUN_STARTED`. A follow-up waits for that event
+  on the first step of a turn. Send it once the user's message is saved, and no sooner.
+- **An id the server does not know** is possible if your agent calls tools in the browser. A stop can
+  come after the chat sends their results and before the next run starts. The id is then the `runId`
+  of that request, which may never arrive. In that case, start from the last work saved for the
+  thread.
 - **The cancel** still goes out for the stopped run, as after Stop. The cancel and the new request
   can arrive in either order. So end only the run that a cancel names, and accept a cancel for a
   run that has already ended.

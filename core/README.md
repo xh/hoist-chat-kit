@@ -460,10 +460,11 @@ cancelled. `onTurnComplete` runs for it first, and a send from there does nothin
 user's message is next. `isBusy` stays true throughout. A draft that cannot go, such as while a send
 blocker gives a reason, never stops a reply.
 
-A send can stop a reply only once the running turn's request has gone out. While a context provider
-or an access token still loads, the composer shows Stop and keeps the draft. The server then has
-every message that the user sent. `canStopAndSend` on the `ChatModel` says when a send can stop the
-reply.
+In server mode, a send can stop a reply only once the server reports the turn, with `RUN_STARTED`.
+Until then the composer shows Stop and keeps the draft, so that the server never misses a message.
+Report `RUN_STARTED` as soon as your backend has saved the user's message. In client mode each
+request holds the whole conversation, so a send waits only for the turn's request to go out.
+`canStopAndSend` on the `ChatModel` says when a send can stop the reply.
 
 Only the composer stops a reply. A follow-up chip, a generative UI button or your own `sendAsync()`
 still does nothing while a reply runs. To let a call of your own stop it, set `stopAndSend`:
@@ -1400,7 +1401,7 @@ The kit records these keys in the `metadata` of an assistant message:
 | `model` | The model that served the call, when the codec reports it. |
 | `errorCode` | Code of a failed run. |
 | `retryAfterSeconds` | Wait the backend asked for before a retry, on a failed run. |
-| `runId` | Id of the latest run, from `RUN_STARTED`. A reply that a follow-up stopped before that event has the `runId` of its request. |
+| `runId` | Id of the latest run, from `RUN_STARTED`. A reply that a follow-up stopped before its latest run reported that event has the `runId` of its request. |
 | `serverId` | The server's id for the message, from `xh.chat.message` or `RUN_FINISHED`. Also set on a user message. |
 | `detached` | True on a reply left running on the server by `detach()`, `clear()` or `loadMessages()`, in server mode. Its unfinished tool calls and sub-agents stay open - see [Stop or detach a turn](#stop-or-detach-a-turn). |
 | `feedback` | The user's rating, as `{rating, comment?}`. History usually restores the rating alone. |
