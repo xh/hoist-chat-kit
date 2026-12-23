@@ -460,6 +460,11 @@ cancelled. `onTurnComplete` runs for it first, and a send from there does nothin
 user's message is next. `isBusy` stays true throughout. A draft that cannot go, such as while a send
 blocker gives a reason, never stops a reply.
 
+A send can stop a reply only once the running turn's request has gone out. While a context provider
+or an access token still loads, the composer shows Stop and keeps the draft. The server then has
+every message that the user sent. `canStopAndSend` on the `ChatModel` says when a send can stop the
+reply.
+
 Only the composer stops a reply. A follow-up chip, a generative UI button or your own `sendAsync()`
 still does nothing while a reply runs. To let a call of your own stop it, set `stopAndSend`:
 
@@ -1306,6 +1311,7 @@ so `ChatThreadsModel` does not save or mark the turn that ended.
 | `isStatusRefreshAutomatic` | `boolean` | True while the thread layer refreshes the status on its own. The status region then offers no Refresh Status for a turn the chat does not follow. |
 | `isRunningOnServer` | `boolean` | True while the thread layer reports a turn that runs on the server while the chat does not follow it, as after a page reload. The message list then shows "Still working on the server" in an empty chat or after the user's question, and the composer's start items breathe. |
 | `isBusy` | `boolean` | True for `submitted` or `streaming`. False while a turn is paused. |
+| `canStopAndSend` | `boolean` | True if a message sent now with `stopAndSend` stops the reply in progress. See [Send while a reply runs](#send-while-a-reply-runs). |
 | `sendBlockedReason` | `string` | Why sending must wait, from the `sendBlocker` or an added blocker, or null. |
 | `isEmpty` | `boolean` | True if there are no messages. |
 | `lastMessage` | `ChatMessage` | The newest message, or null. |

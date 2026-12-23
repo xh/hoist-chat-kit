@@ -1,6 +1,7 @@
 import {findLastIndex, isEmpty, max, min, omit} from 'lodash';
 import {
     CHAT_NO_ANSWER_DATA_TYPE,
+    type ChatCitation,
     type ChatInterrupt,
     type ChatMessage,
     type ChatPart,
@@ -9,6 +10,7 @@ import {
     isToolCallCancelled,
     isToolCallFinal
 } from '../../../../core';
+import {SKIPPED_REASON} from '../../../../core/impl/interrupts';
 import {isReplyNotSent, isStoppedBySend} from '../../../../core/impl/messageUtils';
 
 /**
@@ -131,16 +133,8 @@ function trimAll(replies: ChatMessage[]): ChatMessage[] {
 
 function trim(reply: ChatMessage): ChatMessage {
     const asked = (reply.metadata.interrupts ?? []) as ChatInterrupt[],
-        // A call that the stop declined shows as denied, even if the user had approved it.
-        declinedIds = new Set(
-            asked.filter(it => it.response?.declinedBy).map(it => it.toolCallId ?? null)
-        ),
         cut = getCutSubagentIds(reply.parts),
-        kept = reply.parts.filter(
-            it =>
-                !isCutShort(it, cut) &&
-                !(it.type === 'toolCall' && it.state === 'output-denied' && declinedIds.has(it.id))
-        ),
+        kept = reply.parts.filter(it => !isCutShort(it, cut)),
         keptIds = new Set(kept.map(it => it.id)),
         interrupts = asked.filter(
             it =>
@@ -153,11 +147,31 @@ function trim(reply: ChatMessage): ChatMessage {
             kept,
             it => isFinishedStep(it) || (it.step != null && it.step <= answeredStep)
         );
+    // Sources stay with the steps that found them, which they can follow.
+    const parts =
+        lastIdx < 0 ? [] : kept.filter((it, idx) => idx <= lastIdx || it.type === 'source');
     return reply.withChanges({
-        // Sources stay with the steps that found them, which they can follow.
-        parts: lastIdx < 0 ? [] : kept.filter((it, idx) => idx <= lastIdx || it.type === 'source'),
+        parts: getCitations(reply.parts).length ? dropUncitedSources(parts) : parts,
         metadata: {...reply.metadata, interrupts}
     });
+}
+
+/**
+ * The parts without the sources that no text left cites, for a reply that cites its sources. A
+ * numbered source stays, as the text can cite it by its number.
+ */
+function dropUncitedSources(parts: ChatPart[]): ChatPart[] {
+    const citations = getCitations(parts);
+    return parts.filter(
+        it =>
+            it.type !== 'source' ||
+            it.marker != null ||
+            citations.some(({sourceId, url}) => sourceId === it.id || (url && url === it.url))
+    );
+}
+
+function getCitations(parts: ChatPart[]): ChatCitation[] {
+    return parts.flatMap(it => (it.type === 'text' ? (it.citations ?? []) : []));
 }
 
 /** The sub-agents that never finished, and those that they started. */
@@ -185,6 +199,8 @@ function isCutShort(part: ChatPart, cutSubagentIds: Set<string>): boolean {
         return (
             !isToolCallFinal(part) ||
             isToolCallCancelled(part) ||
+            // The stop declined its approval, even if the user had given it.
+            (part.state === 'output-denied' && part.errorText === SKIPPED_REASON) ||
             cutSubagentIds.has(part.subagentRunId)
         );
     }

@@ -5,6 +5,9 @@ import type {ChatInterrupt, ChatInterruptResponse} from '../message/ChatInterrup
 import type {ChatMessage} from '../message/ChatMessage';
 import {getEndTime} from './messageUtils';
 
+/** Why a server call shows as denied when the chat declined its approval for the user. @internal */
+export const SKIPPED_REASON = 'Skipped.';
+
 /**
  * The interrupts of the thread's last interrupted run that no finished run has answered yet - the
  * set the next request must cover. Ids are unique only within a run, so the set names its run.
@@ -151,7 +154,7 @@ export function writeInterrupts(message: ChatMessage, set: InterruptSet): ChatMe
                 ? {
                       ...part,
                       state: 'output-denied' as const,
-                      errorText: declined.get(part.id) ? 'Skipped.' : 'Declined.',
+                      errorText: declined.get(part.id) ? SKIPPED_REASON : 'Declined.',
                       endedAt: getEndTime(part.startedAt)
                   }
                 : part

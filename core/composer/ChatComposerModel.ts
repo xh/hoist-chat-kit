@@ -203,11 +203,11 @@ export class ChatComposerModel extends HoistModel {
     }
 
     /**
-     * True if a send while a reply is in progress stops the reply, and goes at once - for a
-     * `ChatModel` whose `sendWhileBusy` is 'stopAndSend'.
+     * True if a send now stops the reply in progress, and goes at once - see
+     * `ChatModel.canStopAndSend`.
      */
     get canStopAndSend(): boolean {
-        return this.chatModel?.sendWhileBusy === 'stopAndSend';
+        return !!this.chatModel?.canStopAndSend;
     }
 
     /**

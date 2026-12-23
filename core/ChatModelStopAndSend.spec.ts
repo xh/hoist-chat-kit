@@ -4,7 +4,6 @@ import {beforeAll, describe, expect, it, onTestFinished, vi} from 'vitest';
 import {
     type ChatEvent,
     type ChatRunRef,
-    type ChatRunRequest,
     errorEvents,
     ScriptedChatTransport,
     type ScriptedResponse,
@@ -127,71 +126,46 @@ describe('ChatModel stop and send', () => {
         expect(transport.requests[1].stoppedRunId).toBe(transport.requests[0].runId);
     });
 
-    it('names the run before a stopped turn that never reached the server', async () => {
-        const {model, transport} = createModel([WORKING, textEvents('Done.')], holdTurn('Second'));
-        await startWorking(model);
-        model.sendAsync({text: 'Second', stopAndSend: true});
+    it('keeps the draft until the request of the running turn has gone out', async () => {
+        let release: () => void;
+        const context = new Promise<void>(resolve => (release = resolve)),
+            {model, transport} = createModel([WORKING, textEvents('Done.')], {
+                contextProviders: [{name: 'page', getContext: () => context}]
+            }),
+            {composerModel} = model;
+        model.sendAsync('First');
+        composerModel.text = 'Second';
 
-        await model.sendAsync({text: 'Third', stopAndSend: true});
+        expect(composerModel.canSend).toBe(false);
+        await composerModel.submitAsync();
+        expect(composerModel.text).toBe('Second');
+        expect(model.messages).toHaveLength(2);
 
-        expect(transport.requests).toHaveLength(2);
+        release();
+        await vi.waitFor(() => expect(composerModel.canSend).toBe(true));
+        await vi.waitFor(() => expect(model.lastMessage.toolCalls).toHaveLength(2));
+        await composerModel.submitAsync();
         expect(transport.requests[1].stoppedRunId).toBe('srv-1');
-        expect(newTexts(transport, 1)).toEqual(['Second', 'Third']);
     });
 
-    it('never names a run that its transport had not yet sent', async () => {
-        const transport = new UnsentTransport({
-                responses: [WORKING, [scriptedDelay(60_000)], textEvents('Done.')],
+    it('waits for a transport that reports when its request goes out', async () => {
+        const transport = new ReportingTransport({
+                responses: [WORKING, textEvents('Done.')],
                 delayMs: 0
             }),
             {model} = createModel([], {transport});
-        await startWorking(model);
-        model.sendAsync({text: 'Second', stopAndSend: true});
-        await vi.waitFor(() => expect(transport.requests).toHaveLength(2));
-
-        await model.sendAsync({text: 'Third', stopAndSend: true});
-
-        expect(transport.requests[2].stoppedRunId).toBe('srv-1');
-        expect(newTexts(transport, 2)).toEqual(['Second', 'Third']);
-    });
-
-    it('sends a first message that was stopped before it went out, until the server has it', async () => {
-        const {model, transport} = createModel(
-            [textEvents('Done.'), textEvents('Again.'), textEvents('More.')],
-            holdTurn('First')
-        );
         model.sendAsync('First');
+        await vi.waitFor(() => expect(transport.requests).toHaveLength(1));
 
+        expect(model.canStopAndSend).toBe(false);
         await model.sendAsync({text: 'Second', stopAndSend: true});
-        await model.regenerateAsync();
-        await model.sendAsync('Third');
+        expect(model.messages).toHaveLength(2);
 
-        expect(transport.requests[0].stoppedRunId).toBeNull();
-        expect(newTexts(transport, 0)).toEqual(['First', 'Second']);
-        expect(newTexts(transport, 1)).toEqual(['Second']);
-        expect(newTexts(transport, 2)).toEqual(['Third']);
-    });
-
-    it('sends it again on a retry, if the message that stopped it was not sent either', async () => {
-        const {model, transport} = createModel([textEvents('Done.')], {
-            contextProviders: [
-                {
-                    name: 'page',
-                    getContext: ({trigger, messages}) => {
-                        if (messages.at(-2).text === 'First') return new Promise(() => {});
-                        if (trigger === 'submit') throw new Error('Offline');
-                        return null;
-                    }
-                }
-            ]
-        });
-        model.sendAsync('First');
+        transport.requests[0].onRequestSent();
+        expect(model.canStopAndSend).toBe(true);
         await model.sendAsync({text: 'Second', stopAndSend: true});
-        expect(model.lastMessage.status).toBe('error');
-
-        await model.retryAsync();
-
-        expect(newTexts(transport, 0)).toEqual(['First', 'Second']);
+        expect(model.messages).toHaveLength(4);
+        expect(model.canStopAndSend).toBe(false);
     });
 
     it("lets the user's message win over one sent as the stopped turn completes", async () => {
@@ -210,6 +184,19 @@ describe('ChatModel stop and send', () => {
             'Next'
         ]);
         expect(model.lastMessage.text).toBe('Done.');
+    });
+
+    it('lets the app set the agent state as the stopped turn completes', async () => {
+        const {model, transport} = createModel([WORKING, textEvents('Done.')], {
+            onTurnComplete: () => {
+                if (model.canSetAgentState) model.setAgentState({step: 'stopped'});
+            }
+        });
+        await startWorking(model);
+
+        await model.sendAsync({text: 'Next', stopAndSend: true});
+
+        expect(transport.requests[1].agentState).toEqual({step: 'stopped'});
     });
 
     it('stops one reply after another', async () => {
@@ -355,32 +342,9 @@ class CancellableTransport extends ScriptedChatTransport {
     readonly cancelAsync = vi.fn<(run: ChatRunRef) => Promise<void>>(async () => {});
 }
 
-/** A transport that reports what it sends, and holds the second request before it goes out. */
-class UnsentTransport extends CancellableTransport {
+/** A transport that reports when a request goes out - which it leaves to the test. */
+class ReportingTransport extends CancellableTransport {
     readonly reportsRequestSent = true;
-
-    override async *run(request: ChatRunRequest): AsyncGenerator<ChatEvent> {
-        if (this.requests.length !== 1) request.onRequestSent();
-        yield* super.run(request);
-    }
-}
-
-/** Config for a chat that never gets past the context of the turn for one message. */
-function holdTurn(text: string): Partial<ChatModelConfig> {
-    return {
-        contextProviders: [
-            {
-                name: 'page',
-                getContext: ({messages}) =>
-                    messages.at(-2).text === text ? new Promise(() => {}) : null
-            }
-        ]
-    };
-}
-
-/** The text of each message a request sent as new. */
-function newTexts(transport: ScriptedChatTransport, idx: number): string[] {
-    return transport.requests[idx].newMessages.map(it => it.text);
 }
 
 function createModel(responses: ScriptedResponse[], config: Partial<ChatModelConfig> = {}) {

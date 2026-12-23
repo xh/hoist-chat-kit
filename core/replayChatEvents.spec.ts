@@ -109,6 +109,20 @@ describe('replayChatEvents', () => {
         expect(spec.parts[1]).toMatchObject({cancelled: true});
     });
 
+    it('closes a call the user approved as cancelled, when the stop came before its result', () => {
+        const spec = replayChatEvents(
+            [
+                STARTED,
+                ...toolCallEvents('send_report', {}, {toolCallId: 'c1'}),
+                interrupted([{id: 'a1', reason: 'tool_call', toolCallId: 'c1'}]),
+                {...STARTED, runId: 'r2'} as ChatEvent
+            ],
+            {status: 'aborted'}
+        );
+
+        expect(spec.parts[0]).toMatchObject({cancelled: true});
+    });
+
     it('stops a turn whose run was cancelled before it wrote anything', () => {
         expect(replayChatEvents([STARTED, CANCELLED])).toMatchObject({
             status: 'aborted',

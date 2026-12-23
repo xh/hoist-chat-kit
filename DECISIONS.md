@@ -3708,6 +3708,9 @@ short would surprise the user, so those still wait.
 - The name "interrupt". The kit uses it for an AG-UI interrupt, which is an agent's question.
 - An option to skip the cancel. A redundant cancel does no harm, and it ends the old run if the
   follow-up never arrives.
+- Stop a turn before its request goes out. The server would never see the message that the turn
+  answers. Each fix for that, such as sending both messages, broke a retry, an edit or the message's
+  context. So the draft waits until the request has gone.
 - Send alone by default. A user with no keyboard could not stop a reply and keep the draft.
 
 ## D158. Stopped work merges in the view, not in the messages

@@ -103,7 +103,7 @@ describe('StoppedReplies', () => {
             expect(carriedParts([source, text('t1', 'So')])).toEqual([]);
         });
 
-        it('drops a call the user approved and then cut short, and keeps one they declined', () => {
+        it('drops a call the stop closed for the user, and keeps one they denied', () => {
             const asked = (toolCallId: string, response: any) => ({
                     id: `ask-${toolCallId}`,
                     toolCallId,
@@ -113,17 +113,41 @@ describe('StoppedReplies', () => {
                     response,
                     delivered: true
                 }),
-                denied = {state: 'output-denied', output: null},
+                // A stop declines the answers of a resumed run too, so both interrupts read alike.
+                skipped = {status: 'cancelled', declinedBy: 'skipped'},
+                denied = {state: 'output-denied', output: null, errorText: 'Not now'},
+                closed = {...denied, errorText: 'Skipped.'},
                 [carried] = carry([
-                    stopped('a1', [call('declined', denied), call('approved', denied)], {
-                        interrupts: [
-                            asked('declined', {status: 'cancelled'}),
-                            asked('approved', {status: 'cancelled', declinedBy: 'skipped'})
-                        ]
+                    stopped('a1', [call('denied', denied), call('approved', closed)], {
+                        interrupts: [asked('denied', skipped), asked('approved', skipped)]
                     })
                 ]);
 
-            expect(carried.parts.map(it => it.id)).toEqual(['declined']);
+            expect(carried.parts.map(it => it.id)).toEqual(['denied']);
+        });
+
+        it('drops the sources that only the unfinished answer could cite', () => {
+            const source = (id: string, rest = {}): ChatPart => ({
+                    type: 'source',
+                    id,
+                    step: 0,
+                    ...rest
+                }),
+                citing = (id: string, sourceId: string): ChatPart => ({
+                    ...(text(id, 'So') as any),
+                    citations: [{id: 'x', sourceId}]
+                });
+
+            expect(
+                carriedParts([
+                    citing('t1', 's1'),
+                    call('c1'),
+                    source('s1'),
+                    source('s2'),
+                    source('numbered', {marker: 3}),
+                    citing('t2', 's2')
+                ])
+            ).toEqual(['t1', 'c1', 's1', 'numbered']);
         });
 
         it("keeps the user's own answers, and not questions the stop declined", () => {

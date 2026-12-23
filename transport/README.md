@@ -446,7 +446,7 @@ codec works unchanged. A server-mode codec also sends these fields:
 
 | Field | Value |
 |-------|-------|
-| `newMessages` | What the server has not seen: the user message on the first step of a turn, after any [stopped before it went out](#carry-on-from-a-stopped-run), or the reply on a `continue` step, whose last step holds the client's tool results. |
+| `newMessages` | What the server has not seen: the user message on the first step of a turn, or the reply on a `continue` step, whose last step holds the client's tool results. |
 | `turnId` | Id of the user message the turn answers. The same for every step of the turn, and for a retry, regenerate or edit of it. |
 | `trigger` | `submit`, `retry`, `regenerate`, `edit`, or `continue` for a later step of a turn. |
 | `stepIndex` | Zero-based index of the step within its turn. |
@@ -564,9 +564,8 @@ new AgUiCodec({
 
 - **The id** is the one that the server reported on `RUN_STARTED`. If the stop came before that
   event, it is the `runId` of the stopped request.
-- **A stopped message that never went out** has no run. The user can send again while the chat still
-  prepares the first request. The new request then has both messages in `newMessages`. Its
-  `stoppedRunId` is the run before the unsent one, or null if there is none.
+- **An id the server does not know** is possible, because the stop can close the connection before the
+  request arrives. In that case, start from the last work saved for the thread.
 - **The cancel** still goes out for the stopped run, as after Stop. The cancel and the new request
   can arrive in either order. So end only the run that a cancel names, and accept a cancel for a
   run that has already ended.

@@ -256,7 +256,9 @@ function splitRuns(events: ChatEvent[]): ChatEvent[][] {
  * open. Other parts stay as they are, such as a sub-agent that waits on the reply's interrupts.
  */
 function settleEarlierCalls(message: ChatMessage, step: number, endedAt: number): ChatMessage {
-    const calls = message.toolCalls.filter(it => it.step < step),
+    // The run after an interrupt carries on with the call that it asked about.
+    const askedIds = message.metadata.interrupts?.map((it: ChatInterrupt) => it.toolCallId) ?? [],
+        calls = message.toolCalls.filter(it => it.step < step && !askedIds.includes(it.id)),
         earlier = message.withChanges({parts: calls}),
         settled = keyBy(
             settleOpenParts(earlier, SETTLE_REASONS.complete, false, endedAt).parts,
