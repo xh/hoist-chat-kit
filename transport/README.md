@@ -1235,6 +1235,8 @@ WebSocket or an SDK with its own client. `run()` must:
    `ChatAbortError`, whose `reason` says why: `stop`, `detach`, `clear`, `load` or `destroy`.
 3. Throw on a failure to connect. For a failure mid-stream, throw or yield `RUN_ERROR`.
 4. End a complete run with `RUN_FINISHED`.
+5. In server mode, yield `RUN_STARTED` only once the backend answers, not as `run()` begins. The
+   chat takes it as word that the backend has the turn, so that a follow-up can stop the reply.
 
 Implement `cancelAsync(run)` too if the backend keeps running after a disconnect. The chat calls
 it when the user stops a step in flight, and logs a failure at warn level.
@@ -1250,8 +1252,11 @@ export class AgentSdkTransport implements ChatTransport {
             prompt = findLast(messages, it => it.isUser)?.text,
             stream = this.client.stream({threadId, prompt, signal});
 
-        yield {type: 'RUN_STARTED', threadId, runId};
+        let isStarted = false;
         for await (const chunk of stream) {
+            // The first chunk shows that the backend has the turn.
+            if (!isStarted) yield {type: 'RUN_STARTED', threadId, runId};
+            isStarted = true;
             yield {type: 'TEXT_MESSAGE_CHUNK', messageId: runId, delta: chunk.text};
         }
         yield {type: 'RUN_FINISHED', threadId, runId, metadata: {finishReason: 'stop'}};

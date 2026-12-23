@@ -2335,7 +2335,7 @@ export class ChatModel extends HoistModel implements ChatComposerHost, ChatTrans
 
         const message = turn.reducer.apply(this.getTurnMessage(turn), events);
         turn.lastRunId = turn.reducer.runId ?? turn.lastRunId;
-        this.isTurnReceived = true;
+        if (message.metadata.runStarted) this.isTurnReceived = true;
         this.replaceMessage(message);
         this.addArtifactsOf([message]);
         this.applyServerIds(turn);

@@ -12,6 +12,7 @@ import {
     toolCallEvents
 } from '../transport';
 import {ChatModel, type ChatModelConfig} from './ChatModel';
+import {ChatStreamReducer} from './ChatStreamReducer';
 import type {ChatMessage} from './message/ChatMessage';
 
 /**
@@ -153,6 +154,20 @@ describe('ChatModel stop and send', () => {
         await composerModel.submitAsync();
         expect(transport.requests[1].stoppedRunId).toBe('srv-1');
         expect(model.messages.map(it => it.text)).toEqual(['First', '', 'Second', 'Done.']);
+    });
+
+    it('does not take another event for word that the server has the turn', async () => {
+        const {model} = createModel([]);
+        model.transport.run = async function* () {
+            yield {type: 'CUSTOM', name: 'queued', value: 1} as ChatEvent;
+            await new Promise(() => {});
+        };
+        const apply = vi.spyOn(ChatStreamReducer.prototype, 'apply');
+        onTestFinished(() => apply.mockRestore());
+        model.sendAsync('First');
+        await vi.waitFor(() => expect(apply).toHaveBeenCalled());
+
+        expect(model.canStopAndSend).toBe(false);
     });
 
     it('waits only for the request to go out in client mode, which sends every message again', async () => {
