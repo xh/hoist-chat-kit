@@ -1,5 +1,5 @@
 import {initTestAppAsync} from '@xh/hoist/test-support';
-import {beforeAll, describe, expect, it, onTestFinished} from 'vitest';
+import {beforeAll, describe, expect, it, onTestFinished, vi} from 'vitest';
 import {
     type ChatEvent,
     type ChatRunRequest,
@@ -114,7 +114,7 @@ describe('ChatModel unsent messages', () => {
             {sendWhileBusy: 'stopAndSend'}
         );
         model.sendAsync('Compare the years');
-        await new Promise(resolve => setTimeout(resolve, 100));
+        await vi.waitFor(() => expect(model.lastMessage.metadata.runStarted).toBe(true));
         await model.sendAsync({text: 'Only 2026', stopAndSend: true});
 
         model.composerModel.text = 'Only 2026, please';
@@ -133,12 +133,22 @@ describe('ChatModel unsent messages', () => {
         expect(transport.requests[2].stoppedRunId).toBe('r1');
     });
 
-    it('returns nothing when the server may have the message', async () => {
-        const {model} = createModel(['dropped'], {historyMode: 'server'});
+    it.each<[string, string, Response]>([
+        ['the server may have the message', 'connection-lost', 'dropped'],
+        [
+            'the run started and then failed',
+            'overloaded',
+            [
+                {type: 'RUN_STARTED', threadId: 't', runId: 'r1'},
+                {type: 'RUN_ERROR', message: 'Overloaded', code: 'overloaded'}
+            ]
+        ]
+    ])('returns nothing when %s', async (_, errorCode, response) => {
+        const {model} = createModel([response], {historyMode: 'server'});
 
         await model.sendAsync('First');
 
-        expect(model.lastMessage.metadata.errorCode).toBe('connection-lost');
+        expect(model.lastMessage.metadata.errorCode).toBe(errorCode);
         expect(model.composerModel.text).toBe('');
     });
 
@@ -147,20 +157,6 @@ describe('ChatModel unsent messages', () => {
         await model.sendAsync('First');
 
         await model.regenerateAsync();
-
-        expect(model.lastMessage.status).toBe('error');
-        expect(model.composerModel.text).toBe('');
-    });
-
-    it('returns nothing when the run started and then failed', async () => {
-        const {model} = createModel([
-            [
-                {type: 'RUN_STARTED', threadId: 't', runId: 'r1'},
-                {type: 'RUN_ERROR', message: 'Overloaded'}
-            ]
-        ]);
-
-        await model.sendAsync('First');
 
         expect(model.lastMessage.status).toBe('error');
         expect(model.composerModel.text).toBe('');

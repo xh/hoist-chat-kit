@@ -1,3 +1,4 @@
+import {keyBy, uniqBy} from 'lodash';
 import {describe, expect, it} from 'vitest';
 import {
     CHAT_SUBAGENT_DATA_TYPE,
@@ -14,12 +15,7 @@ import {getCarriedReplies, joinReplyParts} from './StoppedReplies';
  */
 describe('StoppedReplies', () => {
     describe('which replies carry over', () => {
-        it('carries a stopped reply into the reply to the message that stopped it', () => {
-            const messages = [user('u1'), stopped('a1', [call('c1')]), followUp('u2'), reply('a2')];
-            expect(carriedIds(messages)).toEqual({a2: ['a1']});
-        });
-
-        it('carries several stopped in a row into the last', () => {
+        it('carries replies stopped in a row into the reply to the last follow-up', () => {
             const messages = [
                 user('u1'),
                 stopped('a1', [call('c1')]),
@@ -73,15 +69,11 @@ describe('StoppedReplies', () => {
                     call('failed', {state: 'output-error', output: null, errorText: 'No access'}),
                     reasoning('r1'),
                     text('t3', 'The answer is'),
-                    call('open', {state: 'output-error', cancelled: true})
+                    call('open', {state: 'output-error', cancelled: true}),
+                    // As a transcript that no chat has settled can hold it.
+                    call('unsettled', {state: 'input-available'})
                 ])
             ).toEqual(['t1', 'c1', 't2', 'failed']);
-        });
-
-        it('drops a call saved with no result, in a transcript no chat has settled', () => {
-            expect(carriedParts([call('c1'), call('open', {state: 'input-available'})])).toEqual([
-                'c1'
-            ]);
         });
 
         it('drops a sub-agent the stop cut short, with all that nests under it', () => {
@@ -175,20 +167,16 @@ describe('StoppedReplies', () => {
     });
 
     it('numbers carried steps before those of the reply, and never twice', () => {
+        // Parts with no step, as restored history can have, count as one step.
         const carried = carry([
             stopped('a1', [call('c1'), call('c2', {step: 1})]),
-            stopped('a2', [call('c3')])
+            stopped('a2', [call('c3', {step: undefined})])
         ]);
         expect(carried.map(it => it.parts.map(part => part.step))).toEqual([[-3, -2], [-1]]);
     });
 
-    it('counts parts with no step as one step, so that they never group with the reply', () => {
-        const carried = carry([stopped('a1', [call('c1', {step: undefined})])]);
-        expect(carried[0].parts[0].step).toBe(-1);
-    });
-
     describe('joinReplyParts', () => {
-        it('keeps each reference on the part it names when a part takes another id', () => {
+        it('gives a carried part another id if the reply uses the same one, and keeps references to it', () => {
             const source = (id: string): ChatPart => ({type: 'source', id, step: 0}),
                 cited: ChatPart = {
                     ...(text('t', 'Look.') as any),
@@ -205,28 +193,21 @@ describe('StoppedReplies', () => {
                         call('c3', {subagentRunId: 'agent-2'})
                     ])
                 ]),
-                parts = joinReplyParts(
+                {parts, origins} = joinReplyParts(
                     [carried],
                     [source('src-1'), subagent('agent-1', 'complete')]
-                ).parts as any[],
-                byId = Object.fromEntries(parts.map(it => [it.id, it]));
+                ),
+                byId: Record<string, any> = keyBy(parts, 'id');
+
+            expect(uniqBy(parts, 'id')).toHaveLength(parts.length);
+            expect(origins.get('a1-src-1')).toBe('a1');
+            expect(origins.has('src-1')).toBe(false);
 
             expect(byId['t'].citations[0].sourceId).toBe('a1-src-1');
             expect(byId['c1'].subagentRunId).toBe('a1-agent-1');
             expect(byId['c2'].spawnedSubagentRunId).toBe('a1-agent-1');
             expect(byId['agent-2'].data.parentSubagentRunId).toBe('a1-agent-1');
             expect(byId['c3'].subagentRunId).toBe('agent-2');
-        });
-
-        it('gives a carried part another id if the reply uses the same one', () => {
-            const [carried] = carry([stopped('a1', [text('t', 'Look.'), call('c1')])]),
-                own = [text('t', 'Done.')],
-                {parts, origins} = joinReplyParts([carried], own);
-
-            expect(parts.map(it => it.id)).toEqual(['a1-t', 'c1', 't']);
-            expect(origins.get('a1-t')).toBe('a1');
-            expect(origins.get('c1')).toBe('a1');
-            expect(origins.has('t')).toBe(false);
         });
 
         it("drops carried source markers if the reply's own sources go by position", () => {

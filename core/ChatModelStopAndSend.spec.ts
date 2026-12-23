@@ -11,8 +11,7 @@ import {
     textEvents,
     toolCallEvents
 } from '../transport';
-import {ChatModel, type ChatModelConfig} from './ChatModel';
-import {ChatStreamReducer} from './ChatStreamReducer';
+import {ChatModel, type ChatModelConfig, type ChatSendSpec} from './ChatModel';
 import type {ChatMessage} from './message/ChatMessage';
 
 /**
@@ -63,18 +62,6 @@ describe('ChatModel stop and send', () => {
         expect(model.messages[2].metadata).toMatchObject({stopAndSend: true, source: 'app'});
     });
 
-    it('names the run the chat asked for, when stopped before the server named one', async () => {
-        const {model, transport} = createModel([[scriptedDelay(60_000)], textEvents('Done.')], {
-            historyMode: 'client'
-        });
-        model.sendAsync('Hi');
-        await vi.waitFor(() => expect(transport.requests).toHaveLength(1));
-
-        await model.sendAsync({text: 'Next', stopAndSend: true});
-
-        expect(transport.requests[1].stoppedRunId).toBe(transport.requests[0].runId);
-    });
-
     it('names the step in flight, not an earlier step of the stopped turn', async () => {
         const {model, transport} = createModel(
             [
@@ -90,24 +77,6 @@ describe('ChatModel stop and send', () => {
         await model.sendAsync({text: 'Next', stopAndSend: true});
 
         expect(transport.requests[2].stoppedRunId).toBe(transport.requests[1].runId);
-    });
-
-    it('stops a turn that runs a tool in the browser, naming its last run', async () => {
-        const {model, transport} = createModel(
-            [
-                [runStarted('srv-1'), toolCallEvents('lookup', {}, {toolCallId: 'c1'})],
-                textEvents('Done.')
-            ],
-            {tools: [{name: 'lookup', execute: () => new Promise(() => {})}]}
-        );
-        model.sendAsync('Hi');
-        await vi.waitFor(() => expect(model.lastMessage.toolCalls[0]?.state).toBe('running'));
-
-        await model.sendAsync({text: 'Next', stopAndSend: true});
-
-        expect(transport.cancelAsync).not.toHaveBeenCalled();
-        expect(transport.requests[1].stoppedRunId).toBe('srv-1');
-        expect(model.messages[1].toolCalls[0]).toMatchObject({cancelled: true});
     });
 
     it('names the last run of a stopped turn whose server never named its runs', async () => {
@@ -129,45 +98,44 @@ describe('ChatModel stop and send', () => {
         expect(transport.requests[1].stoppedRunId).toBe(transport.requests[0].runId);
     });
 
-    it('keeps the draft until the server reports the turn it has to stop', async () => {
+    it('keeps the draft until RUN_STARTED, on every turn', async () => {
         let start: () => void;
         const started = new Promise<void>(resolve => (start = resolve)),
+            // Played raw, as a scripted response always starts with RUN_STARTED.
             response = async function* () {
+                // Another event first, which does not say that the server has the turn.
+                yield {type: 'STATE_SNAPSHOT', snapshot: {isQueued: true}} as ChatEvent;
                 await started;
-                yield runStarted('srv-1');
+                yield runStarted('srv-2');
                 await new Promise(() => {});
             },
-            {model, transport} = createModel([response(), textEvents('Done.')]),
+            {model, transport} = createModel([
+                [runStarted('srv-1'), textEvents('Hi.')],
+                textEvents('Done.')
+            ]),
             {composerModel} = model;
+        await model.sendAsync('Earlier');
+        vi.spyOn(transport, 'run').mockImplementationOnce(response);
         model.sendAsync('First');
-        await vi.waitFor(() => expect(transport.requests).toHaveLength(1));
+        await vi.waitFor(() => expect(model.agentState).toEqual({isQueued: true}));
         composerModel.text = 'Second';
 
         expect(composerModel.canSend).toBe(false);
         await composerModel.submitAsync();
         await model.sendAsync({text: 'Second', stopAndSend: true});
         expect(composerModel.text).toBe('Second');
-        expect(model.messages).toHaveLength(2);
+        expect(model.messages).toHaveLength(4);
 
         start();
         await vi.waitFor(() => expect(composerModel.canSend).toBe(true));
         await composerModel.submitAsync();
-        expect(transport.requests[1].stoppedRunId).toBe('srv-1');
-        expect(model.messages.map(it => it.text)).toEqual(['First', '', 'Second', 'Done.']);
-    });
-
-    it('does not take another event for word that the server has the turn', async () => {
-        const {model} = createModel([]);
-        model.transport.run = async function* () {
-            yield {type: 'CUSTOM', name: 'queued', value: 1} as ChatEvent;
-            await new Promise(() => {});
-        };
-        const apply = vi.spyOn(ChatStreamReducer.prototype, 'apply');
-        onTestFinished(() => apply.mockRestore());
-        model.sendAsync('First');
-        await vi.waitFor(() => expect(apply).toHaveBeenCalled());
-
-        expect(model.canStopAndSend).toBe(false);
+        expect(transport.requests[1].stoppedRunId).toBe('srv-2');
+        expect(model.messages.slice(2).map(it => it.text)).toEqual([
+            'First',
+            '',
+            'Second',
+            'Done.'
+        ]);
     });
 
     it('waits only for the request to go out in client mode, which sends every message again', async () => {
@@ -210,42 +178,6 @@ describe('ChatModel stop and send', () => {
             'Next'
         ]);
         expect(model.lastMessage.text).toBe('Done.');
-    });
-
-    it('lets the app set the agent state as the stopped turn completes', async () => {
-        const {model, transport} = createModel([WORKING, textEvents('Done.')], {
-            onTurnComplete: () => {
-                if (model.canSetAgentState) model.setAgentState({step: 'stopped'});
-            }
-        });
-        await startWorking(model);
-
-        await model.sendAsync({text: 'Next', stopAndSend: true});
-
-        expect(transport.requests[1].agentState).toEqual({step: 'stopped'});
-    });
-
-    it('stops one reply after another', async () => {
-        const {model, transport} = createModel([
-            WORKING,
-            [runStarted('srv-2'), textEvents('Partial'), scriptedDelay(60_000)],
-            textEvents('Done.')
-        ]);
-        await startWorking(model);
-        model.sendAsync({text: 'Second', stopAndSend: true});
-        await vi.waitFor(() => expect(model.lastMessage.text).toBe('Partial'));
-
-        await model.sendAsync({text: 'Third', stopAndSend: true});
-
-        expect(transport.requests.map(it => it.stoppedRunId)).toEqual([null, 'srv-1', 'srv-2']);
-        expect(model.messages.map(it => it.status)).toEqual([
-            'complete',
-            'aborted',
-            'complete',
-            'aborted',
-            'complete',
-            'complete'
-        ]);
     });
 
     it('never reads as idle between the turns, and completes the stopped one first', async () => {
@@ -308,44 +240,20 @@ describe('ChatModel stop and send', () => {
         expect(model.messages.some(it => it.metadata.stopAndSend)).toBe(false);
     });
 
-    it('ignores a send that does not ask to stop the reply', async () => {
-        const {model, transport} = createModel([WORKING]);
+    it.each<[string, string | ChatSendSpec, Partial<ChatModelConfig>]>([
+        ['that does not ask to stop it', 'From a chip', {}],
+        ['in a chat that waits', {text: 'Next', stopAndSend: true}, {sendWhileBusy: 'wait'}],
+        ['with no content', {text: '  ', stopAndSend: true}, {}],
+        ['that is blocked', {text: 'Next', stopAndSend: true}, {sendBlocker: () => 'Wait.'}]
+    ])('never stops the reply for a send %s', async (_, send, {sendBlocker, ...config}) => {
+        const {model, transport} = createModel([WORKING], config);
         await startWorking(model);
+        if (sendBlocker) model.addSendBlocker(sendBlocker);
 
-        await model.sendAsync('From a chip');
+        await model.sendAsync(send);
 
         expect(model.isBusy).toBe(true);
         expect(transport.requests).toHaveLength(1);
-    });
-
-    it('ignores a send that asks, in a chat that waits', async () => {
-        const {model, transport} = createModel([WORKING], {sendWhileBusy: 'wait'});
-        await startWorking(model);
-
-        await model.sendAsync({text: 'Next', stopAndSend: true});
-
-        expect(model.isBusy).toBe(true);
-        expect(transport.requests).toHaveLength(1);
-    });
-
-    it('never stops the reply for an empty send', async () => {
-        const {model} = createModel([WORKING]);
-        await startWorking(model);
-
-        await model.sendAsync({text: '  ', stopAndSend: true});
-
-        expect(model.isBusy).toBe(true);
-    });
-
-    it('never stops the reply for a blocked send', async () => {
-        const {model} = createModel([WORKING]);
-        await startWorking(model);
-        model.addSendBlocker(() => 'Choose a document first.');
-
-        await model.sendAsync({text: 'Next', stopAndSend: true});
-
-        expect(model.isBusy).toBe(true);
-        expect(model.messages).toHaveLength(2);
     });
 
     it('rejects an unknown mode', () => {

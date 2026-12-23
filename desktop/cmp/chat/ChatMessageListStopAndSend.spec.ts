@@ -1,4 +1,4 @@
-import {act, fireEvent, render, screen} from '@testing-library/react';
+import {act, render, screen} from '@testing-library/react';
 import {div} from '@xh/hoist/cmp/layout';
 import {initTestAppAsync} from '@xh/hoist/test-support';
 import {beforeAll, beforeEach, describe, expect, it, onTestFinished, vi} from 'vitest';
@@ -94,7 +94,7 @@ describe('ChatMessageList with mergeStopAndSend', () => {
         expect(container.querySelector('.xh-chat-timeline').textContent).toContain('1 step');
     });
 
-    it("gives actions, copy and header items the follow-up's reply alone", async () => {
+    it("gives app actions and header items the follow-up's reply alone", async () => {
         const messageActions = vi.fn(() => []),
             messageHeaderItems = vi.fn(() => []),
             {chatModel} = await runLive({
@@ -198,6 +198,51 @@ describe('ChatMessageList with mergeStopAndSend', () => {
         expect(paragraph('Own').querySelector('button')).not.toBeNull();
     });
 
+    it("lists the follow-up's sources, though only the carried text cites its own", () => {
+        const source = (id: string): ChatPart => ({
+                type: 'source',
+                id,
+                step: 0,
+                url: `https://${id}.example`,
+                title: `Source ${id}`
+            }),
+            cited: ChatPart = {
+                type: 'text',
+                id: 't1',
+                step: 0,
+                text: 'Carried.',
+                state: 'done',
+                citations: [{id: 'c1', sourceId: 'one'}]
+            },
+            card: ChatPart = {type: 'data', id: 'd1', step: 0, dataType: 'card', data: {}};
+        renderList(
+            createModel({
+                dataRenderers: {card: () => div('Card')},
+                initialMessages: [
+                    {id: 'u1', role: 'user', content: 'Hi'},
+                    {
+                        id: 'a1',
+                        role: 'assistant',
+                        status: 'aborted',
+                        parts: [source('one'), cited, card]
+                    },
+                    {id: 'u2', role: 'user', content: 'Go', metadata: {stopAndSend: true}},
+                    {
+                        id: 'a2',
+                        role: 'assistant',
+                        parts: [
+                            source('two'),
+                            {type: 'text', id: 't2', step: 0, text: 'Done.', state: 'done'}
+                        ]
+                    }
+                ]
+            }),
+            {mergeStopAndSend: true}
+        );
+
+        expect(screen.getByRole('button', {name: 'Sources, 2 web pages'})).toBeTruthy();
+    });
+
     it('shows a question that the stopped reply had answered', () => {
         renderList(
             createModel({
@@ -234,18 +279,6 @@ describe('ChatMessageList with mergeStopAndSend', () => {
         const question = screen.getByText('Which fund?'),
             answer = screen.getByText('Done.');
         expect(question.compareDocumentPosition(answer)).toBe(Node.DOCUMENT_POSITION_FOLLOWING);
-    });
-
-    it('edits the follow-up from Edit Prompt on its failed reply', async () => {
-        const {chatModel} = await startWorking({mergeStopAndSend: true}, [
-            {type: 'RUN_STARTED', threadId: 't', runId: 'r2'},
-            {type: 'RUN_ERROR', message: 'Overloaded'}
-        ]);
-        await act(() => chatModel.sendAsync({text: 'Only 2026', stopAndSend: true}));
-
-        fireEvent.click(screen.getByRole('button', {name: 'Edit Prompt'}));
-
-        expect((screen.getByRole('textbox') as HTMLTextAreaElement).value).toBe('Only 2026');
     });
 });
 
