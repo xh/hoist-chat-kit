@@ -80,7 +80,8 @@ export interface HttpChatTransportConfig {
      * Endpoint to post to when the user stops a run, for a backend that does not stop when the
      * client disconnects - or a function of the run to build it. The body is the run's ids,
      * `{threadId, runId, turnId}`, and the request carries the `headers` and `params` of the
-     * stopped step, and the `fetchOpts` and `correlationId`. Default none: a stop only closes the connection.
+     * stopped step, and the `fetchOpts` and `correlationId`. Any 2xx response accepts the cancel,
+     * and its body is ignored. Default none: a stop only closes the connection.
      */
     cancelUrl?: string | ((run: ChatRunRef) => Awaitable<string>);
 }
@@ -272,10 +273,16 @@ export abstract class HttpChatTransport implements ChatTransport {
                 request ? resolveValue(this.headers, request) : null,
                 request ? resolveValue(this.params, request) : null
             ]);
-        await XH.postJson({
+        // Not `XH.postJson`, which fails on a response with no JSON body.
+        await XH.fetch({
             url,
-            body: {threadId, runId, turnId},
-            headers,
+            method: 'POST',
+            body: JSON.stringify({threadId, runId, turnId}),
+            headers: {
+                'Content-Type': 'application/json',
+                Accept: 'application/json',
+                ...headers
+            },
             params,
             correlationId: this.correlationId,
             fetchOpts: this.fetchOpts

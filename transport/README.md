@@ -537,9 +537,10 @@ route to it. Key the create by the browser's id. A retry of a first turn that fa
 
 A stop closes the connection and calls `cancelAsync()`. With a `cancelUrl`, the HTTP transports
 post `{threadId, runId, turnId}` there, with the `headers` and `params` of the stopped step. The
-`runId` is the one the server reported on `RUN_STARTED`. A detach, a clear or a load also closes
-the connection, but sends no cancel. So a backend that supports them must keep a run going when
-the client disconnects, and save its answer for the next load of the thread.
+`runId` is the one the server reported on `RUN_STARTED`. Any 2xx response accepts the cancel, with
+or without a body. A detach, a clear or a load also closes the connection, but sends no cancel. So a
+backend that supports them must keep a run going when the client disconnects, and save its answer
+for the next load of the thread.
 
 ```typescript
 new SseChatTransport({

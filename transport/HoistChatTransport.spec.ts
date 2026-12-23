@@ -226,6 +226,52 @@ describe('HoistChatTransport', () => {
             expect(inits[0].credentials).toBe('omit');
         });
 
+        it.each([
+            ['no body', () => new Response(null, {status: 202})],
+            ['a body that is not JSON', () => new Response('Accepted', {status: 202})]
+        ])('accepts a 2xx response with %s', async (_, respond) => {
+            hoistCore.route('POST', 'chat/cancel', respond);
+            const transport = new HoistChatTransport({url: 'chat', cancelUrl: 'chat/cancel'});
+
+            await expect(
+                transport.cancelAsync({threadId: 't1', runId: 'r1', turnId: 'u1'})
+            ).resolves.toBeUndefined();
+        });
+
+        it('rejects when the server refuses the cancel', async () => {
+            hoistCore.route('POST', 'chat/cancel', () => hoistError(500, {message: 'No such run'}));
+            const transport = new HoistChatTransport({url: 'chat', cancelUrl: 'chat/cancel'});
+
+            await expect(
+                transport.cancelAsync({threadId: 't1', runId: 'r1', turnId: 'u1'})
+            ).rejects.toMatchObject({httpStatus: 500, message: 'No such run'});
+        });
+
+        it('posts JSON with the params and a correlation id, and asks for JSON back', async () => {
+            hoistCore.route('POST', 'chat/cancel', () => null);
+            const transport = new HoistChatTransport({
+                url: 'chat',
+                params: {agent: 'weather'},
+                correlationId: true,
+                cancelUrl: 'chat/cancel'
+            });
+
+            await transport.cancelAsync({
+                threadId: 't1',
+                runId: 'r1',
+                turnId: 'u1',
+                request: request()
+            });
+
+            const [req] = hoistCore.requestsTo('chat/cancel');
+            expect(req.query).toEqual({agent: 'weather'});
+            expect(req.headers).toMatchObject({
+                'content-type': 'application/json',
+                accept: 'application/json',
+                'x-correlation-id': expect.any(String)
+            });
+        });
+
         it('does nothing without a cancelUrl', async () => {
             const transport = new HoistChatTransport({url: 'chat'});
             await expect(
