@@ -935,7 +935,10 @@ export class ChatModel extends HoistModel implements ChatComposerHost, ChatTrans
      */
     async sendAsync(input?: string | ChatSendSpec): Promise<void> {
         const isStopping = this.isTurnRunning;
-        if (isStopping && !(this.sendWhileBusy === 'stopAndSend' && isStopAndSend(input))) {
+        if (
+            this.isChangingTurn ||
+            (isStopping && !(this.sendWhileBusy === 'stopAndSend' && isStopAndSend(input)))
+        ) {
             this.logDebug('Send ignored - a turn is already in progress.');
             return;
         }
@@ -1475,8 +1478,15 @@ export class ChatModel extends HoistModel implements ChatComposerHost, ChatTrans
     // The last message that went back to the composer - see returnUnsent().
     private returnedMessageId: string = null;
 
+    // User messages stopped by the next one before any request carried them, so that the server
+    // has yet to see them.
+    private readonly unsentMessageIds = new Set<string>();
+
+    // True while a turn stops for the one that takes its place.
+    private isChangingTurn = false;
+
     private get isTurnRunning(): boolean {
-        return !!this.turn?.isRunning;
+        return !!this.turn?.isRunning || this.isChangingTurn;
     }
 
     private isCurrent(turn: ChatTurn): boolean {
@@ -1764,7 +1774,11 @@ export class ChatModel extends HoistModel implements ChatComposerHost, ChatTrans
                 turnId,
                 stepIndex: step,
                 messages: this.messages,
-                newMessages: [this.getMessage(isFirstStep ? turnId : turn.messageId)],
+                newMessages: isFirstStep
+                    ? this.messages.filter(
+                          it => it.id === turnId || this.unsentMessageIds.has(it.id)
+                      )
+                    : [this.getMessage(turn.messageId)],
                 replacedMessageId: turn.replacedMessageId,
                 stoppedRunId: this.getStoppedRunId(turnId),
                 runOptions: turn.runOptions,
@@ -1779,6 +1793,7 @@ export class ChatModel extends HoistModel implements ChatComposerHost, ChatTrans
                 },
                 onRequestSent: () => {
                     isRequestSent = true;
+                    turn.lastRunId = request.runId;
                 }
             };
         // The app's values go into the state first, so that the request carries what the chat
@@ -1800,6 +1815,7 @@ export class ChatModel extends HoistModel implements ChatComposerHost, ChatTrans
         });
         turn.request = request;
         turn.isStepSent = true;
+        if (isRequestSent) turn.lastRunId = request.runId;
         this.setLastActivityAt(Date.now());
 
         try {
@@ -1991,26 +2007,43 @@ export class ChatModel extends HoistModel implements ChatComposerHost, ChatTrans
 
     /**
      * Stop the running turn for a message that takes its place. Its reply keeps the id of its last
-     * run - the kit's own id, if the server had not named one - for the next turn's requests.
+     * run - the kit's own id, if the server had not named one - for the next turn's requests. A
+     * turn stopped before any request went out leaves its message for the next turn to send.
      */
     private stopForNextTurn() {
         const {turn} = this;
         this.flush(turn);
-        const run = this.getRunRef(turn);
-        if (run) {
+        const {lastRunId, trigger, turnId} = turn;
+        if (lastRunId != null) {
             this.updateTurnMessage(turn, message =>
-                message.withChanges({metadata: {...message.metadata, runId: run.runId}})
+                message.withChanges({metadata: {...message.metadata, runId: lastRunId}})
             );
+        } else if (trigger === 'submit' || trigger === 'edit') {
+            this.unsentMessageIds.add(turnId);
         }
-        this.stop();
+        // The user's message is next, so a send from the app's `onTurnComplete` is ignored.
+        this.isChangingTurn = true;
+        try {
+            this.stop();
+        } finally {
+            this.isChangingTurn = false;
+        }
     }
 
-    /** The last run of the reply that a turn's user message stopped, or null if it stopped none. */
+    /**
+     * The last run of the reply that a turn's user message stopped, or null if there is none. A
+     * reply stopped before its request went out has no run, so the run that it was to carry on
+     * from counts.
+     */
     private getStoppedRunId(turnId: string): string {
-        const idx = findLastIndex(this.messages, it => it.id === turnId);
-        return isStoppedBySend(this.messages[idx - 1], this.messages[idx])
-            ? (this.messages[idx - 1].metadata.runId ?? null)
-            : null;
+        const {messages} = this;
+        let idx = findLastIndex(messages, it => it.id === turnId);
+        while (isStoppedBySend(messages[idx - 1], messages[idx])) {
+            const {runId} = messages[idx - 1].metadata;
+            if (runId != null) return runId;
+            idx -= 2;
+        }
+        return null;
     }
 
     /** The run of the step in flight, or null if no step is in flight. */
@@ -2044,6 +2077,7 @@ export class ChatModel extends HoistModel implements ChatComposerHost, ChatTrans
         const message = this.settleTurn(turn, status, error, detached);
         if (!message) return;
         this.trackTurn(turn, message);
+        if (turn.lastRunId != null && !isReplyNotSent(message)) this.unsentMessageIds.clear();
         this.returnUnsent(turn, message);
         try {
             this.onTurnComplete?.(message);
@@ -2065,11 +2099,13 @@ export class ChatModel extends HoistModel implements ChatComposerHost, ChatTrans
         this.returnedMessageId = message.id;
     }
 
-    /** The message in the last turn that went back to the composer, or null. */
+    /** The message in the last turn that went back to the composer, or null if since sent. */
     private getReturnedMessage(): ChatMessage {
         const {messages, returnedMessageId} = this,
             message = messages[messages.length - 2];
-        return message && message.id === returnedMessageId ? message : null;
+        return message?.id === returnedMessageId && isReplyNotSent(this.lastMessage)
+            ? message
+            : null;
     }
 
     /** Messages from stored specs, closed as `loadMessages` describes. */
@@ -2295,6 +2331,7 @@ export class ChatModel extends HoistModel implements ChatComposerHost, ChatTrans
         turn.pendingEvents = [];
 
         const message = turn.reducer.apply(this.getTurnMessage(turn), events);
+        turn.lastRunId = turn.reducer.runId ?? turn.lastRunId;
         this.replaceMessage(message);
         this.addArtifactsOf([message]);
         this.applyServerIds(turn);
@@ -2510,6 +2547,12 @@ interface ChatTurn {
     /** Request of the step in flight, or null between steps. */
     request: ChatRunRequest;
 
+    /**
+     * Id of the last run whose request went out - the server's own id, once it reports one. Null
+     * until the first goes out.
+     */
+    lastRunId: string;
+
     /** Index of the current step. */
     step: number;
 
@@ -2551,6 +2594,7 @@ function createTurn(
         ...context,
         messageId: message.id,
         request: null,
+        lastRunId: null,
         step,
         // A restored turn pauses after a step that ran.
         isStepSent: !isRunning,
@@ -2650,7 +2694,6 @@ function needsApproval(spec: ChatToolSpec, call: ChatToolCallPart): boolean {
     return isFunction(needsApproval) ? needsApproval(call.input ?? {}) : !!needsApproval;
 }
 
-/** True for an HTTP error that says the server refused the request - a 4xx response. */
 /**
  * Metadata that a message takes from the unsent one it replaces. It still follows any reply that
  * one stopped. The app's own data describes the content, so it carries over only if that is the
@@ -2672,6 +2715,7 @@ function isStopAndSend(input: string | ChatSendSpec): boolean {
     return !isString(input) && !!input?.stopAndSend;
 }
 
+/** True for an HTTP error that says the server refused the request - a 4xx response. */
 function isRefusedRequest(e: any): boolean {
     return e?.httpStatus >= 400 && e.httpStatus < 500;
 }

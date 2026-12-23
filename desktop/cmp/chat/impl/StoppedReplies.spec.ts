@@ -103,6 +103,29 @@ describe('StoppedReplies', () => {
             expect(carriedParts([source, text('t1', 'So')])).toEqual([]);
         });
 
+        it('drops a call the user approved and then cut short, and keeps one they declined', () => {
+            const asked = (toolCallId: string, response: any) => ({
+                    id: `ask-${toolCallId}`,
+                    toolCallId,
+                    runId: 'r1',
+                    step: 0,
+                    reason: 'tool_call',
+                    response,
+                    delivered: true
+                }),
+                denied = {state: 'output-denied', output: null},
+                [carried] = carry([
+                    stopped('a1', [call('declined', denied), call('approved', denied)], {
+                        interrupts: [
+                            asked('declined', {status: 'cancelled'}),
+                            asked('approved', {status: 'cancelled', declinedBy: 'skipped'})
+                        ]
+                    })
+                ]);
+
+            expect(carried.parts.map(it => it.id)).toEqual(['declined']);
+        });
+
         it("keeps the user's own answers, and not questions the stop declined", () => {
             const asked = (id: string, step: number, response: any) => ({
                     id,
@@ -135,7 +158,42 @@ describe('StoppedReplies', () => {
         expect(carried.map(it => it.parts.map(part => part.step))).toEqual([[-3, -2], [-1]]);
     });
 
+    it('counts parts with no step as one step, so that they never group with the reply', () => {
+        const carried = carry([stopped('a1', [call('c1', {step: undefined})])]);
+        expect(carried[0].parts[0].step).toBe(-1);
+    });
+
     describe('joinReplyParts', () => {
+        it('keeps each reference on the part it names when a part takes another id', () => {
+            const source = (id: string): ChatPart => ({type: 'source', id, step: 0}),
+                cited: ChatPart = {
+                    ...(text('t', 'Look.') as any),
+                    citations: [{id: 'x', sourceId: 'src-1'}]
+                },
+                [carried] = carry([
+                    stopped('a1', [
+                        source('src-1'),
+                        cited,
+                        subagent('agent-1', 'complete'),
+                        subagent('agent-2', 'complete', 'agent-1'),
+                        call('c1', {subagentRunId: 'agent-1'}),
+                        call('c2', {spawnedSubagentRunId: 'agent-1'}),
+                        call('c3', {subagentRunId: 'agent-2'})
+                    ])
+                ]),
+                parts = joinReplyParts(
+                    [carried],
+                    [source('src-1'), subagent('agent-1', 'complete')]
+                ).parts as any[],
+                byId = Object.fromEntries(parts.map(it => [it.id, it]));
+
+            expect(byId['t'].citations[0].sourceId).toBe('a1-src-1');
+            expect(byId['c1'].subagentRunId).toBe('a1-agent-1');
+            expect(byId['c2'].spawnedSubagentRunId).toBe('a1-agent-1');
+            expect(byId['agent-2'].data.parentSubagentRunId).toBe('a1-agent-1');
+            expect(byId['c3'].subagentRunId).toBe('agent-2');
+        });
+
         it('gives a carried part another id if the reply uses the same one', () => {
             const [carried] = carry([stopped('a1', [text('t', 'Look.'), call('c1')])]),
                 own = [text('t', 'Done.')],

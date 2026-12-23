@@ -80,6 +80,18 @@ describe('ChatModel unsent messages', () => {
         ]);
     });
 
+    it('keeps the message once a later try of it got a reply', async () => {
+        const {model} = createModel(['refused', textEvents('Hi.'), textEvents('Done.')], {
+            allowRegenerate: true
+        });
+        await model.sendAsync('First');
+        await model.regenerateAsync();
+
+        await model.sendAsync('Second');
+
+        expect(model.messages.map(it => it.text)).toEqual(['First', 'Hi.', 'Second', 'Done.']);
+    });
+
     it('keeps the app data of a message resent as it was, and drops it from another', async () => {
         const {model} = createModel(['refused', 'refused', textEvents('Hi.')]);
         await model.sendAsync({text: 'About this fund', metadata: {context: {fund: 'A'}}});

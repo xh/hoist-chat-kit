@@ -266,7 +266,10 @@ export const [ChatMessageView, chatMessageView] = hoistCmp.withFactory<ChatMessa
             ),
             shown = useShownReply(props, context),
             // Kept stable while unchanged, so cited text parts skip render as the message streams.
-            references = useCached(collectReferences(shown.sources, citationMarkers), isEqual),
+            references = useCached(
+                collectReferences(shown.sources, citationMarkers, shown.origins),
+                isEqual
+            ),
             markerSources = useCached(
                 citationMarkers ? (shown.sources.filter(isSource) as ChatSourcePart[]) : null,
                 isEqual

@@ -58,7 +58,8 @@ export interface JoinedReplyParts {
 
 /**
  * Join a reply's own parts with those carried into it, for display as one reply. Part ids are
- * unique only within a message, so a carried part whose id the reply also uses takes another.
+ * unique only within a message, so a carried part whose id the reply also uses takes another, and
+ * the parts that refer to it follow.
  * @internal
  */
 export function joinReplyParts(carried: ChatMessage[], own: ChatPart[]): JoinedReplyParts {
@@ -69,32 +70,54 @@ export function joinReplyParts(carried: ChatMessage[], own: ChatPart[]): JoinedR
         ownSources = own.filter(it => it.type === 'source'),
         // One marker would stop the reply's own sources from going by position.
         dropMarkers = ownSources.length > 0 && ownSources.every(it => it.marker == null),
-        parts = carried.flatMap(message =>
-            message.parts.map(part => {
-                let ret = part;
-                if (dropMarkers && part.type === 'source') ret = omit(part, 'marker') as ChatPart;
-                if (taken.has(part.id)) ret = {...ret, id: `${message.id}-${part.id}`};
-                taken.add(ret.id);
-                origins.set(ret.id, message.id);
-                return ret;
-            })
-        );
+        parts = carried.flatMap(message => {
+            const newIds = new Map<string, string>();
+            message.parts.forEach(({id}) => {
+                const newId = taken.has(id) ? `${message.id}-${id}` : id;
+                if (newId !== id) newIds.set(id, newId);
+                taken.add(newId);
+                origins.set(newId, message.id);
+            });
+            return message.parts.map(part => {
+                const ret = newIds.size ? withNewIds(part, newIds) : part;
+                return dropMarkers && ret.type === 'source'
+                    ? (omit(ret, 'marker') as ChatPart)
+                    : ret;
+            });
+        });
     return {parts: [...parts, ...own], sources: [...own, ...parts], origins};
 }
 
 //------------------
 // Implementation
 //------------------
+/** A part with its own id, and the ids of the parts it refers to, replaced where they changed. */
+function withNewIds(part: ChatPart, newIds: Map<string, string>): ChatPart {
+    const swap = <T extends object>(it: T, key: string): T =>
+            newIds.has(it[key]) ? {...it, [key]: newIds.get(it[key])} : it,
+        ret = ['id', 'subagentRunId', 'spawnedSubagentRunId'].reduce(swap, part);
+    if (ret.type === 'text' && ret.citations?.some(it => newIds.has(it.sourceId))) {
+        return {...ret, citations: ret.citations.map(it => swap(it, 'sourceId'))};
+    }
+    if (isChatSubagentPart(ret) && newIds.has(ret.data.parentSubagentRunId)) {
+        return {...ret, data: swap(ret.data, 'parentSubagentRunId')};
+    }
+    return ret;
+}
+
 function trimAll(replies: ChatMessage[]): ChatMessage[] {
     const ret: ChatMessage[] = [];
     let end = 0;
     [...replies].reverse().forEach(reply => {
         const trimmed = trim(reply),
             interrupts: ChatInterrupt[] = trimmed.metadata.interrupts,
-            steps = compactSteps([...trimmed.parts, ...interrupts]),
+            // Content with no step, as restored history can have, counts as the first.
+            steps = [...trimmed.parts, ...interrupts].map(it => it.step ?? 0),
             shift = end - ((max(steps) ?? -1) + 1),
-            move = <T extends {step?: number}>(it: T): T =>
-                it.step == null ? it : {...it, step: it.step + shift};
+            move = <T extends {step?: number}>(it: T): T => ({
+                ...it,
+                step: (it.step ?? 0) + shift
+            });
         end = min([end, ...steps.map(it => it + shift)]);
         ret.unshift(
             trimmed.withChanges({
@@ -107,10 +130,19 @@ function trimAll(replies: ChatMessage[]): ChatMessage[] {
 }
 
 function trim(reply: ChatMessage): ChatMessage {
-    const cut = getCutSubagentIds(reply.parts),
-        kept = reply.parts.filter(it => !isCutShort(it, cut)),
+    const asked = (reply.metadata.interrupts ?? []) as ChatInterrupt[],
+        // A call that the stop declined shows as denied, even if the user had approved it.
+        declinedIds = new Set(
+            asked.filter(it => it.response?.declinedBy).map(it => it.toolCallId ?? null)
+        ),
+        cut = getCutSubagentIds(reply.parts),
+        kept = reply.parts.filter(
+            it =>
+                !isCutShort(it, cut) &&
+                !(it.type === 'toolCall' && it.state === 'output-denied' && declinedIds.has(it.id))
+        ),
         keptIds = new Set(kept.map(it => it.id)),
-        interrupts = ((reply.metadata.interrupts ?? []) as ChatInterrupt[]).filter(
+        interrupts = asked.filter(
             it =>
                 it.response != null &&
                 !it.response.declinedBy &&

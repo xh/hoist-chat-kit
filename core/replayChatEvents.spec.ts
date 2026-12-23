@@ -93,6 +93,22 @@ describe('replayChatEvents', () => {
         expect(agent.data).toMatchObject({status: 'cancelled'});
     });
 
+    it('closes the browser calls of earlier steps of a stopped turn as done, not cancelled', () => {
+        const spec = replayChatEvents(
+            [
+                STARTED,
+                ...toolCallEvents('lookup', {}, {toolCallId: 'c1'}),
+                FINISHED,
+                {...STARTED, runId: 'r2'} as ChatEvent,
+                ...toolCallEvents('lookup', {}, {toolCallId: 'c2'})
+            ],
+            {status: 'aborted'}
+        );
+
+        expect(spec.parts[0]).not.toHaveProperty('cancelled', true);
+        expect(spec.parts[1]).toMatchObject({cancelled: true});
+    });
+
     it('stops a turn whose run was cancelled before it wrote anything', () => {
         expect(replayChatEvents([STARTED, CANCELLED])).toMatchObject({
             status: 'aborted',

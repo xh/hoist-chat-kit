@@ -4,6 +4,7 @@ import {beforeAll, describe, expect, it, onTestFinished, vi} from 'vitest';
 import {
     type ChatEvent,
     type ChatRunRef,
+    type ChatRunRequest,
     errorEvents,
     ScriptedChatTransport,
     type ScriptedResponse,
@@ -105,6 +106,110 @@ describe('ChatModel stop and send', () => {
         expect(transport.cancelAsync).not.toHaveBeenCalled();
         expect(transport.requests[1].stoppedRunId).toBe('srv-1');
         expect(model.messages[1].toolCalls[0]).toMatchObject({cancelled: true});
+    });
+
+    it('names the last run of a stopped turn whose server never named its runs', async () => {
+        const {model, transport} = createModel(
+            [
+                [
+                    {type: 'RUN_STARTED', threadId: 't'} as ChatEvent,
+                    toolCallEvents('lookup', {}, {toolCallId: 'c1'})
+                ],
+                textEvents('Done.')
+            ],
+            {tools: [{name: 'lookup', execute: () => new Promise(() => {})}]}
+        );
+        model.sendAsync('Hi');
+        await vi.waitFor(() => expect(model.lastMessage.toolCalls[0]?.state).toBe('running'));
+
+        await model.sendAsync({text: 'Next', stopAndSend: true});
+
+        expect(transport.requests[1].stoppedRunId).toBe(transport.requests[0].runId);
+    });
+
+    it('names the run before a stopped turn that never reached the server', async () => {
+        const {model, transport} = createModel([WORKING, textEvents('Done.')], holdTurn('Second'));
+        await startWorking(model);
+        model.sendAsync({text: 'Second', stopAndSend: true});
+
+        await model.sendAsync({text: 'Third', stopAndSend: true});
+
+        expect(transport.requests).toHaveLength(2);
+        expect(transport.requests[1].stoppedRunId).toBe('srv-1');
+        expect(newTexts(transport, 1)).toEqual(['Second', 'Third']);
+    });
+
+    it('never names a run that its transport had not yet sent', async () => {
+        const transport = new UnsentTransport({
+                responses: [WORKING, [scriptedDelay(60_000)], textEvents('Done.')],
+                delayMs: 0
+            }),
+            {model} = createModel([], {transport});
+        await startWorking(model);
+        model.sendAsync({text: 'Second', stopAndSend: true});
+        await vi.waitFor(() => expect(transport.requests).toHaveLength(2));
+
+        await model.sendAsync({text: 'Third', stopAndSend: true});
+
+        expect(transport.requests[2].stoppedRunId).toBe('srv-1');
+        expect(newTexts(transport, 2)).toEqual(['Second', 'Third']);
+    });
+
+    it('sends a first message that was stopped before it went out, until the server has it', async () => {
+        const {model, transport} = createModel(
+            [textEvents('Done.'), textEvents('Again.'), textEvents('More.')],
+            holdTurn('First')
+        );
+        model.sendAsync('First');
+
+        await model.sendAsync({text: 'Second', stopAndSend: true});
+        await model.regenerateAsync();
+        await model.sendAsync('Third');
+
+        expect(transport.requests[0].stoppedRunId).toBeNull();
+        expect(newTexts(transport, 0)).toEqual(['First', 'Second']);
+        expect(newTexts(transport, 1)).toEqual(['Second']);
+        expect(newTexts(transport, 2)).toEqual(['Third']);
+    });
+
+    it('sends it again on a retry, if the message that stopped it was not sent either', async () => {
+        const {model, transport} = createModel([textEvents('Done.')], {
+            contextProviders: [
+                {
+                    name: 'page',
+                    getContext: ({trigger, messages}) => {
+                        if (messages.at(-2).text === 'First') return new Promise(() => {});
+                        if (trigger === 'submit') throw new Error('Offline');
+                        return null;
+                    }
+                }
+            ]
+        });
+        model.sendAsync('First');
+        await model.sendAsync({text: 'Second', stopAndSend: true});
+        expect(model.lastMessage.status).toBe('error');
+
+        await model.retryAsync();
+
+        expect(newTexts(transport, 0)).toEqual(['First', 'Second']);
+    });
+
+    it("lets the user's message win over one sent as the stopped turn completes", async () => {
+        const {model, transport} = createModel([WORKING, textEvents('Done.')], {
+            onTurnComplete: it => {
+                if (it.status === 'aborted') model.sendAsync('From a queue');
+            }
+        });
+        await startWorking(model);
+
+        await model.sendAsync({text: 'Next', stopAndSend: true});
+
+        expect(transport.requests).toHaveLength(2);
+        expect(model.messages.filter(it => it.isUser).map(it => it.text)).toEqual([
+            'Compare the years',
+            'Next'
+        ]);
+        expect(model.lastMessage.text).toBe('Done.');
     });
 
     it('stops one reply after another', async () => {
@@ -248,6 +353,34 @@ const WORKING: ScriptedResponse = [
 
 class CancellableTransport extends ScriptedChatTransport {
     readonly cancelAsync = vi.fn<(run: ChatRunRef) => Promise<void>>(async () => {});
+}
+
+/** A transport that reports what it sends, and holds the second request before it goes out. */
+class UnsentTransport extends CancellableTransport {
+    readonly reportsRequestSent = true;
+
+    override async *run(request: ChatRunRequest): AsyncGenerator<ChatEvent> {
+        if (this.requests.length !== 1) request.onRequestSent();
+        yield* super.run(request);
+    }
+}
+
+/** Config for a chat that never gets past the context of the turn for one message. */
+function holdTurn(text: string): Partial<ChatModelConfig> {
+    return {
+        contextProviders: [
+            {
+                name: 'page',
+                getContext: ({messages}) =>
+                    messages.at(-2).text === text ? new Promise(() => {}) : null
+            }
+        ]
+    };
+}
+
+/** The text of each message a request sent as new. */
+function newTexts(transport: ScriptedChatTransport, idx: number): string[] {
+    return transport.requests[idx].newMessages.map(it => it.text);
 }
 
 function createModel(responses: ScriptedResponse[], config: Partial<ChatModelConfig> = {}) {

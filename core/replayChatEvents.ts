@@ -130,7 +130,15 @@ export function replayChatEvents(
         settled =
             status === 'paused' || isDetached
                 ? settleStreamingParts(settleEarlierCalls(message, lastIdx, endedAt), endedAt)
-                : settleOpenParts(message, SETTLE_REASONS[status], status === 'aborted', endedAt);
+                : settleOpenParts(
+                      // The stop cut short the last run only.
+                      status === 'aborted'
+                          ? settleEarlierCalls(message, lastIdx, endedAt)
+                          : message,
+                      SETTLE_REASONS[status],
+                      status === 'aborted',
+                      endedAt
+                  );
 
     // The backend has the turn, so its message was sent - even if it stored no events of it.
     // A failure's details go with the failure, as for a stopped turn that a backend stored as one.
@@ -243,7 +251,7 @@ function splitRuns(events: ChatEvent[]): ChatEvent[][] {
 }
 
 /**
- * A paused or detached reply with the tool calls of its earlier steps closed. A call the browser
+ * A paused, stopped or detached reply with the tool calls of its earlier steps closed. A call the browser
  * ran has its result in the next step's request, not among the events, so it would otherwise stay
  * open. Other parts stay as they are, such as a sub-agent that waits on the reply's interrupts.
  */

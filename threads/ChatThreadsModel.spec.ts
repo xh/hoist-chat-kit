@@ -10,6 +10,7 @@ import {
     type ChatRunRequest,
     errorEvents,
     ScriptedChatTransport,
+    scriptedDelay,
     type ScriptedRequestContext,
     type ScriptedResponse,
     textEvents,
@@ -917,6 +918,26 @@ describe('ChatThreadsModel', () => {
             expect(titles.fn).toHaveBeenCalledOnce();
         });
 
+        it('asks with the first message when a second stops it before its run starts', async () => {
+            const titles = new TitleGate(),
+                {model} = setup({
+                    titleThreadAsync: titles.fn,
+                    chat: {sendWhileBusy: 'stopAndSend'},
+                    respond: (_, {turnIndex}) =>
+                        turnIndex === 0 ? [scriptedDelay(60_000)] : textEvents('Hi.')
+                }),
+                chatModel = model.newThread();
+            chatModel.sendAsync('Plan the Q3 travel budget');
+            await wait();
+
+            await chatModel.sendAsync({text: 'Only for May', stopAndSend: true});
+
+            expect(titles.fn).toHaveBeenCalledExactlyOnceWith({
+                threadId: chatModel.threadId,
+                text: 'Plan the Q3 travel budget'
+            });
+        });
+
         it('asks with the id the backend minted', async () => {
             const titles = new TitleGate(),
                 {model} = setup({
@@ -1263,6 +1284,23 @@ describe('ChatThreadsModel', () => {
             expect(model.chatModel.agentState).toEqual({todos: ['Plan']});
             await model.chatModel.sendAsync('Carry on');
             expect(transport.requests.at(-1).agentState).toEqual({todos: ['Plan']});
+        });
+
+        it("keeps a thread's agent state after a run that the server cancelled", async () => {
+            const {model} = setup({
+                respond: () => [
+                    {type: 'STATE_SNAPSHOT', snapshot: {todos: ['Plan']}},
+                    {type: 'RUN_FINISHED', outcome: {type: 'cancelled'}} as ChatEvent
+                ]
+            });
+            await model.selectThreadAsync('t1');
+            await model.chatModel.sendAsync('Plan the work');
+            expect(model.chatModel.lastMessage.status).toBe('aborted');
+
+            await model.selectThreadAsync('t2');
+            await model.selectThreadAsync('t1');
+
+            expect(model.chatModel.agentState).toEqual({todos: ['Plan']});
         });
 
         it("keeps a chat's agent state on a reload, when the store returns none", async () => {

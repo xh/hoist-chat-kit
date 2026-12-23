@@ -44,7 +44,7 @@ describe('ChatStreamReducer', () => {
         it.each([
             ['success', 'stop', {type: 'success'}],
             ['interrupt', 'other', {type: 'interrupt', interrupts: []}],
-            ['cancelled', 'other', {type: 'cancelled'}]
+            ['cancelled', 'cancelled', {type: 'cancelled'}]
         ] as Array<[string, string, RunFinishedEvent['outcome']]>)(
             'maps outcome %s to finish reason %s when none is given',
             (_, reason, outcome) => {
@@ -54,6 +54,22 @@ describe('ChatStreamReducer', () => {
                 expect(message.metadata.finishReason).toBe(reason);
             }
         );
+
+        it('fails a run that breaks off after one the server cancelled in the same stream', () => {
+            const reducer = new ChatStreamReducer(0),
+                message = reducer.apply(pendingMessage(), [
+                    {type: 'RUN_STARTED', threadId: 't', runId: 'r1'},
+                    {...FINISHED, runId: 'r1', outcome: {type: 'cancelled'}} as ChatEvent,
+                    {type: 'RUN_STARTED', threadId: 't', runId: 'r2'},
+                    ...text('m1', 'Partial')
+                ]);
+
+            expect(reducer.outcome).toBeNull();
+            expect(reducer.finish(message)).toMatchObject({
+                status: 'error',
+                metadata: {errorCode: 'incomplete-stream'}
+            });
+        });
 
         it('appends the usage of each step to that of earlier steps', () => {
             const first = reduce([

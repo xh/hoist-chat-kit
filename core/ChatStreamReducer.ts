@@ -459,6 +459,7 @@ export class ChatStreamReducer {
                 // A stream may start a new run after one fails, which clears the failure.
                 if (draft.status === 'error') clearError(draft);
                 this.runFinished = false;
+                this.lastOutcome = null;
                 this.threadId = event.threadId ?? null;
                 this.startedRunId = event.runId ?? null;
                 // Marks a reply whose run the backend began. A reply that failed without it was
@@ -1141,6 +1142,7 @@ function isSuperseded(event: {metadata?: PlainObject}): boolean {
 /** The finish reason for an AG-UI `RUN_FINISHED` outcome, for runs that report no reason. */
 function outcomeFinishReason(outcomeType: string): string {
     if (outcomeType == null) return null;
+    if (outcomeType === 'cancelled') return 'cancelled';
     return outcomeType === 'success' ? 'stop' : 'other';
 }
 

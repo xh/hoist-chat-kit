@@ -456,8 +456,9 @@ new ChatModel({transport, historyMode: 'server', sendWhileBusy: 'stopAndSend'});
 
 Once the draft has content, Enter and Send then stop the reply and start the next turn at once. The
 stopped reply ends as after `stop()`: `aborted`, with its finished work kept and its open calls
-cancelled. `onTurnComplete` runs for it first. `isBusy` stays true throughout. A draft that cannot
-go, such as while a send blocker gives a reason, never stops a reply.
+cancelled. `onTurnComplete` runs for it first, and a send from there does nothing, because the
+user's message is next. `isBusy` stays true throughout. A draft that cannot go, such as while a send
+blocker gives a reason, never stops a reply.
 
 Only the composer stops a reply. A follow-up chip, a generative UI button or your own `sendAsync()`
 still does nothing while a reply runs. To let a call of your own stop it, set `stopAndSend`:
@@ -951,6 +952,7 @@ A finished assistant message records why the model stopped, as `metadata.finishR
 | `length` | The reply hit the token limit or the context window. |
 | `tool-calls` | The step ended to call tools. The final step of a turn rarely ends this way. |
 | `content-filter` | The model refused, or a filter stopped it. |
+| `cancelled` | The server cancelled the run. The reply ends as stopped. |
 | `other` | Any other reason the backend gave. |
 | `max-steps` | The turn hit `maxSteps`. The kit sets this value itself. |
 
@@ -1392,7 +1394,7 @@ The kit records these keys in the `metadata` of an assistant message:
 | `model` | The model that served the call, when the codec reports it. |
 | `errorCode` | Code of a failed run. |
 | `retryAfterSeconds` | Wait the backend asked for before a retry, on a failed run. |
-| `runId` | Id of the latest run, from `RUN_STARTED`. |
+| `runId` | Id of the latest run, from `RUN_STARTED`. A reply that a follow-up stopped before that event has the `runId` of its request. |
 | `serverId` | The server's id for the message, from `xh.chat.message` or `RUN_FINISHED`. Also set on a user message. |
 | `detached` | True on a reply left running on the server by `detach()`, `clear()` or `loadMessages()`, in server mode. Its unfinished tool calls and sub-agents stay open - see [Stop or detach a turn](#stop-or-detach-a-turn). |
 | `feedback` | The user's rating, as `{rating, comment?}`. History usually restores the rating alone. |

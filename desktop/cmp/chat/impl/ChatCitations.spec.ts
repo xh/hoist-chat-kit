@@ -48,6 +48,20 @@ describe('citation numbering', () => {
         ]);
     });
 
+    it('decides for each joined reply whether it cites its sources', () => {
+        const S3: ChatSourcePart = {type: 'source', id: 's3', url: 'https://c.example'},
+            // A stopped reply that cites one of its two sources, joined to one that cites none.
+            parts = [S1, text('t2', []), text('t1', [{id: 'c1', sourceId: 's2'}]), S2, S3],
+            origins = new Map(['t1', 's2', 's3'].map(id => [id, 'a1'])),
+            ids = (it: Map<string, string>) =>
+                collectReferences(parts, false, it)
+                    .map(ref => ref.source.id)
+                    .sort();
+
+        expect(ids(origins)).toEqual(['s1', 's2']);
+        expect(ids(new Map())).toEqual(['s2']);
+    });
+
     it('keeps each number once assigned, as text and sources stream in', () => {
         const citations: ChatCitation[] = [
                 {id: 'c1', url: 'https://other.example', title: 'Other'},

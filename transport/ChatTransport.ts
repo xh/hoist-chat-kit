@@ -112,7 +112,8 @@ export interface ChatRunRequest {
     /**
      * What the server has not seen yet: the user message on the first step of a turn, or the
      * assistant message on a `continue` step, whose last step holds the results of the tool calls
-     * the client answered.
+     * the client answered. The first step also holds, before that user message, any that the user
+     * followed up on before its own request went out - see `ChatModelConfig.sendWhileBusy`.
      */
     newMessages: ChatMessage[];
 
@@ -123,11 +124,12 @@ export interface ChatRunRequest {
      * The run that the turn's user message stopped, or null for an ordinary turn - see
      * `ChatModelConfig.sendWhileBusy`. It is the stopped reply's last run: the id the server
      * reported on `RUN_STARTED`, or else the `runId` of its request. A backend can then end that
-     * run and carry on from its work.
+     * run and carry on from its work. If the stopped reply's request never went out, it is the run
+     * that reply was itself to carry on from, or null if there is none.
      *
-     * Every request of the turn holds it, including a later step, retry, regenerate or edit. Read
-     * it with `trigger` and `stepIndex` to act on it once. The chat also calls `cancelAsync()` for
-     * the run, and the two can arrive in either order. Optional.
+     * Every request of the turn holds it, including a later step, retry, regenerate or edit. A
+     * retry can be the first that the server sees. The chat also calls `cancelAsync()` for the
+     * run, and the two can arrive in either order. Optional.
      */
     stoppedRunId?: string;
 

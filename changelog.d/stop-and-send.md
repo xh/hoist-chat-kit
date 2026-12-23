@@ -12,5 +12,5 @@
 * A message that never reached the server now goes back to the composer if the chat has both
   `allowRetry` and `allowEdit` off. Such a chat gave the user no way to send it again.
 * A run that ends with AG-UI's `cancelled` outcome now shows as stopped, not complete, both live and
-  replayed.
+  replayed. Its `metadata.finishReason` is `cancelled`, not `other`.
 * Unfinished calls and sub-agents in a restored `aborted` reply now show as cancelled, not failed.

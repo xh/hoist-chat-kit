@@ -446,7 +446,7 @@ codec works unchanged. A server-mode codec also sends these fields:
 
 | Field | Value |
 |-------|-------|
-| `newMessages` | What the server has not seen: the user message on the first step of a turn, or the reply on a `continue` step, whose last step holds the client's tool results. |
+| `newMessages` | What the server has not seen: the user message on the first step of a turn, after any [stopped before it went out](#carry-on-from-a-stopped-run), or the reply on a `continue` step, whose last step holds the client's tool results. |
 | `turnId` | Id of the user message the turn answers. The same for every step of the turn, and for a retry, regenerate or edit of it. |
 | `trigger` | `submit`, `retry`, `regenerate`, `edit`, or `continue` for a later step of a turn. |
 | `stepIndex` | Zero-based index of the step within its turn. |
@@ -564,11 +564,15 @@ new AgUiCodec({
 
 - **The id** is the one that the server reported on `RUN_STARTED`. If the stop came before that
   event, it is the `runId` of the stopped request.
+- **A stopped message that never went out** has no run. The user can send again while the chat still
+  prepares the first request. The new request then has both messages in `newMessages`. Its
+  `stoppedRunId` is the run before the unsent one, or null if there is none.
 - **The cancel** still goes out for the stopped run, as after Stop. The cancel and the new request
   can arrive in either order. So end only the run that a cancel names, and accept a cancel for a
   run that has already ended.
 - **Every request of the turn** has the id, including later steps and a retry, regenerate or edit.
-  To act on it once, check that `trigger` is `submit` and `stepIndex` is 0.
+  To act on it once, record that the `turnId` has carried on from that run. Do not rely on a
+  `trigger` of `submit`, because a retry can be the first request that the server sees.
 - **The history** should record that the message stopped a reply, so that a reload can show it. See
   [Restore a stopped reply and its follow-up](../threads/README.md#restore-a-stopped-reply-and-its-follow-up).
 
