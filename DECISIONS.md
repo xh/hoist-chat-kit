@@ -3724,10 +3724,24 @@ start of the follow-up's reply. The kit fixes what carries over: finished steps,
 between them. `getCarriedReplies()` works it out from the stored messages on each render, for a live
 and a restored conversation alike. The stored messages never change. It is off by default.
 
-**Why.** A server that carries on from the stopped run uses its steps in the follow-up's answer. A
-separate stopped reply then reads as an abandoned answer. A server that starts fresh makes no such
-link, so the separate reply is right there. Moving the parts between messages would put them under
-the wrong question in the history that the model receives, and a reload would have to repeat the move.
+**Why.** An app asked for this. Its server ends the running turn, then starts a new one from the last
+checkpoint. Finished steps carry over, and the new answer builds on them. A separate stopped reply
+then misleads the user. It reads as an abandoned answer, with results cut off from the answer that
+uses them. A server that starts fresh makes no such link, so the separate reply is right there.
+Moving the parts between messages would put them under the wrong question in the history that the
+model receives, and a reload would have to repeat the move.
+
+**Limits.** These keep the kit's rule that one turn makes one reply:
+
+- The model, the history, the transport and the thread layer know nothing of the merge. Only the
+  message list and what it renders do.
+- Copy, feedback, Regenerate and the app's own actions concern the follow-up's reply alone.
+- Only a reply that a marked follow-up stopped can merge. A plain Stop or a failure never does.
+
+**Cost.** The view of one reply can hold parts of several messages. Part ids, steps, citations and
+the screen reader summary must allow for that, and so must a new feature that reads a reply's parts
+in the view. Text that the user saw after the last finished step leaves the view. We accept both,
+because without the merge each such app must rewrite its transcript, live and on reload.
 
 **Alternatives.**
 
@@ -3735,6 +3749,9 @@ the wrong question in the history that the model receives, and a reload would ha
 - Merge after a plain Stop too. The user chose to end that turn, and the next message can come much
   later.
 - An app callback that picks the parts. Each app would then differ on what a stop leaves behind.
+- Leave it to the app. The app that asked had done so, and its live and reloaded views differed.
+- Keep two replies, and restyle the stopped one as earlier work. This needs less code, but the steps
+  still sit apart from the answer that uses them, above the user's second question.
 
 ## D159. An unsent message goes back to the composer when nothing can resend it
 

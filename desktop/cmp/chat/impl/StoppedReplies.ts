@@ -24,6 +24,8 @@ import {isReplyNotSent, isStoppedBySend} from '../../../../core/impl/messageUtil
  * reply that shows them.
  *
  * A reply stays on its own while the follow-up has no reply, or was never sent.
+ *
+ * This changes the view only, by design - see D158 in DECISIONS.md for why the kit merges at all.
  * @internal
  */
 export function getCarriedReplies(messages: ChatMessage[]): Map<string, ChatMessage[]> {
