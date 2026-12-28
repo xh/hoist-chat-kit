@@ -119,7 +119,7 @@ import {
 } from '../impl/SchemaUtils';
 
 /**
- * How the model delivers generative UI - see the genui README:
+ * How the model delivers generative UI - see Delivery modes in the genui README:
  *
  *  - `tools` - a tool call per component, `show_<name>`.
  *  - `document` - a call to the document tool, `show_ui`, with a nested {@link ChatUiDocument}.
@@ -214,10 +214,17 @@ export interface ChatUiCatalogConfig {
      */
     migrations?: Record<string, (doc: ChatUiDocument) => ChatUiDocument>;
 
-    /** Render an element that cannot render. Default a caption, with a "View input" disclosure. */
+    /**
+     * Render an element that cannot render. Default {@link chatUiFallback}, a caption with a "View
+     * input" disclosure. A custom fallback can call it for the cases it does not handle. The spec's
+     * `compact` is true for a component that sets `compactFallback`.
+     */
     fallback?: (spec: ChatUiFallbackSpec) => ReactNode;
 
-    /** Render an element still streaming in. Default a line such as "Building chart…". */
+    /**
+     * Render an element still streaming in. Default {@link chatUiPlaceholder}, a line such as
+     * "Building chart…".
+     */
     placeholder?: (spec: ChatUiPlaceholderSpec) => ReactNode;
 }
 
@@ -229,7 +236,10 @@ export interface ChatUiCatalogConfig {
 export interface ChatUiAnswerRenderer {
     /** The catalog's document tool, given the catalog's own, which it may wrap or replace. */
     documentTool(catalog: ChatUiCatalog, defaultTool: ChatToolSpec): ChatToolSpec;
-    /** Render a document the catalog has migrated, repaired and checked for structure. */
+    /**
+     * Render a document the catalog has migrated, repaired and checked for structure. A document
+     * that fails the structure check shows the catalog's fallback, and never reaches the renderer.
+     */
     renderDocument(
         catalog: ChatUiCatalog,
         doc: ChatUiDocument,
@@ -238,9 +248,10 @@ export interface ChatUiAnswerRenderer {
     /**
      * Items for the quiet caption row under each answer, such as a minimal button that acts on it.
      * The catalog sets them as `captionItems` on every tool it makes, unless the document tool has
-     * its own. A message list draws them under each component or document of a reply's text too,
-     * once it renders complete, in a row that shows on hover or focus, and draws no row for no
-     * items. Called as the answer renders, so the items follow the observables they read.
+     * its own. They show before the call's View input, once the call has its output. A message list
+     * draws them under each component or document of a reply's text too, once it renders complete,
+     * in a row that shows on hover or focus, and draws no row for no items. Called as the answer
+     * renders, so the items follow the observables they read.
      */
     captionItems?(
         catalog: ChatUiCatalog,
@@ -288,7 +299,7 @@ export interface ChatUiDocumentOf {
  * function. The model picks a component and writes its props, and the chat renders it as the props
  * stream in.
  *
- * Every answer is a {@link ChatUiDocument}, delivered in one of four ways - see the genui README.
+ * Every answer is a {@link ChatUiDocument}. A {@link ChatUiDeliveryMode} says how it arrives.
  * Pass the catalog to the {@link ChatModel}, which adds its tools, and its `instructions` to the
  * model with the system prompt:
  *
@@ -309,11 +320,11 @@ export interface ChatUiDocumentOf {
  * the call with an error result that lists each problem, so the model can correct itself. Nothing
  * the model writes runs as code: it can only name a catalog component and pass it valid props.
  *
- * Each render costs a model call. A catalog tool is a client tool, so a step that shows a
- * component ends there, and the chat sends the result back in a new step for the model to
- * continue. That adds latency, takes one of the chat's `maxSteps`, and resends the props - up to
- * the component's limits - with the history on every later step. Keep row and point limits low,
- * and raise `maxSteps` for a chat that shows several components per reply.
+ * A step that shows components through tool calls costs a model call. A catalog tool is a client
+ * tool, so the step ends with its calls, and the chat sends their results back in a new step for
+ * the model to continue. That adds latency, takes one of the chat's `maxSteps`, and resends the
+ * props - up to the component's limits - with the history on every later step. Keep row and point
+ * limits low, and raise `maxSteps` for a chat that shows components in several steps of a reply.
  */
 export class ChatUiCatalog {
     //-----------------------
@@ -364,10 +375,14 @@ export class ChatUiCatalog {
     readonly textFormats: ChatUiTextFormat[];
 
     /**
-     * A stable hash of the catalog's content - the names, descriptions, schemas, examples and
-     * limits of its components, and which of them it sends to the model, its instructions, and its
-     * text formats unless they are the default. A server that loads an export of the catalog compares it with the version the
-     * browser sends, to detect drift.
+     * A stable hash of the catalog's content. A server that loads an export of the catalog compares
+     * it with the version the browser sends, to detect drift.
+     *
+     * It covers what each component spec declares as data: its names, `description`, `props`,
+     * `example`, `slots`, `dataProps`, `rowProps`, `stateProps` and `standalone`, and `sendToModel`
+     * if false. It also covers the `modes`, `instructions`, `tagPrefix`, `documentToolName` and
+     * `limits`, the name and `version` of each text format unless they are the default, and a
+     * document tool that an answer renderer changes. The functions of a spec do not count.
      */
     readonly version: string;
 
@@ -494,10 +509,9 @@ export class ChatUiCatalog {
     //------------------------
     /**
      * Check props for a component against its `props` schema and the inline row cap and, if they
-     * pass, its `validate` function. The schema check covers a subset of JSON Schema, listed in
-     * the genui README. The constructor refuses a schema that uses a keyword outside it which
-     * affects validity. A complete format prop, typed with `chatUiFormatSchema()`, is checked
-     * with Hoist's `Formats.validate()` in place of its schema.
+     * pass, its `validate` function. The schema check covers the subset of JSON Schema that
+     * {@link ChatUiComponentSpec.props} lists. A complete format prop, typed with
+     * `chatUiFormatSchema()`, is checked with Hoist's `Formats.validate()` in place of its schema.
      *
      * The row cap is for rows the model writes out: a prop's own `rowProps` cap, but never more
      * than `limits.maxInlineRows`. Set `queryRows` for props whose rows may come from a data query
@@ -506,8 +520,11 @@ export class ChatUiCatalog {
      * @param name - name of the component.
      * @param props - the props to check.
      * @param opts - set `isPartial` for props that are still streaming. Checks that complete props
-     *      could still pass are skipped - required properties, minimum sizes, string patterns - as
-     *      is `validate`. Set `queryRows` as above.
+     *      could still pass are then skipped: `required`, `minItems`, `minLength`, `pattern` and
+     *      the spec's `validate`. A string or number passes `enum` and `const` if it starts an
+     *      allowed value. A number skips the limit that more digits could still reach: `minimum`
+     *      if positive, and `maximum` if negative. A value may match several `oneOf` branches.
+     *      Set `queryRows` as above.
      * @returns a message for each problem, prefixed with the path of the prop at fault - for
      *      example `rows[3].value: expected number, got string`. Empty if the props are valid.
      */

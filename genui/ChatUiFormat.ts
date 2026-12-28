@@ -59,9 +59,10 @@ export type ChatUiFormatOutput = 'node' | 'html' | 'text';
  *
  * The schema is what the model reads. It lists the format names of the type, built in and
  * registered with `Formats.register()`, and only a few options of each: `precision`,
- * `unscaledPrecision`, `prefix`, `label`, `withCommas`, `withPlusSign`, `ledger` and `colorSpec`
- * for a number, and `fmt` for a date. The names are those registered when this runs, so register presets before you create the
- * catalog and its component specs. A new name changes the catalog's `version`.
+ * `unscaledPrecision` (for `quantity` only), `prefix`, `label`, `withCommas`, `withPlusSign`,
+ * `ledger` and `colorSpec` (a boolean) for a number, and `fmt` for a date. The names are those
+ * registered when this runs, so register presets before you create the catalog and its component
+ * specs. A new name changes the catalog's `version`.
  *
  * The catalog checks a complete reference with Hoist's own `Formats.validate()`, so any valid
  * Hoist reference of the type passes, including one with options the schema does not list.
