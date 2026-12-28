@@ -32,9 +32,10 @@ its tools.
 | Add a chat to an app | [README](../README.md#quick-start-add-a-chat-to-an-app) |
 | Understand how the kit fits together | [Architecture](./architecture.md) |
 | Configure a `ChatModel` and its composer | [`/core/`](../core/README.md) |
-| Let the model act on the app with client tools | [`/core/`](../core/README.md#configuration-pattern) |
+| Let the model act on the app with client tools | [`/core/`](../core/README.md#let-the-model-act-on-the-app-with-client-tools) |
 | Ask the user to approve a tool call, with a question of your own | [`/core/`](../core/README.md#ask-for-approval-before-a-tool-runs) |
 | Answer a server agent's questions and approvals (AG-UI interrupts) | [`/core/`](../core/README.md#answer-an-agents-questions) |
+| Choose how tool calls display: cards, inline, a timeline or hidden | [`/core/`](../core/README.md#choose-how-tool-calls-display) |
 | Let the user answer a tool call | [`/core/`](../core/README.md#let-the-user-answer-a-tool-call) |
 | Show an agent's plan or to-do list | [`/desktop/cmp/chat/`](../desktop/cmp/chat/README.md#show-an-agents-plan) |
 | Save and restore a conversation | [`/core/`](../core/README.md#persist-and-restore-a-conversation) |
@@ -54,7 +55,8 @@ its tools.
 | Hide Edit, Regenerate and Try Again for a backend that cannot rewrite or re-run its history | [`/core/`](../core/README.md#hide-edit-regenerate-and-try-again) |
 | Connect to an OpenAI-compatible model gateway | [`/transport/`](../transport/README.md#bring-your-own-llm) |
 | List a user's stored threads, and switch between them | [`/threads/`](../threads/README.md) |
-| Implement a thread store for your backend | [`/threads/`](../threads/README.md#configuration-pattern) |
+| Implement a thread store for your backend | [`/threads/`](../threads/README.md#implement-a-thread-store) |
+| Title new threads with a model or a function of your own | [`/threads/`](../threads/README.md#title-new-threads) |
 | Rebuild a thread's history from the AG-UI events your backend stored | [`/threads/`](../threads/README.md#load-history-from-stored-events) |
 | Run turns in the background while the user reads another thread | [`/threads/`](../threads/README.md#let-turns-run-in-the-background) |
 | Link to a thread with a route parameter, and show a missing one as not found | [`/threads/`](../threads/README.md#link-to-a-thread) |
@@ -63,7 +65,7 @@ its tools.
 | Show a user's threads in a sidebar, with rename and delete | [`/desktop/cmp/threads/`](../desktop/cmp/threads/README.md) |
 | Keep the thread list or the workspace over a chat that runs on another library | [`/threads/`](../threads/README.md#use-a-conversation-of-the-apps-own) |
 | Put a full-page chat on screen, with a thread sidebar and a side panel | [`/desktop/cmp/workspace/`](../desktop/cmp/workspace/README.md) |
-| Fill the workspace's side panel, header or notice line | [`/desktop/cmp/workspace/`](../desktop/cmp/workspace/README.md#common-usage-patterns) |
+| Fill the workspace's side panel, header or notice line | [`/desktop/cmp/workspace/`](../desktop/cmp/workspace/README.md#usage) |
 | Open cited documents beside the chat, in the app's own viewer | [`/desktop/cmp/workspace/`](../desktop/cmp/workspace/README.md#open-cited-documents-in-the-side-panel) |
 | Collect thumbs and comments on a reply without a `ChatModel` | [`/desktop/cmp/chat/`](../desktop/cmp/chat/README.md#collect-feedback-without-a-chatmodel) |
 | Show the skills an agent loads in the activity timeline, beside its tool calls | [`/core/`](../core/README.md#show-an-agents-activities) |
@@ -77,11 +79,12 @@ its tools.
 | See which parts of the AG-UI spec the kit supports | [Protocols](./protocols.md#support-by-spec-area) |
 | Build a demo or a unit test with no backend | [`/transport/`](../transport/README.md#script-a-demo-or-a-test) |
 | Run a transport and fold its events into your own state, without `ChatModel` | [`/transport/`](../transport/README.md#use-a-transport-without-chatmodel) |
-| Write a custom transport or codec | [`/transport/`](../transport/README.md#extension-points) |
+| Write a custom transport or codec | [`/transport/`](../transport/README.md#write-a-custom-transport) |
 | Look up a `ChatEvent` or an `xh.chat.*` event | [`/transport/`](../transport/README.md#chatevent) |
-| Render a catalog's documents your own way | [`/genui/`](../genui/README.md#chatuianswerrenderer) |
+| Render a catalog's documents your own way | [`/genui/`](../genui/README.md#answer-with-a-custom-renderer) |
 | Let the model show Hoist components inline in its reply | [`/genui/`](../genui/README.md) |
 | Write a catalog component of your own | [`/genui/`](../genui/README.md#write-a-component-spec) |
+| Write the props schema of a catalog component | [`/genui/`](../genui/README.md#write-a-props-schema) |
 | Adapt A2UI, OpenUI or another protocol's UI payload | [`/genui/`](../genui/README.md#adapt-a-protocols-ui-payload) |
 | Show grids and charts over a result set by reference | [`/genui/`](../genui/README.md#show-data-by-reference) |
 | Format numbers and dates in a component, or offer the app's format presets | [`/genui/`](../genui/README.md#format-numbers-and-dates) |
@@ -94,16 +97,21 @@ its tools.
 | Give a generative UI document state | [`/genui/`](../genui/README.md#give-a-document-state) |
 | Lay out components in a nested answer | [`/desktop/cmp/genui/`](../desktop/cmp/genui/README.md#lay-out-a-nested-answer) |
 | Export a catalog for a server that runs the tool loop | [`/genui/`](../genui/README.md#export-the-catalog-for-a-server) |
-| Render app content in the chat as a data part | [`/desktop/cmp/chat/`](../desktop/cmp/chat/README.md#render-a-tool-call-as-ui) |
+| Render app content in the chat as a data part | [`/desktop/cmp/chat/`](../desktop/cmp/chat/README.md#render-data-parts) |
 | Learn how AG-UI, A2UI, OpenUI or MCP Apps relate to the kit | [Protocols](./protocols.md) |
-| Put a chat panel on screen, with a clear button | [`/desktop/cmp/chat/`](../desktop/cmp/chat/README.md) |
-| Customize the composer, the message list or the empty state | [`/desktop/cmp/chat/`](../desktop/cmp/chat/README.md) |
+| Put a chat panel on screen, with a clear button | [`/desktop/cmp/chat/`](../desktop/cmp/chat/README.md#put-a-chat-on-screen) |
+| Lay out the message list and the composer yourself | [`/desktop/cmp/chat/`](../desktop/cmp/chat/README.md#build-a-custom-layout) |
+| Customize the composer | [`/desktop/cmp/chat/`](../desktop/cmp/chat/README.md#customize-the-composer) |
+| Let the user attach files | [`/desktop/cmp/chat/`](../desktop/cmp/chat/README.md#let-the-user-attach-files) |
+| Replace the empty state, or add suggestions | [`/desktop/cmp/chat/`](../desktop/cmp/chat/README.md#replace-the-empty-state) |
+| Change the keyboard shortcuts | [`/desktop/cmp/chat/`](../desktop/cmp/chat/README.md#change-the-keyboard-shortcuts) |
 | Theme the chat with CSS variables | [`/desktop/cmp/chat/`](../desktop/cmp/chat/README.md#theming) |
 | Add feedback buttons or other message actions | [`/desktop/cmp/chat/`](../desktop/cmp/chat/README.md#add-message-actions-such-as-feedback) |
-| Render a tool call or a data part as UI | [`/desktop/cmp/chat/`](../desktop/cmp/chat/README.md#render-a-tool-call-as-ui) |
+| Render a tool call as UI | [`/desktop/cmp/chat/`](../desktop/cmp/chat/README.md#render-a-tool-call-as-ui) |
 | Show a stopped reply's work in the follow-up's reply | [`/desktop/cmp/chat/`](../desktop/cmp/chat/README.md#show-stopped-work-in-the-follow-ups-reply) |
 | Allow markdown images in replies | [`/desktop/cmp/chat/`](../desktop/cmp/chat/README.md#allow-images) |
 | Let the model show grids, charts, stat card strips and record cards | [`/desktop/cmp/genui/`](../desktop/cmp/genui/README.md) |
+| Choose which charts to offer the model | [`/desktop/cmp/genui/`](../desktop/cmp/genui/README.md#choose-a-chart) |
 | Let the model show tab containers, cards, callouts, badges and treemaps | [`/desktop/cmp/genui/`](../desktop/cmp/genui/README.md#group-tab-and-call-out-parts-of-an-answer) |
 | Let the model show labeled values | [`/desktop/cmp/genui/`](../desktop/cmp/genui/README.md#show-labeled-values) |
 | Let the model show progress bars | [`/desktop/cmp/genui/`](../desktop/cmp/genui/README.md#show-progress-bars) |
@@ -129,7 +137,7 @@ its tools.
 | [`/desktop/cmp/chat/`](../desktop/cmp/chat/README.md) | Desktop chat components: panel, message list, message view, composer, tool cards and more | ChatPanel, ChatMessageList, ChatMessageView, ChatComposer, ChatToolCall, ChatFeedbackControls, ChatClearButton, ChatReasoning, ChatSources, ChatSidePanel, ChatNoAnswer, ChatEmptyState, ChatSuggestions, ChatTranscript, read-only transcripts, render context, message actions, tool call groups, inline tool calls, detached replies, status region, citations, approvalPrompt, allowImages, theming |
 | [`/desktop/cmp/threads/`](../desktop/cmp/threads/README.md) | Desktop thread list: recency groups, search, inline rename, delete with confirm, and row states | ChatThreadList, ChatThreadsModel, recency groups, inline rename, delete confirm, running, awaiting, finishedAwayThreadIds, endedEarlyThreads, lastRunEnd, tree grid, keyboard |
 | [`/desktop/cmp/workspace/`](../desktop/cmp/workspace/README.md) | Desktop full-page chat: a thread sidebar and rail, the conversation, header and notice slots, and a side panel, laid out by its own width | ChatWorkspace, ChatWorkspaceModel, conversationView, sidebar, rail, side panel, header, notice, PanelModel, persistWith, ResizeObserver, breakpoints, compact density |
-| [`/desktop/cmp/genui/`](../desktop/cmp/genui/README.md) | Built-in generative UI components for a ChatUiCatalog: a result table in two tiers, a Hoist chart, a time series chart, a category chart, stat cards, a record card, a treemap, a stack, tab containers, cards, callouts, badges, icons and markdown for nested answers, labeled values, progress bars, and a form, a button and inputs over Hoist's own | chatUiGridSpec, chatUiChartSpec, chatUiStatCardStripSpec, chatUiRecordCardSpec, chatUiStackSpec, chatUiMarkdownSpec, chatUiTabContainerSpec, chatUiCardSpec, chatUiCalloutSpec, chatUiBadgeSpec, chatUiIconSpec, CHAT_UI_ICON_NAMES, chatUiSeparatorSpec, chatUiTreeMapSpec, chatUiPropertyTableSpec, PropertyTable, chatUiProgressBarSpec, ProgressBar, ChatUiGrid, ChatUiChart, StatCard, Sparkline, ChatUiRecordCard, ChatUiStack, ChatUiMarkdown, nested answers, ChatUiTableView, ChatUiChartView, ChatUiFrame, fmtChatUiValue, FormatRef, preview table, byReference, number and date formats, compact numbers, streaming, chatUiInputSpecs, chatUiFormSpec, chatUiButtonSpec, chatUiTextInputSpec, chatUiTextAreaSpec, chatUiNumberInputSpec, chatUiSelectSpec, chatUiDateInputSpec, chatUiCheckboxSpec, chatUiSwitchInputSpec, chatUiSegmentedControlSpec, chatUiRadioInputSpec, chatUiSliderSpec, ChatUiForm, ChatUiButton, forms, inputs, validation rules, FormField |
+| [`/desktop/cmp/genui/`](../desktop/cmp/genui/README.md) | Built-in generative UI components for a ChatUiCatalog: a result grid, charts, cards, labeled values and progress bars, containers that lay out nested answers, and forms over Hoist's own inputs | chatUiGridSpec, chatUiChartSpec, chatUiTimeSeriesChartSpec, chatUiCategoryChartSpec, chatUiXYChartSpec, chatUiStatCardStripSpec, chatUiRecordCardSpec, chatUiStackSpec, chatUiMarkdownSpec, chatUiTabContainerSpec, chatUiCardSpec, chatUiCalloutSpec, chatUiBadgeSpec, chatUiIconSpec, CHAT_UI_ICON_NAMES, chatUiSeparatorSpec, chatUiTreeMapSpec, chatUiPropertyTableSpec, PropertyTable, chatUiProgressBarSpec, ProgressBar, ChatUiGrid, ChatUiChart, StatCard, Sparkline, ChatUiRecordCard, ChatUiStack, ChatUiMarkdown, nested answers, ChatUiTableView, ChatUiChartView, ChatUiFrame, fmtChatUiValue, FormatRef, preview table, byReference, number and date formats, compact numbers, streaming, chatUiInputSpecs, chatUiFormSpec, chatUiButtonSpec, chatUiTextInputSpec, chatUiTextAreaSpec, chatUiNumberInputSpec, chatUiSelectSpec, chatUiDateInputSpec, chatUiCheckboxSpec, chatUiSwitchInputSpec, chatUiSegmentedControlSpec, chatUiRadioInputSpec, chatUiSliderSpec, ChatUiForm, ChatUiButton, forms, inputs, validation rules, FormField |
 | [`/cmp/markdown/`](../cmp/markdown/README.md) | Platform-neutral markdown renderer for streaming model output | ChatMarkdown, streaming, block memoization, markdown components, useChatMarkdownStreaming, image policy, links, trailingContent |
 
 ## Concepts
