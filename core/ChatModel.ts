@@ -112,15 +112,18 @@ export interface ChatModelConfig {
     /** Connection to the backend that runs the model or agent. */
     transport: ChatTransport;
 
-    /** Tools the model may call, and display config for tools the backend runs. */
+    /**
+     * Tools the model may call, and display config for tools the backend runs. Throws if two have
+     * the same name.
+     */
     tools?: ChatToolSpec[];
 
     /**
      * Returns how calls to a tool that `tools` does not list display, or null - for a backend
      * whose tools the app does not know ahead of time, such as tools from providers whose names
      * carry a prefix. Called once per name, and must be pure. Only the spec's display members
-     * count: `displayName`, `icon`, `summary`, `renderer`, `display`, `approvalPrompt` and
-     * `preview`. The chat never sends, runs or answers a call through it. For example,
+     * count: `displayName`, `icon`, `summary`, `renderer`, `display`, `approvalPrompt`, `preview`
+     * and `captionItems`. The chat never sends, runs or answers a call through it. For example,
      * `name => ({name, display: 'timeline'})` shows each unlisted tool in the timeline. Default
      * none: such calls show as a call with no spec does - a card, or a row under the sub-agent
      * that made it.
@@ -144,7 +147,8 @@ export interface ChatModelConfig {
     catalog?: ChatUiCatalog;
 
     /**
-     * Loads the rows of artifacts that are not yet in the browser - see {@link ChatModel.artifacts}.
+     * Loads the rows of artifacts that are not yet in the browser - see
+     * {@link ChatModel.artifacts}. It can also turn a reference the model wrote into an artifact.
      * Default none: components show only the rows sent inline.
      */
     dataSource?: ChatDataSource;
@@ -158,7 +162,8 @@ export interface ChatModelConfig {
 
     /**
      * Maximum steps - model calls - in one assistant turn. Each round of client tool calls takes
-     * one more. Default 10.
+     * one more. A turn that would go past it ends as `complete`, with a `metadata.finishReason` of
+     * `max-steps`. A step that carries the user's answers to interrupts always goes. Default 10.
      */
     maxSteps?: number;
 
@@ -182,8 +187,9 @@ export interface ChatModelConfig {
      *  - `client` - the browser holds the history, and each request carries all of it. Suits a
      *    helper agent whose backend keeps no state.
      *  - `server` - a backend agent service holds the history and the threads. Each request
-     *    carries only what the server has not seen, with the turn's ids, and the server's thread
-     *    and message ids are recorded as they arrive. A stop asks the transport to cancel the run,
+     *    names its turn, and lists what the server has not seen in `newMessages`, apart from the
+     *    whole history in `messages`. The codec picks which to send. The server's thread and
+     *    message ids are recorded as they arrive. A stop asks the transport to cancel the run,
      *    while a clear, a load or a detach leaves it running on the server.
      */
     historyMode?: ChatHistoryMode;
@@ -211,7 +217,7 @@ export interface ChatModelConfig {
      * ```
      *
      * Return a new value, and never change the one given. Return the state given, or nothing,
-     * to leave it as it is. Must be fast. A function that throws fails the turn, with Retry.
+     * to leave it as it is. Must be fast. A function that throws fails the turn.
      * Default none: each request carries the state as the chat holds it.
      */
     prepareAgentState?: (state: any, request: ChatRunRequest) => any;
@@ -235,8 +241,10 @@ export interface ChatModelConfig {
 
     /**
      * True, or options, to record each finished turn with Hoist activity tracking. Each turn
-     * tracks once, in category `Chat`, with its timing, step and tool call counts, finish reason,
-     * error code and ids - never message text. Feedback is tracked too. Default false.
+     * tracks once, in category `Chat`, as `Turn complete`, `Turn failed` or `Turn stopped`. Its
+     * data holds the turn's timing, step and tool call counts, finish reason, error code and ids,
+     * and the count of parts from attempts that a retry replaced - never message text. A saved
+     * rating tracks as `Feedback submitted`, without its comment. Default false.
      */
     track?: boolean | ChatTrackOptions;
 
@@ -318,13 +326,15 @@ export interface ChatModelConfig {
      * only after this returns. Read the chat's state before the first `await` of an async save.
      * Start a follow-up turn only after an `await`. A turn started before it hides the idle chat
      * from reactions, so a thread layer does not save or mark the turn that ended.
+     *
+     * An error it throws is logged, and does not affect the chat.
      */
     onTurnComplete?: (message: ChatMessage) => void;
 
     /**
      * Called when a turn pauses for the user - for tool calls to approve or answer, or for a
      * server agent's interrupts - with the paused message. Save the conversation here, as well as
-     * in `onTurnComplete`, to keep a paused reply across a reload.
+     * in `onTurnComplete`, to keep a paused reply across a reload. An error it throws is logged.
      */
     onTurnPause?: (message: ChatMessage) => void;
 }
@@ -451,7 +461,10 @@ export interface ChatSendSpec {
     /** Files to attach, sent ahead of the text. */
     files?: ChatFilePart[];
 
-    /** App data to record on the user message. */
+    /**
+     * App data to record on the user message. A `context` key holds structured context for the
+     * model, such as the record a button acted on. The kit's codecs send it beside the text.
+     */
     metadata?: PlainObject;
 
     /**
@@ -513,7 +526,7 @@ export class ChatModel extends HoistModel implements ChatComposerHost, ChatTrans
      * `ChatArtifactRegistry`. Fed by each reply's `xh.chat.artifact` events and tool results, by
      * client tools that return artifacts with {@link chatToolResult}, and by the
      * `metadata.artifacts` of messages loaded as history. Cleared with the thread, by `clear` and
-     * `loadMessages`.
+     * `loadMessages`. A reload of the same thread keeps the references its messages resolved.
      */
     @managed readonly artifacts: ChatArtifactRegistry;
 
@@ -797,7 +810,8 @@ export class ChatModel extends HoistModel implements ChatComposerHost, ChatTrans
     /**
      * Names of the tools the user allowed for the rest of the conversation, from an approval card -
      * see {@link ChatToolSpec.canAllowForConversation}. Their calls run with no approval. Empties
-     * when the chat clears or loads another thread. (observable)
+     * when the chat clears or loads another thread. A reload of the same thread keeps them.
+     * (observable)
      */
     @observableRef accessor allowedTools: string[] = [];
 
@@ -1104,7 +1118,8 @@ export class ChatModel extends HoistModel implements ChatComposerHost, ChatTrans
      * Approve a tool call that is waiting for approval. The turn continues - running the tool -
      * once no other call is waiting. For a server call that an interrupt asks to run, it answers
      * the interrupt, in the shape its `responseSchema` asks for. The run resumes at once if that
-     * interrupt is the only one.
+     * interrupt is the only one. For a call that does not wait for approval, it logs a warning and
+     * does nothing.
      *
      * @param reason - the user's words with the approval, recorded on the call as
      *      `approvalReason`.
@@ -1157,7 +1172,8 @@ export class ChatModel extends HoistModel implements ChatComposerHost, ChatTrans
     /**
      * Deny a tool call that is waiting for approval. The model is told of the denial, with the
      * given reason, once no other call is waiting. For a server call that an interrupt asks to
-     * run, it answers the interrupt, as for {@link approveToolCallAsync}.
+     * run, it answers the interrupt, as for {@link approveToolCallAsync}. For a call that does not
+     * wait for approval, it logs a warning and does nothing.
      */
     async denyToolCallAsync(toolCallId: string, reason?: string): Promise<void> {
         if (this.isServerApproval(toolCallId)) {
@@ -1174,9 +1190,10 @@ export class ChatModel extends HoistModel implements ChatComposerHost, ChatTrans
     }
 
     /**
-     * Provide the result of a call to an interactive tool - one the user answers through its tool
-     * call card or a custom renderer, declared with {@link ChatToolSpec.interactive}. The turn
-     * continues once no other call is waiting.
+     * Provide the result of a call to an interactive tool - one the user answers through its
+     * renderer, declared with {@link ChatToolSpec.interactive}. The turn continues once no other
+     * call is waiting. For a call that does not wait for a result, it logs a warning and does
+     * nothing.
      */
     async addToolOutputAsync(toolCallId: string, output: any): Promise<void> {
         const turn = this.getPausedTurn(

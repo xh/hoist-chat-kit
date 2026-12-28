@@ -88,7 +88,7 @@ export interface ChatComposerStatusSpec {
 
     /**
      * Epoch millis at which the composer retries the failed turn, or null if it is not waiting -
-     * see `ChatComposerModel.retryWaitEndsAt`.
+     * see `ChatComposerModel.retryWait`.
      */
     retryWaitEndsAt?: number;
 

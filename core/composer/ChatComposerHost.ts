@@ -34,7 +34,8 @@ export interface ChatComposerHost {
 
     /**
      * Send a user message. The composer calls it only when it can send - see
-     * {@link ChatComposerModel.canSend} - and clears its draft as it does.
+     * {@link ChatComposerModel.canSend} - with its trimmed text and its files, and clears its draft
+     * as it does.
      */
     sendAsync(spec: ChatSendSpec): Promise<void>;
 }

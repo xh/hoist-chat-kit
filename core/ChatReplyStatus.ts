@@ -19,7 +19,7 @@ import {isToolCallFinal} from './message/ChatPart';
  *  - `paused` - the turn waits for the user to answer its tool calls.
  *  - `waitingToRetry` - the turn failed, and the server asked the client to wait before it
  *    retries. Lasts while the wait runs.
- *  - `detached` - the user left the reply running on the server.
+ *  - `detached` - the user left the reply running on the server, with `metadata.detached`.
  *  - `stalled` - no data from the server, heartbeats included, for `stallAfterMs`. A soft state:
  *    the reply keeps running, and the next byte clears it.
  *  - `interrupted` - the server ended the run without deciding to, with error code `interrupted`.
@@ -67,8 +67,8 @@ export interface ChatReplyStatusSpec {
  *
  * A reply in progress reads, in order: stalled once `stallAfterMs` passes with no data, then
  * running a tool while a call is not done, then recomposing while a text part is `revising`, then
- * streaming while answer text arrives, and else submitted. A reply that ended reads its status, and for a failure, its `metadata.errorCode` and
- * `metadata.retryAfterSeconds`.
+ * streaming while answer text arrives, and else submitted. A reply that ended reads its status,
+ * and for a failure, its `metadata.errorCode` and `metadata.retryAfterSeconds`.
  */
 export function getChatReplyStatus(spec: ChatReplyStatusSpec): ChatReplyStatus {
     const {message, lastActivityAt = null, now = Date.now()} = spec,

@@ -368,7 +368,8 @@ export class ChatComposerModel extends HoistModel {
 
     /**
      * Attach files to the draft, read into memory as base64. Files that break the `accept`,
-     * `maxFiles` or `maxFileSize` rules are left out, and `attachmentErrors` names them.
+     * `maxFiles` or `maxFileSize` rules are left out, and `attachmentErrors` names them. Throws
+     * while `enableAttachments` is false.
      */
     async addFilesAsync(files: File[]): Promise<void> {
         throwIf(!this.enableAttachments, 'Attachments are not enabled for this composer.');

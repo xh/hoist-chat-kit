@@ -18,13 +18,13 @@ import type {ChatToolCallPart} from './message/ChatPart';
  *    error result, as a call to an unknown tool does, so the turn never waits on it.
  */
 export interface ChatToolSpec {
-    /** Name the model calls the tool by. */
+    /** Name the model calls the tool by. Unique among the chat's tools. */
     name: string;
 
     /** What the tool does and when to use it - sent to the model. */
     description?: string;
 
-    /** JSON Schema for the tool's input object - sent to the model. */
+    /** JSON Schema for the tool's input object - sent to the model. Default takes no input. */
     parameters?: PlainObject;
 
     /**
@@ -51,13 +51,14 @@ export interface ChatToolSpec {
      * True to let the user allow this tool for the rest of the conversation, from its approval
      * card. Later calls of the tool then run with no approval, until the chat clears or loads
      * another thread, or the app calls {@link ChatModel.resetAllowedTools}. An allowed tool skips
-     * `needsApproval` entirely, a function included. Use it for frequent changes that are easy to
-     * undo. Default false: each call that needs approval asks.
+     * `needsApproval` entirely, a function included, so leave it off a tool that asks only for
+     * some inputs. Use it for frequent changes that are easy to undo. No effect on a server
+     * agent's approvals, which ask call by call. Default false: each call that needs approval asks.
      */
     canAllowForConversation?: boolean;
 
     /**
-     * The question that asks the user to approve a call, in place of the generic "Allow this tool
+     * The question that asks the user to approve a call, in place of the generic "Allow this action
      * to run?" - a string, or a function of the call's input, which may return rich content. Say
      * what the call will do in the user's terms, such as "Sell 2,000 NVDA at market?", and name any
      * work it discards.
@@ -106,7 +107,11 @@ export interface ChatToolSpec {
      */
     renderer?: (part: ChatToolCallPart, context: ChatPartRenderContext) => ReactNode;
 
-    /** How calls to this tool display - see {@link ChatToolDisplay}. Default `card`. */
+    /**
+     * How calls to this tool display - see {@link ChatToolDisplay}. Default `card`, or `timeline`
+     * for a call that a sub-agent makes. A call that started a sub-agent hides whatever its spec
+     * says, as the sub-agent's row stands for it, unless it fails or waits for the user.
+     */
     display?: ChatToolDisplay;
 
     /**
@@ -127,10 +132,10 @@ export interface ChatToolSpec {
  *    one "Used 3 tools" row. The default.
  *  - `inline` - the output of `renderer` alone, as part of the reply. A tool with no `renderer`
  *    shows the call's output itself once it has one, as markdown if it is text. The rendered
- *    output is the call's progress, so a status line shows only while the input streams, while
- *    the call waits for approval, and if it fails or is denied. A quiet toggle to view the input
- *    shows on hover. A denied call renders nothing, and so does a call waiting for approval,
- *    unless `preview` is true. For tools that show UI to the user, such as those of a
+ *    output is the call's progress, so a status line shows only while the input streams, or if
+ *    the call fails, is denied or is cancelled. A quiet toggle to view the input shows on hover.
+ *    A denied call renders no output. A call that waits for approval shows the approval panel, and
+ *    no output unless `preview` is true. For tools that show UI to the user, such as those of a
  *    `ChatUiCatalog`, and for a tool whose result is the answer.
  *  - `timeline` - a row in the reply's activity timeline: one compact block that sums up an
  *    agent's run in a single line, and opens to list every call, with the text between calls as

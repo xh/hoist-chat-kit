@@ -46,11 +46,38 @@ export interface ChatMessageSpec {
     error?: string;
 
     /**
-     * Open-ended data about the message. The kit records `elapsedMs`, `endedAt` (epoch millis),
-     * `finishReason`, `stopReason`, `usage`, `runStarted: true` once the backend reports the run
-     * began or for a reply rebuilt from its history, `supersededCount` for the parts of attempts
-     * that a retry replaced, and, for a failed turn, `errorCode`, `retryAfterSeconds` and
-     * `retrySafe` on assistant messages. Apps may add their own keys.
+     * Open-ended data about the message. Apps may add their own keys, and a backend adds keys to a
+     * reply through the `metadata` of its `RUN_FINISHED` event.
+     *
+     * The kit records these keys on an assistant message:
+     *
+     *  - `elapsedMs` - how long the turn ran, less any time it spent paused for the user. Set on a
+     *    paused message too.
+     *  - `endedAt` - epoch millis when the turn ended.
+     *  - `finishReason` - why the model stopped, as one of the kit's own values, and `stopReason`,
+     *    the provider's own.
+     *  - `usage` - a `ChatTokenUsage[]`, with an entry for each step that reported token counts.
+     *  - `model` - the model that served the call, if the codec reports it.
+     *  - `runStarted` - true once the backend reports that the run began, or for a reply rebuilt
+     *    from its history.
+     *  - `runId` - id of the latest run, from `RUN_STARTED`. A reply that a follow-up stopped
+     *    before that event has the `runId` of its request.
+     *  - `serverId` - the server's id for the message, from an `xh.chat.message` event or
+     *    `RUN_FINISHED`.
+     *  - `errorCode`, `retryAfterSeconds` and `retrySafe` - for a failed turn.
+     *  - `detached` - true for a reply left running on the server - see {@link ChatModel.detach}.
+     *  - `supersededCount` - count of the parts of attempts that a retry replaced.
+     *  - `interrupts` - the {@link ChatInterrupt} list of a run that ended to ask the user.
+     *  - `feedback` - the user's {@link ChatFeedback}.
+     *  - `artifacts` - the `ChatArtifact` list that the reply's tools produced, for generative UI.
+     *  - `catalogVersion` - version of the chat's catalog, on a reply that shows its UI.
+     *
+     * It records these on a user message:
+     *
+     *  - `runOptions` - the copy of {@link ChatModel.runOptions} it was sent with.
+     *  - `serverId` - the server's id for the message, if it reports one.
+     *  - `stopAndSend` - true if it stopped a reply in progress.
+     *  - `context` - structured context for the model - see {@link ChatSendSpec.metadata}.
      */
     metadata?: PlainObject;
 }

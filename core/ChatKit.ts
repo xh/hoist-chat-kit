@@ -78,7 +78,10 @@ export interface ChatKitDefaults {
      */
     compactMaxWidth: number;
 
-    /** Key combos for the chat's keyboard shortcuts - see {@link ChatShortcuts}. */
+    /**
+     * Key combos for the chat's keyboard shortcuts - see {@link ChatShortcuts}. Set them before the
+     * chat components render.
+     */
     shortcuts: ChatShortcuts;
 
     /**
