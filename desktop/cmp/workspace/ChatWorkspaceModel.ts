@@ -239,6 +239,7 @@ export class ChatWorkspaceModel extends HoistModel {
         this.sidebarMode === 'open' ? this.collapseSidebar() : this.expandSidebar();
     }
 
+    /** Open the side panel, for the app's own content. It shows only where there is room. */
     openSidePanel() {
         this.isSidePanelOpen = true;
     }
@@ -250,6 +251,7 @@ export class ChatWorkspaceModel extends HoistModel {
         if (this.sidePanel.request) this.sidePanel.close();
     }
 
+    /** Close the side panel if it is open, else open it for the app's own content. */
     toggleSidePanel() {
         this.isSidePanelOpen || this.sidePanel.request
             ? this.closeSidePanel()
