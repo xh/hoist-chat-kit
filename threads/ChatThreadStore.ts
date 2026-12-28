@@ -83,16 +83,19 @@ export interface ChatThreadQuery {
 
 /** The threads that {@link ChatThreadStore.listThreadsAsync} returns. */
 export interface ChatThreadPage {
+    /** The threads, most recently active first. */
     threads: ChatThreadSummary[];
 }
 
 /** Query for {@link ChatThreadStore.loadMessagesAsync}. */
 export interface ChatMessageQuery {
+    /** Id of the thread to load. */
     threadId: string;
 }
 
 /** A thread's messages, oldest first. */
 export interface ChatMessagePage {
+    /** The messages, oldest first. Empty for a thread with no messages yet. */
     messages: ChatMessageSpec[];
 
     /**
@@ -101,10 +104,10 @@ export interface ChatMessagePage {
      * state it held, and sends it with the next run.
      *
      * Leave it out, or null, for a backend that keeps its own state whatever a request sends.
-     * The chat then keeps the state the thread last had on this page, and starts from an empty
-     * object after a page reload, or after a run that the server finished without the chat. A
-     * backend that takes the request's state as its base needs this, or such a run starts it
-     * from nothing.
+     * The chat then keeps the state the thread last had on this page, if it saw the thread's last
+     * run end. After a page reload, or a run that the server finished without the chat, it starts
+     * from its configured `agentState` or an empty object. A backend that takes the request's
+     * state as its base needs this, or its agent loses the state.
      */
     agentState?: any;
 
