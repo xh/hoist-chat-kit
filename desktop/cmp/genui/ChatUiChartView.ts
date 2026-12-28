@@ -50,9 +50,9 @@ export interface ChatUiChartViewProps extends HoistProps {
 
 /**
  * The expanded tier of a chart card: a Hoist `Chart` of the whole artifact, with switchers for the
- * chart type and the axes. A switch updates the series in place, so a zoom survives a change of
- * type. The chat's side panel shows it for a chart request, and a dialog shows it where the chat
- * has no side panel.
+ * chart type and the axes. A switch between line, column and area updates the series in place, so
+ * a zoom survives it. A switch to or from a bar or a pie draws the chart again. The chat's side
+ * panel shows it for a chart request, and a dialog shows it where the chat has no side panel.
  */
 export const [ChatUiChartView, chatUiChartView] = hoistCmp.withFactory<ChatUiChartViewProps>({
     displayName: 'ChatUiChartView',

@@ -69,6 +69,7 @@ import './ChatUiChart.scss';
 export interface ChatUiXYSeries {
     /** The numeric column of the y values. */
     field: string;
+    /** Name in the legend and the tooltip. */
     name?: string;
     /** `scatter` (default), `bubble`, or `line` or `spline` to join the points in order of x. */
     type?: XYSeriesType;
@@ -78,6 +79,7 @@ export interface ChatUiXYSeries {
     sizeField?: string;
     /** The id of the value axis. Default the first. */
     axis?: string;
+    /** `positive`, `negative`, `neutral`, or a palette color, `series1` to `series10`. */
     color?: ChartColor;
     /**
      * How the values display in tooltips: a Hoist number format reference. Default the format of
@@ -121,6 +123,7 @@ export interface ChatUiXYAxis {
 
 /** A value axis of a {@link ChatUiXYChart}, as written by the model. */
 export interface ChatUiXYValueAxis {
+    /** Id of the axis, which a series and a value line name. */
     id: string;
     side?: 'left' | 'right';
     title?: string;
@@ -168,7 +171,10 @@ export interface ChatUiXYChartSpecProps {
     /** The column that names each point, at the head of its tooltip. */
     labelField?: string;
 
-    /** Horizontal reference lines. */
+    /**
+     * Horizontal reference lines. A line takes a value color, `positive`, `negative` or `neutral`.
+     * Default `neutral`.
+     */
     valueLines?: ValueLineSpec[];
 
     /** Vertical reference lines, at x values. */
@@ -180,7 +186,10 @@ export interface ChatUiXYChartSpecProps {
     /** Subtitle, shown in the chart under the title. */
     subtitle?: string;
 
-    /** The legend, as Hoist's. */
+    /**
+     * The legend, as Hoist's. One with a `position` shows, even for one series, unless it sets
+     * `enabled: false`. A legend in the app's `chartConfig` takes no such rule.
+     */
     legend?: ChartLegendSpec;
 
     /** The tooltip, as Hoist's. An XY chart's tooltip shows one point. */

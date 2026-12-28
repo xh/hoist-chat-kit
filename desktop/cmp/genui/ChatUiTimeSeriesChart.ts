@@ -79,8 +79,9 @@ import type {ChatUiChartConfig, ChatUiSpecOptions, ChatUiValueColors} from './Ty
 import './ChatUiChart.scss';
 
 /**
- * A visible window of a {@link ChatUiTimeSeriesChart}: a token such as `1y`, `ytd` or `all`, or
- * `{start, end}` as ISO dates or date-times.
+ * A visible window of a {@link ChatUiTimeSeriesChart}: a token, or `{start, end}` as ISO dates or
+ * date-times. The tokens are `1m`, `3m`, `6m`, `mtd`, `qtd`, `ytd`, `1y`, `2y`, `3y`, `5y`, `10y`
+ * and `all`.
  */
 export type ChatUiTimeSeriesRange = string | {start: string; end: string};
 
@@ -88,12 +89,16 @@ export type ChatUiTimeSeriesRange = string | {start: string; end: string};
 export interface ChatUiTimeSeriesShorthand {
     /** The numeric column to plot. */
     field: string;
+    /** Name in the legend and the tooltip. */
     name?: string;
     type?: TimeSeriesType;
     /** A column whose values each make a series of `field`. */
     splitBy?: string;
+    /** The id of the pane. */
     pane?: string;
+    /** The id of the value axis. */
     axis?: string;
+    /** `positive`, `negative`, `neutral`, or a palette color, `series1` to `series10`. */
     color?: ChartColor;
     /** `sign` to color values at or above zero positive, and those below negative, as for P&L. */
     colorBy?: 'sign';
@@ -122,7 +127,9 @@ export interface ChatUiTimeSeriesShorthand {
 
 /** A value axis of a {@link ChatUiTimeSeriesChart}, as written by the model. */
 export interface ChatUiTimeSeriesAxis {
+    /** Id of the axis, which a series and a value line name. */
     id: string;
+    /** The id of the pane that holds the axis. */
     pane?: string;
     side?: 'left' | 'right';
     title?: string;
@@ -167,13 +174,16 @@ export interface ChatUiTimeSeriesChartSpecProps {
     /** Value axes. Default one per pane. */
     axes?: ChatUiTimeSeriesAxis[];
 
-    /** Horizontal reference lines. */
+    /**
+     * Horizontal reference lines. A line takes a value color, `positive`, `negative` or `neutral`.
+     * Default `neutral`.
+     */
     valueLines?: ValueLineSpec[];
 
-    /** Shaded time ranges. */
+    /** Shaded time ranges, in the neutral color. */
     timeBands?: TimeBandSpec[];
 
-    /** Vertical lines at points in time. */
+    /** Vertical lines at points in time, in the neutral color. */
     timeMarkers?: TimeMarkerSpec[];
 
     /** Conditions a row must all meet. */
@@ -202,8 +212,9 @@ export interface ChatUiTimeSeriesChartSpecProps {
     showNavigator?: boolean;
 
     /**
-     * Range buttons, as range tokens. An empty list shows none. Default none on the card, and
-     * the buttons that fit the span of the data in the expanded chart.
+     * Range buttons, as the tokens of {@link ChatUiTimeSeriesRange}. An empty list shows none.
+     * Default none on the card, and the buttons that fit the span of the data in the expanded
+     * chart.
      */
     rangePresets?: string[];
 
@@ -216,7 +227,10 @@ export interface ChatUiTimeSeriesChartSpecProps {
     /** False for a true time scale, where gaps such as weekends show. Default true. */
     collapseGaps?: boolean;
 
-    /** The legend, as Hoist's. */
+    /**
+     * The legend, as Hoist's. One with a `position` shows, even for one series, unless it sets
+     * `enabled: false`. A legend in the app's `chartConfig` takes no such rule.
+     */
     legend?: ChartLegendSpec;
 
     /** The tooltip, as Hoist's. */
@@ -225,7 +239,10 @@ export interface ChatUiTimeSeriesChartSpecProps {
     /** The crosshair, as Hoist's. */
     crosshair?: TimeSeriesCrosshairSpec;
 
-    /** False to hide the rebase switch of the expanded chart. Default true. */
+    /**
+     * False to hide the rebase switch of the expanded chart. Default the spec's option of this
+     * name, else `ChatUiChart.defaults.showRebaseSwitch`.
+     */
     showRebaseSwitch?: boolean;
 }
 

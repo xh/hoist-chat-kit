@@ -33,9 +33,11 @@ export type ChatUiIntent = 'none' | 'primary' | 'success' | 'warning' | 'danger'
 export interface ChatUiGridDefaults {
     /**
      * Most rows a table by reference loads, for its card and its full grid. A larger result shows
-     * a preview, and a full grid that pages from a source that sorts. The load and the checks at
-     * `execute` read it live. The prompt and tool descriptions state it as it was when the
-     * catalog was built, so set it first. Default 50,000.
+     * a preview, and a full grid that pages from a source that sorts. Lower it for wide results.
+     *
+     * Set it before you build the specs and the catalog. A spec by reference takes it as the
+     * largest `top` its schema allows, and the catalog states it in its prompt and tool
+     * descriptions. The load and the checks at `execute` read it live. Default 50,000.
      */
     maxRows: number;
 
@@ -43,9 +45,10 @@ export interface ChatUiGridDefaults {
     previewRows: number;
 
     /**
-     * Most columns the inline preview shows: the first of the view's columns, which are all a
-     * card by reference loads. It shows fewer where they do not fit at 110 px each, and 3 at
-     * compact density. The first column always shows. Default 6.
+     * Most columns the inline preview shows: the first of the view's columns. A card by reference
+     * loads these, and the columns its view filters or sorts by in the browser. It shows fewer
+     * where they do not fit at 110 px each, and 3 at compact density. The first column always
+     * shows. Default 6.
      */
     previewColumns: number;
 
@@ -82,9 +85,10 @@ export interface ChatUiChartDefaults {
     /**
      * Most rows a chart by reference loads - the chart, and the time series, category and XY
      * charts, in the card and expanded. A larger result takes a top within the limit, where the
-     * chart has one, or shows why it cannot be charted. The load and the checks at `execute` read
-     * it live. The prompt and tool descriptions state it as it was when the catalog was built, so
-     * set it first. Default 5,000.
+     * chart has one, or shows why it cannot be charted.
+     *
+     * Set it before you build the specs and the catalog, as for `ChatUiGridDefaults.maxRows`. The
+     * load and the checks at `execute` read it live. Default 5,000.
      */
     maxRows: number;
 
@@ -105,8 +109,8 @@ export interface ChatUiChartDefaults {
      * or bars each column, by the value of its category column. A chart with more series, a
      * split, sign colors or another series type does not color its categories. The legacy chart
      * of `chatUiChartSpec()` takes none. A value not listed takes a palette color, or the series'
-     * color for a column. A spec's `valueColors` option overrides it. The model never writes
-     * colors. Read as each chart draws. Default null, for none.
+     * color for a column. A spec's `valueColors` option overrides it. The model never sees this
+     * map. Read as each chart draws. Default null, for none.
      */
     valueColors: ChatUiValueColors;
 
