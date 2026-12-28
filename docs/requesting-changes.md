@@ -6,10 +6,10 @@ sooner, and the answer fits the app better.
 
 ## Check What the Kit Already Does
 
-Many asks have an answer in the kit today. Before you write one, check these:
+Many asks have an answer in the kit. Before you write one, check these:
 
 - Search the kit's docs with the `hoist-search-docs` MCP tool or the `hoist-docs` CLI. Read the
-  Common Pitfalls section at the end of each package README.
+  Common Pitfalls section of each package README.
 - For a setting that should apply across the app, look for the component's static `defaults`,
   such as `ChatSources.defaults`, and for `ChatKit.defaults`. A default reaches a component that
   `chatPanel` renders inside itself, with no new prop.
@@ -29,7 +29,7 @@ section holds these parts:
 |---|---|
 | Type | Bug, feature request or docs gap |
 | Component or API | The kit class, component or config it concerns |
-| Current behavior | What the kit does today |
+| Current behavior | What the kit does without the change |
 | Need | What the app or its user must be able to do, in one or two sentences |
 | Why | The reason behind the need, in terms of the user or the product |
 | Requirements | Testable conditions that a fix must meet |
@@ -70,7 +70,7 @@ Each ask gets one of these answers:
 - **Landed** - the snapshot to install, an example, and what the app can now remove
 - **Landed in another shape** - the same, plus what differs from the ask and why
 - **Already supported** - a pointer to the API or the doc
-- **Declined** - the reason, and a way to reach the goal today
+- **Declined** - the reason, and a way to reach the goal without the change
 - **Questions** - what the maintainers need to know before they choose a shape
 - **Deferred** - what the ask waits on, such as a design pass
 
