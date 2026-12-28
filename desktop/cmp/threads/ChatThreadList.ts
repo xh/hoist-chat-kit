@@ -40,7 +40,8 @@ export interface ChatThreadListProps extends HoistProps<ChatThreadsModel>, BoxPr
 
     /**
      * False to hide the New Chat button, for an app that offers New Chat elsewhere. Default
-     * true. `ChatWorkspace` hides its rail and header New Chat buttons too.
+     * true. `ChatWorkspace` hides its rail and header New Chat buttons too, but keeps New Chat on
+     * its "Thread not found" message and its keyboard shortcut.
      */
     enableNewChat?: boolean;
 
@@ -52,7 +53,7 @@ export interface ChatThreadListProps extends HoistProps<ChatThreadsModel>, BoxPr
 
     /**
      * A link for a thread, such as its deep link. A row's title is then a link, so that a middle
-     * or modifier click opens the thread in a new tab. A plain click selects it, as without.
+     * or modifier click opens the thread in a new tab. A plain click selects it in place.
      */
     getThreadHref?: (thread: ChatThreadSummary) => string;
 
@@ -95,10 +96,10 @@ export interface ChatThreadListProps extends HoistProps<ChatThreadsModel>, BoxPr
     selectNextOnDelete?: boolean;
 
     /**
-     * True for one line per thread: its title, then a short time - the time of day for today and
-     * yesterday, the weekday within a week, else the date. Default false: two lines per thread,
-     * its title over the date and time of its last activity - or the time alone, under a Today or
-     * Yesterday heading.
+     * True for one line per thread: its title, then a short time - the time of day for today, and
+     * for yesterday under its heading, the weekday within a week, else the date. Default false:
+     * two lines per thread, its title over the date and time of its last activity - or the time
+     * alone, under a Today or Yesterday heading.
      */
     compact?: boolean;
 
@@ -125,14 +126,14 @@ export interface ChatThreadListProps extends HoistProps<ChatThreadsModel>, BoxPr
  *
  * A row shows its title over the date and time of its last activity - or, with `compact`, both on
  * one line. Hover or focus shows Rename and a More menu, whose items include Copy Thread ID and
- * Delete. In a compact row they take the time's place. Rename edits the title in place. Delete asks the
- * user to confirm first. A row also shows when its thread is working, waits for the user, has a
- * reply the user has not seen, or ended its last run early.
+ * Delete. In a compact row they take the time's place. Rename edits the title in place. Delete asks
+ * the user to confirm first. A row also shows when its thread is working, waits for the user, has
+ * a reply the user has not seen, or ended its last run early.
  *
  * Backed by a `ChatThreadsModel`: pass it as `model`, or put it in context. The list hides each
- * action the model's store cannot take. The list is a tree grid of
- * one level, as a row holds buttons: Up and Down move between rows, Enter opens one, F2 renames
- * it, and Delete or Backspace deletes it. Right and Left move between a row and its buttons.
+ * action the model's store cannot take. The list is a tree grid of one level, as a row holds
+ * buttons: Up and Down move between rows, Enter opens one, F2 renames it, and Delete or Backspace
+ * deletes it. Right and Left move between a row and its buttons.
  */
 export const [ChatThreadList, chatThreadList] = hoistCmp.withFactory<ChatThreadListProps>({
     displayName: 'ChatThreadList',
@@ -559,7 +560,6 @@ const STATUS_TIPS: Partial<Record<RowStatus, string>> = {
     failed: 'The last reply failed.'
 };
 
-/** A row's time: the time of day for today and yesterday, the weekday this week, else the date. */
 /**
  * The time of a thread's last activity, in Hoist's formats. A compact row has room only for the
  * time of day for today, and for yesterday under a Yesterday heading, the weekday within a week,
