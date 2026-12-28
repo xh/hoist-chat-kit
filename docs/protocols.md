@@ -1,10 +1,10 @@
 # Agent-to-UI Protocols
 
 How Hoist Chat Kit relates to the protocols and vocabularies that connect agents and models to a
-UI. Each section marks what the kit builds now, and what an app or a later release can add.
+UI. Each section says what the kit supports, and what an app can add.
 
-The status of each outside protocol is as of October 2026. These protocols are young and still
-change. Check each project's own docs for its current state.
+Some of these protocols are young and still change. Check each project's own docs for its status and
+its versions.
 
 ## Summary
 
@@ -12,10 +12,10 @@ change. Check each project's own docs for its current state.
 |----------|------------|-------|------------|
 | [AG-UI](#ag-ui) | Event stream between an agent backend and a frontend | Wire events | **Built.** The kit's own event vocabulary, on the official packages. |
 | [Anthropic Messages API](#anthropic-messages-api) | Claude's request format and SSE stream | Provider format | **Built.** `AnthropicCodec`. |
-| [OpenAI](#openai) | The Responses and Chat Completions streams | Provider format | **Chat Completions built.** `ChatCompletionsCodec`. A codec can add Responses. |
+| [OpenAI](#openai) | The Responses and Chat Completions streams | Provider format | **Chat Completions built.** `ChatCompletionsCodec`. The kit has no codec for Responses. |
 | [A2UI](#a2ui) | Declarative JSON UI, drawn from a client catalog | UI payload | **Streaming adapter seam built.** An app adapter maps it to catalog components, and renders it as it streams. |
 | [OpenUI (Thesys)](#openui-thesys) | Generative UI framework and streaming UI language | UI payload or reply text | **Built, experimental.** `openUiLangFormat()` reads OpenUI Lang from reply text, and `openUiLangAdapter()` from a data part. Both render it with catalog components, and run its state and queries where the app turns them on. |
-| [MCP Apps](#mcp-apps) | MCP tools that return sandboxed HTML views | UI payload | **Seam built.** Host not planned for now. |
+| [MCP Apps](#mcp-apps) | MCP tools that return sandboxed HTML views | UI payload | **Seam built.** The kit has no host for the views. |
 | [Vercel AI SDK](#vercel-ai-sdk-vocabulary) | `UIMessage` parts and tool states | Message model | **Built.** The kit's part and state names. |
 
 The kit owns its message model, and each protocol is an adapter into it. Components render only
@@ -27,8 +27,7 @@ The kit owns its message model, and each protocol is an adapter into it. Compone
 **Status in the kit: built.** AG-UI is the kit's wire vocabulary.
 
 AG-UI is an open, MIT-licensed protocol for the event stream between an agent backend and a
-frontend. It reached 1.0 in October 2026. Agent frameworks such as LangGraph, Mastra, Pydantic AI
-and Google ADK emit it.
+frontend. Agent frameworks such as LangGraph, Mastra, Pydantic AI and Google ADK emit it.
 
 Every kit transport yields `ChatEvent`s. These are the AG-UI 1.0 events, typed from the official
 `@ag-ui/core` package, with `type` widened to its string. `AgUiCodec` runs the official
@@ -46,7 +45,7 @@ model and reducer, and does not use the client's agent classes.
 
 ### Support by spec area
 
-| Spec area | Supported | Not yet |
+| Spec area | Supported | Not supported |
 |-----------|-----------|---------|
 | Run lifecycle | `RUN_STARTED`, `RUN_FINISHED` and `RUN_ERROR`. `RUN_FINISHED` sets the finish reason, usage and metadata. A new run after `RUN_ERROR` clears the error. The kit checks the sequence rules. | - |
 | Progress steps | `STEP_STARTED` and `STEP_FINISHED` pass the kit's checks: each name matches, and every step closes before `RUN_FINISHED`. | Showing a step to the user. |
@@ -63,19 +62,18 @@ model and reducer, and does not use the client's agent classes.
 | Requests | A `RunAgentInput` with `protocolVersion: '1.0'`, the whole history with the server's ids and metadata, tools, context, `state`, `forwardedProps` and `resume`, checked before it goes. | - |
 | Interrupts | The `interrupt` outcome on `RUN_FINISHED`, answered in the next run's `resume`: questions, forms of simple fields, and approvals of server tool calls. A sub-agent's `suspended` outcome. | A form beyond a flat object of simple fields. Approval with edited arguments. |
 
-The official AG-UI 1.0 conformance corpus runs in the kit's CI, from `test/conformance/` in the
-repo. Of the 61 fixtures that apply to a client other than the official ones, 55 pass. A
-committed list names each gap and its reason, and a gap that closes fails the run until it
-leaves the list.
+The official AG-UI 1.0 conformance corpus runs with the kit's unit tests, from `test/conformance/`
+in the repo. `agUiKnownGaps.ts` there names each fixture that the kit fails, with the reason. A gap
+that closes fails the run until it leaves the list.
 
-An AG-UI `RUN_FINISHED` with an `outcome` of `success` maps to the finish reason `stop`. Any
-other outcome maps to `other`. An `interrupt` outcome pauses the reply for the user, who answers
-in the next run's `resume` list. See
+A backend can name the finish reason in `RUN_FINISHED`, as `metadata.finishReason`. If it does not,
+the kit derives one from the event's `outcome`: `stop` for `success`, `cancelled` for `cancelled`,
+and `other` for the rest. A `cancelled` outcome ends the reply as a stop does. An `interrupt`
+outcome pauses the reply for the user, who answers in the next run's `resume` list. See
 [Answer an agent's questions](../core/README.md#answer-an-agents-questions).
 
-Content that AG-UI has no event for travels as `CUSTOM` events named `xh.chat.*`: sources,
-citations, data parts, files, provider data and tool errors. See
-[Kit events](../transport/README.md#kit-events-xhchat).
+Content that AG-UI has no event for travels as `CUSTOM` events named `xh.chat.*`, such as sources,
+citations, data parts and files. See [Kit events](../transport/README.md#kit-events-xhchat).
 
 AG-UI has no way to say that a model call was abandoned and retried. The kit reads
 `metadata.superseded: true` on `TEXT_MESSAGE_END` and `TOOL_CALL_END` as that mark, and drops
@@ -93,7 +91,7 @@ TypeScript, and not in each app's server.
 | Anthropic stream | Kit events |
 |------------------|------------|
 | `message_start` | `RUN_STARTED`. Records the model and usage. |
-| `content_block_start` with type `text` | `TEXT_MESSAGE_START`. Consecutive text blocks continue one text part. |
+| `content_block_start` with type `text` | `TEXT_MESSAGE_START`. Consecutive text blocks continue one text part. `TEXT_MESSAGE_END` follows when another type of block starts, or the message stops. |
 | `text_delta` | `TEXT_MESSAGE_CONTENT` |
 | `citations_delta` | `xh.chat.citation`, sent when the text block stops |
 | `thinking` or `redacted_thinking` block | `REASONING_START` and `REASONING_MESSAGE_START`. Redacted data goes to `providerData.anthropic`. |
@@ -102,19 +100,23 @@ TypeScript, and not in each app's server.
 | `tool_use` block, `input_json_delta` | `TOOL_CALL_START`, `TOOL_CALL_ARGS` |
 | `server_tool_use` block | The same, plus `xh.chat.providerExecuted` |
 | Server tool result block, such as web search | `TOOL_CALL_RESULT`, with `metadata.error` if the block reports an error. The block goes to `providerData.anthropic` for the next request. |
-| `content_block_stop` | `TEXT_MESSAGE_END`, `REASONING_END` or `TOOL_CALL_END` |
-| `message_delta`, `message_stop` | `RUN_FINISHED`, with the finish reason, `stopReason`, model and usage |
+| `content_block_stop` | `REASONING_MESSAGE_END` and `REASONING_END`, or `TOOL_CALL_END` |
+| `message_delta` | None. Records the stop reason and usage. |
+| `message_stop` | `RUN_FINISHED`, with the finish reason, `stopReason`, model and usage |
 | `error` | `RUN_ERROR`, with the Anthropic error type as its code |
 | `ping`, unknown events | Ignored |
 
-**Not yet supported:** a turn that continues after a `pause_turn` stop reason. See
+The API keeps no state, so each request carries the whole history. The codec therefore throws for
+a chat with `historyMode: 'server'`.
+
+**Not supported:** a turn that continues after a `pause_turn` stop reason. See
 [`/transport/`](../transport/README.md#relay-claude-through-a-hoist-server) for the request
 encoding, prompt caching and the other codec options.
 
 ## OpenAI
 
-**Status in the kit: Chat Completions built.** `ChatCompletionsCodec` in `/transport/`. No codec
-for the Responses API ships yet.
+**Status in the kit: Chat Completions built.** `ChatCompletionsCodec` in `/transport/`. The kit has
+no codec for the Responses API.
 
 `ChatCompletionsCodec` builds a chat completions request body from the chat history, and decodes
 the streamed `chat.completion.chunk` records into `ChatEvent`s. Most model gateways speak this
@@ -122,8 +124,7 @@ format, such as Azure OpenAI, LiteLLM, Portkey and internal model services. A se
 request to the gateway and relays the stream back, as for `AnthropicCodec`. See
 [Bring your own LLM](../transport/README.md#bring-your-own-llm).
 
-The API keeps no state, so each request carries the whole history. The codec therefore throws for
-a chat with `historyMode: 'server'`.
+This API keeps no state either, so the codec also throws for a chat with `historyMode: 'server'`.
 
 | Chat Completions stream | Kit events |
 |-------------------------|------------|
@@ -163,9 +164,7 @@ only text. Three protocols compete here: A2UI, OpenUI and MCP Apps.
 
 **Status in the kit: built.** A `ChatUiCatalog` lets the model show the app's own Hoist
 components. The kit reads OpenUI Lang into the catalog, and an adapter seam lets A2UI draw with
-it too. The model
-can deliver UI in four ways: component tools, display tools, a text format such as tags in
-markdown, and UI documents. See [Delivery modes](../genui/README.md#delivery-modes).
+it too. See [Delivery modes](../genui/README.md#delivery-modes) for the ways a model can deliver UI.
 
 ### The catalog: components as tools
 
@@ -192,7 +191,7 @@ new ChatModel({
 
 A catalog that the app controls keeps the model to known components and known props. It also
 puts Hoist's own grids and charts in the chat, which suit data-dense apps better than generic
-component kits do. The built-in grid, chart, stat card strip and record card are in
+component kits do. The built-in components are in
 [`/desktop/cmp/genui/`](../desktop/cmp/genui/README.md). See [`/genui/`](../genui/README.md) for
 the catalog, its safety model, and the cost of each render.
 
@@ -268,9 +267,7 @@ data that the tool returned, or a form that answers an interactive tool. See
 
 A2UI is a Google-led, Apache-licensed format. The agent sends declarative JSON that describes a
 UI surface, and the client renders it with native components from a catalog that the client
-trusts. It sends no code. As of October 2026, v0.9.1 is the production version, and v1.0 is a
-release candidate. The project calls itself an early-stage public preview, and an official React
-renderer is planned but not released.
+trusts. It sends no code.
 
 **In the kit:** an A2UI payload arrives as a data part. A `ChatUiAdapter` maps its components to
 catalog components, which then render it with Hoist components. The adapter is the seam. It gets
@@ -320,7 +317,7 @@ and the host fetches its HTML and shows it in a sandboxed iframe. The view and t
 over a JSON-RPC bridge on `postMessage`. A web host must load the view through a sandbox proxy on
 a separate origin, with a Content Security Policy built from the resource's metadata.
 
-**In the kit:** a tool call or a data part can carry an MCP App resource today. The kit ships no
+**In the kit:** a tool call or a data part can carry an MCP App resource. The kit ships no
 MCP Apps host. A correct host needs a separate sandbox origin and a message bridge, which need a
 security review and a hosting decision per app.
 
@@ -356,10 +353,11 @@ The AI SDK also has an `approval-responded` state. The kit moves an approved cal
 `input-available`, then `running`.
 
 The finish reasons follow the AI SDK set too: `stop`, `length`, `tool-calls`, `content-filter` and
-`other`. The kit adds `max-steps` for a turn that hits its step limit.
+`other`. The kit adds `max-steps` for a turn that hits its step limit, and `cancelled` for a run
+that the server cancelled.
 
-A codec for the AI SDK UI message stream is possible, but not built. It overlaps AG-UI, which
-covers the same events.
+The kit has no codec for the AI SDK UI message stream. It overlaps AG-UI, which covers the same
+events.
 
 ## Related
 
