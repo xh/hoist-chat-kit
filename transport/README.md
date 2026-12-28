@@ -4,12 +4,10 @@
 |---------|-------------|
 | [Overview](#overview) | How the chat gets events from a backend, and the key features |
 | [Architecture](#architecture) | Transports, codecs, `ChatEvent`, and how they fit together |
-| [Configuration Pattern](#configuration-pattern) | Choosing and configuring a transport and a codec |
-| [Common Usage Patterns](#common-usage-patterns) | Direct calls or a Hoist relay, Anthropic, bring your own LLM, AG-UI agents, server-owned conversations, scripted demos and tests, use without `ChatModel` |
-| [Server Contracts](#server-contracts) | What each transport expects from its backend |
-| [Hoist Server Example](#hoist-server-example) | A hoist-core controller that relays an Anthropic stream |
-| [Properties/API Reference](#propertiesapi-reference) | Config tables, the event vocabulary, and `xh.chat.*` events |
-| [Extension Points](#extension-points) | Writing a custom transport or codec |
+| [Usage](#usage) | Choosing a transport and a codec, direct calls or a Hoist relay, Claude, bring your own LLM, AG-UI agents, server-owned conversations, scripted demos and tests, use without `ChatModel`, custom transports and codecs |
+| [Server Contracts](#server-contracts) | What each transport expects from its backend, the event vocabulary, and the `xh.chat.*` events |
+| [Hoist Server Example](#hoist-server-example) | A hoist-core controller and service that relay an Anthropic stream |
+| [Extension Points](#extension-points) | Where an app can plug in its own code |
 | [Common Pitfalls](#common-pitfalls) | Mistakes that compile but misbehave |
 | [Related Packages](#related-packages) | Core models, protocols, and Hoist packages |
 
@@ -26,24 +24,23 @@ Key features:
 
 - **AG-UI events as the wire vocabulary** - every transport yields `ChatEvent`s, which are AG-UI
   1.0 events, typed from the official `@ag-ui/core`. `AgUiCodec` runs the official
-  `@ag-ui/client` checks on each stream. Any AG-UI agent server works with the kit, with no
-  adapter.
+  `@ag-ui/client` checks on each stream. An agent server that follows AG-UI needs no adapter.
 - **Direct calls or a Hoist relay** - call a backend from the browser with the user's OAuth
   token, or relay it through your Hoist server when it needs a secret key. The kit supports both
   equally. See [Choose where requests go](#choose-where-requests-go).
 - **Transports carry, codecs translate** - the framing (NDJSON or Server-Sent Events) and the
   format (AG-UI, Anthropic or OpenAI chat completions) vary on their own. Pick one of each.
 - **`HoistChatTransport`** - NDJSON from your own hoist-core server, through `XH.fetchNdjson`,
-  with Hoist's auth headers, correlation IDs, tracing, activity tracking and error handling.
+  with the app's default headers, correlation IDs, tracing, activity tracking and error handling.
 - **`SseChatTransport`** - Server-Sent Events (SSE) straight from an AG-UI agent server, or from
   an SSE proxy.
 - **`AnthropicCodec`** - lets a server relay Claude's stream line by line, with nothing to
   translate. The kit translates the stream in tested TypeScript.
-- **`ChatCompletionsCodec`** - the same for the OpenAI chat completions format, which most model
+- **`ChatCompletionsCodec`** - the same for the OpenAI chat completions format, which many model
   gateways speak. See [Bring your own LLM](#bring-your-own-llm).
 - **Live context** - each request carries the output of the chat's context providers, and each
   codec sends it to the model in its own format.
-- **`ScriptedChatTransport`** - canned events with realistic pacing, for demos and unit tests.
+- **`ScriptedChatTransport`** - scripted events with realistic pacing, for demos and unit tests.
 - **Real cancellation** - a stop closes the HTTP connection, so the server can stop generating
   tokens. A `cancelUrl` also posts a cancel, for a backend that keeps running after a disconnect.
 - **Both conversation shapes** - each request carries the whole history. For an agent service
@@ -51,42 +48,26 @@ Key features:
 
 ## Architecture
 
+| Type | Role |
+|------|------|
+| `ChatTransport` | Interface that `ChatModel` calls. Runs one step and yields its `ChatEvent`s. |
+| `HttpChatTransport` | Abstract base for a transport that posts a JSON body and reads a streamed response. |
+| `HoistChatTransport`, `SseChatTransport` | The HTTP transports, for NDJSON and for SSE. |
+| `ScriptedChatTransport` | Plays scripted events, with no backend and no codec. |
+| `ChatCodec` | Interface that encodes a request body and decodes each streamed record. |
+| `AgUiCodec`, `AnthropicCodec`, `ChatCompletionsCodec` | The kit's codecs, one per wire format. |
+| `ChatRunRequest` | Everything a transport needs to run one step. |
+| `ChatEvent` | One event of a reply. |
+
 ```
-ChatTransport (interface)
-├── cancelAsync?(run): Promise<void>            # Cancel a run the user stopped
-├── reconnect?(run, signal)                     # Reserved - reattach to a running run
-├── supportsInterrupts?: boolean                # True if it can send a resume list
-└── run(request): AsyncIterable<ChatEvent>      # One step - one model call
-    │
-    ├── HttpChatTransport (abstract)            # POST a JSON body, read a streamed response
-    │   ├── codec: ChatCodec                    # Encodes the body, decodes each record
-    │   ├── HoistChatTransport                  # NDJSON via XH.fetchNdjson
-    │   └── SseChatTransport                    # text/event-stream via XH.fetch
-    │
-    └── ScriptedChatTransport                   # Scripted events, no backend
-
-ChatCodec (interface)
-├── encodeRequest(request): body                # May be async
-├── createDecoder(request): ChatDecoder         # One decoder per step, may hold state
-├── AgUiCodec                                   # AG-UI RunAgentInput, official checks on events
-├── AnthropicCodec                              # Messages API body, Anthropic stream events
-└── ChatCompletionsCodec                        # Chat completions body, OpenAI chunks
-
-ChatRunRequest
-├── threadId, runId                             # Conversation and step ids
-├── historyMode: 'client' | 'server'            # Who owns the history
-├── trigger, turnId, stepIndex                  # What started the step, and its turn
-├── messages: ChatMessage[]                     # History, ending with the reply being built
-├── newMessages: ChatMessage[]                  # What the server has not seen
-├── replacedMessageId: string                   # The reply a retry or regenerate replaces
-├── stoppedRunId?: string                       # The run that the user's message stopped
-├── runOptions: PlainObject                     # Options the user picked, copied at send
-├── catalogVersion: string                      # Version of the chat's generative UI catalog
-├── resume?: ResumeEntry[]                      # Responses to the last interrupted run
-├── agentState?: any                            # The agent's shared state, as the chat holds it
-├── tools: ChatToolSpec[]                       # Tools to send to the model
-├── context: ChatRunContext[]                   # Live context from the context providers
-└── signal: AbortSignal                         # Aborts the step, with a ChatAbortError
+ChatModel ── ChatRunRequest ──▶ transport.run()
+                                  │  codec.encodeRequest(request)     body
+                                  ▼
+                                backend
+                                  │  one NDJSON line, or one SSE event, per record
+                                  ▼
+                                codec.createDecoder(request)
+ChatModel ◀──── ChatEvents ───────┘
 ```
 
 For each step, `ChatModel` builds a `ChatRunRequest` and iterates `transport.run()`. An HTTP
@@ -99,7 +80,9 @@ The last message of `request.messages` is the assistant message under constructi
 step it has no parts. On later steps it holds the parts of the earlier steps, including tool
 calls with their results. A codec encodes those parts into the provider's own history format.
 
-## Configuration Pattern
+## Usage
+
+### Choose a transport and a codec
 
 Pick a transport by where the events come from, then a codec by their format.
 
@@ -111,20 +94,18 @@ Pick a transport by where the events come from, then a codec by their format.
 | A proxy that relays Anthropic's SSE stream unchanged | `SseChatTransport` | `AnthropicCodec` |
 | Your hoist-core server relays an OpenAI-compatible gateway | `HoistChatTransport` | `ChatCompletionsCodec` |
 | No backend - a demo, a test, or offline work | `ScriptedChatTransport` | None |
-| Anything else, such as a WebSocket | Your own `ChatTransport` | Your choice |
+| Anything else, such as a WebSocket | [Your own `ChatTransport`](#write-a-custom-transport) | Your choice |
 
-The HTTP transports share one config, `HttpChatTransportConfig`:
+The HTTP transports share one config. See `HttpChatTransportConfig` for every option.
 
 ```typescript
-import {AnthropicCodec, HoistChatTransport} from '@xh/hoist-chat-kit/transport';
-
-const transport = new HoistChatTransport({
+new HoistChatTransport({
     url: 'chat/stream',                                  // Relative to XH.baseUrl
-    codec: new AnthropicCodec({system: SYSTEM_PROMPT}),  // Default an AgUiCodec
+    codec: new AnthropicCodec({system: SYSTEM_PROMPT}),
     params: {agent: 'portfolio'},                        // Query string
     track: {category: 'Chat', message: 'Assistant call'},
     timeout: 60_000,                                     // Until the response starts
-    idleTimeout: 90_000                                  // Longest silence while it streams
+    idleTimeout: 90_000                                  // Longest silence from the server
 });
 ```
 
@@ -138,12 +119,14 @@ new SseChatTransport({
 });
 ```
 
-`idleTimeout` fails a step whose server goes quiet, with error code `stalled`. Any data resets
-it. A server that can go quiet for long, such as an agent that runs a slow tool, sends
-heartbeats: an SSE comment, or an NDJSON record of the form `{"type": "xh.heartbeat"}`. The
-transport reads a heartbeat as data, never decodes it, and resets the timer.
+`idleTimeout` fails a step whose server goes quiet, with error code `stalled`. It covers the wait
+for the first record, then each wait between records. Any data resets it. Set it longer than
+`ChatKit.defaults.stallAfterMs`, after which the chat shows a quiet reply as stalled but still
+waits.
 
-## Common Usage Patterns
+A server that can go quiet for long, such as an agent that runs a slow tool, sends heartbeats. A
+heartbeat is an SSE comment, or an NDJSON record of the form `{"type": "xh.heartbeat"}`. The
+transport reads a heartbeat as data, never decodes it, and resets the timer.
 
 ### Choose where requests go
 
@@ -166,7 +149,8 @@ step:
 
 ```typescript
 async function getTokenAsync(): Promise<string> {
-    const token = await XH.authModel.client.getAccessTokenAsync('agentService');
+    const {client} = XH.authModel as AuthModel,
+        token = await client.getAccessTokenAsync('agentService');
     return token.value;
 }
 
@@ -181,22 +165,30 @@ new ChatModel({
 See Hoist's `docs/authentication.md` for the `AuthModel` and its access tokens. The examples below
 use the same `getTokenAsync()`.
 
+#### Meet the backend's CORS rules
+
 Hoist sends cookies with every request (`credentials: 'include'`). A browser allows that across
 origins only when the backend answers with `Access-Control-Allow-Credentials: true` and names your
-origin exactly. A backend that authenticates by header alone often sends neither, and the browser
-then blocks every call. Pass `fetchOpts: {credentials: 'omit'}` to the transport, and the same
-`fetchOpts` to any other `XH.fetchJson` call your app makes to that backend. The backend's CORS
-rules must also allow each header you send, such as `Authorization`, any API key header, and
-`Content-Type`. Hoist adds headers of its own: `X-Correlation-ID` when the app turns on
-`FetchService.defaults.autoGenCorrelationIds`, and `traceparent` when Hoist tracing is on. If the
-backend does not allow `X-Correlation-ID`, pass `correlationId: false`. If it does not allow
-`traceparent`, return `traceparent: null` from `headers`. Hoist sends no header set to null.
+origin exactly. If the backend sends neither, the browser blocks every call. For a backend that
+authenticates by header alone, pass `fetchOpts: {credentials: 'omit'}` to the transport. Pass the
+same `fetchOpts` to any other `XH.fetchJson` call your app makes to that backend.
+
+The backend must also allow each header you send, such as `Authorization` and `Content-Type`. Hoist
+can add two headers of its own:
+
+- **`X-Correlation-ID`** goes out when the app turns on
+  `FetchService.defaults.autoGenCorrelationIds`. Pass `correlationId: false` to the transport if
+  the backend does not allow it.
+- **`traceparent`** goes only to your Hoist server, unless the app changes
+  `FetchService.defaults.propagateTrace`. If the app sends it to a backend that does not allow it,
+  return `traceparent: null` from `headers`. Hoist sends no header set to null.
 
 In local dev, a backend's CORS rules may not list your dev server's origin. Proxy the backend
 through the dev server instead, with a `proxy` in the `devServerOptions` of `configureRsbuild()`,
 and point the app's URLs at the proxied paths. That `proxy` replaces Hoist's default one for
-`/api`, so repeat that entry too. Copy it from `configureRsbuild.js` in `@xh/hoist-dev-utils`. A local dev server that proxies the backend on your app's own origin hides all of
-this, so test against the real origin before you deploy.
+`/api`, so repeat that entry too. Copy it from `configureRsbuild.js` in `@xh/hoist-dev-utils`. A
+proxy on your app's own origin hides every CORS problem, so test against the real origin before
+you deploy.
 
 ### Relay Claude through a Hoist server
 
@@ -209,10 +201,6 @@ new ChatModel({
         codec: new AnthropicCodec({
             // A function runs before every step, so it sees the app's current state.
             system: () => this.buildSystemPrompt(),
-            params: {
-                thinking: {type: 'adaptive', display: 'summarized'},
-                tools: [{type: 'web_search_20260209', name: 'web_search'}]
-            },
             cacheControl: true
         })
     }),
@@ -220,21 +208,27 @@ new ChatModel({
 });
 ```
 
-`AnthropicCodec` options:
+Pair it with the [Hoist Server Example](#hoist-server-example). For a chat that runs this way, see
+`desktop/tabs/chatkit/integrations/LiveModelPanel.ts` in Toolbox.
 
-- **`system`** - a string, a list of Messages API text blocks, or a function that returns either.
-  The function can be async. System messages in the history are appended to it.
+See `AnthropicCodecConfig` for every option. These need a decision on the server too:
+
 - **`model`** and **`maxTokens`** - leave these out when the server sets them, as the example
-  server below does.
-- **`params`** - other fields for the body, such as `thinking` or `output_config`. Tools in
-  `params.tools` go ahead of the chat's own tools. Use them for Anthropic server tools, such as web
-  search.
-- **`cacheControl`** - true to mark prompt cache breakpoints, so that Anthropic caches the
-  prompt across the steps and turns of a chat. See below.
-- **`prepareBody`** - a function that adjusts the finished body before it goes out. It can be
-  async.
+  server does.
+- **`params`** - other body fields, such as `thinking`, and Anthropic server tools, such as web
+  search, in `params.tools`. Server tools go ahead of the chat's own tools.
+- **`prepareBody`** - a function that adjusts the finished body before it goes out.
 
-With `cacheControl`, the codec marks up to three breakpoints, in this order:
+The example server rejects any body key outside its allowlist, and any tool with a `type`. Set
+those fields on the server instead, or extend its checks to accept them from the browser.
+
+To show Claude's thinking, send `thinking: {type: 'adaptive', display: 'summarized'}`. Some models
+stream no thinking text without the `display`.
+
+#### Cache the prompt
+
+With `cacheControl`, the codec marks up to three breakpoints, in this order, so that Anthropic
+caches the prompt across the steps and turns of a chat:
 
 1. The last block of the history. Each step and turn then reads the conversation so far from the
    cache, and writes only what it adds. This pays off most in a tool loop, where every step
@@ -246,42 +240,43 @@ With `cacheControl`, the codec marks up to three breakpoints, in this order:
 Anthropic allows at most 4 breakpoints per request, and the codec counts the ones you set. It
 stops adding marks at the limit, in the order above.
 
-A breakpoint caches everything before it, so it pays off only when that content repeats. To keep
-a block that changes on every step out of the cache, put it after the cached block, unmarked. If
-your system prompt ends with live state, return blocks from `system` with the static part first,
-and mark that block with `cache_control` yourself. The live block after it then goes out fresh
-on each step, and the static part comes from the cache.
+A breakpoint caches everything before it, so it pays off only when that content repeats. If your
+system prompt ends with live state, return blocks with the static part first, and mark that block
+yourself. The live block after it then goes out fresh on each step, and the static part comes from
+the cache.
 
-The chat's live context, from its `contextProviders`, goes at the end of the last user turn, as
-one unmarked text block per provider, after the history's breakpoint. Each step sends it fresh,
-and the next step reads the history before it from the cache. In the system prompt, it would come
-before the history, and each change would void the cached history.
+```typescript
+new AnthropicCodec({
+    cacheControl: true,
+    system: () => [
+        {type: 'text', text: STATIC_INSTRUCTIONS, cache_control: {type: 'ephemeral'}},
+        {type: 'text', text: `Current dashboard:\n${JSON.stringify(this.dashSpec)}`}
+    ]
+});
+```
+
+The live block still comes before the history, so each change to it voids the cached history. To
+avoid that, send live state through the chat's `contextProviders`. The codec puts their output at
+the end of the last user turn, as one unmarked text block per provider, after the history's
+breakpoint. Each step sends it fresh, and the next step reads the history from the cache.
 
 The structured context of a user message, from `metadata.context`, goes after the message's text
 as a `<message-context>` block of JSON. It stays with the message, so it is cached with the
 history.
 
-```typescript
-new AnthropicCodec({
-    system: () => [
-        {type: 'text', text: STATIC_INSTRUCTIONS, cache_control: {type: 'ephemeral'}},
-        {type: 'text', text: `Current dashboard:\n${JSON.stringify(this.dashSpec)}`}
-    ],
-    // An opaque id for the user, which the Messages API accepts as `metadata.user_id`.
-    prepareBody: body => ({...body, metadata: {user_id: this.userHash}})
-});
-```
+#### What goes to Claude, and what comes back
 
 How the codec encodes the history:
 
+- System messages in the history are appended to the system prompt.
 - Each step of an assistant turn becomes an assistant turn, with its thinking, text and tool
   calls. A user turn with the tool results follows it. Failed and denied calls carry
   `is_error: true`.
 - Thinking goes back with its signature. Thinking with no signature, for example from an
   interrupted stream, is dropped, because the API would reject it.
-- Attached images and PDFs become `image` and `document` blocks. Text files, including JSON, XML,
-  YAML and CSV, become text documents. Other files become a text note, so the model knows the
-  file was left out.
+- Attached JPEG, PNG, GIF and WebP images become `image` blocks, and PDFs become `document` blocks.
+  Text files with inline data, including JSON, XML, YAML and CSV, become text documents. Other
+  files become a text note, so the model knows the file was left out.
 - A request with no user content throws, because the API would reject it.
 
 The codec decodes text, thinking with its signature, tool calls with streamed input, and
@@ -301,16 +296,15 @@ with the Anthropic error type as its code.
 The raw value goes in `metadata.stopReason`, and the token counts go in `metadata.usage`. Cache
 reads and writes count within `inputTokens`, as AG-UI counts them.
 
-**Not yet supported:** a turn that continues after a `pause_turn` response. The API pauses a long
-server tool loop and expects the client to send the paused turn back. The kit ends the turn at
-the pause.
+The codec does not continue a `pause_turn` response. The API pauses a long server tool loop and
+expects the client to send the paused turn back. The kit ends the turn at the pause.
 
 ### Bring your own LLM
 
-An enterprise picks its own model and gateway, and configures it once, on the server. The kit
-owns the tools and the prompts. Most gateways speak the OpenAI chat completions format, such as
-Azure OpenAI, LiteLLM, Portkey and internal model services. `ChatCompletionsCodec` speaks it, so a
-hoist-core relay can forward the gateway's stream with nothing to translate.
+Many model gateways speak the OpenAI chat completions format, such as Azure OpenAI, LiteLLM,
+Portkey and internal model services. `ChatCompletionsCodec` speaks it too, so a hoist-core relay
+can forward the gateway's stream with nothing to translate. The server holds the gateway's address,
+key and model. The app keeps its tools and prompts in the browser.
 
 Point a `HoistChatTransport` at the relay, with the codec:
 
@@ -324,17 +318,20 @@ new HoistChatTransport({
 });
 ```
 
-`ChatCompletionsCodec` options:
+See `ChatCompletionsCodecConfig` for every option. Leave `model` out when the server or gateway
+sets it. Set `includeUsage: false` for a gateway that rejects `stream_options`, the field that asks
+for token counts.
 
-- **`system`** - a string, or a function of the request that returns one. The function can be
-  async. System messages in the history follow it, in one `system` message.
-- **`model`** - leave it out when the server or gateway sets it.
-- **`params`** - other body fields, such as `temperature`, `max_completion_tokens` or
-  `reasoning_effort`. Tools in `params.tools` go ahead of the chat's own tools.
-- **`includeUsage`** - true, the default, to ask for token counts with
-  `stream_options: {include_usage: true}`. Set it false for a gateway that rejects
-  `stream_options`.
-- **`prepareBody`** - a function that adjusts the finished body before it goes out.
+A relay for a gateway follows the [Hoist Server Example](#hoist-server-example), with these
+changes:
+
+- It posts to the gateway's `/chat/completions` endpoint with the gateway's key.
+- Its allowlist names the chat completions fields it accepts. That is `messages`, `tools` and
+  `stream_options`, plus any field you set in `params`. The body has no `system` key, because the
+  system prompt goes in `messages`.
+- Its check for server tools changes, because every chat completions tool has a `type`. Accept only
+  tools with the type `function`.
+- It drops the `[DONE]` line, which is not JSON.
 
 The chat's live context goes last, as a `user` message with one tagged section per provider, so
 that a gateway's prefix cache still covers the history. The structured context of a user message,
@@ -342,12 +339,15 @@ from `metadata.context`, follows its text as a `<message-context>` block of JSON
 
 How the codec encodes the history:
 
+- The body opens with one `system` message. It holds the system prompt, then any system messages
+  from the history.
 - Each step of an assistant turn becomes an `assistant` message, with its text and its finished
-  tool calls as `tool_calls`. A `tool` message with the result follows each call. The format has
-  no error flag, so the result of a failed call starts with `Error:`.
+  tool calls as `tool_calls`. A `tool` message with the result follows for each call. The format
+  has no error flag, so the result of a failed call starts with `Error:`.
 - Reasoning does not go back to the model.
-- Images become `image_url` parts. PDFs with inline data become `file` parts. Text files become
-  text. Other files become a text note, so the model knows the file was left out.
+- JPEG, PNG, GIF and WebP images become `image_url` parts. PDFs with inline data become `file`
+  parts. Text files with inline data become text. Other files become a text note, so the model
+  knows the file was left out.
 
 The codec decodes text, `refusal` text, and tool calls. A tool call arrives in fragments by
 `index`. The first fragment holds the call's id and name, and later ones stream its arguments.
@@ -367,17 +367,11 @@ error's `code`, or else its `type`, as its code.
 | `content_filter` | `content-filter` |
 | Anything else | `other` |
 
-A relay for a gateway follows the [Hoist Server Example](#hoist-server-example), with three
-changes. It posts to the gateway's `/chat/completions` endpoint with the gateway's key. It writes
-the `data` of each SSE event as one NDJSON line. It drops the `[DONE]` line, which is not JSON.
-
 Like `AnthropicCodec`, the codec needs the whole history, so it throws for a chat in server mode.
 
 ### Connect to an AG-UI agent server
 
 ```typescript
-import {AgUiCodec, SseChatTransport} from '@xh/hoist-chat-kit/transport';
-
 new ChatModel({
     transport: new SseChatTransport({
         url: 'https://agents.example.com/portfolio',
@@ -390,7 +384,8 @@ new ChatModel({
 });
 ```
 
-`AgUiCodec` sends each step as an AG-UI `RunAgentInput`:
+`AgUiCodec` is the default codec, so pass one only to set its options. It sends each step as an
+AG-UI `RunAgentInput`:
 
 ```
 {threadId, runId, protocolVersion: '1.0', state, messages, tools, context, forwardedProps}
@@ -400,9 +395,11 @@ User messages carry their text as `content`, or a list of text, image, audio, vi
 parts when they have attachments. Each step of an assistant turn becomes three kinds of message: a
 `reasoning` message per reasoning part, an `assistant` message with its text and its finished
 `toolCalls`, and a `tool` message per call result. A failed or denied call also carries `error`.
-Tools go out as `{name, description, parameters}`. `context` and `forwardedProps` take a value, or
-a function that builds the value for each step. The structured context of the turn's user message,
-from `metadata.context`, goes last in `context`, as JSON.
+Tools go out as `{name, description, parameters}`.
+
+`context` and `forwardedProps` take a value, or a function that builds the value for each step. The
+request's `context` holds the codec's own entries, then the chat's live context. The structured
+context of the turn's user message, from `metadata.context`, goes last, as JSON.
 
 `state` is the agent's shared state as the chat holds it, from the request's `agentState`. A
 request with none sends `{}`. The agent's `STATE_SNAPSHOT` and `STATE_DELTA` events change the
@@ -424,16 +421,17 @@ them:
   turn.
 - **Chunk expansion.** `TEXT_MESSAGE_CHUNK`, `REASONING_MESSAGE_CHUNK` and `TOOL_CALL_CHUNK`
   become start, content and end events, so the chat sees only those.
-- **Sequence checks.** A stream must open with `RUN_STARTED`, close each message before
-  `RUN_FINISHED`, and follow AG-UI's other ordering rules.
+- **Sequence checks.** A run must open with `RUN_STARTED`. It must close each message, tool call,
+  step and sub-agent that it opened before `RUN_FINISHED`, and follow AG-UI's other ordering
+  rules.
 
 A stream that breaks a rule fails the turn with a `ChatRunError` coded `invalid-stream`, such as
 `Invalid AG-UI stream: First event must be 'RUN_STARTED'`. Hoist reports it as a client error, as
-it is a bug in the backend. The checks cannot be turned
-off. A stream that ends before `RUN_FINISHED` passes them, and the chat then fails it as
-`incomplete-stream`. A backend that emits AG-UI by hand must follow the spec, so test its streams
-with the kit. See [Support by spec area](../docs/protocols.md#support-by-spec-area) for
-what the kit does with each part of the spec.
+it is a bug in the backend. The checks cannot be turned off. A stream that ends before
+`RUN_FINISHED` passes them, and the chat then fails it as `incomplete-stream`. A backend that emits
+AG-UI by hand must follow the spec, so test its streams with the kit. See
+[Support by spec area](../docs/protocols.md#support-by-spec-area) for what the kit does with each
+part of the spec.
 
 `AgUiCodec` sends every message the chat holds, in both history modes. In server mode it also
 puts the turn in `forwardedProps`. See [Server-owned conversations](#server-owned-conversations).
@@ -441,53 +439,24 @@ puts the turn in `forwardedProps`. See [Server-owned conversations](#server-owne
 ### Server-owned conversations
 
 With `historyMode: 'server'` on the `ChatModel`, an agent service owns the history, the threads
-and the tool loop. Each request still holds the whole history in `messages`, so a client-mode
-codec works unchanged. A server-mode codec also sends these fields:
+and the tool loop. Use `AgUiCodec`, or [write a codec](#write-a-custom-codec) for the service's own
+format. `AnthropicCodec` and `ChatCompletionsCodec` throw for a server-mode request, because their
+APIs keep no state.
+
+`AgUiCodec` encodes a server-mode request as a `RunAgentInput` whose `messages` holds every
+message the chat holds, as in client mode. It adds the turn in `forwardedProps`:
 
 | Field | Value |
 |-------|-------|
-| `newMessages` | What the server has not seen: the user message on the first step of a turn, or the reply on a `continue` step, whose last step holds the client's tool results. |
 | `turnId` | Id of the user message the turn answers. The same for every step of the turn, and for a retry, regenerate or edit of it. |
-| `trigger` | `submit`, `retry`, `regenerate`, `edit`, or `continue` for a later step of a turn. |
-| `stepIndex` | Zero-based index of the step within its turn. |
-| `replacedMessageId` | The reply that a `retry` or `regenerate` replaces, or null. |
-| `stoppedRunId` | The run that the turn's user message stopped, or null. See [Carry on from a stopped run](#carry-on-from-a-stopped-run). |
-| `runOptions` | The options the user picked, copied when the message was sent, or null. |
-| `catalogVersion` | Version of the chat's generative UI catalog, or null. The server compares it with the version of the catalog export it loaded. |
-| `resume` | The responses to the interrupts of the thread's last interrupted run, as AG-UI resume entries, or null. `AgUiCodec` sends them as `RunAgentInput.resume`. See [Answer an agent's questions](../core/README.md#answer-an-agents-questions). |
+| `trigger` | What started the step: `submit`, `retry`, `regenerate`, `edit`, or `continue` for a later step of a turn. |
+| `replacedMessageId` | The reply that a `retry` or `regenerate` replaces. |
+| `stoppedRunId` | The run that the turn's user message stopped. See [Carry on from a stopped run](#carry-on-from-a-stopped-run). |
+| `runOptions` | The options the user picked, copied when the message was sent. |
+| `catalogVersion` | Version of the chat's generative UI catalog. The server compares it with the version of the catalog export it loaded. |
 
-A backend with an idempotency key keys runs by `turnId` and `trigger`. It replays a finished run
-for a `retry`, and starts a new run for a `regenerate` or an `edit`.
-
-`AgUiCodec` encodes a server-mode request as a `RunAgentInput` whose `messages` holds every
-message the chat holds, as in client mode. AG-UI 1.0 has no mode for new messages only: an agent
-"MUST treat it as the complete history it is being shown". A tool result always travels with the
-assistant message that called the tool.
-
-How common adapters treat the history, as of October 2026:
-
-- **LangGraph** merges by message id and appends only new messages. It never treats a missing
-  message as a deletion.
-- **ADK** drops messages it has seen.
-- **Mastra** dedupes by id. A tool result must travel with the call, or the model calls the tool
-  again.
-- **Strands**, with a session manager, keeps the history itself.
-- **Pydantic AI** and **Microsoft Agent Framework** keep no state by default, and need all of it.
-- **CopilotKit** sends the whole thread on every run.
-
-Each message goes with the server's id where the chat has one, so that an adapter that merges by
-id finds its own messages. A message takes its `metadata.serverId`. A reply that streamed as
-several AG-UI messages goes back as those messages, with the ids its parts keep. Their order is
-the order the official client assembles them in. A message with no server id takes the kit's id.
-
-A backend that cannot take the whole history can set `newMessagesOnly: true` on the codec. This
-is outside the AG-UI spec. In server mode, `messages` then holds only what the server has not
-seen. On the first step of a turn, that is the user message. On a `continue` step, it is the
-client tool calls of the reply's last step, with their results. Each result still travels with
-the assistant message that called the tool. Use it only with a backend that keeps the history itself and needs
-this. A stateless adapter loses all context with it.
-
-The turn goes in `forwardedProps`, merged under any props the app sets:
+The codec leaves out a field with no value. A key the app sets in its own `forwardedProps` wins
+over the kit's.
 
 ```json
 {
@@ -507,14 +476,33 @@ The turn goes in `forwardedProps`, merged under any props the app sets:
 }
 ```
 
-`replacedMessageId` joins them for a retry or regenerate. `stoppedRunId` joins them for a turn
-whose message stopped a reply. `catalogVersion` joins them for a chat
-with a catalog. `runOptions` is left out when it is null. A key the app sets in its own
-`forwardedProps` wins over the kit's.
+The responses to the interrupts of the thread's last interrupted run go as `RunAgentInput.resume`,
+in both history modes. See
+[Answer an agent's questions](../core/README.md#answer-an-agents-questions).
 
-`AnthropicCodec` serves client mode only. The Messages API keeps no state, so it needs the whole
-history, and the codec throws for a server-mode request. Use `AgUiCodec`, or write a codec for
-the agent service's own format.
+A backend with an idempotency key keys runs by `turnId` and `trigger`. It replays a finished run
+for a `retry`, and starts a new run for a `regenerate` or an `edit`.
+
+#### Read the whole history on each run
+
+AG-UI 1.0 has no mode for new messages only: an agent "MUST treat it as the complete history it is
+being shown". A tool result always travels with the assistant message that called the tool.
+Adapters differ in what they do with the history. Some merge it into their own by message id.
+Others keep no state, and need all of it. Check the adapter you use.
+
+Each message goes with the server's id where the chat has one, so that an adapter that merges by
+id finds its own messages. A message takes its `metadata.serverId`. A reply that streamed as
+several AG-UI messages goes back as those messages, with the ids its parts keep. Their order is
+the order the official client assembles them in. A message with no server id takes the kit's id.
+
+A backend that cannot take the whole history can set `newMessagesOnly: true` on the codec. This
+is outside the AG-UI spec. In server mode, `messages` then holds only what the server has not
+seen. On the first step of a turn, that is the user message. On a `continue` step, it is the
+client tool calls of the reply's last step, with their results. Each result still travels with
+the assistant message that called the tool. Use it only with a backend that keeps the history
+itself and needs this. A stateless adapter loses all context with it.
+
+#### Report the server's ids
 
 What a server-mode backend sends back:
 
@@ -526,7 +514,9 @@ What a server-mode backend sends back:
 - `xh.chat.textReplace` to reset the answer (`text: ''`) or to send its final text whole.
 - `xh.chat.artifact`, or `metadata.artifacts` on a `TOOL_CALL_RESULT`, for result sets that
   generative UI components show by reference.
-- `RUN_ERROR` with `metadata.retryAfterSeconds`, to ask for a wait before a retry.
+- `RUN_ERROR` with `metadata.retryAfterSeconds`, to ask for a wait before a retry. Set
+  `metadata.retrySafe: false` if a resend could run work twice. The composer then does not offer
+  Try Again.
 
 A backend that mints its own thread ids needs no separate create call. A new thread's first
 request carries the id the browser minted. Create the thread when that request arrives, in the
@@ -535,12 +525,13 @@ The chat adopts it, and `ChatThreadsModel` re-keys the thread's summary, selecti
 route to it. Key the create by the browser's id. A retry of a first turn that failed before
 `RUN_STARTED` then finds the same thread.
 
-A stop closes the connection and calls `cancelAsync()`. With a `cancelUrl`, the HTTP transports
-post `{threadId, runId, turnId}` there, with the `headers` and `params` of the stopped step. The
-`runId` is the one the server reported on `RUN_STARTED`. Any 2xx response accepts the cancel, with
-or without a body. A detach, a clear or a load also closes the connection, but sends no cancel. So a
-backend that supports them must keep a run going when the client disconnects, and save its answer
-for the next load of the thread.
+#### Cancel a run on the server
+
+A stop closes the connection. It also calls the transport's `cancelAsync()`, if a step is in
+flight. With a `cancelUrl`, the HTTP transports post `{threadId, runId, turnId}` there. The
+`runId` is the one the server reported on `RUN_STARTED`, or else the `runId` of the request. Any
+`headers` and `params` functions run again, with the stopped step's request. Any 2xx response
+accepts the cancel, with or without a body.
 
 ```typescript
 new SseChatTransport({
@@ -549,6 +540,10 @@ new SseChatTransport({
     headers: async () => ({Authorization: `Bearer ${await getTokenAsync()}`})
 });
 ```
+
+A detach, a clear or a load also closes the connection, but sends no cancel. So a backend that
+supports them must keep a run going when the client disconnects, and save its answer for the next
+load of the thread.
 
 ### Carry on from a stopped run
 
@@ -563,12 +558,12 @@ new AgUiCodec({
 });
 ```
 
-- **The id** is the one that the server reported on `RUN_STARTED`. A follow-up waits for that event
-  on the first step of a turn. Send it once the user's message is saved, and no sooner.
-- **An id the server does not know** is possible if your agent calls tools in the browser. A stop can
-  come after the chat sends their results and before the next run starts. The id is then the `runId`
-  of that request, which may never arrive. In that case, start from the last work saved for the
-  thread.
+- **The id** is the one that the server reported on `RUN_STARTED`. On the first step of a turn, a
+  follow-up waits for that event. Send it once the user's message is saved, and no sooner.
+- **An id the server does not know** is possible if your agent calls tools in the browser. A stop
+  can come after the chat sends their results and before the next run starts. The id is then the
+  `runId` of that request, which may never arrive. In that case, start from the last work saved for
+  the thread.
 - **The cancel** still goes out for the stopped run, as after Stop. The cancel and the new request
   can arrive in either order. So end only the run that a cancel names, and accept a cancel for a
   run that has already ended.
@@ -585,67 +580,59 @@ order across all turns, or a `respond` function that reacts to the request. It a
 `RUN_STARTED` and `RUN_FINISHED` events where a response leaves them out.
 
 ```typescript
-import {
-    citationEvents,
-    dataEvents,
-    reasoningEvents,
-    ScriptedChatTransport,
-    scriptedDelay,
-    sourceEvents,
-    textEvents,
-    toolCallEvents
-} from '@xh/hoist-chat-kit/transport';
-
-const transport = new ScriptedChatTransport({
+new ScriptedChatTransport({
     responses: [
-        // Step 1 - think, then call the client tool getWeather.
+        // Step 1 - think, then call the client tool get_positions.
         [
-            reasoningEvents('The user wants the weather in Paris. I will look it up.'),
-            toolCallEvents('getWeather', {city: 'Paris'})
+            reasoningEvents('The user wants the largest position. I will look up the positions.'),
+            toolCallEvents('get_positions', {portfolio: 'Growth'})
         ],
         // Step 2 - the chat sends the tool result back, and the model answers.
         [
             scriptedDelay(400),
-            textEvents('It is **18°C** and sunny in Paris.'),
-            citationEvents([{sourceId: 'paris', title: 'Paris forecast'}]),
-            sourceEvents([{id: 'paris', url: 'https://example.com/paris', title: 'Paris forecast'}]),
-            dataEvents('weather-card', {city: 'Paris', tempC: 18})
+            textEvents('The largest position is **AAPL**, at 6.2% of the portfolio.'),
+            citationEvents([{sourceId: 'holdings', title: 'Holdings report'}]),
+            sourceEvents([{id: 'holdings', sourceType: 'document', title: 'Holdings report'}]),
+            dataEvents('position-card', {symbol: 'AAPL', weight: 0.062})
         ]
     ]
 });
 ```
 
 A `respond` function suits a demo that the user can type into. Its second argument, a
-`ScriptedRequestContext`, says where the request falls. It holds the `turnIndex`, the `stepIndex`
-within the turn, and the `userMessage` the turn answers. Its `attempt` counts the earlier answers to
-that message, from a retry or a regenerate.
+`ScriptedRequestContext`, says where the request falls: its turn, its step within the turn, and the
+`userMessage` the turn answers. Its `attempt` counts the earlier answers to that message, from a
+retry or a regenerate.
 
 ```typescript
 new ScriptedChatTransport({
     respond: (request, {stepIndex, userMessage, attempt}) => {
-        // Fail the first try of each message, so the user can see Retry.
+        // Fail the first try of each message, so the user can see Try Again.
         if (attempt === 0) return errorEvents('The model is overloaded.', 'overloaded_error');
-        // Look the city up in the first step, then answer with the tool result.
-        if (stepIndex === 0) return toolCallEvents('getWeather', {city: userMessage.text});
-        return textEvents('It is **18°C** and sunny.');
+        // Look up the portfolio the user typed in the first step, then answer.
+        if (stepIndex === 0) return toolCallEvents('get_positions', {portfolio: userMessage.text});
+        return textEvents('The largest position is **AAPL**.');
     }
 });
 ```
 
-The helpers are `textEvents()`, `reasoningEvents()`, `toolCallEvents()`, `subagentEvents()`,
-`activityEvents()`, `sourceEvents()`, `citationEvents()`, `dataEvents()`, `noAnswerEvents()`,
-`errorEvents()`, `interruptEvents()` and `scriptedDelay()`. A citation attaches to the text part
-before it, and refers to a source by `sourceId` or by `url`. A source can carry a `sourceType`, a
-`marker`, the number that cites it as `[n]` in the text, and `metadata`. `noAnswerEvents()` writes a
-fixed "not found" reply. Pass `{retryAfterSeconds}` as the third argument of `errorEvents()` to ask
-for a wait before a retry. Pass a `result` to `toolCallEvents()` to simulate a tool that the backend
-runs, or an `error` for one that fails. `interruptEvents()` ends the run with interrupts, to ask the
-user questions. A script reads the answers from the next request's `resume`. `subagentEvents()`
-wraps events in a sub-agent's start and end, and marks its tool calls and activities as the
-sub-agent's. The activity timeline nests its calls, and its activities whose spec has `display:
-'timeline'`. Its `parentToolCallId` option names the call that started it. `activityEvents()` writes
-an AG-UI `ACTIVITY_SNAPSHOT`, such as a skill the agent loads. A response can also be an async
-iterable of events, which sets its own pace.
+`ScriptedChatTransport.ts` has a helper for each kind of content, such as `textEvents()` and
+`toolCallEvents()`. See their doc comments for the options. These need a note:
+
+- **`citationEvents()`** - a citation attaches to the text part before it, and refers to a source by
+  `sourceId` or by `url`. Give a source a `marker` to cite it as `[n]` in the text.
+- **`toolCallEvents()`** - pass a `result` to simulate a tool that the backend runs, or an `error`
+  for one that fails. Leave both out for a client tool, which the chat runs.
+- **`errorEvents()`** - pass `retryAfterSeconds` in the third argument to ask for a wait before a
+  retry.
+- **`interruptEvents()`** - ends the run with interrupts, to ask the user questions. A script reads
+  the answers from the next request's `resume`.
+- **`subagentEvents()`** - wraps events in a sub-agent's start and end. It marks the tool calls and
+  activities inside as the sub-agent's.
+
+A response can also be an async iterable of events, which sets its own pace. A request past the end
+of `responses` fails the turn. For scripts of tools, approvals, errors and more, see
+`desktop/tabs/chatkit/conversations/` in Toolbox.
 
 In a unit test, set `delayMs: 0` and read `transport.requests` to check what the chat sent:
 
@@ -661,9 +648,12 @@ describe('AssistantModel tools', () => {
     });
 
     it('runs the tool the model calls, and sends the result back', async () => {
-        let sector = null;
+        let sector: string = null;
         const transport = new ScriptedChatTransport({
-                responses: [[toolCallEvents('filter_sector', {sector: 'Energy'})], textEvents('Done.')],
+                responses: [
+                    toolCallEvents('filter_sector', {sector: 'Energy'}),
+                    textEvents('Done.')
+                ],
                 delayMs: 0
             }),
             chatModel = new ChatModel({
@@ -687,17 +677,10 @@ request with `createChatRunRequest()`, iterate `transport.run()`, and fold the e
 assistant message with `ChatStreamReducer` from `/core/`.
 
 ```typescript
-import {ChatMessage, ChatStreamReducer} from '@xh/hoist-chat-kit/core';
-import {
-    AnthropicCodec,
-    createChatRunRequest,
-    HoistChatTransport
-} from '@xh/hoist-chat-kit/transport';
-
 const transport = new HoistChatTransport({url: 'chat/stream', codec: new AnthropicCodec()}),
     controller = new AbortController(),
     request = createChatRunRequest({
-        messages: [new ChatMessage({role: 'user', content: 'Summarize this quarter.'})],
+        messages: [new ChatMessage({role: 'user', content: 'Summarize the trades today.'})],
         signal: controller.signal
     }),
     reducer = new ChatStreamReducer(request.stepIndex);
@@ -705,7 +688,7 @@ const transport = new HoistChatTransport({url: 'chat/stream', codec: new Anthrop
 let reply = new ChatMessage({role: 'assistant', status: 'pending'});
 for await (const event of transport.run(request)) {
     reply = reducer.apply(reply, [event]);
-    onReply(reply);                       // Your own state update
+    onReply(reply); // Your own state update
 }
 reply = reducer.finish(reply);
 if (reply.status !== 'error') reply = reply.withChanges({status: 'complete'});
@@ -732,6 +715,68 @@ Pass the same `threadId` and `turnId`, `trigger: 'continue'` and the next `stepI
 reply as the last of the `messages` and as `newMessages`. Fold that step's events into the same
 reply, with a new reducer.
 
+### Write a custom transport
+
+Implement `ChatTransport` for a backend that the HTTP transports do not cover, such as a
+WebSocket or an SDK with its own client. `run()` must:
+
+1. Yield `ChatEvent`s in arrival order, and end when the run ends.
+2. Stop and settle at once when `request.signal` aborts. The signal's `reason` is a
+   `ChatAbortError`, whose `reason` says why: `stop`, `detach`, `clear`, `load` or `destroy`.
+3. Throw on a failure to connect. For a failure mid-stream, throw or yield `RUN_ERROR`.
+4. End a complete run with `RUN_FINISHED`.
+5. In server mode, yield `RUN_STARTED` only once the backend answers, not as `run()` begins. The
+   chat takes it as word that the backend has the turn, so that a follow-up can stop the reply.
+
+Implement `cancelAsync(run)` too if the backend keeps running after a disconnect. The chat calls
+it when the user stops a step in flight, and logs a failure at warn level. `ChatTransport` has other
+optional members. Set `supportsInterrupts` if your transport sends the request's `resume` list.
+Without it, a run that ends with interrupts fails.
+
+```typescript
+class AgentSdkTransport implements ChatTransport {
+    constructor(private readonly client: AgentClient) {}
+
+    async *run(request: ChatRunRequest): AsyncGenerator<ChatEvent> {
+        const {threadId, runId, messages, signal} = request,
+            prompt = findLast(messages, it => it.isUser)?.text,
+            stream = this.client.stream({threadId, prompt, signal});
+
+        let isStarted = false;
+        for await (const chunk of stream) {
+            // The first chunk shows that the backend has the turn.
+            if (!isStarted) yield {type: 'RUN_STARTED', threadId, runId};
+            isStarted = true;
+            yield {type: 'TEXT_MESSAGE_CHUNK', messageId: runId, delta: chunk.text};
+        }
+        yield {type: 'RUN_FINISHED', threadId, runId, metadata: {finishReason: 'stop'}};
+    }
+}
+```
+
+To reuse the kit's HTTP handling with a new framing, extend `HttpChatTransport` and implement
+`fetchRecords(opts)`. The base class owns the request body, the decoding and the cancellation.
+Pass `opts.fetchOpts` through to the fetch, because it carries the signal that cancels the
+stream.
+
+### Write a custom codec
+
+Implement `ChatCodec` to speak a new wire format over the existing transports. For example, a
+codec for the OpenAI Responses API would encode the history as Responses input items and decode
+its stream into `ChatEvent`s. See [Protocols](../docs/protocols.md#openai).
+
+- `encodeRequest(request)` returns the body for one step. It can be async. For a backend that owns
+  the history and takes only what it has not seen, send `newMessages` in place of `messages`.
+- `createDecoder(request)` returns a function for one step. The function takes a record and the
+  SSE event name, if any, and returns zero or more events. It can hold state across the records
+  of a step, such as block indexes. To hold events back until the stream ends, give the function
+  a `flush()` that returns them. The HTTP transports call it after the last record.
+- Send exactly one `RUN_FINISHED` for a step that completes.
+- Map the provider's stop reason to the `finishReason` values, and keep the raw value as
+  `metadata.stopReason`.
+- Keep provider data that must go back with the history in `providerData`, under the provider's
+  key, through `xh.chat.providerData` events. Read it back in `encodeRequest`.
+
 ## Server Contracts
 
 ### Events, for every backend
@@ -746,9 +791,10 @@ events. The `AnthropicCodec` produces them from Anthropic's stream.
 - The kit drops `ACTIVITY_DELTA`. Send a full `ACTIVITY_SNAPSHOT` for each change to an activity.
 - A stream that ends with neither `RUN_FINISHED` nor `RUN_ERROR` fails the turn, with error code
   `incomplete-stream`.
-- With `AgUiCodec`, a stream must also follow AG-UI's rules. It opens with `RUN_STARTED`, closes
-  each message before `RUN_FINISHED`, and sends well-formed fields. A stream that breaks a rule
-  fails the turn. See [Connect to an AG-UI agent server](#connect-to-an-ag-ui-agent-server).
+- With `AgUiCodec`, a stream must also follow AG-UI's rules. It opens each run with `RUN_STARTED`,
+  closes what the run opened before `RUN_FINISHED`, and sends well-formed fields. A stream that
+  breaks a rule fails the turn. See
+  [Connect to an AG-UI agent server](#connect-to-an-ag-ui-agent-server).
 - After `RUN_ERROR`, the chat reads on until the stream ends, as it does after `RUN_FINISHED`, so
   close the stream after the last run. A `RUN_STARTED` after the error starts a new run, as AG-UI
   allows, and clears the error. If the stream ends on the error, its `message` shows to the user,
@@ -757,8 +803,9 @@ events. The `AnthropicCodec` produces them from Anthropic's stream.
   a second `TOOL_CALL_START` with an id already used in the turn. Text message ids can repeat from
   one step to the next.
 - A tool that the backend runs must send its result as `TOOL_CALL_RESULT` in the same step.
-  Otherwise the chat fails the call, or runs it if a client tool has the same name. Send
-  `xh.chat.providerExecuted` to mark a call as the backend's before its result arrives.
+  Otherwise the chat fails the call, or runs it if a client tool has the same name. A run that ends
+  with an `interrupt` outcome can leave its calls open. Send `xh.chat.providerExecuted` to mark a
+  call as the backend's before its result arrives.
 - A backend tool that fails reports it on its result, as AG-UI's event has no error field. Set
   `metadata.error` to the error text, or set `metadata.isError: true` and send the error text as
   `content`. A backend that cannot set `metadata` sends `xh.chat.toolError` in place of the
@@ -823,16 +870,84 @@ The reply counts the parts it dropped in `metadata.supersededCount`, and its hea
 - It responds with `text/event-stream`. The `data` of each event is one JSON record in the
   codec's format. The transport passes the `event` name to the codec with the data.
 - The transport skips comments, which serve as keep-alives, the `[DONE]` sentinel, and data that
-  is not JSON. Any data, a comment included, resets `idleTimeout`.
+  is not JSON. Any data, a comment included, resets `idleTimeout`. An event longer than 10 MB fails
+  the turn as `invalid-stream`.
 - It ends the response when the step ends, after the codec's closing record, and it should stop
   work when the client disconnects.
 
-### ScriptedChatTransport
+### ChatEvent
 
-No server. Each step takes the next response from `responses`, or the result of `respond`. A
-request past the end of `responses` fails with `ScriptedChatTransport has no response for request
-<n>.`. The transport stops at once, with an abort error, when the request's signal aborts. The
-`userMessage` and `attempt` of its `respond` context follow the request's `turnId`.
+The kit acts on these AG-UI events. It accepts the rest and ignores them. See `ChatEvent.ts` for the
+types.
+
+| Event | Fields used | Effect on the assistant message |
+|-------|-------------|---------------------------------|
+| `RUN_STARTED` | `threadId`, `runId` | Records `metadata.runId`. In server mode, the first run of a new thread may set the chat's `threadId`. |
+| `RUN_FINISHED` | `outcome?`, `usage?`, `metadata?`, `result?` | Records `finishReason`, `usage` and any `metadata`. A `result.messageId` sets `metadata.serverId`, if no event set it. An `interrupt` outcome adds its interrupts to `metadata.interrupts`, and the reply pauses for the user. A `cancelled` outcome ends the reply as `aborted`, with its open calls cancelled. Marks the step complete. |
+| `RUN_ERROR` | `message`, `code?`, `metadata?` | Fails the message, with `code` as its `metadata.errorCode`. The reply shows as interrupted for the code `interrupted`, and as cancelled by the server for `cancelled`. Records `metadata.retryAfterSeconds`, the wait before a retry, and `metadata.retrySafe`. With `retrySafe: false`, the composer does not offer Try Again. |
+| `TEXT_MESSAGE_START` | `messageId` | Opens a text part on its first content, with the `messageId` as its `serverId`. |
+| `TEXT_MESSAGE_CONTENT` | `messageId`, `delta` | Appends to the text part. |
+| `TEXT_MESSAGE_END` | `messageId`, `metadata?` | Marks the text part `done`. Drops it with `metadata.superseded: true`. |
+| `TEXT_MESSAGE_CHUNK` | `messageId?`, `delta?` | Opens or appends. |
+| `REASONING_START`, `REASONING_MESSAGE_START` | `messageId` | Opens a reasoning part. Both ids map to one part. The `REASONING_MESSAGE_START` id is its `serverId`. |
+| `REASONING_MESSAGE_CONTENT`, `REASONING_MESSAGE_CHUNK` | `messageId`, `delta` | Appends to the reasoning part. |
+| `REASONING_MESSAGE_END` | `messageId` | Marks the reasoning part `done`. |
+| `REASONING_END` | `messageId` | Marks every reasoning part of the step `done`. |
+| `REASONING_ENCRYPTED_VALUE` | `subtype`, `entityId`, `encryptedValue` | Stores the signature on the reasoning part or the tool call. |
+| `TOOL_CALL_START` | `toolCallId`, `toolCallName`, `parentMessageId?` | Adds a tool call in `input-streaming`, with the `parentMessageId` as its `parentServerId`. |
+| `TOOL_CALL_ARGS` | `toolCallId`, `delta` | Appends to `inputText`, with a best-effort parse into `input`. |
+| `TOOL_CALL_END` | `toolCallId`, `metadata?` | Parses the input. `input-available`, or `output-error` for bad JSON. Drops the call with `metadata.superseded: true`. |
+| `TOOL_CALL_CHUNK` | `toolCallId?`, `toolCallName?`, `delta?` | Starts or appends. |
+| `TOOL_CALL_RESULT` | `toolCallId`, `messageId`, `content`, `metadata?` | `output-available`, with `providerExecuted: true` and the `messageId` as `resultServerId`. JSON content is parsed. `output-error` if `metadata.error` or `metadata.isError` is set. Keeps the `metadata` as the call's `resultMetadata`, less `error`, `isError` and `artifacts`. |
+| `ACTIVITY_SNAPSHOT` | `messageId`, `activityType`, `content`, `replace?` | Adds or replaces a data part, with `dataType` set to `activityType`. |
+| `SUBAGENT_STARTED` | `subagentRunId`, `name`, `description?`, `parentSubagentRunId?`, `parentToolCallId?` | Adds a data part of type `xh.chat.subagent`, with the run id as its id. Tool calls with the same `subagentRunId` nest under it in the activity timeline. A call that `parentToolCallId` names hides, as the sub-agent's row stands for it, unless it fails. |
+| `SUBAGENT_FINISHED`, `SUBAGENT_ERROR` | `subagentRunId`, `result?` or `message`, `outcome?` | Ends the sub-agent's data part, with its result or error. A `suspended` outcome sets it `waiting` for the user, until a later run starts it again. |
+| `STATE_SNAPSHOT` | `snapshot` | None. Replaces the agent's shared state, `ChatModel.agentState`, with any JSON value. |
+| `STATE_DELTA` | `delta` | None. Patches the agent's shared state with a JSON Patch (RFC 6902), whole or not at all. A patch that does not apply changes nothing, with a console warning. |
+| `CUSTOM` | `name`, `value` | The `xh.chat.*` events below. Others are ignored. |
+
+A text, reasoning or tool call part keeps the `metadata` of its events, merged key by key, with
+the last write winning, and `AgUiCodec` sends it back with the history. A reasoning span's
+`REASONING_START` adds none. A result's metadata goes to its call's `resultMetadata`, apart from
+the call's own, less the `error`, `isError` and `artifacts` that the kit reads. `AgUiCodec` sends
+it back on the result's `role: 'tool'` message.
+
+Ignored: `STEP_STARTED` and `STEP_FINISHED`, after the checks, as well as `RAW`,
+`MESSAGES_SNAPSHOT` and `ACTIVITY_DELTA`. `AgUiCodec` drops events of an unknown type, and expands
+chunk events before the chat sees them.
+
+When a stream ends, the chat closes the step. Open text and reasoning parts become `done`, and
+tool calls that never saw `TOOL_CALL_END` get their input parsed.
+
+### Kit events: `xh.chat.*`
+
+Content that AG-UI has no event for travels as a `CUSTOM` event with a name that starts with
+`xh.chat.`.
+
+| `name` | `value` | Effect |
+|--------|---------|--------|
+| `xh.chat.source` | `{id?, sourceType?, url?, title?, snippet?, marker?, metadata?}` | Appends a source part. `marker` is the number that cites it in the text, as in `[1]`. `sourceType` is `url` for a web page or `document` for a document of the app's own. It defaults to `url` for a source with a `url`, else `document`. |
+| `xh.chat.citation` | `{id?, title?, url?, citedText?, sourceId?}` | Adds a citation to the open text part, or else the last one. |
+| `xh.chat.data` | `{id?, dataType, data, subagentRunId?}` | Adds a data part, or replaces the one with the same `id`. `subagentRunId` names the sub-agent it came from. The `dataType` `xh.chat.noAnswer` is reserved for a fixed "not found" reply, with `data` as `{documents?: [{id?, name}], documentCount?}`. |
+| `xh.chat.file` | `{id?, name, mediaType, size?, url?, data?}` | Appends a file part. |
+| `xh.chat.providerData` | `{subtype, entityId, data}` | Merges `data` into the `providerData` of a reasoning part or a tool call, by provider key. |
+| `xh.chat.providerExecuted` | `{toolCallId}` | Marks a tool call as run by the backend, before its result arrives. |
+| `xh.chat.toolError` | `{toolCallId, message}` | Fails a tool call the backend ran, in place of its result. `output-error`, with `message` as `errorText`. |
+| `xh.chat.textReplace` | `{text}` | Sets the text of the open text part, or else of the reply's last text part. Adds a part if the reply has no text. `text: ''` resets the answer. |
+| `xh.chat.message` | `{role, serverId}` | Records the server's id for the reply (`role: 'assistant'`) or the user message (`role: 'user'`), as `metadata.serverId`. |
+| `xh.chat.artifact` | `{id, columns, rows?, totalRows, metadata?}` | Records a result set on the reply's `metadata.artifacts`, replacing one with the same `id`, and adds it to the chat's `artifacts`. A `TOOL_CALL_RESULT` with a list in `metadata.artifacts` does the same. See [Show data by reference](../genui/README.md#show-data-by-reference). |
+
+A Hoist server that emits AG-UI events can send a data part like this:
+
+```json
+{"type": "CUSTOM", "name": "xh.chat.data", "value": {"dataType": "price-chart", "data": {"symbol": "AAPL"}}}
+```
+
+A codec for a document search that matched nothing sends the fixed reply in place of an answer:
+
+```json
+{"type": "CUSTOM", "name": "xh.chat.data", "value": {"dataType": "xh.chat.noAnswer", "data": {"documents": [{"name": "Reserves Policy"}], "documentCount": 4}}}
+```
 
 ## Hoist Server Example
 
@@ -855,7 +970,7 @@ line, so a failure before then renders a normal Hoist error response, and the cl
 a `FetchException`. A routine exception, such as a rate limit, keeps its `isRoutine` flag, so
 Hoist logs it quietly rather than as a client error. A failure after the first line ends the
 stream with an Anthropic `error` event instead. The chat shows that as the turn's error, with
-Retry, and never reports it as an exception.
+Try Again, and never reports it as an exception.
 
 Each stream holds a Tomcat request thread, and a connection to Anthropic, for its whole length. Size
 the HTTP client's pool for the streams you expect at once. Give it a short wait for a connection, so
@@ -875,7 +990,7 @@ import static java.nio.charset.StandardCharsets.UTF_8
 @AccessRequiresRole('CHAT_USER')   // An example role - use your app's own
 class ChatController extends BaseController {
 
-    def chatService
+    ChatService chatService
 
     /**
      * POST /chat/stream
@@ -884,7 +999,6 @@ class ChatController extends BaseController {
      */
     def stream() {
         def body = parseRequestJSON()
-        if (!body.messages) throw new RuntimeException('messages array is required.')
 
         response.contentType = 'application/x-ndjson'
         response.characterEncoding = 'UTF-8'
@@ -911,7 +1025,10 @@ class ChatController extends BaseController {
             // After it, end the stream with an Anthropic error event, which the chat shows as the
             // turn's error. The response is committed, so there is nothing more to render.
             logWarn('Chat stream failed after it started', t.message)
-            def error = [type: 'error', error: [type: 'api_error', message: 'The reply failed. Try again.']]
+            def error = [
+                type : 'error',
+                error: [type: 'api_error', message: 'The reply failed. Try again.']
+            ]
             try {
                 out.write((JSONSerializer.serialize(error) + '\n').getBytes(UTF_8))
                 out.flush()
@@ -922,6 +1039,9 @@ class ChatController extends BaseController {
 ```
 
 ### Service
+
+The service reads three configs that your app creates: `chatApiKey` of type `pwd`, `chatModel` of
+type `string`, and `chatMaxTokens` of type `int`.
 
 ```groovy
 package com.example.myapp.chat
@@ -983,12 +1103,12 @@ class ChatService extends BaseService {
      * false to stop, which aborts the upstream call, so no more tokens are generated or billed.
      */
     void stream(Map request, String username, Closure<Boolean> onEvent) {
-        def key = configService.getPwd('chatApiKey')
-        if (!key?.trim()) throw new DataNotAvailableException('Chat API key not configured.')
+        def key = configService.getPwdIfSet('chatApiKey')
+        if (!key) throw new DataNotAvailableException('Chat API key not configured.')
 
         def json = JSONSerializer.serialize(createBody(request))
         if (json.length() > MAX_BODY_CHARS) {
-            throw new RoutineRuntimeException('This conversation is too large to send. Clear it to start again.')
+            throw new RoutineRuntimeException('This conversation is too long. Clear it to start again.')
         }
 
         def post = new HttpPost(MESSAGES_URL)
@@ -1006,10 +1126,11 @@ class ChatService extends BaseService {
                 throw new RoutineRuntimeException('The model is busy - try again in a minute.')
             }
             if (response.code != 200) {
-                // Not passed through as is - an upstream 401 would read as a Hoist auth failure.
+                // Hoist renders this exception as a 500, whatever the upstream status. An upstream
+                // 401 therefore never reads as a Hoist auth failure.
                 def detail = elide(response.entity?.content?.getText('UTF-8') ?: '', 500)
                 logError("Chat API call failed with status ${response.code}", detail)
-                throw new ExternalHttpException('The chat service failed.', null, 502)
+                throw new ExternalHttpException('The chat service failed.', null, response.code)
             }
             complete = relayEvents(response, onEvent)
             if (!complete) logInfo("Client disconnected - aborted stream for $username")
@@ -1092,200 +1213,18 @@ If tokens still arrive in bursts, check each layer between the server and the br
 buffering or compression. Watch the response in the browser's network panel to confirm that
 lines arrive one at a time.
 
-## Properties/API Reference
-
-See `ChatEvent.ts`, `ChatTransport.ts`, `ChatCodec.ts`, `HttpChatTransport.ts`,
-`ScriptedChatTransport.ts` and the files in `codec/` for the full doc comments.
-
-### HttpChatTransportConfig
-
-Shared by `HoistChatTransport` and `SseChatTransport`.
-
-| Property | Type | Description |
-|----------|------|-------------|
-| `url` | `string \| (request) => Awaitable<string>` | Endpoint to post to, or a function that builds it per request. Relative URLs resolve against `XH.baseUrl`. Required. |
-| `codec` | `ChatCodec` | Encodes requests and decodes records. Default a new `AgUiCodec`. |
-| `headers` | `PlainObject \| (request) => Awaitable<PlainObject>` | Extra headers for each request, for example to authenticate with an agent server. A function builds them per request, for example to send a fresh token, or the `threadId` and `runId` so the server can count turns rather than calls. |
-| `params` | `PlainObject \| (request) => Awaitable<PlainObject>` | Query string parameters for each request, or a function that builds them per request. |
-| `track` | `string \| TrackOptions` | Track each step with Hoist activity tracking, as `FetchOptions.track` does. |
-| `timeout` | `PromiseTimeoutSpec` | Wait for the response to start. Default the `FetchService` default. No timeout applies once the response streams. |
-| `idleTimeout` | `number` | Longest wait for data, in milliseconds, from the request to the first record and between records. Fails the step with code `stalled`. Default none. |
-| `fetchOpts` | `PlainObject` | Options for the browser's `fetch`, such as `{credentials: 'omit'}` for a cross-origin backend. The transport's own `signal` wins. Default none. |
-| `correlationId` | `boolean` | False to send no correlation id header, true to always send one. Default the `FetchService` default. |
-| `cancelUrl` | `string \| (run) => Awaitable<string>` | Endpoint to post `{threadId, runId, turnId}` to when the user stops a run, with the `headers`, `params`, `fetchOpts` and `correlationId` of the stopped step. Default none. |
-
-### AnthropicCodecConfig
-
-| Property | Type | Description |
-|----------|------|-------------|
-| `system` | `AnthropicSystemPrompt \| (request) => Awaitable<AnthropicSystemPrompt>` | System prompt as text or text blocks, or a function that builds it per step. Takes precedence over `params.system`. |
-| `model` | `string` | Model to call. Leave out if the server sets it. |
-| `maxTokens` | `number` | Sent as `max_tokens`. Leave out if the server sets it. |
-| `params` | `PlainObject` | Other body fields. Tools listed here go ahead of the chat's tools. Default `{}`. |
-| `cacheControl` | `boolean` | True to mark cache breakpoints on the history, the last system block unless the app marks one, and the last tool, up to the limit of 4. Default false. |
-| `prepareBody` | `(body, request) => Awaitable<PlainObject>` | Adjust the finished body. |
-
-### ChatCompletionsCodecConfig
-
-| Property | Type | Description |
-|----------|------|-------------|
-| `system` | `string \| (request) => Awaitable<string>` | System prompt, or a function that builds it per step. History system messages and live context follow it. |
-| `model` | `string` | Model to call. Leave out if the server sets it. |
-| `params` | `PlainObject` | Other body fields. Tools listed here go ahead of the chat's tools. Default `{}`. |
-| `includeUsage` | `boolean` | True to send `stream_options: {include_usage: true}`. Default true. |
-| `prepareBody` | `(body, request) => Awaitable<PlainObject>` | Adjust the finished body. |
-
-### AgUiCodecConfig
-
-| Property | Type | Description |
-|----------|------|-------------|
-| `context` | `AgUiContext[] \| (request) => AgUiContext[]` | Ambient information for the agent, as `{description, value}` items. The chat's live context follows these entries. Default none. |
-| `forwardedProps` | `PlainObject \| (request) => PlainObject` | App values passed to the agent untouched. Default none. |
-| `newMessagesOnly` | `boolean` | True to send only what the server has not seen, in server mode. Outside the AG-UI spec. See [Server-owned conversations](#server-owned-conversations). Default false. |
-
-### ScriptedChatTransportConfig
-
-| Property | Type | Description |
-|----------|------|-------------|
-| `responses` | `ScriptedResponse[]` | Response to each step, in order across all turns. |
-| `respond` | `(request, context) => Awaitable<ScriptedResponse>` | Builds the response to each step, with a `ScriptedRequestContext` of `requestIndex`, `turnIndex`, `stepIndex`, `userMessage` and `attempt`. Use it or `responses`. |
-| `delayMs` | `number` | Pause before each event, in milliseconds. Default 25. Use 0 in tests. |
-
-### ChatEvent
-
-The kit acts on these AG-UI 1.0 events. It accepts the rest and ignores them.
-
-| Event | Fields used | Effect on the assistant message |
-|-------|-------------|---------------------------------|
-| `RUN_STARTED` | `threadId`, `runId` | Records `metadata.runId`. In server mode, the first run of a new thread may set the chat's `threadId`. |
-| `RUN_FINISHED` | `outcome?`, `usage?`, `metadata?`, `result?` | Records `finishReason`, `usage` and any `metadata`. A `result.messageId` sets `metadata.serverId`, if no event set it. An `interrupt` outcome adds its interrupts to `metadata.interrupts`, and the reply pauses for the user. A `cancelled` outcome ends the reply as `aborted`, with its open calls cancelled. Marks the step complete. |
-| `RUN_ERROR` | `message`, `code?`, `metadata?` | Fails the message, with `metadata.errorCode`. Records `metadata.retryAfterSeconds` if given. Shows `code`, and does not act on it. |
-| `TEXT_MESSAGE_START` | `messageId` | Opens a text part on its first content, with the `messageId` as its `serverId`. |
-| `TEXT_MESSAGE_CONTENT` | `messageId`, `delta` | Appends to the text part. |
-| `TEXT_MESSAGE_END` | `messageId`, `metadata?` | Marks the text part `done`. Drops it with `metadata.superseded: true`. |
-| `TEXT_MESSAGE_CHUNK` | `messageId?`, `delta?` | Opens or appends. |
-| `REASONING_START`, `REASONING_MESSAGE_START` | `messageId` | Opens a reasoning part. Both ids map to one part. The `REASONING_MESSAGE_START` id is its `serverId`. |
-| `REASONING_MESSAGE_CONTENT`, `REASONING_MESSAGE_CHUNK` | `messageId`, `delta` | Appends to the reasoning part. |
-| `REASONING_MESSAGE_END` | `messageId` | Marks the reasoning part `done`. |
-| `REASONING_END` | `messageId` | Marks every reasoning part of the step `done`. |
-| `REASONING_ENCRYPTED_VALUE` | `subtype`, `entityId`, `encryptedValue` | Stores the signature on the reasoning part or the tool call. |
-| `TOOL_CALL_START` | `toolCallId`, `toolCallName`, `parentMessageId?` | Adds a tool call in `input-streaming`, with the `parentMessageId` as its `parentServerId`. |
-| `TOOL_CALL_ARGS` | `toolCallId`, `delta` | Appends to `inputText`, with a best-effort parse into `input`. |
-| `TOOL_CALL_END` | `toolCallId`, `metadata?` | Parses the input. `input-available`, or `output-error` for bad JSON. Drops the call with `metadata.superseded: true`. |
-| `TOOL_CALL_CHUNK` | `toolCallId?`, `toolCallName?`, `delta?` | Starts or appends. |
-| `TOOL_CALL_RESULT` | `toolCallId`, `messageId`, `content`, `metadata?` | `output-available`, with `providerExecuted: true` and the `messageId` as `resultServerId`. JSON content is parsed. `output-error` if `metadata.error` or `metadata.isError` is set. Keeps the `metadata` as the call's `resultMetadata`, less `error`, `isError` and `artifacts`. |
-| `ACTIVITY_SNAPSHOT` | `messageId`, `activityType`, `content`, `replace?` | Adds or replaces a data part, with `dataType` set to `activityType`. |
-| `SUBAGENT_STARTED` | `subagentRunId`, `name`, `description?`, `parentSubagentRunId?`, `parentToolCallId?` | Adds a data part of type `xh.chat.subagent`, with the run id as its id. Tool calls with the same `subagentRunId` nest under it in the activity timeline. A call that `parentToolCallId` names hides, as the sub-agent's row stands for it, unless it fails. |
-| `SUBAGENT_FINISHED`, `SUBAGENT_ERROR` | `subagentRunId`, `result?` or `message`, `outcome?` | Ends the sub-agent's data part, with its result or error. A `suspended` outcome sets it `waiting` for the user, until a later run starts it again. |
-| `STATE_SNAPSHOT` | `snapshot` | None. Replaces the agent's shared state, `ChatModel.agentState`, with any JSON value. |
-| `STATE_DELTA` | `delta` | None. Patches the agent's shared state with a JSON Patch (RFC 6902), whole or not at all. A patch that does not apply changes nothing, with a console warning. |
-| `CUSTOM` | `name`, `value` | The `xh.chat.*` events below. Others are ignored. |
-
-A text, reasoning or tool call part keeps the `metadata` of its events, merged key by key, with
-the last write winning, and `AgUiCodec` sends it back with the history. A reasoning span's
-`REASONING_START` adds none. A result's metadata goes to its call's `resultMetadata`, apart from
-the call's own, less the `error`, `isError` and `artifacts` that the kit reads. `AgUiCodec` sends
-it back on the result's `role: 'tool'` message.
-
-Ignored: `STEP_STARTED` and `STEP_FINISHED`, after the checks, as well as `RAW`,
-`MESSAGES_SNAPSHOT` and `ACTIVITY_DELTA`. `AgUiCodec` drops events of an unknown type, and expands
-chunk events before the chat sees them.
-
-When a stream ends, the chat closes the step. Open text and reasoning parts become `done`, and
-tool calls that never saw `TOOL_CALL_END` get their input parsed.
-
-### Kit events: `xh.chat.*`
-
-Content that AG-UI has no event for travels as a `CUSTOM` event with a name that starts with
-`xh.chat.`.
-
-| `name` | `value` | Effect |
-|--------|---------|--------|
-| `xh.chat.source` | `{id?, sourceType?, url?, title?, snippet?, marker?, metadata?}` | Appends a source part. `marker` is the number that cites it in the text, as in `[1]`. `sourceType` is `url` for a web page or `document` for a document of the app's own. It defaults to `url` for a source with a `url`, else `document`. |
-| `xh.chat.citation` | `{id?, title?, url?, citedText?, sourceId?}` | Adds a citation to the open text part, or else the last one. |
-| `xh.chat.data` | `{id?, dataType, data}` | Adds a data part, or replaces the one with the same `id`. The `dataType` `xh.chat.noAnswer` is reserved for a fixed "not found" reply, with `data` as `{documents?: [{id?, name}], documentCount?}`. |
-| `xh.chat.file` | `{id?, name, mediaType, size?, url?, data?}` | Appends a file part. |
-| `xh.chat.providerData` | `{subtype, entityId, data}` | Merges `data` into the `providerData` of a reasoning part or a tool call, by provider key. |
-| `xh.chat.providerExecuted` | `{toolCallId}` | Marks a tool call as run by the backend, before its result arrives. |
-| `xh.chat.toolError` | `{toolCallId, message}` | Fails a tool call the backend ran, in place of its result. `output-error`, with `message` as `errorText`. |
-| `xh.chat.textReplace` | `{text}` | Sets the text of the open text part, or else of the reply's last text part. Adds a part if the reply has no text. `text: ''` resets the answer. |
-| `xh.chat.message` | `{role, serverId}` | Records the server's id for the reply (`role: 'assistant'`) or the user message (`role: 'user'`), as `metadata.serverId`. |
-| `xh.chat.artifact` | `{id, columns, rows?, totalRows, metadata?}` | Records a result set on the reply's `metadata.artifacts`, replacing one with the same `id`, and adds it to the chat's `artifacts`. A `TOOL_CALL_RESULT` with a list in `metadata.artifacts` does the same. See [Show data by reference](../genui/README.md#show-data-by-reference). |
-
-A Hoist server that emits AG-UI events can send a data part like this:
-
-```json
-{"type": "CUSTOM", "name": "xh.chat.data", "value": {"dataType": "price-chart", "data": {"symbol": "XH"}}}
-```
-
-A codec for a document search that matched nothing sends the fixed reply in place of an answer:
-
-```json
-{"type": "CUSTOM", "name": "xh.chat.data", "value": {"dataType": "xh.chat.noAnswer", "data": {"documents": [{"name": "Reserves Policy"}], "documentCount": 4}}}
-```
-
 ## Extension Points
 
-### Write a custom transport
-
-Implement `ChatTransport` for a backend that the HTTP transports do not cover, such as a
-WebSocket or an SDK with its own client. `run()` must:
-
-1. Yield `ChatEvent`s in arrival order, and end when the run ends.
-2. Stop and settle at once when `request.signal` aborts. The signal's `reason` is a
-   `ChatAbortError`, whose `reason` says why: `stop`, `detach`, `clear`, `load` or `destroy`.
-3. Throw on a failure to connect. For a failure mid-stream, throw or yield `RUN_ERROR`.
-4. End a complete run with `RUN_FINISHED`.
-5. In server mode, yield `RUN_STARTED` only once the backend answers, not as `run()` begins. The
-   chat takes it as word that the backend has the turn, so that a follow-up can stop the reply.
-
-Implement `cancelAsync(run)` too if the backend keeps running after a disconnect. The chat calls
-it when the user stops a step in flight, and logs a failure at warn level.
-
-```typescript
-import type {ChatEvent, ChatRunRequest, ChatTransport} from '@xh/hoist-chat-kit/transport';
-
-export class AgentSdkTransport implements ChatTransport {
-    constructor(private readonly client: AgentClient) {}
-
-    async *run(request: ChatRunRequest): AsyncGenerator<ChatEvent> {
-        const {threadId, runId, messages, signal} = request,
-            prompt = findLast(messages, it => it.isUser)?.text,
-            stream = this.client.stream({threadId, prompt, signal});
-
-        let isStarted = false;
-        for await (const chunk of stream) {
-            // The first chunk shows that the backend has the turn.
-            if (!isStarted) yield {type: 'RUN_STARTED', threadId, runId};
-            isStarted = true;
-            yield {type: 'TEXT_MESSAGE_CHUNK', messageId: runId, delta: chunk.text};
-        }
-        yield {type: 'RUN_FINISHED', threadId, runId, metadata: {finishReason: 'stop'}};
-    }
-}
-```
-
-To reuse the kit's HTTP handling with a new framing, extend `HttpChatTransport` and implement
-`fetchRecords(opts)`. The base class owns the request body, the decoding and the cancellation.
-Pass `opts.fetchOpts` through to the fetch, because it carries the signal that cancels the
-stream.
-
-### Write a custom codec
-
-Implement `ChatCodec` to speak a new wire format over the existing transports. For example, a
-codec for the OpenAI Responses API would encode the history as Responses input items and decode
-its stream into `ChatEvent`s. See [Protocols](../docs/protocols.md#openai).
-
-- `encodeRequest(request)` returns the body for one step. It can be async.
-- `createDecoder(request)` returns a function for one step. The function takes a record and the
-  SSE event name, if any, and returns zero or more events. It can hold state across the records
-  of a step, such as block indexes. To hold events back until the stream ends, give the function
-  a `flush()` that returns them. The HTTP transports call it after the last record.
-- Send exactly one `RUN_FINISHED` per step.
-- Map the provider's stop reason to the `finishReason` values, and keep the raw value as
-  `metadata.stopReason`.
-- Keep provider data that must go back with the history in `providerData`, under the provider's
-  key, through `xh.chat.providerData` events. Read it back in `encodeRequest`.
+- **A backend the kit does not cover** - implement `ChatTransport`, or extend `HttpChatTransport`
+  for a new framing. See [Write a custom transport](#write-a-custom-transport).
+- **A wire format the kit does not speak** - implement `ChatCodec`. See
+  [Write a custom codec](#write-a-custom-codec).
+- **A request body that needs more fields** - `params` and `prepareBody` on `AnthropicCodec` and
+  `ChatCompletionsCodec`, or `context` and `forwardedProps` on `AgUiCodec`. See
+  [Relay Claude through a Hoist server](#relay-claude-through-a-hoist-server) and
+  [Connect to an AG-UI agent server](#connect-to-an-ag-ui-agent-server).
+- **Request settings that change per step** - give `url`, `headers`, `params` or `cancelUrl` a
+  function. See [Choose a transport and a codec](#choose-a-transport-and-a-codec).
 
 ## Common Pitfalls
 
@@ -1306,8 +1245,8 @@ A server that closes the response without `RUN_FINISHED` or `message_stop` fails
 
 ### Reusing tool call ids
 
-Tool call ids must be unique within a turn, across all its steps. An agent server that numbers
-calls from 1 in each step loses every call after the first step.
+Tool call ids must be unique within a turn, across all its steps. The chat ignores a call whose id
+an earlier step used, so an agent server that numbers calls from 1 in each step loses calls.
 
 ### Capturing live state once in a codec option
 

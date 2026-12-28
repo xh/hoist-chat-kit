@@ -22,8 +22,8 @@ import {partsBySteps, toolResultText} from '../impl/history';
 export interface ChatCompletionsCodecConfig {
     /**
      * System prompt, or a function to build it for each step, so that it can describe the live
-     * state of the app. The function may be async. System messages in the history and the chat's
-     * live context are appended to it.
+     * state of the app. The function may be async. System messages in the history are appended
+     * to it. The chat's live context is not: it goes last, as a `user` message.
      */
     system?: string | ((request: ChatRunRequest) => Awaitable<string>);
 

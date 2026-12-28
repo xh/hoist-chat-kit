@@ -55,7 +55,7 @@ export interface ChatTransport {
 
     /**
      * Reattach to a run still in progress on the server, for example after a page reload, and
-     * yield its events from the start - AG-UI's `connect`. Reserved - the kit does not call it yet.
+     * yield its events from the start - AG-UI's `connect`. Reserved - the kit does not call it.
      */
     reconnect?(run: ChatRunRef, signal: AbortSignal): AsyncIterable<ChatEvent>;
 }
@@ -245,8 +245,9 @@ export function createChatRunRequest(spec: ChatRunRequestSpec): ChatRunRequest {
 }
 
 /**
- * One piece of live context for a step, from a `ChatContextProvider`. Codecs send each piece to
- * the model in their own format: an AG-UI `context` entry, or a section of the system prompt.
+ * One piece of live context for a step, from a `ChatContextProvider`. Each codec sends it in its
+ * own format: `AgUiCodec` as an AG-UI `context` entry, and `AnthropicCodec` and
+ * `ChatCompletionsCodec` as tagged text after the history, so that the history stays cached.
  */
 export interface ChatRunContext {
     /** Name of the provider, such as 'grid'. */

@@ -27,7 +27,8 @@ import {partsBySteps, toolResultText} from '../impl/history';
 export interface AgUiCodecConfig {
     /**
      * Ambient information for the agent, sent as the `context` of each run - or a function to
-     * build it per run, e.g. from the current state of the app. Default none.
+     * build it per run, e.g. from the current state of the app. The chat's live context follows
+     * these entries. Default none.
      */
     context?: AgUiContext[] | ((request: ChatRunRequest) => AgUiContext[]);
 

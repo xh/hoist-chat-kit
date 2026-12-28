@@ -79,9 +79,10 @@ export interface HttpChatTransportConfig {
     /**
      * Endpoint to post to when the user stops a run, for a backend that does not stop when the
      * client disconnects - or a function of the run to build it. The body is the run's ids,
-     * `{threadId, runId, turnId}`, and the request carries the `headers` and `params` of the
-     * stopped step, and the `fetchOpts` and `correlationId`. Any 2xx response accepts the cancel,
-     * and its body is ignored. Default none: a stop only closes the connection.
+     * `{threadId, runId, turnId}`. The request carries the `fetchOpts`, the `correlationId`, and
+     * the `headers` and `params`, built again from the request of the stopped step. Any 2xx
+     * response accepts the cancel, and its body is ignored. Default none: a stop only closes the
+     * connection.
      */
     cancelUrl?: string | ((run: ChatRunRef) => Awaitable<string>);
 }

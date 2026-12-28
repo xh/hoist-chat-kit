@@ -66,12 +66,12 @@ export type ChatTokenUsage = AgUi.TokenUsage;
 /**
  * A run - one step of the turn - has started. Its `runId` is recorded on the message as
  * `metadata.runId`. In server mode, the first run of a new thread may report the server's own
- * `threadId`, which the chat adopts. AG-UI requires it as the first event of every stream.
+ * `threadId`, which the chat adopts. AG-UI requires it as the first event of every run.
  */
 export interface RunStartedEvent extends Wire<AgUi.RunStartedEvent> {}
 
 /**
- * The run has finished normally. A stream sends it once, as its last event. A stream that ends
+ * The run has finished normally. A run sends it once, as its last event. A stream that ends
  * without this event, or `RUN_ERROR`, fails the turn as incomplete.
  */
 export interface RunFinishedEvent extends Wire<AgUi.RunFinishedEvent> {

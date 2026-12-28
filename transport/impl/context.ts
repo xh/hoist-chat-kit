@@ -4,7 +4,7 @@ import type {ChatMessage} from '../../core';
 import type {ChatRunContext} from '../ChatTransport';
 
 /**
- * A piece of live context as a section of a system prompt, in a tag that names its provider.
+ * A piece of live context as text for the model, in a tag that names its provider.
  * @internal
  */
 export function contextText({name, description, value}: ChatRunContext): string {
