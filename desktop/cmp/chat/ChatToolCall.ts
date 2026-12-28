@@ -49,19 +49,20 @@ export interface ChatToolCallProps extends HoistProps {
 /**
  * A tool call by the model, as a quiet 28px row with an outline. The row leads with the call's
  * status - a spinner while it runs, then a check, or a mark for a failure or a denial - then the
- * tool's title and name, with the first line of any error, and its summary and status words at
- * the right. The row opens to show the call's input and output as JSON, or the tool's own
- * rendering. A call waiting for approval frames itself in the attention color, and shows Allow
- * and Deny, with an optional reason sent with either. A call still open in a reply left running
- * on the server shows as "Not finished yet", with no spinner and no Allow or Deny.
+ * tool's title and name, with the first line of any error, and its summary and status words at the
+ * right. The row opens to show the call's input and output as JSON, or the tool's own rendering. A
+ * row with a `renderer` starts open. A call waiting for approval frames itself in the attention
+ * color, and shows Allow and Deny, with an optional reason sent with either. A call still open in a
+ * reply left running on the server shows as "Not finished yet", with no spinner and no Allow or
+ * Deny.
  *
  * Display is configured per tool by its {@link ChatToolSpec}: `displayName`, `icon`, `summary`,
  * `renderer` and `approvalPrompt`. A tool with `display: 'inline'` shows its renderer's output with
  * no row, or with no renderer its output itself. The output is the call's progress, so a quiet
- * status line shows below it only while its input streams, and if the call waits for approval,
- * fails or is denied. A tool with `display: 'hidden'` shows nothing, except while a call waits for
- * the user. A `timeline` call shows here as a row - in a reply, the message view puts it in a
- * `ChatTimeline` instead.
+ * status line shows below it only while its input streams, or if the call fails, is denied or is
+ * cancelled. An inline call that waits for approval shows Allow and Deny. A tool with
+ * `display: 'hidden'` shows nothing, except while a call waits for the user. A `timeline` call
+ * shows here as a row - in a reply, the message view puts it in a `ChatTimeline` instead.
  *
  * The body mounts only while the row is open, and a custom renderer renders as a component of its
  * own, so it may use hooks. The row re-renders only when its part changes.

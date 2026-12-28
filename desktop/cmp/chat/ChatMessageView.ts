@@ -138,7 +138,10 @@ export interface ChatMessageViewProps extends HoistProps {
      */
     markdownComponents?: ChatMarkdownComponents;
 
-    /** Images to load - see {@link ChatMarkdownProps.allowImages}. Default false. */
+    /**
+     * Images to load, in markdown and in file parts with an image at a URL - see
+     * {@link ChatMarkdownProps.allowImages}. Default false.
+     */
     allowImages?: ChatImagePolicy;
 
     /**
@@ -165,7 +168,10 @@ export interface ChatMessageViewProps extends HoistProps {
     /** Buttons to add to the action bar, after the built-in ones. Pass a stable function. */
     messageActions?: ChatMessageRenderFn;
 
-    /** Items to add to an assistant message's header. Pass a stable function. */
+    /**
+     * Items to add to an assistant message's header, which is one line that clips what runs past
+     * it. Pass a stable function.
+     */
     messageHeaderItems?: ChatMessageRenderFn;
 
     /**

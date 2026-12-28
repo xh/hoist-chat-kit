@@ -99,14 +99,14 @@ export interface ChatTimelineDefaults {
  * tools with `display: 'timeline'` and for activities with `display: 'timeline'`, such as the
  * skills an agent loads. The message view renders one in place of those parts.
  *
- * The block is one 28 px line that keeps its height in every state. While the agent works, it
- * shows the current step - the latest sentence of narration, or the running call - with the step
- * count and the time so far. With no data for the chat's stall time, it names what it waits on.
- * Once done, it reads "Used 7 tools and 1 agent", with the time taken and any failures in the
- * warning color - see `ChatTimeline.defaults` to leave the failure count out. A call that waits for approval shows its approval panel under the line, open or
- * not. A call that waits for an answer shows its tool call card there, with the tool's `renderer`
- * open, as the user answers through it. Each waiting call has its own panel or card, and either
- * frames the block in the attention color.
+ * The block is one 28 px line that keeps its height in every state. While the agent works, it shows
+ * the current step - the latest sentence of narration, or the running call - with the step count
+ * and the time so far. With no data for the chat's stall time, it names what it waits on. Once
+ * done, it reads "Used 7 tools and 1 agent", with the time taken and any failures in the warning
+ * color - see `ChatTimeline.defaults` to leave the failure count out. A call that waits for
+ * approval shows its approval panel under the line, open or not. A call that waits for an answer
+ * shows its tool call card there, with the tool's `renderer` open, as the user answers through it.
+ * Each waiting call has its own panel or card, and either frames the block in the attention color.
  *
  * The line is a button that opens the block. Open, it shows a tree of rows: each call with its
  * status, title, input, and time; batches of repeated calls; activities; sub-agents with their

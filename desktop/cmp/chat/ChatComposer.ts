@@ -20,12 +20,16 @@ import {useBreathing, useSmoothFieldHeight} from '../../impl/ChatMotion';
 
 /** Props for {@link ChatComposer}. */
 export interface ChatComposerProps extends HoistProps<ChatComposerModel>, BoxProps {
-    /** Items shown above the input, inside the composer - such as context chips or a notice. */
+    /**
+     * Items in a row of their own above the input's box - such as context chips or a notice.
+     * `--xh-chat-composer-row-gap` spaces the row from the box.
+     */
     topItems?: ReactNode;
 
     /**
-     * Content below the input, inside the composer, in a row of its own in both layouts - such as
-     * a row of settings pills that the inline layout would otherwise fit beside the text.
+     * Content in a row of its own below the input's box, in both layouts - such as a row of
+     * settings pills that the inline layout would otherwise fit beside the text.
+     * `--xh-chat-composer-row-gap` spaces the row from the box.
      */
     bottomItems?: ReactNode;
 
@@ -54,7 +58,10 @@ export interface ChatComposerProps extends HoistProps<ChatComposerModel>, BoxPro
      */
     placeholder?: string;
 
-    /** Rows the input grows to before it scrolls. Default 8. */
+    /**
+     * Rows the input grows to. `--xh-chat-composer-input-max-height` caps its height too, so raise
+     * both for a taller input. Default 8.
+     */
     maxRows?: number;
 
     /** True to focus the input when the composer mounts. */
