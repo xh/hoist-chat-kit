@@ -8,7 +8,11 @@ import {createLibraryCache} from './impl/libraryCache';
 import {createOpenUiStateSpec} from './impl/openUiStateSpec';
 import {parseOpenUiProgram} from './impl/programGate';
 
-/** Options for {@link openUiLangAdapter}. */
+/**
+ * Options for {@link openUiLangAdapter}. The adapter reads the library options, and the options
+ * for state and tools. It writes no prompt and reads each program whole, so `inline` and the
+ * options that shape the prompt, such as `examples`, have no effect here.
+ */
 export interface OpenUiLangAdapterOptions extends OpenUiLangFormatOptions {
     /** The `dataType` of the data parts that hold a program. Default `openui`. */
     dataType?: string;
@@ -18,8 +22,11 @@ export interface OpenUiLangAdapterOptions extends OpenUiLangFormatOptions {
  * An adapter that renders an OpenUI Lang program sent in a data part, for a server that sends UI
  * apart from the reply's text. The part's `data` is the program, or an object with the program
  * in `program`. The program becomes a document of catalog components, as with
- * {@link openUiLangFormat}, and runs with state under the same `bindings` and `builtinFunctions`
- * options. Register it with {@link ChatUiCatalog.createDataRenderers}.
+ * {@link openUiLangFormat}, and runs with state under the same `bindings` and tool options.
+ * Register it with {@link ChatUiCatalog.createDataRenderers}.
+ *
+ * The adapter returns only the document, so what the parser found in the program is lost. The
+ * catalog's own checks still apply.
  */
 export function openUiLangAdapter(opts: OpenUiLangAdapterOptions): ChatUiAdapter {
     const {dataType = 'openui', ...libraryOpts} = opts,
