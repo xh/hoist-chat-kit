@@ -332,6 +332,25 @@ describe('ChatUiChart tiers', () => {
             expect(setConfig.mock.lastCall[0].chart.inverted).toBeFalsy();
         });
 
+        it('shows a legend for the slices of a pie, but not for a single line', async () => {
+            const setConfig = vi.spyOn(ChartModel.prototype, 'setHighchartsConfig');
+            onTestFinished(() => setConfig.mockRestore());
+            const request = chartRequest(),
+                renderType = async (type: 'pie' | 'line') => {
+                    setConfig.mockClear();
+                    const view = {type, x: 'day', y: ['daily']},
+                        {unmount} = renderInHost(chatUiChartView({request: {...request, view}}));
+                    await vi.waitFor(() =>
+                        expect(setConfig.mock.lastCall?.[0].chart?.type).toBe(type)
+                    );
+                    unmount();
+                    return setConfig.mock.lastCall[0].legend;
+                };
+
+            expect(await renderType('line')).toEqual({enabled: false});
+            expect(await renderType('pie')).toEqual({enabled: true});
+        });
+
         it('names columns with no label in its pickers as the axis titles do', () => {
             let impl: PlainObject = null;
             renderInHost(

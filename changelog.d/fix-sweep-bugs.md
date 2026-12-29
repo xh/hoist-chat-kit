@@ -7,3 +7,4 @@
   `--xh-chat-composer-input-max-height`.
 * Fixed the tooltip of an OpenUI Lang button whose message is empty. It now says that there is no
   text to send.
+* Fixed an expanded pie chart showing no legend, unlike its card.

@@ -292,7 +292,7 @@ class ChatUiChartViewLocalModel extends HoistModel {
             yAxis: props.yAxis,
             stacking: props.stacking,
             subtitle: this.request.subtitle,
-            hasLegend: (props.series?.length ?? 0) > 1
+            hasLegend: type === 'pie' || (props.series?.length ?? 0) > 1
         };
     }
 
