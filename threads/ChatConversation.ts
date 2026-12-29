@@ -3,7 +3,8 @@ import type {ChatThreadEndedEarly} from './ChatThreadsModel';
 
 /**
  * The conversation of one open thread, as a {@link ChatThreadsModel} sees it. The threads model
- * opens one for the selected thread, and keeps it open while a turn runs or waits for the user.
+ * opens one for the selected thread. Once another thread is selected, it keeps the conversation
+ * open while a turn runs or waits for the user, or until the user sees a turn that ended early.
  *
  * The kit's own conversation is a `ChatModel`, which an app supplies through
  * `ChatThreadsConfig.createChatModel`. An app whose conversation runs on another library
@@ -43,8 +44,8 @@ export interface ChatConversation {
      * True once the backend has the thread - for a new thread, once its first turn reached the
      * backend. The threads model then puts the thread in the route. Once true, a thread stays
      * saved until its id changes while idle. Leave it out, or null, to count a new thread saved
-     * when its first turn ends. A thread opened to load its history counts as saved from the
-     * start. (observable)
+     * when a turn ends that the user did not cancel. A thread opened to load its history counts as
+     * saved from the start. (observable)
      *
      * A conversation that adopts the backend's id must change `threadId` before, or in the same
      * action as, it turns this true. Otherwise the route holds the browser's id for a moment.
@@ -71,15 +72,16 @@ export interface ChatConversation {
      * {@link ChatThreadsModel.reloadThreadAsync}. A later call supersedes an earlier one that has
      * not ended, so apply only the latest result.
      *
-     * Reject with an error that has `httpStatus` 404 for a thread that does not exist. Any other
-     * error fails the load, which the threads model reports in `loadError`.
+     * Reject with an error that has `httpStatus` 404 for a thread that does not exist, or resolve
+     * to open it empty. Any other error fails the load, which the threads model reports in
+     * `loadError`.
      */
     loadAsync(): Promise<void>;
 
     /** Stop the running turn, if any - as when the user deletes the thread. */
     stop(): void;
 
-    /** Release the conversation's resources. Called when its thread closes. */
+    /** Release the conversation's resources, as its thread closes. `HoistBase` implements it. */
     destroy(): void;
 }
 

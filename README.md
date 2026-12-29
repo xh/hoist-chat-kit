@@ -12,22 +12,24 @@ follows Hoist's own conventions, so it reads and behaves like the rest of a Hois
 ## Features
 
 - **Real token streaming** - replies render as they arrive, and a stop closes the connection, so
-  the server stops generating.
+  the server can stop generating.
 - **A client-side tool loop** - the model calls tools that run in the browser and act on the app.
   It can filter a grid, change a dashboard, or open a view.
 - **Human in the loop** - tool calls can wait for the user to approve them, with a question
   that suits each call, or for the user to answer them.
-- **Generative UI** - the model shows the app's own Hoist components inline in its reply: grids,
-  charts, stat card strips and record cards, or components the app writes. A catalog the app
-  controls limits the model to known components with checked props. The kit reads OpenUI Lang as it
-  streams, and adapters draw A2UI payloads, with the same components.
+- **Generative UI** - the model shows Hoist components inline in its reply, such as the kit's grids
+  and charts, or components the app writes. A catalog the app controls limits the model to known
+  components with checked props. The kit reads OpenUI Lang as it streams, and an app can add an
+  adapter for another protocol, such as A2UI.
 - **Rich message parts** - markdown text, reasoning, tool call cards, files, sources with inline
   citations, and app-defined data parts.
 - **Conversation actions** - stop, retry, regenerate, edit a past message, and persist history.
-- **Protocol-neutral** - AG-UI events are the wire vocabulary. Codecs translate AG-UI and the
-  Anthropic Messages API, and you can add your own.
-- **Built for hoist-core** - the default transport streams NDJSON from your own server, with
-  Hoist's auth, tracing and error handling.
+- **Threads** - a list of the user's conversations over the app's own backend, and a workspace that
+  puts the list, the chat and a side panel together.
+- **Protocol-neutral** - AG-UI events are the wire vocabulary. Codecs translate AG-UI, the
+  Anthropic Messages API and OpenAI Chat Completions, and you can add your own.
+- **Built for hoist-core** - a transport streams NDJSON from your own server, with the app's
+  default headers and Hoist's tracing and error handling.
 
 ## Quick Start: Add a Chat to an App
 
@@ -85,14 +87,14 @@ as peer dependencies.
 
 The package ships as TypeScript and SCSS source, as `@xh/hoist` does, and your app compiles it
 with the rest of its code. It depends on the official AG-UI packages, `@ag-ui/core` and
-`@ag-ui/client`. They bring RxJS with them, and take Zod 4 as a peer, which the kit and
-`@xh/hoist` both supply.
+`@ag-ui/client`, and on RxJS and Zod, which they need.
 
 Add the package with `pnpm add @xh/hoist-chat-kit`. The app's build compiles it with no further
 config, as `configureRsbuild()` compiles TypeScript wherever it finds it, `node_modules` included.
 
-To use the OpenUI Lang format in `/genui/openui/`, also add its optional peer and Zod:
-`pnpm add @openuidev/lang-core zod`. See [`/genui/openui/`](./genui/openui/README.md).
+To use the OpenUI Lang format, also add its optional peer, `@openuidev/lang-core`, and Zod. Take
+the version of the peer from `peerDependencies` in the kit's `package.json`. See
+[`/genui/openui/`](./genui/openui/README.md).
 
 ## Documentation
 
@@ -104,12 +106,16 @@ tasks to the right doc.
 | [Architecture](./docs/architecture.md) | Layers, the flow of one turn, render performance, extension points |
 | [`/core/`](./core/README.md) | `ChatModel`, messages and parts, tools, approvals, persistence, errors |
 | [`/transport/`](./transport/README.md) | Transports, codecs, `ChatEvent`, server contracts, the Grails example |
+| [`/threads/`](./threads/README.md) | The list of conversations, thread stores, deep links, turns that run in the background |
 | [`/genui/`](./genui/README.md) | The generative UI catalog, component specs and protocol adapters |
 | [`/genui/openui/`](./genui/openui/README.md) | The OpenUI Lang format and adapter, over the catalog |
 | [`/desktop/cmp/chat/`](./desktop/cmp/chat/README.md) | Desktop components and theming |
-| [`/desktop/cmp/genui/`](./desktop/cmp/genui/README.md) | The built-in grid, chart, stat card, record card and other components |
+| [`/desktop/cmp/genui/`](./desktop/cmp/genui/README.md) | The built-in generative UI components, such as the grid and the chart |
+| [`/desktop/cmp/threads/`](./desktop/cmp/threads/README.md) | The thread list |
+| [`/desktop/cmp/workspace/`](./desktop/cmp/workspace/README.md) | The complete chat screen: thread list, chat and side panel |
 | [`/cmp/markdown/`](./cmp/markdown/README.md) | The streaming markdown renderer |
 | [Protocols](./docs/protocols.md) | AG-UI, Anthropic, OpenAI, A2UI, OpenUI, MCP Apps, the Vercel AI SDK |
+| [Request a change](./docs/requesting-changes.md) | How to ask the maintainers for a feature or a fix |
 
 ## Development
 

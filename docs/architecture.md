@@ -39,8 +39,8 @@ catalog sits beside the models, and builds on their tools.
 
 Helpers that more than one package needs, such as id generation and abort handling, live in the
 top-level `impl/` folder. Desktop helpers that more than one desktop package needs, such as the
-spinner and the keyboard shortcuts, live in `desktop/impl/`. Both are internal, and no package
-reaches into another's `impl/`.
+spinner and the keyboard shortcuts, live in `desktop/impl/`. Both are internal. A package does not
+import from another package's `impl/` folder.
 
 - **Transports and codecs** carry the request to a backend and turn its stream into
   `ChatEvent`s, which are AG-UI 1.0 events typed from the official `@ag-ui/core`. A transport
@@ -57,7 +57,8 @@ reaches into another's `impl/`.
   generative UI components in [`/desktop/cmp/genui/`](../desktop/cmp/genui/README.md). The thread
   list and the full-page workspace each have a desktop package of their own:
   [`/desktop/cmp/threads/`](../desktop/cmp/threads/README.md) and
-  [`/desktop/cmp/workspace/`](../desktop/cmp/workspace/README.md). The streaming markdown renderer is platform-neutral, in [`/cmp/markdown/`](../cmp/markdown/README.md).
+  [`/desktop/cmp/workspace/`](../desktop/cmp/workspace/README.md). The streaming markdown renderer
+  is platform-neutral, in [`/cmp/markdown/`](../cmp/markdown/README.md).
 
 The kit owns its message model. No component sees a provider's or a protocol's wire format, so
 protocol churn stops at the codec. See [Protocols](./protocols.md) for how each protocol maps
@@ -89,7 +90,7 @@ Backend                 6. Streams records: NDJSON lines or SSE events
 ChatCodec decoder       7. Each record becomes zero or more ChatEvents
      │
      ▼
-ChatModel               8. Buffer events. Flush at most every 32 ms, in one MobX action
+ChatModel               8. Buffer events, then flush them together in one MobX action
      │
      ▼
 ChatStreamReducer       9. Apply the batch: a new ChatMessage, new objects for changed parts
@@ -107,10 +108,12 @@ When the stream ends, the chat looks at the step's tool calls:
 1. If the step made no client tool calls, the turn is complete. The message becomes `complete`,
    the chat records `metadata.elapsedMs`, and `onTurnComplete` runs. The elapsed time leaves out
    any time the turn spent paused for the user.
-2. If a call needs approval, or waits on an interactive tool, the turn pauses. The message
-   becomes `paused`, and the chat becomes `ready` until the user answers.
+2. If a call needs approval, waits on an interactive tool, or the server's agent asked a question,
+   the turn pauses. The message becomes `paused`, and the chat becomes `ready` until the user
+   answers.
 3. Otherwise the chat runs each client tool's `execute` in order. It then starts the next step,
-   back at item 3 of the diagram, with the tool results in the history.
+   back at item 3 of the diagram, with the tool results in the history. A turn that reaches
+   `ChatModelConfig.maxSteps` ends instead.
 
 A turn ends early on a `RUN_ERROR`, a thrown error, or `stop()`. Content received so far stays.
 The chat closes any open part, so the history stays valid for the next request. See
@@ -129,7 +132,7 @@ A conversation has one owner of its history, set by `ChatModelConfig.historyMode
 | Who runs the tool loop | The chat, with client tools | The agent. The chat can still run client tools |
 | Each request carries | The whole history | The whole history, with the turn's ids |
 | Threads | One per `ChatModel`, saved by the app | Saved by the server, listed by a thread layer |
-| A stop | Closes the connection | Closes the connection, and asks the transport to cancel the run |
+| A stop | Closes the connection, and asks the transport to cancel the run | The same |
 | A clear, load or detach | Closes the connection | Leaves the run going on the server |
 | Example | A helper agent on a dashboard, whose backend relays a model API | A document assistant on an agent service |
 
@@ -144,7 +147,7 @@ server-mode codec also sends the turn's ids:
 
 - `turnId` is the id of the user message the turn answers. A retry sends it again, so a backend
   with an idempotency key can replay the result rather than start a second run.
-- `trigger` says what started the step: `submit`, `retry`, `regenerate`, `edit` or `continue`.
+- `trigger` says what started the step, such as a new message or a retry. See `ChatRunTrigger`.
 - `stoppedRunId` is the run that the user's message stopped, if it stopped one.
 - `runOptions` is the copy of the user's per-turn options, taken when the message was sent.
 
@@ -180,10 +183,10 @@ storage, and `loadMessages()` restores them.
 
 ### Flush batching
 
-The chat does not apply each event as it arrives. It buffers events and applies them together,
-at most once every 32 milliseconds, in one MobX action. A fast stream of hundreds of events per
-second then causes a few dozen renders per second at most. The reducer parses streaming tool
-arguments once per batch, not once per fragment.
+The chat does not apply each event as it arrives. It buffers events for a short interval, set by
+`STREAM_FLUSH_MS` in `ChatModel.ts`, and applies them together in one MobX action. A fast stream of
+hundreds of events per second then causes a few dozen renders per second at most. The reducer
+parses streaming tool arguments once per batch, not once per fragment.
 
 ### Memoized markdown blocks
 
@@ -219,7 +222,7 @@ its render, renderer included.
 | History mode | `ChatModelConfig.historyMode` | Let an agent service own the history and the threads |
 | Send while busy | `ChatModelConfig.sendWhileBusy` | Let the user's next message stop the reply in progress |
 | Run options | `ChatModel.runOptions` | Send per-turn choices, such as a document scope, fixed at send time |
-| Edit and Regenerate | `allowEdit` and `allowRegenerate` on `ChatModel` | Hide actions that the backend cannot do |
+| Edit, Regenerate and Try Again | `allowEdit`, `allowRegenerate` and `allowRetry` on `ChatModel` | Hide actions that the backend cannot do |
 | Cancel | `ChatTransport.cancelAsync`, or `cancelUrl` on the HTTP transports | Stop a run on a backend that keeps going after a disconnect |
 | Text transform | `ChatModelConfig.textTransform` | Strip markup a model leaks, before the text is stored |
 | Feedback | `ChatModelConfig.feedback` | Send ratings and comments on replies to the backend |
@@ -237,10 +240,9 @@ The component slots and the theme variables are covered in
 
 ## Platform Split
 
-The kit ships desktop components now. `core/`, `genui/`, `threads/`,
-`transport/` and `cmp/` import nothing from `@xh/hoist/desktop`. A mobile package,
-`mobile/cmp/chat`, can follow with no change to the models, the transports or the markdown
-renderer.
+The kit's components are for desktop apps. `core/`, `genui/`, `threads/`, `transport/` and `cmp/`
+import nothing from `@xh/hoist/desktop`, so a mobile app can use the models, the transports and the
+markdown renderer under components of its own.
 
 | Package | Platform | Contents |
 |---------|----------|----------|
@@ -252,7 +254,7 @@ renderer.
 | `desktop/cmp/chat/` | Desktop | Panel, message list, composer, tool cards and the rest |
 | `desktop/cmp/threads/` | Desktop | The thread list |
 | `desktop/cmp/workspace/` | Desktop | The full-page workspace: sidebar, conversation and side panel |
-| `desktop/cmp/genui/` | Desktop | The built-in grid, chart, stat card strip, record card and other components |
+| `desktop/cmp/genui/` | Desktop | The built-in generative UI components, such as the grid and the chart |
 | `desktop/impl/` | Desktop | Internal helpers that more than one desktop package needs |
 | `styles/` | Neutral | The `--xh-chat-*` CSS variables |
 

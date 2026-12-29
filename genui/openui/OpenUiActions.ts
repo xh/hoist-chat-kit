@@ -43,8 +43,8 @@ import type {OpenUiLibrary} from './OpenUiLibrary';
  *   characters. A context that is not an object becomes `{value: ...}`.
  * - `@OpenUrl(url)` becomes `openUrl`.
  * - A call to an action that `library.schema.actions` declares becomes `app`, with the call's
- *   arguments as its params. {@link toOpenUiLibrary} declares no actions yet, so this applies
- *   only to a library that adds its own `schema.actions`.
+ *   arguments as its params. {@link toOpenUiLibrary} declares no actions, so this applies only
+ *   to a library that adds its own `schema.actions`.
  * - `Action([...])` becomes its one step the kit can run. Of several, the first `send` wins, or
  *   else the first step, and the rest are dropped with a warning.
  *

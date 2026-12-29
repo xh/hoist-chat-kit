@@ -41,7 +41,7 @@ export const REPLY_STATUS_DISPLAY: Readonly<Record<ChatReplyStatus, ReplyStatusD
     paused: {icon: () => Icon.pauseCircle(), label: 'Waiting for you', intent: 'attention'},
     // The clock, not the hourglass: the hourglass means busy under reduced motion.
     waitingToRetry: {icon: () => Icon.clock(), label: 'Waiting to retry', intent: 'meta'},
-    // A reply left running on the server. Hoist registers no code-branch icon - see the README.
+    // A reply left running on the server. Hoist registers no code-branch icon.
     detached: {icon: () => Icon.server(), label: 'Still working', intent: 'meta'},
     stalled: {icon: () => Icon.warning(), label: 'No response', intent: 'warning'},
     interrupted: {icon: () => Icon.warningCircle(), label: 'Interrupted', intent: 'warning'},

@@ -67,9 +67,9 @@ export interface GatedProgram {
  * doubles with each line. It also evaluates the default of each `$variable`. So nothing reaches
  * its parser before the gate has measured it:
  *
- * 1. **Blunt limits.** A program longer than {@link MAX_PROGRAM_LENGTH}, with more than
- *    {@link MAX_STATEMENTS} statements, or with brackets nested past {@link MAX_NESTING}, is
- *    refused before anything else runs.
+ * 1. **Blunt limits.** A program longer than {@link MAX_PROGRAM_LENGTH} is refused before it is
+ *    read. One with more than {@link MAX_STATEMENTS} statements, or with brackets nested past
+ *    {@link MAX_NESTING}, is refused as soon as its statements are read.
  * 2. **One reading.** The gate reads the statements with lang-core's own tokenizer, and writes
  *    them out again in a plain form: one statement per line, each string with its marks as
  *    escapes, and no comment or fence. lang-core's parser reads that text exactly as its

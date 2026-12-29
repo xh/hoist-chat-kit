@@ -214,7 +214,10 @@ export class ChatDataLoadModel extends HoistModel {
         return this.artifact?.totalRows ?? null;
     }
 
-    /** Why the plan was refused, written for the user, if `refused`. Else null. */
+    /**
+     * Why the plan was refused, written for the user, if `refused`. Else null. The `reasonCode` of
+     * the `plan` codes it, for a component that words its own message.
+     */
     get refusal(): string {
         return this.state === 'refused' ? this.plan.reason : null;
     }
@@ -321,7 +324,7 @@ export class ChatDataLoadModel extends HoistModel {
     /**
      * Note that the element that shows the rows has mounted. If no element took `ref`, the model
      * then loads at once. `useChatDataLoad()` calls it, and a host without an element calls it
-     * after `configure()`.
+     * after `configure()`. A host that is a Hoist model calls it in `afterLinked()`.
      */
     @action
     noteMounted() {

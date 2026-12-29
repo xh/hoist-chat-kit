@@ -51,8 +51,9 @@ export interface ChatPanelProps
     suggestions?: Array<ChatSuggestion | string>;
 
     /**
-     * Images in assistant messages to load. Default false: images show as links, as loading one
-     * sends a request that could leak data. See {@link ChatMarkdownProps.allowImages}.
+     * Images to load: those in the markdown of assistant messages, and file parts with an image at
+     * a URL. Default false: a markdown image shows as a link and a file as a chip with an icon, as
+     * loading one sends a request that could leak data. See {@link ChatMarkdownProps.allowImages}.
      */
     allowImages?: ChatImagePolicy;
 
@@ -63,9 +64,11 @@ export interface ChatPanelProps
     citationMarkers?: boolean;
 
     /**
-     * Called when the user clicks a source, a citation chip or a citation marker. Default opens the
-     * source's `url` in a new tab. To take one source type alone, pass a handler per type, as
-     * `{document: fn}`. Pass a stable function or object.
+     * Called when the user clicks a source or a citation marker. By default a document opens in the
+     * side panel when one is in reach - see `ChatSidePanelHost` - and a web page opens in a new
+     * tab. A handler replaces the new tab, and opens a document that the side panel cannot show. To
+     * take one source type alone, pass a handler per type, as `{document: fn}`. Pass a stable
+     * function or object.
      */
     onSourceClick?: ChatSourceClickHandler;
 

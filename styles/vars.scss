@@ -1,7 +1,7 @@
 // Theme variables for Hoist Chat Kit components.
 
-// Each `--xh-chat-*` variable defaults to a value built from Hoist's own theme variables, so the
-// chat follows an app's theme - light or dark - with no extra work. An app overrides one by
+// Colors default to Hoist's own theme variables, so the chat follows an app's theme - light or dark
+// - with no extra work. Many sizes and all timings are fixed values. An app overrides a variable by
 // setting it on `body.xh-app`, as with Hoist's own variables. Sizes and timings carry their units.
 
 body {
@@ -40,7 +40,9 @@ body {
   // Between the parts of one reply. Process parts (reasoning, tool calls) use the tighter gap.
   --xh-chat-part-gap: var(--xh-spacing);
   --xh-chat-process-gap: var(--xh-spacing-half);
+  // Card header strips.
   --xh-chat-part-header-height: 28px;
+  // The user bubble.
   --xh-chat-user-max-width: 75%;
   --xh-chat-user-padding: 8px 12px;
   // One radius for the whole kit: bubbles, cards, tool rows and chips.
@@ -69,6 +71,7 @@ body {
   --xh-chat-warning-color: var(--xh-intent-warning-text-color);
   --xh-chat-error-color: var(--xh-intent-danger-text-color);
   --xh-chat-success-color: var(--xh-intent-success-text-color);
+  // A chosen feedback thumb, and an active composer pill.
   --xh-chat-rated-color: var(--xh-intent-primary-text-color);
   --xh-chat-rated-bg: var(--xh-intent-primary-tint);
 
@@ -86,7 +89,8 @@ body {
   // Chips also read these, unset by default so that each falls back to a variable an app may set
   // on a container: `--xh-chat-chip-font-size` (to `--xh-chat-meta-font-size`), `--xh-chat-chip-bg`
   // (to `--xh-chat-bg`), `--xh-chat-chip-border-color` (to `--xh-chat-part-border-color`) and
-  // `--xh-chat-chip-hover-bg` (to `--xh-chat-sidebar-row-hover-bg`, for a pill).
+  // `--xh-chat-chip-hover-bg` (to `--xh-chat-sidebar-row-hover-bg`, for a pill). A follow-up chip
+  // takes its hover from `--xh-chat-followup-hover-bg` instead.
 
   //------------------------
   // Agent activity timeline
@@ -183,6 +187,7 @@ body {
   --xh-chat-composer-bg: var(--xh-input-bg);
   --xh-chat-composer-border-color: var(--xh-border-color);
   --xh-chat-composer-focus-border-color: var(--xh-input-focused-border-color);
+  // Caps the input, whatever `maxRows` allows.
   --xh-chat-composer-input-max-height: 168px;
   // Room around the typed text, and around the bar of pills and buttons under it.
   --xh-chat-composer-input-padding: 10px 12px 8px;
@@ -202,6 +207,7 @@ body {
   --xh-chat-file-chip-height: var(--xh-chat-chip-height);
   --xh-chat-file-chip-gap: var(--xh-chat-chip-gap);
   --xh-chat-file-chip-padding: var(--xh-chat-chip-padding);
+  // A longer name truncates.
   --xh-chat-file-chip-max-width: 240px;
   --xh-chat-composer-status-height: 24px;
   // The room before the status region's line, to set its text level with the input's.
@@ -234,6 +240,7 @@ body {
   --xh-chat-motion-ease: cubic-bezier(0.2, 0, 0, 1);
   // Things arriving, such as a new chat's empty state: a fast start and a long, soft settle.
   --xh-chat-motion-ease-enter: cubic-bezier(0.16, 1, 0.3, 1);
+  // Set this and the stagger to 0ms to turn the settle off.
   --xh-chat-motion-enter: 360ms;
   --xh-chat-motion-rise: 8px;
   --xh-chat-motion-stagger: 60ms;

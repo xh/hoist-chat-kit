@@ -7,8 +7,9 @@ import {escapeInvisible, keyForDisplay, quoteForDisplay} from './impl/displayTex
 export type ChatUiActionType = 'send' | 'openUrl' | 'navigate' | 'callTool' | 'app' | 'state';
 
 /**
- * True for an action that messages the chat - `send` and `callTool`. These need a `ChatModel`,
- * and wait while it is busy. A `state` action is not one, though a step of it may send.
+ * True for an action that messages the chat - `send` and `callTool`. These need a `ChatModel`, and
+ * do not run while it is busy: a `send` does nothing, and a `callTool` is refused. A `state` action
+ * is not one, though a step of it may send.
  */
 export function isChatUiMessagingAction(action: Pick<ChatUiAction, 'type'>): boolean {
     return action?.type === 'send' || action?.type === 'callTool';

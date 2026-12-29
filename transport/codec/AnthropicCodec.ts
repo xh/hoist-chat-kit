@@ -128,9 +128,9 @@ export interface AnthropicCodecConfig {
  * history. A request from a chat in server mode throws - pair a server-owned conversation with
  * {@link AgUiCodec}, or a codec for the agent service's own format.
  *
- * Not yet supported: continuing a `pause_turn` response. The API pauses a long server tool loop
- * and expects the client to send the paused turn back to resume it. The turn currently ends at
- * the pause, and a server tool call left without a result is dropped from the next request.
+ * The codec does not continue a `pause_turn` response. The API pauses a long server tool loop
+ * and expects the client to send the paused turn back to resume it. Here the turn ends at the
+ * pause, and a server tool call left without a result is dropped from the next request.
  *
  * @see https://platform.claude.com/docs/en/build-with-claude/streaming
  */

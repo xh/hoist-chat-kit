@@ -56,11 +56,16 @@ export interface OpenUiLangFormatOptions extends OpenUiLibraryOptions {
      * Default at most two complete programs, written from the `example` of each component they
      * use: a brief of components that show data, and, with state on, a view with an input bound
      * to a `$variable`, which feeds a `Query()` and a table where the catalog and a listed tool
-     * allow. In inline mode each one is inside an `openui-lang` fence.
+     * allow. In inline mode the kit puts each of these in an `openui-lang` fence. It writes your
+     * own as they are, so in inline mode put each one in a fence.
      */
     examples?: string[];
 
-    /** The first paragraph of the prompt section. Default a line that introduces OpenUI Lang. */
+    /**
+     * The first paragraph of the prompt section. Default a line that introduces OpenUI Lang. With
+     * `inline` false, that line is also what tells the model to write only the program, so a
+     * preamble of your own must say so.
+     */
     preamble?: string;
 
     /** Rules for the model, added after the kit's own rules. */
@@ -72,7 +77,7 @@ export interface OpenUiLangFormatOptions extends OpenUiLibraryOptions {
      * a two-way binding. The prompt then teaches all of this, with lang-core's own text. This is
      * the one switch for the evaluator: with it on, a program also runs the built-in functions.
      * Default false, or true when a tool is listed. With it off, the kit evaluates nothing, and
-     * drops each prop that holds an expression. The format throws for false with a tool listed.
+     * drops each prop that is an expression. The format throws for false with a tool listed.
      */
     bindings?: boolean;
 
@@ -101,7 +106,7 @@ export interface OpenUiLangFormatOptions extends OpenUiLibraryOptions {
     /**
      * The least seconds between two automatic refreshes of a `Query()`, whatever interval the
      * program asks for. At least 1, whatever is set here. An interval of more than a day is held
-     * to a day. Default 10.
+     * to a day, and one that is not a positive number gives no refresh. Default 10.
      */
     minRefreshSeconds?: number;
 
@@ -119,7 +124,8 @@ export interface OpenUiLangFormatOptions extends OpenUiLibraryOptions {
 
     /**
      * Called with each tool call of a program that passed its checks, as it starts - to log or
-     * audit what programs run. A call is not part of the history, so this is its one trace.
+     * audit what programs run. A call is not part of the history, so the messages hold no trace
+     * of it.
      */
     onToolCall?: (call: OpenUiToolCall) => void;
 }
@@ -206,6 +212,12 @@ export function isOpenUiDocumentSegment(
  *
  * Each document segment the format returns is an {@link OpenUiDocumentSegment}, which carries
  * what the parser found in the program.
+ *
+ * The format's `version` covers the options that change the prompt or the library, and the state
+ * options where state is on. It covers no callback: not `componentName`, and not `onToolCall`.
+ *
+ * Its part of the catalog's export, under `formats.openui`, holds the `root`, `schema`,
+ * `components` and `types` of the {@link OpenUiLibrary}, and the prompt section as `prompt`.
  */
 export function openUiLangFormat(opts: OpenUiLangFormatOptions): ChatUiTextFormat {
     const {inline = true, examples = null, preamble = null, additionalRules = []} = opts,

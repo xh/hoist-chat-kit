@@ -68,7 +68,7 @@ export interface ChatMarkdownCitations {
 
     /**
      * Called when the user clicks a citation marker. Default opens the source's `url` in a new
-     * tab. Read on each click, so it need not be stable.
+     * tab, if it is an `http` or `https` URL. Read on each click, so it need not be stable.
      */
     onClick?: (source: ChatSourcePart) => void;
 
@@ -146,8 +146,10 @@ export interface ChatMarkdownProps extends HoistProps {
     allowImages?: ChatImagePolicy;
 
     /**
-     * Called when the user clicks a link, before the link opens. Read on each click, so it need
-     * not be stable.
+     * Called when the user clicks a link, before the link opens. Call `e.preventDefault()` to
+     * handle the link in the app instead. The renderer blanks a `href` with a protocol it does not
+     * trust, such as `app:`, so match on a relative path or a web URL. Read on each click, so it
+     * need not be stable.
      */
     onLinkClick?: (href: string, e: MouseEvent<HTMLAnchorElement>) => void;
 
@@ -155,7 +157,8 @@ export interface ChatMarkdownProps extends HoistProps {
      * Inline content to show at the end of the last paragraph or list item, such as citation
      * markers. A code block, table, quote or heading at the end does not take it - the last
      * paragraph before them does. Content with no paragraph shows it on a line of its own, after
-     * the content. Memoize it, as a new value re-renders the block that holds it.
+     * the content. Empty content does not show it. Memoize it, as a new value re-renders the block
+     * that holds it.
      */
     trailingContent?: ReactNode;
 

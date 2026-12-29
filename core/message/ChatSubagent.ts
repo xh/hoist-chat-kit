@@ -27,8 +27,9 @@ export interface ChatSubagentData {
     /**
      * `running` until the sub-agent finishes, then `complete` or `error` - or `cancelled` if the
      * user stopped the turn first. A sub-agent still running when its run ends, with no end event,
-     * ends with the run. `waiting` while it waits on the user's answer to an interrupt - a later
-     * run continues it. A reply that closes before then ends it as `error`.
+     * ends with the run: `complete` if the run finished, and `error` if it failed. `waiting` while
+     * it waits on the user's answer to an interrupt - a later run continues it. A reply that closes
+     * before then ends it as `error`.
      */
     status: 'running' | 'waiting' | 'complete' | 'error' | 'cancelled';
 

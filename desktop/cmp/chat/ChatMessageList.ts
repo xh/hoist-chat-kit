@@ -58,8 +58,9 @@ export interface ChatMessageListProps extends HoistProps<ChatModel>, BoxProps {
     markdownComponents?: ChatMarkdownComponents;
 
     /**
-     * Images in assistant messages to load. Default false: images show as links, as loading one
-     * sends a request that could leak data - see {@link ChatMarkdownProps.allowImages}.
+     * Images to load: those in the markdown of assistant messages, and file parts with an image at
+     * a URL. Default false: a markdown image shows as a link and a file as a chip with an icon, as
+     * loading one sends a request that could leak data. See {@link ChatMarkdownProps.allowImages}.
      */
     allowImages?: ChatImagePolicy;
 
@@ -71,10 +72,12 @@ export interface ChatMessageListProps extends HoistProps<ChatModel>, BoxProps {
     citationMarkers?: boolean;
 
     /**
-     * Called when the user clicks a source in a reply's source list, a citation chip or a citation
-     * marker - for example to open a document in the app's own viewer. Default opens the source's
-     * `url` in a new tab. To take one source type alone, pass a handler per type, as
-     * `{document: fn}`. Pass a stable function or object.
+     * Called when the user clicks a source in a reply's source list, or a citation marker - for
+     * example to open a document in the app's own viewer. By default a document opens in the side
+     * panel when one is in reach - see `ChatSidePanelHost` - and a web page opens in a new tab. A
+     * handler replaces the new tab, and opens a document that the side panel cannot show. To take
+     * one source type alone, pass a handler per type, as `{document: fn}`. Pass a stable function
+     * or object.
      */
     onSourceClick?: ChatSourceClickHandler;
 
@@ -93,7 +96,8 @@ export interface ChatMessageListProps extends HoistProps<ChatModel>, BoxProps {
 
     /**
      * Items to add to the header of each assistant message, after its name and time taken - for
-     * example a model name or a cost. Pass a stable function.
+     * example a model name or a cost. The header is one line that clips what runs past it, so size
+     * an item to fit. Pass a stable function.
      */
     messageHeaderItems?: ChatMessageRenderFn;
 
@@ -134,7 +138,7 @@ export interface ChatMessageListProps extends HoistProps<ChatModel>, BoxProps {
  * next action, such as Try Again, belongs to the composer's status region.
  *
  * Each message is a focusable `article`. With one focused, Up and Down move between messages.
- * Escape stops a reply in progress while focus is in the list.
+ * Escape stops a reply in progress while focus is in the list, then focuses the composer.
  *
  * The list is a `role="log"` region with `aria-live="off"`, so screen readers never hear tokens.
  * It renders the regions of the kit's announcer instead, which read each reply once as it

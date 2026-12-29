@@ -59,7 +59,8 @@ export interface ChatWorkspaceProps extends HoistProps<ChatWorkspaceModel>, BoxP
 
     /**
      * One line of persistent context under the header, such as the date of the data the assistant
-     * sees. Not for alerts - use a Hoist `Banner` for those. Default none.
+     * sees. Not for alerts - use a Hoist `Banner` for those. A string also shows as the line's
+     * tooltip, as a long one is cut. Default none.
      */
     notice?: ReactNode;
 
@@ -97,7 +98,12 @@ export interface ChatWorkspaceProps extends HoistProps<ChatWorkspaceModel>, BoxP
      */
     conversationView?: ChatWorkspaceConversationView;
 
-    /** Props for the sidebar's `ChatThreadList`. */
+    /**
+     * Props for the sidebar's `ChatThreadList`. The workspace's own New Chat buttons, header and
+     * messages follow `enableNewChat`, `newChatButtonProps`, `threadNoun`, `enableCopyId`,
+     * `enableDeleteRunning` and `selectNextOnDelete` too. A `topItems` here replaces the
+     * workspace's Collapse button.
+     */
     threadListProps?: Omit<ChatThreadListProps, 'model' | 'modelConfig' | 'modelRef'>;
 }
 

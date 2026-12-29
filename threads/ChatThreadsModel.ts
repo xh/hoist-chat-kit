@@ -58,7 +58,8 @@ export interface ChatThreadsConfig {
      * Create the chat for a thread. Pass `threadId` to the `ChatModel` config, and wire the
      * transport, tools and other config as for any chat. Called each time a thread opens: when
      * it is selected, or created with `newThread`. The threads model loads each thread's history
-     * through the store's `loadMessagesAsync`, which this option requires.
+     * through the store's `loadMessagesAsync`, which this option requires. A new thread, with
+     * `isNew` true, may start with a greeting in `initialMessages`.
      *
      * Give this or `createConversation`, not both.
      */
@@ -75,12 +76,12 @@ export interface ChatThreadsConfig {
 
     /**
      * Write a title for a thread the user started on this page, such as a summary from a model.
-     * The model calls it once for each such thread, as soon as the backend has the thread: when
-     * the first reply records its run id or starts to stream, whichever comes first. The reply
-     * never waits for the title. A conversation of the app's own that leaves out `isSaved` counts
-     * as saved when its first turn ends, so the model calls it then. It saves the title through
-     * the store's `renameThreadAsync`, which this option requires, and the list and the
-     * workspace header show it at once.
+     * The model calls it once for each such thread, as soon as the backend has the thread: when a
+     * reply records its run id or starts to stream, or the store lists it. The reply never waits
+     * for the title. A conversation of the app's own that leaves out `isSaved` counts as saved
+     * when its first turn ends, so the model calls it then. It saves the title through the store's
+     * `renameThreadAsync`, which this option requires, and the list and the workspace header show
+     * it at once.
      *
      * The model does not call it for a thread opened from the list, or for a turn that never
      * reached the backend - it waits for one that does. A rename by the user on this page wins:
@@ -119,9 +120,9 @@ export interface ChatThreadTitleSpec {
     threadId: string;
 
     /**
-     * Text of the user's latest message as the backend first has the thread - their first
-     * message, unless an earlier turn failed before it reached the backend. Null for a
-     * conversation of the app's own, from `createConversation` - read it from the conversation.
+     * Text of the user's first message. If an earlier turn failed before it reached the backend,
+     * the text is from the message of the turn that did. Null for a conversation of the app's own,
+     * from `createConversation` - read it from the conversation.
      */
     text: string;
 }
@@ -160,10 +161,11 @@ export interface ChatThreadEndedEarly {
  *
  * The model lists the threads, with server-side search, and renames and deletes them at once,
  * rolling back with a toast if the store fails. It holds a conversation for each open thread: the
- * selected one, and any other with a turn running. A turn therefore runs on in the background
- * when the user switches threads, and the list shows its thread as running. A conversation that is
- * neither selected nor busy is destroyed. For a `ChatModel`, the thread's draft, run options and
- * unsent feedback comments are kept for when it opens again.
+ * selected one, any other whose turn runs or waits for the user, and any whose turn ended early
+ * in the background, until the user sees it. It destroys the rest. A turn therefore runs on in the
+ * background when the user switches threads, and the list shows its thread as running. For a
+ * `ChatModel`, the thread's draft, run options, unsent feedback comments and agent state are kept
+ * for when it opens again.
  *
  * Every async result is checked before it is applied. A thread list applies only if no newer list
  * has, with pending renames and deletes laid over it. A thread's history applies only to the
@@ -192,10 +194,10 @@ export class ChatThreadsModel extends HoistModel {
     /** Milliseconds after which the model stops checking on such a turn - see config. */
     readonly statusRefreshTimeoutMs: number;
 
-    /** Tracks loads of the thread list. */
+    /** Tracks loads of the thread list, but not auto-refreshes or the checks on a server turn. */
     @managed readonly listTask = TaskObserver.trackLast();
 
-    /** Tracks the load of the selected thread's history. */
+    /** Tracks the load of the selected thread's history, but not a quiet reload for a check. */
     @managed readonly loadTask = TaskObserver.trackLast();
 
     //-----------------------
@@ -495,6 +497,7 @@ export class ChatThreadsModel extends HoistModel {
      * Start a new thread, and select it. The thread exists only here until its first turn, when
      * the backend creates it. A backend that mints its own id reports it on `RUN_STARTED`.
      *
+     * @param seed - a draft and run options to start the thread with. Default none.
      * @returns the new thread's chat, or null for a conversation of the app's own - see
      *      {@link conversation}.
      */
@@ -538,7 +541,7 @@ export class ChatThreadsModel extends HoistModel {
 
     /**
      * Rename a thread. The new title shows at once, and reverts with a toast if the store fails.
-     * Requires the store's `renameThreadAsync` - see {@link canRename}.
+     * Rejects for an empty title. Requires the store's `renameThreadAsync` - see {@link canRename}.
      */
     async renameThreadAsync(threadId: string, title: string): Promise<void> {
         throwIf(!this.canRename, 'The thread store cannot rename threads.');
@@ -588,8 +591,9 @@ export class ChatThreadsModel extends HoistModel {
     /**
      * Delete threads. They leave the list at once, and return with a toast if the store fails.
      * Their chats close, a turn running in one is stopped, and their drafts are removed - from
-     * memory and from local storage. If the selected thread is deleted, a new thread is selected.
-     * Requires the store's `deleteThreadsAsync` - see {@link canDelete}.
+     * memory and from local storage. A failed delete does not bring back the drafts. If the
+     * selected thread is deleted, a new thread is selected. Requires the store's
+     * `deleteThreadsAsync` - see {@link canDelete}.
      */
     async deleteThreadsAsync(threadIds: string[]): Promise<void> {
         throwIf(!this.canDelete, 'The thread store cannot delete threads.');

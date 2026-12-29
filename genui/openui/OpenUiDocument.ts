@@ -128,11 +128,13 @@ export interface OpenUiTranslation {
  * - Element nodes in `children` move to the element's `children`, and those in a slot prop to
  *   its `slots`, as ids.
  * - An action expression in a prop becomes a {@link ChatUiAction} - see {@link openUiToAction}.
- *   A prop is dropped if it holds null, an action the kit cannot run, or another expression
- *   that lang-core left unevaluated, such as a reference or a number cut off as it streams.
- *   With a catalog, an action that the prop's action schema refuses, by its type or the pattern
- *   of its url, is dropped with a warning, and the element keeps its other actions. An action
- *   list left with no actions is empty, or dropped where the schema sets `minItems`.
+ *   A prop is dropped if it holds null, or another expression that lang-core left unevaluated,
+ *   such as a reference or a number cut off as it streams.
+ * - An action that the kit cannot run becomes a `state` action with a `disabledReason`, where the
+ *   prop's action schema takes `state` actions. Elsewhere it is dropped. Both log a warning, and
+ *   the element keeps its other actions. The same goes for an action that the schema refuses, by
+ *   its type or the pattern of its url. That check needs the `catalog`. An action list left with
+ *   no actions is empty, or dropped where the schema sets `minItems`.
  * - lang-core drops a statement it cannot render, such as one with an unknown component. A
  *   stand-in element with no props takes its place at the end of the root's children, and the
  *   statement's parser errors go in `elementErrors` under its id, so it renders as a fallback.
@@ -141,10 +143,10 @@ export interface OpenUiTranslation {
  *   required prop of the statement still streaming is not an error.
  * - With `text`, a statement is complete once a newline closes it, or the bracket that ends its
  *   call. So a program that arrives whole, with no newline at its end, is complete. In the
- *   statement still being
- *   written, the value at the end of the last argument may be cut short. The last item of a list
- *   there is left out, and so is a key of an object with no value yet. The element then renders
- *   what has arrived, and never as a fallback for a value that is only half-written.
+ *   statement still being written, the value at the end of the last argument may be cut short.
+ *   The last item of a list there is left out, and so is a key of an object with no value yet.
+ *   The element then renders what has arrived, and never as a fallback for a value that is only
+ *   half-written.
  * - With `text`, an argument written by name, as in `Stack([a], direction: "row")`, gives its
  *   statement an entry in `elementErrors`. lang-core reads the name as a reference and shifts
  *   the arguments after it, so the element would otherwise render with the wrong props.

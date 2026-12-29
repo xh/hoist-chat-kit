@@ -27,7 +27,7 @@ export interface ChatComposerPillProps extends HoistProps {
 
     /**
      * Content of a popover the pill opens, such as a list of checkboxes. Use this or `menuItems`.
-     * A function is called each time the popover opens, with a function that closes it.
+     * A function is called with a function that closes the popover. It runs on each render.
      */
     content?: ReactNode | ((close: () => void) => ReactNode);
 

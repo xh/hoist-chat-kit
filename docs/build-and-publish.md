@@ -150,7 +150,7 @@ patch bumps are grouped. Major bumps get a PR each. It leaves three packages alo
 - `@xh/hoist`, which moves by hand with each Hoist release.
 - `rxjs`, which must match the version `@ag-ui/client` pins.
 - `@openuidev/lang-core`, whose exact pin moves only after the review that
-  [`/genui/openui/`](../genui/openui/README.md#configuration-pattern) describes.
+  [`/genui/openui/`](../genui/openui/README.md#the-pin-on-lang-core) describes.
 
 ## Required Secrets and Variables
 

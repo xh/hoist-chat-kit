@@ -82,6 +82,7 @@ import './ChatUiChart.scss';
 export interface ChatUiCategorySeries {
     /** The numeric column to plot. */
     field: string;
+    /** Name in the legend and the tooltip. */
     name?: string;
     /** A type of its own, over the chart's `type`, for a combo such as a line over columns. */
     type?: CategorySeriesType;
@@ -89,6 +90,7 @@ export interface ChatUiCategorySeries {
     splitBy?: string;
     /** The id of the value axis. Default the first. */
     axis?: string;
+    /** `positive`, `negative`, `neutral`, or a palette color, `series1` to `series10`. */
     color?: ChartColor;
     /** `sign` to color values at or above zero positive, and those below negative, as for P&L. */
     colorBy?: 'sign';
@@ -114,6 +116,7 @@ export interface ChatUiCategorySeries {
 
 /** A value axis of a {@link ChatUiCategoryChart}, as written by the model. */
 export interface ChatUiCategoryAxis {
+    /** Id of the axis, which a series and a value line name. */
     id: string;
     side?: 'left' | 'right';
     title?: string;
@@ -143,7 +146,11 @@ export interface ChatUiCategoryChartSpecProps {
     /** Title shown above the chart. */
     title?: string;
 
-    /** The default type of every series. Default `column`. `bar` is horizontal. */
+    /**
+     * The type of every series that sets none of its own. `bar` is horizontal. Default a type that
+     * every series sets, else the `type` of the app's `chartConfig`, else `column`, or the first
+     * type that the spec's `seriesTypes` option allows.
+     */
     type?: CategoryChartType;
 
     /** Stack the series of the chart's `type`: `normal` stacks values, `percent` their shares. */
@@ -152,7 +159,10 @@ export interface ChatUiCategoryChartSpecProps {
     /** Value axes. Default one, `main`, on the left. */
     axes?: ChatUiCategoryAxis[];
 
-    /** Horizontal reference lines. */
+    /**
+     * Horizontal reference lines. A line takes a value color, `positive`, `negative` or `neutral`.
+     * Default `neutral`.
+     */
     valueLines?: ValueLineSpec[];
 
     /** Conditions a row must all meet. */
@@ -161,7 +171,8 @@ export interface ChatUiCategoryChartSpecProps {
     /**
      * How a category column of dates displays, on the axis and in tooltips: a Hoist date format
      * reference, such as `{name: 'date', fmt: 'MMM YYYY'}`. Dates that show the same label share
-     * one category. Default the format of the category column, else the ISO date.
+     * one category. Default the format of the category column, if it shows each date as a label of
+     * its own, else the ISO date.
      */
     categoryFormat?: FormatRef;
 
@@ -171,16 +182,25 @@ export interface ChatUiCategoryChartSpecProps {
     /** Title of the category axis. Default none, as the labels name the categories. */
     categoryTitle?: string;
 
-    /** The legend, as Hoist's. */
+    /**
+     * The legend, as Hoist's. One with a `position` shows, even for one series, unless it sets
+     * `enabled: false`. A legend in the app's `chartConfig` takes no such rule.
+     */
     legend?: ChartLegendSpec;
 
     /** The tooltip, as Hoist's. */
     tooltip?: ChartTooltipSpec;
 
-    /** False to hide the chart type switch of the expanded chart. Default true. */
+    /**
+     * False to hide the chart type switch of the expanded chart. Default the spec's option of this
+     * name, else `ChatUiChart.defaults.showTypeSwitch`.
+     */
     showTypeSwitch?: boolean;
 
-    /** False to hide the stacking switch of the expanded chart. Default true. */
+    /**
+     * False to hide the stacking switch of the expanded chart. Default the spec's option of this
+     * name, else `ChatUiChart.defaults.showStackingSwitch`.
+     */
     showStackingSwitch?: boolean;
 }
 
@@ -202,7 +222,8 @@ export interface ChatUiCategoryChartSpecOptions extends ChatUiSpecOptions {
      * `waterfall` only with the `highcharts-more` module. With no Highcharts installed, as in a
      * build script, every type. Set it where the app installs only some modules, so that the
      * browser and a catalog export agree. It must list at least one type, else the spec throws.
-     * Without `column`, the chart's default type is the first type listed.
+     * Without `column`, the chart's default type is the first type allowed, in the order of
+     * {@link CategorySeriesType} and not of this list.
      */
     seriesTypes?: CategorySeriesType[];
 

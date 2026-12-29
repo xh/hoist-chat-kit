@@ -52,8 +52,9 @@ export interface ChatUiComponentSpec<P = PlainObject> {
     name: string;
 
     /**
-     * Which of the kit's own components this is, whatever name the app gives it, so that an
-     * answer renderer can treat it as that component. Set by the kit's spec factories.
+     * Which of the kit's own components this is, such as `grid`, whatever name the app gives it,
+     * so that an answer renderer can treat it as that component. Not every spec factory of the kit
+     * sets it. Unset for a component of the app's own.
      */
     kitComponent?: string;
 
@@ -66,12 +67,24 @@ export interface ChatUiComponentSpec<P = PlainObject> {
     /**
      * JSON Schema for the props - sent to the model as the tool's input schema, and checked before
      * the component renders. Keep it tight: enums, required fields, and bounded arrays and strings.
-     * The catalog checks a subset of JSON Schema, and refuses a schema that relies on other
-     * keywords - see {@link ChatUiCatalog.validate}.
+     *
+     * The catalog checks a subset of JSON Schema: `type` (one type or a list), `required`,
+     * `properties`, `additionalProperties` (false or a schema), `enum`, `const`, `items` (one
+     * schema), `minItems`, `maxItems`, `minLength`, `maxLength`, `minimum`, `maximum`, `pattern`,
+     * `anyOf` and `oneOf`. It sends annotations, such as `title`, `description`, `default` and
+     * `format`, to the model, and does not check them.
+     *
+     * The {@link ChatUiCatalog} constructor throws for a schema that uses another standard keyword
+     * that affects validity, such as `$ref`, `allOf` or `uniqueItems`, or `items` as a list. It
+     * also throws for a `pattern` that does not compile with the `u` flag. Pair a `pattern` with a
+     * `maxLength`, as a long string can make a costly match.
      */
     props: PlainObject;
 
-    /** Checks the schema cannot express. Return a message for each problem, or an empty list. */
+    /**
+     * Checks the schema cannot express. Runs on complete props only, once they pass `props`. Return
+     * a message for each problem, or an empty list.
+     */
     validate?: (props: P) => string[];
 
     /**
@@ -155,7 +168,11 @@ export interface ChatUiComponentSpec<P = PlainObject> {
      * The sources that an element lists, such as the entries of a list of sources, from its props.
      * Citation markers in the markdown of the same document, such as `[1]`, then cite them. The
      * catalog calls it with the props of each complete, valid element, each time the document
-     * renders, so keep it cheap. Default none.
+     * renders, so keep it cheap. A function that throws lists no sources, and logs a warning.
+     *
+     * Read data the props do not hold from the context's `host`, the conversation that shows the
+     * document. The context's `chatModel` is null where a list shows a host that is not a
+     * `ChatModel`. Default none.
      */
     sources?: (props: P, context: ChatUiDocumentContext) => ChatSourcePart[];
 

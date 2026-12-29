@@ -10,10 +10,10 @@ import {
 export interface HoistChatTransportConfig extends HttpChatTransportConfig {}
 
 /**
- * Transport for a chat endpoint on the app's own hoist-core server - the default choice for Hoist
- * apps. It posts each step with `XH.fetchNdjson`, so requests carry Hoist's authentication,
- * correlation ids and tracing, and a failed request throws Hoist's usual `FetchException`, with
- * the server's error details.
+ * Transport for a chat endpoint on the app's own hoist-core server. It posts each step with
+ * `XH.fetchNdjson`, so requests carry the app's default headers, cookies, correlation ids and
+ * tracing. A failed request throws Hoist's usual `FetchException`, with the server's error
+ * details.
  *
  * Server contract:
  *

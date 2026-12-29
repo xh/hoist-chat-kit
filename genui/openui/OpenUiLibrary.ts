@@ -83,7 +83,8 @@ export interface OpenUiLibrary {
     /**
      * The prompt signature and description of each component sent to the model, by OpenUI name.
      * The description is the component's own, then a `Props: ` line with the first line of each
-     * prop description. A slot's type lists only the components sent to the model.
+     * prop description. That line has a cap on its length, and leaves out the props past it. A
+     * slot's type lists only the components sent to the model.
      */
     components: Record<string, {signature: string; description: string}>;
 
@@ -122,6 +123,13 @@ export interface OpenUiLibrary {
  * An action prop is typed by the steps its schema accepts. A prop that takes every step the
  * prompt offers is an `ActionExpression`. Any other lists its steps, such as `@ToAssistant`, so
  * that the model writes no step that the kit would drop.
+ *
+ * @throws if the root is not in the catalog, has no `default` slot, or is not sent to the model.
+ *      Also if an OpenUI name or alias is not valid, is in use, or is a call of OpenUI Lang
+ *      itself, such as `Filter`. Also if `slotAccepts` names an unknown slot or component, or a
+ *      slot accepts only components that are not sent to the model, or has the name of a prop.
+ *      Also if a props schema holds an action below its top level, such as in each row of a
+ *      list, as the kit could not check that action.
  */
 export function toOpenUiLibrary(catalog: ChatUiCatalog, opts: OpenUiLibraryOptions): OpenUiLibrary {
     const {

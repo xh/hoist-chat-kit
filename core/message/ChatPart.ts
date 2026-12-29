@@ -45,7 +45,10 @@ export type ChatToolCallState =
 
 /** Properties shared by all parts. */
 export interface ChatPartBase {
-    /** Unique within its message. For tool calls, the provider's tool call id. */
+    /**
+     * Unique within its message. For tool calls, the provider's tool call id. The kit mints the
+     * id of a text or reasoning part, and keeps the server's id for it in `serverId`.
+     */
     id: string;
 
     /**
@@ -71,7 +74,8 @@ export interface ChatTextPart extends ChatPartBase {
     /**
      * The server's id for the message this text streamed as - the AG-UI `messageId`, if the
      * backend gave one. `AgUiCodec` sends it back as the message's id in the history, so that a
-     * backend that merges its history by id matches it.
+     * backend that merges its history by id matches it. A thread store should keep it, and the
+     * other server ids of a message's parts.
      */
     serverId?: string;
 
@@ -313,7 +317,8 @@ export interface ChatDataPart extends ChatPartBase {
 
     /**
      * The sub-agent the content came from, if any - the id of a data part of type
-     * `xh.chat.subagent`. Set from the `subagentRunId` of an AG-UI `ACTIVITY_SNAPSHOT`.
+     * `xh.chat.subagent`. Set from the `subagentRunId` of an AG-UI `ACTIVITY_SNAPSHOT` or an
+     * `xh.chat.data` event.
      */
     subagentRunId?: string;
 }
