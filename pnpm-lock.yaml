@@ -189,8 +189,8 @@ importers:
         specifier: 1.0.6
         version: 1.0.6(zod@4.6.7)
       '@ag-ui/core':
-        specifier: 1.0.6
-        version: 1.0.6(zod@4.6.7)
+        specifier: 1.0.8
+        version: 1.0.8(zod@4.6.7)
       classnames:
         specifier: ^2.5.1
         version: 2.5.1
@@ -298,6 +298,14 @@ packages:
 
   '@ag-ui/core@1.0.6':
     resolution: {integrity: sha512-R3g9Jqbo2YzxbLMGkafkcUdZL/9Kjgp1LxrmyxfHxQGprGmiVc1vEIb23q8EyONtkHwpZABAM/TkxyK3Z3n+BA==}
+    peerDependencies:
+      zod: ^3.25.18 || ^4.0.0
+    peerDependenciesMeta:
+      zod:
+        optional: true
+
+  '@ag-ui/core@1.0.8':
+    resolution: {integrity: sha512-B9iVSPxklKeTU7Pp712Gk1ZJdwSlAg3fRSvxLEuUArLwpbbO5sZVPwT+eudiUBqJTnZLqiMBe7QSQ4th+iSBdQ==}
     peerDependencies:
       zod: ^3.25.18 || ^4.0.0
     peerDependenciesMeta:
@@ -3541,6 +3549,10 @@ snapshots:
       zod: 4.6.7
 
   '@ag-ui/core@1.0.6(zod@4.6.7)':
+    optionalDependencies:
+      zod: 4.6.7
+
+  '@ag-ui/core@1.0.8(zod@4.6.7)':
     optionalDependencies:
       zod: 4.6.7
 
