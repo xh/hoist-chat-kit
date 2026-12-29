@@ -101,6 +101,11 @@ leaves it there, and 2.0.0 moves it to `3.0.0-SNAPSHOT`.
    If the `@xh/hoist` peer still names a snapshot, as `^93.0.0-SNAPSHOT` would, release that
    Hoist version first, then set the peer to `^93.0.0`. The peer is capped at one Hoist major. A
    later release widens it, as `^93.0.0 || ^94.0.0`, once the kit works on the new major.
+   `develop` can also allow snapshots of the next Hoist major, as `|| ^94.0.0-SNAPSHOT` does, so
+   that Toolbox installs with no peer warning. That part is for development only, and promises no
+   support. Settle it before you release the kit: a published range that holds it accepts every
+   94.x release. Remove it, unless that major is out and the kit works on it. Then write it as
+   `^94.0.0`.
 3. On `develop`, run `pnpm changelog release <version>`, as in `pnpm changelog release 1.1.0`. It
    assembles the fragments in `changelog.d/` into a new `## 1.1.0 - <today>` block in
    `CHANGELOG.md`. Review and curate the block. For a major release, also set the `Released` date
