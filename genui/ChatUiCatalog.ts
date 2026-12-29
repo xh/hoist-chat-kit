@@ -685,7 +685,8 @@ export class ChatUiCatalog {
         const ret = this.answers
             ? this.answers.renderDocument(this, repaired, docContext)
             : this.renderElement(repaired, repaired.root, docContext);
-        // Only a complete document takes the caption, never a placeholder or a fallback. The
+        // Only a complete document takes the caption, never a placeholder or a fallback in its
+        // place. One with an element that renders as a fallback, even its root, still does. The
         // fragment wraps it while it streams too, so that it does not remount as it completes.
         return caption ? fragment(ret, isPartial ? null : caption()) : ret;
     }
@@ -796,8 +797,9 @@ export class ChatUiCatalog {
      * @param segment - the segment to render.
      * @param context - the text part that holds the UI, and its chat.
      * @param caption - renders a row to draw under a component or document once it renders
-     *      complete. Not called for UI still streaming, nor for UI that renders as a fallback or a
-     *      placeholder.
+     *      complete. Not called for UI still streaming, nor where a fallback or a placeholder
+     *      renders in place of the segment or its document. A document still gets its caption where
+     *      only an element of it, even its root, renders as a fallback.
      */
     renderSegment(
         segment: ChatUiTextSegment,
