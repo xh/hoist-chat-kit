@@ -94,8 +94,7 @@ The sidebar and the rail are a `navigation` landmark named "Threads", or for the
 title.
 
 F6 and Shift+F6 move focus through the thread list, the conversation, the composer and the side
-panel. New Chat on the rail, in the header, or by shortcut focuses the new chat's composer. New
-Chat in the open sidebar does not move focus.
+panel. New Chat, by button or shortcut, focuses the new chat's composer.
 
 ## Usage
 

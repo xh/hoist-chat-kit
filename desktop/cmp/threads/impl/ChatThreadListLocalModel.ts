@@ -11,6 +11,7 @@ import {
     getThreadGroups
 } from '../../../impl/ChatThreadDelete';
 import {getThreadLabels, type ThreadLabels} from '../../../impl/ThreadLabels';
+import {startNewThread} from '../../../impl/ThreadStatus';
 import type {ChatThreadListProps} from '../ChatThreadList';
 
 /**
@@ -102,7 +103,7 @@ export class ChatThreadListLocalModel extends HoistModel {
     //------------------
     newThread() {
         this.cancelRename();
-        this.model.newThread();
+        startNewThread(this.model);
     }
 
     selectThread(threadId: string) {
