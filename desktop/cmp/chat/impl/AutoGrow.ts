@@ -1,5 +1,6 @@
 /**
- * Size a text area to fit its content, up to `maxRows` lines, beyond which it scrolls.
+ * Size a text area to fit its content, up to `maxRows` lines or its CSS `max-height`, whichever is
+ * less, beyond which it scrolls.
  * Expects the element to have an explicit CSS `line-height` and `box-sizing: border-box`.
  * @internal
  */
@@ -20,7 +21,8 @@ export function fitTextAreaToContent(el: HTMLElement, maxRows: number) {
     el.style.height = '0px';
     const contentHeight = el.scrollHeight + borders;
     el.style.height = `${Math.min(contentHeight, maxHeight)}px`;
-    el.style.overflowY = contentHeight > maxHeight ? 'auto' : 'hidden';
+    // Measured, as a CSS max-height may hold the element below the height set here.
+    el.style.overflowY = el.scrollHeight > el.clientHeight ? 'auto' : 'hidden';
 }
 
 /**

@@ -191,6 +191,7 @@ field of a query result.
 - Data in place of action syntax, or a `@Set` target that is not a `$variable`.
 - Too many steps, or a summary too long to show in full.
 - Two messages in one action.
+- A message with no text, such as the value of an input that the user has not filled in.
 - A long run of whitespace, which can push the rest of a tooltip out of view.
 - A `@Run` of a `Mutation()`.
 - An action that the prop's schema refuses, by its type or its url.

@@ -47,8 +47,9 @@ export interface ChatUiButtonSpecOptions extends ChatUiSpecOptions {
  * more cannot send, and its button says why.
  *
  * An action that a format read and had to refuse arrives as a `state` action with a
- * `disabledReason`. The button is then disabled, with the reason as its tooltip. It never falls
- * back to sending its label for an action that was written.
+ * `disabledReason`. The button is then disabled, with the reason as its tooltip, and never falls
+ * back to sending its label. An action that a format reads as null, such as an OpenUI step that
+ * does not exist, counts as no action.
  *
  * It shows only inside a nested answer, so it has no tool or tag of its own.
  */

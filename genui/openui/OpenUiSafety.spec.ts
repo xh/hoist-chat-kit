@@ -189,6 +189,16 @@ describe('OpenUI Lang safety', () => {
             );
         });
 
+        it('says that a message has no text, as from an input the user has not filled in', () => {
+            silenceLogs();
+            renderProgram(
+                'root = Stack([go])\n$question = ""\ngo = Trigger("Go", @ToAssistant($question))',
+                {chatModel: createChatModel({})}
+            );
+
+            expect(title()).toBe('This action has no text to send, so it cannot run.');
+        });
+
         it('gives no action for steps too long to show in full', () => {
             silenceLogs();
             renderProgram(

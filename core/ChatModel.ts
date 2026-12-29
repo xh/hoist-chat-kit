@@ -922,7 +922,7 @@ export class ChatModel extends HoistModel implements ChatComposerHost, ChatTrans
         this.modelTools = tools.filter(
             it => it.sendToModel ?? (it.execute != null || !!it.interactive)
         );
-        this.messages = this.restore(initialMessages);
+        this.setRestoredMessages(initialMessages);
         this.addArtifactsOf(this.messages);
         tools.forEach(it => {
             if (it.interactive && !it.execute && !it.renderer) {
@@ -2209,6 +2209,19 @@ export class ChatModel extends HoistModel implements ChatComposerHost, ChatTrans
         if (!isSameThread) this.allowedTools = [];
         this._threadId = threadId ?? genChatId();
         this.isThreadIdProvisional = threadId == null || !hasHistory(specs);
+        this.setRestoredMessages(specs);
+        // A reload of the same thread keeps what its replies resolved, as a side panel may show it.
+        this.artifacts.clear(isSameThread ? {keepResolvedIn: this.messages} : {});
+        this.addArtifactsOf(this.messages);
+        this._agentState = toAgentState(agentState);
+        this.feedbackDrafts = {};
+        this.status = 'ready';
+        this.lastError = null;
+    }
+
+    /** Set the messages from stored specs, with the interrupts that a paused reply waits on. */
+    @action
+    private setRestoredMessages(specs: ChatMessageSpec[]) {
         this.messages = this.restore(specs);
         this.interruptSet = restoreInterruptSet(this.messages);
         // A history rebuilt from events, rather than saved by the chat, has no marks on the
@@ -2220,13 +2233,6 @@ export class ChatModel extends HoistModel implements ChatComposerHost, ChatTrans
                 this.withServerCalls(paused, set.interrupts[0].step, set.interrupts)
             );
         }
-        // A reload of the same thread keeps what its replies resolved, as a side panel may show it.
-        this.artifacts.clear(isSameThread ? {keepResolvedIn: this.messages} : {});
-        this.addArtifactsOf(this.messages);
-        this._agentState = toAgentState(agentState);
-        this.feedbackDrafts = {};
-        this.status = 'ready';
-        this.lastError = null;
     }
 
     /** Close any paused turn, then start a new one on the history from `getHistory`. */

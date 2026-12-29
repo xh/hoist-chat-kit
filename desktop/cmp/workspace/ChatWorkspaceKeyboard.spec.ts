@@ -47,6 +47,19 @@ describe('ChatWorkspace keyboard', () => {
             expect(document.activeElement).toBe(composerInput());
         });
 
+        it("focuses the new thread's composer from the thread list's New Chat button too", async () => {
+            const {threadsModel} = await renderWorkspace(),
+                first = threadsModel.selectedThreadId,
+                newChat = document.querySelector<HTMLElement>('.xh-chat-thread-list__new');
+
+            newChat.focus();
+            fireEvent.click(newChat);
+            await settle();
+
+            expect(threadsModel.selectedThreadId).not.toBe(first);
+            expect(document.activeElement).toBe(composerInput());
+        });
+
         it('takes a remapped combo, and drops the default', async () => {
             ChatKit.defaults.shortcuts.newChat = 'alt+n';
             const {threadsModel} = await renderWorkspace(),
