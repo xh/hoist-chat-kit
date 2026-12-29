@@ -888,10 +888,10 @@ report `supportsInterrupts`. A run that ends with interrupts on any other transp
 code `unsupported-interrupt`. A LangGraph agent emits the interrupt outcome only with its
 AG-UI adapter's `emitInterruptOutcome: true`.
 
-`loadMessages()` restores the open interrupts of a reloaded conversation, from its last reply. Save
-a paused reply as well as a finished one, for example from `onTurnPause`, to keep the questions
-across a reload. In server mode, the backend reports them in the history it loads, on a `paused`
-reply with `metadata.interrupts`.
+`loadMessages()` and `initialMessages` restore the open interrupts of a reloaded conversation, from
+its last reply. Save a paused reply as well as a finished one, for example from `onTurnPause`, to
+keep the questions across a reload. In server mode, the backend reports them in the history it
+loads, on a `paused` reply with `metadata.interrupts`.
 
 The Agent Questions page of Toolbox shows questions with several response schemas. See
 `client-app/src/desktop/tabs/chatkit/conversations/interruptsDemo.ts`.
@@ -934,10 +934,9 @@ tool calls fail. A turn paused at the end of the history stays paused, so the us
 answer it. If the user sends a new message instead, the chat closes the waiting calls. It denies
 the approvals and fails the rest, so the history stays valid for the model.
 
-Use `initialMessages` in the config for a greeting, or for history built in code. A
-`ChatMessageSpec` takes `content` as a shorthand for one text part:
-`{role: 'assistant', content: 'Hi! How can I help?'}`. The config does not restore an agent's open
-questions, so load a saved conversation with `loadMessages()`.
+Use `initialMessages` in the config for a greeting, or to build the chat with a saved conversation.
+A `ChatMessageSpec` takes `content` as a shorthand for one text part:
+`{role: 'assistant', content: 'Hi! How can I help?'}`.
 
 `clear()` removes all messages and starts a new thread. Both `clear()` and `loadMessages()` stop
 any turn in progress.

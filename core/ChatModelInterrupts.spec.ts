@@ -172,24 +172,26 @@ describe('ChatModel interrupts', () => {
         ]);
     });
 
-    it('restores open questions with a reloaded conversation', async () => {
-        const first = createModel([ask(QUESTION)]);
-        await first.sendAsync('Book a room');
-        const specs = first.getMessageSpecs(),
-            transport = scripted([textEvents('Booked.')]),
-            second = createModel({transport});
+    it.each(['initialMessages', 'loadMessages'])(
+        'restores open questions with a reloaded conversation, via %s',
+        async via => {
+            const first = createModel([ask(QUESTION)]);
+            await first.sendAsync('Book a room');
+            const transport = scripted([textEvents('Booked.')]),
+                second = reload(first, transport, via);
 
-        second.loadMessages(specs, first.threadId);
-        expect(second.openInterrupts.map(it => it.id)).toEqual(['q1']);
-        second.answerInterrupt('q1', {floor: 3});
-        await second.submitInterruptsAsync();
+            expect(second.isAwaitingUser).toBe(true);
+            expect(second.openInterrupts.map(it => it.id)).toEqual(['q1']);
+            second.answerInterrupt('q1', {floor: 3});
+            await second.submitInterruptsAsync();
 
-        expect(transport.requests[0]).toMatchObject({trigger: 'continue'});
-        expect(transport.requests[0].resume).toEqual([
-            {interruptId: 'q1', status: 'resolved', payload: {floor: 3}}
-        ]);
-        expect(second.lastMessage.text).toBe('Booked.');
-    });
+            expect(transport.requests[0]).toMatchObject({trigger: 'continue'});
+            expect(transport.requests[0].resume).toEqual([
+                {interruptId: 'q1', status: 'resolved', payload: {floor: 3}}
+            ]);
+            expect(second.lastMessage.text).toBe('Booked.');
+        }
+    );
 
     it('runs client tool calls first, and sends their results with the answers', async () => {
         const execute = vi.fn(() => ({rooms: 4})),
@@ -390,6 +392,29 @@ describe('ChatModel interrupts', () => {
             expect(model.lastMessage.text).toBe('Sent.');
         });
 
+        it.each(['initialMessages', 'loadMessages'])(
+            'approves a server call of a reloaded conversation, via %s',
+            async via => {
+                const first = createModel([
+                    [
+                        toolCallEvents('transfer_funds', {amount: 50}, {toolCallId: 's1'}),
+                        ...interruptEvents([{id: 'a1', reason: 'tool_call', toolCallId: 's1'}])
+                    ]
+                ]);
+                await first.sendAsync('Pay Bob');
+                const transport = scripted([textEvents('Sent.')]),
+                    second = reload(first, transport, via);
+
+                expect(second.pendingApprovals.map(it => it.id)).toEqual(['s1']);
+                await second.approveToolCallAsync('s1');
+
+                expect(transport.requests[0].resume).toEqual([
+                    {interruptId: 'a1', status: 'resolved', payload: {approved: true}}
+                ]);
+                expect(second.lastMessage.text).toBe('Sent.');
+            }
+        );
+
         it('denies with the shape the schema asks for, and the user reason', async () => {
             const schema = {
                     type: 'object',
@@ -533,5 +558,17 @@ function scripted(responses: ScriptedResponse[]): ScriptedChatTransport {
 function createModel(config: ScriptedResponse[] | ChatModelConfig): ChatModel {
     const model = new ChatModel(Array.isArray(config) ? {transport: scripted(config)} : config);
     onTestFinished(() => model.destroy());
+    return model;
+}
+
+// A new chat over the saved messages of another, given in its config or loaded into it.
+function reload(saved: ChatModel, transport: ChatTransport, via: string): ChatModel {
+    const {threadId} = saved,
+        specs = saved.getMessageSpecs();
+    if (via === 'initialMessages')
+        return createModel({transport, threadId, initialMessages: specs});
+
+    const model = createModel({transport});
+    model.loadMessages(specs, threadId);
     return model;
 }
