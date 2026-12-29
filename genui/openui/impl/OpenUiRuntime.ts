@@ -394,8 +394,8 @@ export class OpenUiRuntime extends HoistBase implements ChatUiState {
      *
      * An action that the user could not review, or that the kit cannot run, comes back with a
      * `disabledReason`, for a button to show in place of a click that does something else: too
-     * many steps, a summary too long to show in full, more than one message, text with a long
-     * run of whitespace, a step that data wrote, or a `@Run` of a mutation.
+     * many steps, a summary too long to show in full, more than one message, a message with no
+     * text, text with a long run of whitespace, a step that data wrote, or a `@Run` of a mutation.
      *
      * Call {@link registerAction} for a `state` action with a plan, once it passed its checks.
      */
@@ -694,7 +694,9 @@ export class OpenUiRuntime extends HoistBase implements ChatUiState {
                 case 'send': {
                     const value = this.evaluateNode(step.valueAST, ctx) as PlainObject,
                         send = toSendAction(value?.message, value?.context);
-                    if (!send) throw new ActionRefusal(HIDDEN_TEXT);
+                    if (!send) {
+                        throw new ActionRefusal(hasWhitespaceRun(value) ? HIDDEN_TEXT : NO_TEXT);
+                    }
                     return {type: 'action', action: send};
                 }
                 case 'openUrl': {
@@ -940,6 +942,7 @@ const NOT_VALID = 'This action is not valid, so it cannot run.',
     TOO_LONG = 'This action is too long to show in full, so it cannot run.',
     TWO_MESSAGES = 'This action sends more than one message, so it cannot run.',
     HIDDEN_TEXT = 'This action holds text that cannot be shown in full, so it cannot run.',
+    NO_TEXT = 'This action has no text to send, so it cannot run.',
     CHANGES_DATA = 'This action would change data, which a program cannot do.';
 
 // What one pass of the gate has measured and evaluated.
