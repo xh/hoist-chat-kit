@@ -2837,7 +2837,7 @@ kit bounds the rest:
 - A program in an older reply, or in a message the chat does not hold, runs its queries only
   once the user acts in it. Only the latest reply refreshes on a timer, between
   `minRefreshSeconds` and a day, and never faster than once a second.
-- A program in a data part runs its queries once the part is complete.
+- A program in a data part runs its queries once the reply ends, as the part can grow until then.
 - A query tool with no `parameters` schema runs only with no arguments.
 - Arguments and results cross as plain JSON, with no `__proto__`, `constructor` or `prototype`
   key.
