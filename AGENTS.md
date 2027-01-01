@@ -248,7 +248,7 @@ The full Hoist conventions reference is `hoist-docs conventions`. These principl
   Suffix promise-returning methods with `Async`.
 - **Comments describe the code as it is**, not how it got here.
 - **No em dashes.** Use ` - ` (spaced hyphen) in comments, docs, commit messages, and PRs.
-- No per-file copyright headers. The header in hoist-react belongs to that repo.
+- No per-file copyright headers.
 
 Formatting belongs to Prettier (`.prettierrc.json`): 4-space indent, single quotes, 100-character
 lines, no trailing commas, no bracket spacing. SCSS and JSON use a 2-space indent.
