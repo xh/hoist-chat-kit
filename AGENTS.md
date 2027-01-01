@@ -81,9 +81,6 @@ These skills apply in this repo:
 - `xh:using-hoist-reference` - rules for looking up Hoist APIs with the MCP tools above. It is
   written for app developers and overlaps with this file.
 
-The other skills, `xh:check-app-setup` and `xh:hoist-upgrade`, are for Hoist applications with a
-`client-app/` folder and a Grails server. They do not apply here.
-
 ## Commands
 
 ```bash
