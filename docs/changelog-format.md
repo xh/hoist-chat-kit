@@ -24,6 +24,10 @@ upgrade-notes sentence, the standalone `Requires @xh/hoist` line under the versi
 `####` topic groups. The release curator adds them. A new Hoist minimum still goes in a fragment,
 as a Breaking Changes bullet.
 
+To curate a release, run the `/xh:curate-changelog` skill from the `xh` plugin on the assembled
+block. The conventions in this document win over the skill's general rules. See
+[Cut a release](./build-and-publish.md#cut-a-release) for the steps.
+
 The `pnpm changelog` script runs `xh-changelog` from `@xh/hoist-dev-utils`. Its README section
 [Changelog fragments](https://github.com/xh/hoist-dev-utils/blob/master/README.md#changelog-fragments)
 covers the fragment format, the commands, what `check` enforces, and how a release behaves.

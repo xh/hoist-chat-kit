@@ -44,7 +44,7 @@ in-progress framework code) and set `HOIST_DOCS_INDEX_DIR` to its `indexes` dire
 `hoist-read-doc` with id `docs/README.md`). Use its "Quick Reference by Task" table to find the
 right doc, then read it. Use the symbol tools for exact signatures and members.
 
-The `xh:using-hoist-react-reference` skill covers these tools in more depth.
+The `xh:using-hoist-reference` skill gives the rules for looking up Hoist APIs with these tools.
 
 ### Chrome DevTools MCP Server (opt-in)
 
@@ -67,18 +67,22 @@ repo and worktree and auto-updates. If no `xh:` skills appear in your available 
 developer the plugin is missing and give them the command
 `claude plugin install xh@hoist-ai --scope user`. Offer to run it for them.
 
-Four of its skills apply in this repo:
+These skills apply in this repo:
 
 - `xh:clear-writing` - house style for CHANGELOG entries, PR descriptions, docs, and comments.
   Prose written here follows its rules. Lint a draft with its script before you commit it.
+- `xh:curate-changelog` - merges and trims the changelog entries for a release. See
+  [Changelog](#changelog).
 - `xh:dev-servers` - rules for running an app's dev servers with `xh-server` and `xh-checkouts`.
   Its description skips repos that are not Hoist apps, so load it yourself before you run Toolbox
   against this checkout.
+- `xh:right-size` - weighs the complexity a change adds against the cases it covers.
 - `xh:setup-worktree` - provisions a runnable worktree.
-- `xh:using-hoist-react-reference` - routes Hoist API questions to the MCP and CLI tools above.
+- `xh:using-hoist-reference` - rules for looking up Hoist APIs with the MCP tools above. It is
+  written for app developers and overlaps with this file.
 
-`xh:onboard-app`, `xh:hoist-upgrade`, and `xh:using-hoist-core-reference` are for Hoist
-applications with a `client-app/` folder and a Grails server. They do not apply here.
+The other skills, `xh:check-app-setup` and `xh:hoist-upgrade`, are for Hoist applications with a
+`client-app/` folder and a Grails server. They do not apply here.
 
 ## Commands
 
@@ -302,6 +306,10 @@ section headers, voice, the issue and PR link policy, and the breaking change re
 
 The essentials: new entries go in a fragment file in `changelog.d/`, never in `CHANGELOG.md`. Add
 one with `pnpm changelog add <section> "<text>"`. Run `pnpm changelog check` before you commit.
+
+**At a release**, run `pnpm changelog release <version>`, then curate the new block in
+`CHANGELOG.md` with the `/xh:curate-changelog` skill. See
+[Cut a release](docs/build-and-publish.md#cut-a-release).
 
 **Declaring a new `@xh/hoist` minimum:** a `Requires @xh/hoist X or later` entry in the changelog is
 not self-enforcing. Also raise the `@xh/hoist` range in `peerDependencies`, and update the version
